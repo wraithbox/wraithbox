@@ -19,6 +19,13 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
 )
 
+// wildcardWrites bounds the ProxydWildcardName writes of one report. A
+// report writes its name again when a new active period started during
+// the write, and is refused with wildcard-budget when a period start
+// crossed each of these writes (S07-06-name-mapping, "Wildcard budget,
+// second layer").
+const wildcardWrites = 3
+
 // logCut is how many bytes of a name from wb-netd a log record holds,
 // the longest name of the name form (S07-03-dns, "Name form").
 const logCut = 253
@@ -265,30 +272,61 @@ func closedCheck(c egressmsg.Check) bool {
 }
 
 // report decides a name report (S07-06-name-mapping, "Name reports").
-// A name that adds to the second wildcard count is written to wb-hostd
-// first, outside the lock, and then decided again: the policy or the
-// copy may have changed during the write.
+// A name that adds to the second wildcard count goes through
+// writeWildcardName first.
 func (s *socket) report(name dnsname.Name, addr netip.Addr) {
-	o := s.decideReport(name, addr, false)
-	if o.action == reportAddWildcard {
-		if check := s.writeWildcard(name); check != "" {
-			o = reportOutcome{action: reportRefuse, check: check, live: true}
-		} else {
-			o = s.decideReport(name, addr, true)
-		}
+	o := s.decideReport(name, addr, nil)
+	if o.live && o.action == reportAddWildcard {
+		o = s.writeWildcardName(name, addr, o)
 	}
 	if !o.live {
 		return
 	}
 	if o.check != "" {
-		s.r.refused(Event{VM: s.vm.slot, Generation: s.gen, Rule: RuleNameReportRefused, Check: o.check},
-			slog.String("name", guesttext.LogField(name.String(), logCut)), slog.String("address", addr.String()))
+		attrs := []slog.Attr{slog.String("name", guesttext.LogField(name.String(), logCut)), slog.String("address", addr.String())}
+		if o.reason != "" {
+			attrs = append(attrs, slog.String("reason", o.reason))
+		}
+		s.r.refused(Event{VM: s.vm.slot, Generation: s.gen, Rule: RuleNameReportRefused, Check: o.check}, attrs...)
 	}
 	for _, st := range o.conflicted {
 		if st.Reset() {
 			s.r.refused(Event{VM: s.vm.slot, Generation: s.gen, Rule: RuleAddressConflict, Check: CheckAddressConflict},
 				streamAttrs(st)...)
 		}
+	}
+}
+
+// writeWildcardName writes a name that adds to the second wildcard
+// count to wb-hostd, outside the lock, and then decides the report
+// again: the policy or the copy may have changed during the write
+// (S07-06-name-mapping, "Wildcard budget, second layer"). So may the
+// VM's active period. wb-hostd may then have counted the name in the
+// period that ended, whose set it cleared, so the name is written again
+// before it is counted in the new period. wb-hostd's set for a period
+// thus holds every name wb-proxyd counts in it, and a ProxydStart after
+// a wb-proxyd restart seeds a count no lower than wb-proxyd's. When a
+// period start crossed each of wildcardWrites writes, the report is
+// refused with wildcard-budget.
+func (s *socket) writeWildcardName(name dnsname.Name, addr netip.Addr, o reportOutcome) reportOutcome {
+	for writes := range wildcardWrites {
+		if writes > 0 {
+			s.r.log.LogAttrs(context.Background(), slog.LevelInfo, "wildcard name written again after a new active period",
+				slog.String("rule", RuleWildcardNameRewritten), slog.String("decision", "rewrite"),
+				slog.String("vm", s.vm.slot), slog.Uint64("generation", s.gen), slog.Int("write", writes+1))
+		}
+		period := o.period
+		if check := s.writeWildcard(name); check != "" {
+			return reportOutcome{action: reportRefuse, check: check, live: true}
+		}
+		o = s.decideReport(name, addr, &period)
+		if !o.live || o.action != reportAddWildcard || o.applied {
+			return o
+		}
+	}
+	return reportOutcome{
+		action: reportRefuse, check: CheckWildcardBudget, live: true,
+		reason: "a new active period started during each wildcard name write",
 	}
 }
 
@@ -301,22 +339,33 @@ type reportOutcome struct {
 	// live is false when the socket had closed, and the report was
 	// dropped unread.
 	live bool
+	// period is the VM's period when decideReport ran.
+	period uint64
+	// applied is true for a reportAddWildcard that decideReport counted
+	// and added.
+	applied bool
+	// reason says why a refusal that writeWildcardName made refused.
+	reason string
 }
 
 // decideReport decides a report under the lock and applies it. A name
-// that adds to the wildcard count is applied only when written is true.
-func (s *socket) decideReport(name dnsname.Name, addr netip.Addr, written bool) reportOutcome {
+// that adds to the wildcard count is applied only when written holds
+// the VM's period, the one the ProxydWildcardName write began in. A nil
+// written means no write yet. A write that a period start crossed leaves
+// the name unapplied, and the caller writes it again.
+func (s *socket) decideReport(name dnsname.Name, addr netip.Addr, written *uint64) reportOutcome {
 	s.r.mu.Lock()
 	defer s.r.mu.Unlock()
 	if s.closed {
 		return reportOutcome{}
 	}
 	a, check := s.vm.copy.decideReport(s.vm.policy, name, addr)
-	o := reportOutcome{action: a, check: check, live: true}
+	o := reportOutcome{action: a, check: check, live: true, period: s.vm.period}
 	switch a {
 	case reportAddWildcard:
-		if written {
+		if written != nil && *written == s.vm.period {
 			s.vm.copy.apply(a, name, addr)
+			o.applied = true
 		}
 	case reportConflict:
 		s.vm.copy.apply(a, name, addr)

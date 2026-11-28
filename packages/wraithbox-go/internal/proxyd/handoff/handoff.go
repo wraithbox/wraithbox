@@ -79,6 +79,11 @@ const (
 	// wildcard names (S07-06-name-mapping, "Wildcard budget, second
 	// layer").
 	RuleActivePeriodStart = "active-period-start"
+	// RuleWildcardNameRewritten: a new active period started while a
+	// report's ProxydWildcardName write was in flight, so the report
+	// writes the name again before it counts it in the new period
+	// (S07-06-name-mapping, "Wildcard budget, second layer").
+	RuleWildcardNameRewritten = "wildcard-name-rewritten"
 )
 
 // The checks this package adds to those of egressmsg (message-form,

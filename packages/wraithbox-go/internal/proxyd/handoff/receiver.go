@@ -58,6 +58,12 @@ type vmState struct {
 	// sequence is the sequence of the last PolicyChange applied.
 	sequence uint64
 	copy     *mapping
+	// period counts the clears of the VM's wildcard names, by an
+	// ActivePeriodStart or a fresh HandoffSocket. A report whose
+	// ProxydWildcardName write was in flight across a clear writes the
+	// name again before it counts it (S07-06-name-mapping, "Wildcard
+	// budget, second layer").
+	period uint64
 	// sock is the current hand-off socket, or nil.
 	sock *socket
 }
@@ -330,6 +336,7 @@ func (r *Receiver) addSocket(m *egressv1.HandoffSocket, f *os.File) error {
 // holds the lock and has closed the VM's socket.
 func (st *vmState) clear() {
 	st.copy = newMapping()
+	st.period++
 	st.policy = nil
 	st.sequence = 0
 }
@@ -340,7 +347,9 @@ func (st *vmState) clear() {
 // wb-netd's mapping does.
 func (r *Receiver) newActivePeriod(slot string) {
 	r.mu.Lock()
-	r.vm(slot).copy.newPeriod()
+	st := r.vm(slot)
+	st.copy.newPeriod()
+	st.period++
 	r.mu.Unlock()
 	r.log.LogAttrs(context.Background(), slog.LevelInfo, "wildcard names cleared for a new active period",
 		slog.String("rule", RuleActivePeriodStart), slog.String("decision", "clear"), slog.String("vm", slot))
