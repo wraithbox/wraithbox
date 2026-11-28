@@ -400,8 +400,8 @@ print about returned work after `wb land` is outside it
   escape from the VM stays the accepted risk of T03-hypervisor-escape.
 
   The session profile narrows it, once built, for a session's
-  processes: it denies `AF_VSOCK` sockets (S13-02-filesystem-profile,
-  "Host-guest socket"). That deny is specified, and measured on macOS
+  processes, with the deny of S13-02-filesystem-profile, "Host-guest
+  socket". That deny is specified, and measured on macOS
   27.0.1 only (X27-vsock-confinement). Whether a session's process can
   get outside the profile is open in I615. Processes outside it aren't
   narrowed:
