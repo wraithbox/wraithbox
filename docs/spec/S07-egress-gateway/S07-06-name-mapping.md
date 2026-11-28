@@ -172,7 +172,9 @@ Once `wb-hostd` has read `wb-proxyd`'s records, its set for the active
 period holds every name `wb-proxyd` counts in it, so a restart never seeds a count lower than the one
 `wb-proxyd` held. A write may be in flight when a period starts:
 `wb-hostd` may count the name in the period that ended and clear it
-with that period. So `wb-proxyd` counts a name only when no
+with that period.
+
+So `wb-proxyd` counts a name only when no
 `ActivePeriodStart` or fresh `HandoffSocket` for the VM applied during
 its write. Otherwise it writes the name again, logged with the rule
 `wildcard-name-rewritten`, and decides the report once more. After 3
