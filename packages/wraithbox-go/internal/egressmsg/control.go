@@ -4,24 +4,82 @@ import (
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 )
 
-// RuleNameReportMalformed is the rule of a HandoffSocketClosed: wb-proxyd
-// closed a VM's hand-off socket for a malformed message from wb-netd
-// (S07-06-name-mapping, "Malformed reports").
-const RuleNameReportMalformed = "name-report-malformed"
+// The rules of a HandoffSocketClosed: why wb-proxyd closed a VM's
+// hand-off socket (S07-20-handoff-sockets, "Closing a socket").
+const (
+	// RuleNameReportMalformed: a malformed message from wb-netd
+	// (S07-06-name-mapping, "Malformed reports").
+	RuleNameReportMalformed = "name-report-malformed"
+	// RuleStreamResetUnsent: a StreamReset wb-proxyd couldn't send
+	// (S07-05-stream-hand-off, "Resets").
+	RuleStreamResetUnsent = "stream-reset-unsent"
+	// RuleHandoffSocketEnded: the socket ended under wb-proxyd, by its
+	// peer or by a failed receive or version record.
+	RuleHandoffSocketEnded = "handoff-socket-ended"
+)
 
-// closedChecks are the checks a HandoffSocketClosed may name: those
-// that make a message from wb-netd malformed.
-var closedChecks = map[string]bool{
-	string(CheckMessageForm):    true,
-	string(CheckNameForm):       true,
-	string(CheckSyntheticRange): true,
+// The checks of RuleStreamResetUnsent and RuleHandoffSocketEnded.
+const (
+	// CheckBufferFull: the socket had no room for the reset.
+	CheckBufferFull Check = "buffer-full"
+	// CheckDeadline: the reset's write deadline passed.
+	CheckDeadline Check = "deadline"
+	// CheckPeerClosed: wb-netd closed its end.
+	CheckPeerClosed Check = "peer-closed"
+	// CheckControlCut: wb-netd sent control data that was cut.
+	CheckControlCut Check = "control-cut"
+	// CheckReceiveFailed: a receive failed with an error.
+	CheckReceiveFailed Check = "receive-failed"
+	// CheckVersionRecord: wb-proxyd couldn't send its version record on
+	// the new socket.
+	CheckVersionRecord Check = "version-record"
+)
+
+// Charge names the daemon a closed socket is charged to
+// (S07-20-handoff-sockets, "Who a failure is charged to").
+type Charge string
+
+// The daemons a closed socket is charged to.
+const (
+	// ChargeNetd: a failure a guest can cause, through the wb-netd the
+	// socket was given to.
+	ChargeNetd Charge = "wb-netd"
+	// ChargeProxyd: a fault of wb-proxyd or the host.
+	ChargeProxyd Charge = "wb-proxyd"
+)
+
+// closedRules are the rules a HandoffSocketClosed may name, each with
+// its checks and the daemon each check is charged to.
+var closedRules = map[string]map[Check]Charge{
+	RuleNameReportMalformed: {
+		CheckMessageForm:    ChargeNetd,
+		CheckNameForm:       ChargeNetd,
+		CheckSyntheticRange: ChargeNetd,
+	},
+	RuleStreamResetUnsent: {
+		CheckBufferFull: ChargeNetd,
+		CheckDeadline:   ChargeNetd,
+	},
+	RuleHandoffSocketEnded: {
+		CheckPeerClosed:    ChargeNetd,
+		CheckControlCut:    ChargeNetd,
+		CheckReceiveFailed: ChargeProxyd,
+		CheckVersionRecord: ChargeProxyd,
+	},
+}
+
+// ClosedCharge returns the daemon a HandoffSocketClosed with this rule
+// and check is charged to, and false for a pair the decoder refuses.
+func ClosedCharge(rule, check string) (Charge, bool) {
+	c, ok := closedRules[rule][Check(check)]
+	return c, ok
 }
 
 // DecodeHostdToProxyd checks one record that wb-proxyd read from its
 // control channel, and whether a descriptor came with it, against the
 // comments in control.proto. The start, a hand-off socket and a policy
-// change each take exactly one descriptor, and the CA messages and
-// ActivePeriodStart none.
+// change each take exactly one descriptor, and the CA messages,
+// ActivePeriodStart and HandoffSocketEnd none.
 func DecodeHostdToProxyd(record []byte, hasFD bool) (*egressv1.HostdToProxyd, *Refusal) {
 	m := &egressv1.HostdToProxyd{}
 	if r := decode(record, m); r != nil {
@@ -45,6 +103,8 @@ func DecodeHostdToProxyd(record []byte, hasFD bool) (*egressv1.HostdToProxyd, *R
 		r = caRemove(k.CaRemove, hasFD)
 	case *egressv1.HostdToProxyd_ActivePeriodStart:
 		r = activePeriodStart(k.ActivePeriodStart, hasFD)
+	case *egressv1.HostdToProxyd_HandoffSocketEnd:
+		r = handoffSocketEnd(k.HandoffSocketEnd, hasFD)
 	default:
 		r = refuse(CheckMessageForm, "kind", "no kind set")
 	}
@@ -98,7 +158,7 @@ func DecodeProxydToHostd(record []byte, hasFD bool) (*egressv1.ProxydToHostd, *R
 	var r *Refusal
 	switch k := m.GetKind().(type) {
 	case *egressv1.ProxydToHostd_HandoffSocketAck:
-		r = vmGeneration("handoff_socket_ack", k.HandoffSocketAck.GetVm(), k.HandoffSocketAck.GetGeneration(), false, hasFD)
+		r = handoffSocketAck(k.HandoffSocketAck, hasFD)
 	case *egressv1.ProxydToHostd_PolicyAck:
 		r = policyAck(k.PolicyAck, hasFD)
 	case *egressv1.ProxydToHostd_HandoffSocketClosed:
@@ -111,6 +171,8 @@ func DecodeProxydToHostd(record []byte, hasFD bool) (*egressv1.ProxydToHostd, *R
 		r = caRestoreFailed(k.CaRestoreFailed, hasFD)
 	case *egressv1.ProxydToHostd_CaRemoved:
 		r = caRemoved(k.CaRemoved, hasFD)
+	case *egressv1.ProxydToHostd_HandoffSocketEnded:
+		r = handoffSocketEnded(k.HandoffSocketEnded, hasFD)
 	default:
 		r = refuse(CheckMessageForm, "kind", "no kind set")
 	}
@@ -121,24 +183,78 @@ func DecodeProxydToHostd(record []byte, hasFD bool) (*egressv1.ProxydToHostd, *R
 }
 
 // DecodeNetdToHostd checks one record that wb-hostd read from a
-// wb-netd's control channel, and whether a descriptor came with it.
+// wb-netd's control channel, and whether a descriptor came with it. No
+// kind takes a descriptor. Whether a HandoffSocketHeld names a socket
+// wb-hostd gave that wb-netd is wb-hostd's check.
 func DecodeNetdToHostd(record []byte, hasFD bool) (*egressv1.NetdToHostd, *Refusal) {
 	m := &egressv1.NetdToHostd{}
 	if r := decode(record, m); r != nil {
 		return nil, r
 	}
-	ack := m.GetPolicyAck()
-	if ack == nil {
-		return nil, refuse(CheckMessageForm, "kind", "no kind set")
+	var r *Refusal
+	switch k := m.GetKind().(type) {
+	case *egressv1.NetdToHostd_PolicyAck:
+		r = policyAck(k.PolicyAck, hasFD)
+	case *egressv1.NetdToHostd_HandoffSocketHeld:
+		r = handoffSocketHeld(k.HandoffSocketHeld, hasFD)
+	default:
+		r = refuse(CheckMessageForm, "kind", "no kind set")
 	}
-	if r := policyAck(ack, hasFD); r != nil {
+	if r != nil {
 		return nil, r
 	}
 	return m, nil
 }
 
 func handoffSocket(m *egressv1.HandoffSocket, hasFD bool) *Refusal {
-	return vmGeneration("handoff_socket", m.GetVm(), m.GetGeneration(), true, hasFD)
+	if r := vmGeneration("handoff_socket", m.GetVm(), m.GetGeneration(), true, hasFD); r != nil {
+		return r
+	}
+	return atLeastOne("handoff_socket.number", m.GetNumber())
+}
+
+func handoffSocketAck(m *egressv1.HandoffSocketAck, hasFD bool) *Refusal {
+	if r := vmGeneration("handoff_socket_ack", m.GetVm(), m.GetGeneration(), false, hasFD); r != nil {
+		return r
+	}
+	return atLeastOne("handoff_socket_ack.number", m.GetNumber())
+}
+
+// handoffSocketHeld checks a HandoffSocketHeld: a generation and a
+// number, and no descriptor. Its VM is the channel's.
+func handoffSocketHeld(m *egressv1.HandoffSocketHeld, hasFD bool) *Refusal {
+	if r := descriptors("handoff_socket_held", false, hasFD); r != nil {
+		return r
+	}
+	if r := atLeastOne("handoff_socket_held.generation", m.GetGeneration()); r != nil {
+		return r
+	}
+	return atLeastOne("handoff_socket_held.number", m.GetNumber())
+}
+
+// handoffSocketEnd checks a HandoffSocketEnd: a VM slot, a generation
+// and a number, and no descriptor (S07-21-vm-end).
+func handoffSocketEnd(m *egressv1.HandoffSocketEnd, hasFD bool) *Refusal {
+	if r := vmGeneration("handoff_socket_end", m.GetVm(), m.GetGeneration(), false, hasFD); r != nil {
+		return r
+	}
+	return atLeastOne("handoff_socket_end.number", m.GetNumber())
+}
+
+// handoffSocketEnded checks a HandoffSocketEnded as handoffSocketEnd
+// does, and refuses a socket end's answer with a sequence other than 0
+// (S07-21-vm-end, "The end exchange").
+func handoffSocketEnded(m *egressv1.HandoffSocketEnded, hasFD bool) *Refusal {
+	if r := vmGeneration("handoff_socket_ended", m.GetVm(), m.GetGeneration(), false, hasFD); r != nil {
+		return r
+	}
+	if r := atLeastOne("handoff_socket_ended.number", m.GetNumber()); r != nil {
+		return r
+	}
+	if !m.GetStop() && m.GetSequence() != 0 {
+		return refuse(CheckMessageForm, "handoff_socket_ended.sequence", "isn't 0 in a socket end's answer")
+	}
+	return nil
 }
 
 // activePeriodStart checks an ActivePeriodStart: a VM slot and no
@@ -171,11 +287,15 @@ func handoffSocketClosed(m *egressv1.HandoffSocketClosed, hasFD bool) *Refusal {
 	if r := vmGeneration("handoff_socket_closed", m.GetVm(), m.GetGeneration(), false, hasFD); r != nil {
 		return r
 	}
-	if m.GetRule() != RuleNameReportMalformed {
-		return refuse(CheckMessageForm, "handoff_socket_closed.rule", "isn't "+RuleNameReportMalformed)
+	if r := atLeastOne("handoff_socket_closed.number", m.GetNumber()); r != nil {
+		return r
 	}
-	if !closedChecks[m.GetCheck()] {
-		return refuse(CheckMessageForm, "handoff_socket_closed.check", "isn't a check that makes a message malformed")
+	checks, ok := closedRules[m.GetRule()]
+	if !ok {
+		return refuse(CheckMessageForm, "handoff_socket_closed.rule", "isn't a rule that closes a socket")
+	}
+	if _, ok := checks[Check(m.GetCheck())]; !ok {
+		return refuse(CheckMessageForm, "handoff_socket_closed.check", "isn't a check of the rule")
 	}
 	return nil
 }
