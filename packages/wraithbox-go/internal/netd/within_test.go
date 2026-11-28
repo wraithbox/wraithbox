@@ -49,10 +49,8 @@ func TestWithin(t *testing.T) {
 				}
 				return c.callErr
 			})
-			switch {
-			case c.want == nil && err != nil:
-				t.Fatalf("Within: %v, want nil", err)
-			case c.want != nil && !errors.Is(err, c.want):
+			// errors.Is(err, nil) holds only for a nil err.
+			if !errors.Is(err, c.want) {
 				t.Fatalf("Within: %v, want %v", err, c.want)
 			}
 			if wantRun := c.timeout > 0; ran != wantRun {
