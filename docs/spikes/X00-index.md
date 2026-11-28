@@ -47,7 +47,7 @@ filed, and `mise run doc:index` adds its row. The workflow is in `docs/agents/sp
 | X30-installer-trust | Installer refusal of a changed restore image | Answered 2026-11-08: yes, with conditions. The signing server and the restore OS refuse a changed image, and the install contacts Apple from a service the profile doesn't confine |
 | X31-admin-channel | A root shell from a second guest daemon | Answered 2026-11-08: yes, with conditions |
 | X32-project-metrics | Measuring V1 progress, effort and quality | Answered 2026-11-02: yes, with conditions. Repeat it at each milestone close through I544, using `cost-state` for cost and a time log to calibrate the human model |
-| X33-restore-downgrade | Restore image downgrade | Open |
+| X33-restore-downgrade | Restore image downgrade | Answered 2026-11-29: no. Apple's signing server signs VM builds back to 13.0, and the version `VZMacOSRestoreImage` reports comes from the unsigned build manifest |
 
 ## Spikes
 
@@ -379,3 +379,7 @@ assumption that v1 work would otherwise build on. They block v1.
   still install, and whether `wb-vmd-install` can read the build
   version from the image itself and check it against the entry before
   it installs. Found in X30-installer-trust. Tracked in I618.
+  Answered no in the result page X33-restore-downgrade: Apple's
+  signing server signs VM builds back to 13.0, and the version
+  `VZMacOSRestoreImage` reports comes from the image's unsigned build
+  manifest, so a rewritten one installs.

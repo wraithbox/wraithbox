@@ -1,0 +1,148 @@
+---
+title: Can a compromised wb-download install an older macOS build?
+description: Yes, and the image's own version can't stop it. Apple's signing server signs VM builds back to macOS 13.0, and the version the Virtualization framework reads from a restore image comes from an unsigned file. The gap stays until you pick a check that reads the guest or pins builds.
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components';
+
+**Answered 2026-11-29.** Source: I618, X33-restore-downgrade. Affects S17-04-restore-and-release and I658.
+
+<Aside type="tip" title="What we learned">
+**No**, the image's own version doesn't stop a downgrade. Old Apple builds install, back to 13.0 from 2022, and a 27.0 image whose build manifest says 27.2.1 reports 27.2.1 and installs. Approving records that in S17-04-restore-and-release, "The trust base". The recommendation is option A, a check of the guest's own version before the image is sealed, to be specified in a follow-up.
+</Aside>
+
+## The picture
+
+<figure class="wb-figure">
+<svg viewBox="0 0 760 300" role="img" aria-label="A compromised wb-download serves an old Apple build with its build manifest rewritten to a newer version, and reports that version and the file's SHA-1 in the entry. wb-hostd's SHA-1, floor and rollback checks read the entry. The Virtualization framework reads the version from the rewritten manifest, so it agrees. Apple's signing server signs the old build. Only the installed guest reports its true version.">
+  <defs>
+    <marker id="f1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z" /></marker>
+    <marker id="f1-arrow-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-bad" d="M0,0 L10,5 L0,10 z" /></marker>
+  </defs>
+
+  <rect class="box host" x="20" y="30" width="170" height="66" rx="10" />
+  <text class="label" x="105" y="55" text-anchor="middle">wb-download</text>
+  <text class="note" x="105" y="73" text-anchor="middle">27.0 image, manifest</text>
+  <text class="note" x="105" y="88" text-anchor="middle">says 27.2.1</text>
+
+  <rect class="box host" x="20" y="150" width="170" height="66" rx="10" />
+  <text class="label" x="105" y="175" text-anchor="middle">wb-hostd</text>
+  <text class="note" x="105" y="193" text-anchor="middle">SHA-1, floor, rollback</text>
+  <text class="note" x="105" y="208" text-anchor="middle">on the entry: pass</text>
+  <line class="edge-bad" x1="105" y1="96" x2="105" y2="148" marker-end="url(#f1-arrow-bad)" />
+  <text class="note" x="115" y="127">entry: 27.2.1</text>
+
+  <rect class="box host" x="250" y="150" width="190" height="66" rx="10" />
+  <text class="label" x="345" y="175" text-anchor="middle">VZMacOSRestoreImage</text>
+  <text class="note" x="345" y="193" text-anchor="middle">reads the manifest</text>
+  <text class="note" x="345" y="208" text-anchor="middle">reports 27.2.1</text>
+  <line class="edge" x1="190" y1="183" x2="248" y2="183" marker-end="url(#f1-arrow)" />
+
+  <rect class="box host" x="500" y="20" width="170" height="66" rx="10" />
+  <text class="label" x="585" y="47" text-anchor="middle">signing server</text>
+  <text class="note" x="585" y="65" text-anchor="middle">signs 27.0, 26.0, 13.0</text>
+  <line class="edge" x1="420" y1="150" x2="520" y2="88" marker-end="url(#f1-arrow)" />
+
+  <rect class="boundary" x="490" y="140" width="250" height="100" rx="12" />
+  <text class="boundary-label" x="502" y="158">VM after the install</text>
+  <rect class="box guest" x="510" y="168" width="210" height="56" rx="10" />
+  <text class="label" x="615" y="191" text-anchor="middle">guest sw_vers</text>
+  <text class="note" x="615" y="210" text-anchor="middle">says 27.0 (26A428)</text>
+  <line class="edge" x1="440" y1="196" x2="508" y2="196" marker-end="url(#f1-arrow)" />
+
+  <text class="note" x="20" y="268">Every check before the install reads a value wb-download wrote.</text>
+  <text class="note" x="20" y="288">Only the installed guest tells the truth (option A).</text>
+</svg>
+<figcaption>
+Figure 1. The downgrade path that X33-restore-downgrade measured. The checks of S17-04-restore-and-release and the version that `VZMacOSRestoreImage` reports all come from what `wb-download` wrote. Apple's signing server signs the old build. The guest reads its version from the system volume, which the restore OS checks (X30-installer-trust).
+</figcaption>
+</figure>
+
+## Options
+
+<div class="wb-options">
+<div class="wb-option" data-recommended>
+
+### A. Check the guest's version before sealing
+
+After the provisioning boot, `wb-guestd` reports the guest's macOS version and build, read from the system volume. `wb-hostd` requires the build to equal the entry's, and applies the floor and the rollback check to the guest's version. A mismatch fails the build before it seals the image.
+
+- **Cost:** one field in a `wb-guestd` reply and a check in `wb-hostd`. The old build boots once, on the build's own network, before it is refused.
+- **Gives:** the value comes from the part of the image that Apple's checks cover, not from `wb-download`.
+- **Keeps:** <Badge text="SEC08-proj-isolation" variant="success" /> <Badge text="SEC15-no-guest-disk-mount" variant="success" />
+
+</div>
+<div class="wb-option">
+
+### B. Pin the known builds
+
+Each Wraith Box release holds the SHA-256 of every restore image it accepts. `wb-hostd` hashes the file and refuses one that isn't on the list, before the install.
+
+- **Cost:** a Wraith Box release for every macOS release, and users on a new macOS wait for it. Each release needs the hashes from a source that Wraith Box trusts.
+- **Gives:** refuses before anything boots, and doesn't rely on the guest.
+- **Keeps:** <Badge text="SEC08-proj-isolation" variant="success" /> <Badge text="SEC15-no-guest-disk-mount" variant="success" />
+
+</div>
+<div class="wb-option">
+
+### C. Keep the gap
+
+The spec is as this pull request leaves it. A compromised `wb-download` can install any build the server still signs. I658 closes as not planned.
+
+- **Cost:** nothing to build.
+- **Gap:** a guest can run a macOS build with known flaws, and the floor doesn't stop it.
+- **Keeps:** <Badge text="SEC08-proj-isolation" variant="caution" /> rests on an OS build `wb-download` picks
+
+</div>
+</div>
+
+A fourth option, reading the version from the installed system volume on the host, isn't viable: SEC15-no-guest-disk-mount forbids the host to mount a guest disk.
+
+**The case for B.** B refuses an old build before it boots at all, and doesn't trust anything the guest says, not even `wb-guestd` on a fresh Apple OS. It also catches a build that equals the entry but that Apple withdrew. Its cost is the release cadence: a pinned list ties Wraith Box releases to Apple's, and a user who updates macOS first can't build an image until Wraith Box ships.
+
+Confidence in A is medium. A finding that the guest's `sw_vers` can be changed without failing the install, or that the old build's first boot can reach more than the build network, would favor B.
+
+<table class="wb-impact">
+<thead>
+<tr><th>Requirement</th><th>A. Guest version</th><th>B. Pinned builds</th><th>C. Keep the gap</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>SEC08-proj-isolation</strong> one project can't reach another's data</td><td class="yes">guest OS at or above the floor</td><td class="yes">guest OS from the list</td><td class="partial">any signed build</td></tr>
+<tr><td><strong>SEC15-no-guest-disk-mount</strong> the host never mounts a guest disk</td><td class="yes">asks wb-guestd</td><td class="yes">hashes the download</td><td class="na">no change</td></tr>
+<tr><td><strong>SEC12-least-privilege</strong> least privilege on the host</td><td class="yes">no new rule</td><td class="yes">no new rule</td><td class="na">no change</td></tr>
+</tbody>
+</table>
+
+## What approving commits to
+
+- S17-04-restore-and-release, "The trust base", says the server signed VM builds back to 13.0, and that the version `VZMacOSRestoreImage` reports comes from an unsigned file, which an attacker can rewrite. The gap stays in the spec until you pick an option.
+- I658, which plans to check that version, has nothing to build as written. Its own text says it closes as not planned when the version can be changed. Closing it, or changing it to option A or B, is your call.
+
+## Evidence
+
+- <Badge text="verified" variant="success" /> Apple's restore images of 27.2, 27.0 (below the 27.0.1 floor), 26.0 and 13.0 each installed on 2026-11-28, with five signing server responses each ([`results/README.md`](https://github.com/wraithbox/wraithbox/tree/0d2d9f5975bb573b801da72afe4b778bf5acdf7e/spikes/x33-restore-downgrade/results/README.md)).
+- <Badge text="verified" variant="success" /> `VZMacOSRestoreImage` reads the build and the version from `BuildManifest.plist`. Rewriting only that entry changed both, and rewriting only `Restore.plist` or `SystemVersion.plist` changed neither ([`version-source.jsonl`](https://github.com/wraithbox/wraithbox/tree/0d2d9f5975bb573b801da72afe4b778bf5acdf7e/spikes/x33-restore-downgrade/results/version-source.jsonl)).
+- <Badge text="verified" variant="success" /> The 27.0 image rewritten to 27.2.1 reported 26B131, installed in 144 s, and its guest's `sw_vers` said 27.0 (26A428) ([`c04-guest-sw_vers.txt`](https://github.com/wraithbox/wraithbox/tree/0d2d9f5975bb573b801da72afe4b778bf5acdf7e/spikes/x33-restore-downgrade/results/c04-guest-sw_vers.txt)).
+- <Badge text="inferred" variant="note" /> The guest's version can't be changed the same way, because the restore OS checks the system volume (X30-installer-trust). The spike didn't try to change it.
+- <Badge text="assumed" variant="caution" /> The server keeps signing these builds. One day's answers, and Apple can stop at any time.
+
+## What this unblocks
+
+- I658 (IMG.2e): closed, or changed to the option you pick.
+- The image build of V1-M7-image-build: its trust base is measured in full.
+
+<details>
+<summary>Details and glossary</summary>
+
+**Why the attacker rewrites the manifest.** If `wb-download` only lied in its entry and served Apple's 27.0 image unchanged, `VZMacOSRestoreImage` would report 26A428, and comparing that with the entry would catch it. An attacker who controls `wb-download` controls the file as well, so they rewrite the manifest's version strings and report the new file's SHA-1. The signing server never sees those strings: it signs the component digests, which are unchanged.
+
+**The guest reads a checked volume.** The guest reads its version from the system volume. The restore OS checks that volume while it copies it, and one changed byte failed the install (X30-installer-trust). In c04 the guest reported its true build after a manifest that lied.
+
+**Glossary**
+
+- **Restore image (IPSW):** Apple's archive that macOS installs from.
+- **Build manifest:** `BuildManifest.plist` in the image, which lists the build and the digests of its components. No signature covers the file itself.
+- **Signing server (TSS):** Apple's service that personalizes an install: it signs a ticket that lists the component digests for one device, here the VM.
+- **Floor and rollback check:** S17-04-restore-and-release refuses an entry older than 27.0.1, or older than the last sealed image.
+
+</details>

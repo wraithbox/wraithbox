@@ -3773,7 +3773,8 @@
 		"kind": "issue",
 		"state": "open",
 		"title": "X33-restore-downgrade: Restore image downgrade by a compromised wb-download",
-		"summary": "Follow-up from #262 (X30-installer-trust)."
+		"summary": "Follow-up from #262 (X30-installer-trust).",
+		"brief": "B618-restore-downgrade"
 	},
 	"619": {
 		"kind": "pr",
@@ -4870,5 +4871,11 @@
 		"state": "open",
 		"title": "Audit event margin: decide the per-window reset bound (SEC13)",
 		"summary": "Decide whether the event margin's per-window reset is an acceptable bound under SEC13-bounded-resources, or whether a sender that keeps ignoring budget notices should be stopped across windows."
+	},
+	"801": {
+		"kind": "pr",
+		"state": "open",
+		"title": "docs: list the V1 limits on a user docs page",
+		"summary": "The user documentation gets a page of V1 limits, linked from the front page and the sidebar."
 	}
 }
