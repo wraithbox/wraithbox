@@ -226,13 +226,17 @@ func (c *child) start() {
 }
 
 // handoff gives the child a hand-off socket, and returns wb-proxyd's end.
+// Like wb-hostd, it keeps its copy of the child's end until the child
+// shows it holds it (S04-12-descriptor-passing, "Why a sender keeps its
+// copy"): on macOS 27 a socket in flight with no other holder can
+// arrive dead. The child's version record on the socket is the proof.
 func (c *child) handoff() *nt.Peer {
 	c.t.Helper()
 	proxyd, theirs := channel(c.t)
+	defer func() { _ = theirs.Close() }()
 	c.control.Send(&egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{
 		HandoffSocket: &egressv1.HandoffSocket{Vm: testVM, Generation: testGen},
 	}}, theirs)
-	_ = theirs.Close()
 	proxyd.Hello()
 	return proxyd
 }
