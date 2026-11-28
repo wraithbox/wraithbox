@@ -15,10 +15,10 @@ import (
 // SEC13-bounded-resources, "limits, per VM").
 
 // margin is how far one sender's records of one VM may go while the VM
-// is over a budget, before wb-hostd stops the VM: records while it is
-// over either budget, and, while it is over audit_vm_bytes_per_day,
-// also the bytes the audit writer counted for them
-// (audit.Writer.RecordCounted).
+// is over a budget, before wb-hostd stops the VM: records in one UTC
+// minute while it is over either budget, and, while it is over
+// audit_vm_bytes_per_day, also the bytes the audit writer counted for
+// them in the budget's day (audit.Writer.RecordCounted).
 type margin struct {
 	records, bytes int
 }
@@ -28,20 +28,35 @@ type margin struct {
 // (eventchan.DefaultQueueCap) and as many again in its socket's buffer,
 // as stopAllowance does. The bytes are as many records of
 // eventchan.MaxRecord bytes each, a bound on a sender's records, not on
-// the audit lines the writer makes of them. The count is per sender, so
-// one sender's overrun never counts against another's records of the
-// same VM.
+// the audit lines the writer makes of them. The count is per sender
+// and run, so one sender's overrun never counts toward another's
+// margin.
 var defaultMargin = margin{
 	records: 2 * eventchan.DefaultQueueCap,
 	bytes:   2 * eventchan.DefaultQueueCap * eventchan.MaxRecord,
 }
 
 // overrun is one sender's records of one VM while the VM is over a
-// budget, in the budget's current minute or day.
+// budget: its bytes in the budget's current minute or day, and its
+// records in the current UTC minute.
 type overrun struct {
-	rule           string
-	until          time.Time
-	records, bytes int
+	rule   string
+	until  time.Time
+	bytes  int
+	minute time.Time
+	// records is the count in minute.
+	records int
+}
+
+// recordsWindow is the window of the records count under budget b: the
+// budget's own minute under audit_events_per_minute, and the current
+// UTC minute under audit_vm_bytes_per_day, so the records count is a
+// rate under both rules (S09-13-event-senders, "The margin").
+func (h *Hub) recordsWindow(b audit.Budget) time.Time {
+	if b.Rule == audit.RuleBytes {
+		return h.now().UTC().Truncate(time.Minute)
+	}
+	return b.Until
 }
 
 // passed reports whether o is past m: its records under either budget,
@@ -52,8 +67,9 @@ func (m margin) passed(o *overrun) bool {
 
 // countOverrun counts a record of vm that the audit writer counted as
 // size bytes while vm is over budget b, and stops vm when the count
-// passes the margin (S09-13-event-senders, "The margin"). The count
-// starts again when the budget's minute or day turns. The receiver
+// passes the margin (S09-13-event-senders, "The margin"). The bytes
+// count starts again when the budget's minute or day turns, and the
+// records count when its window turns (recordsWindow). The receiver
 // never holds wb-proxyd's channel for one VM's budget. Once the stop is
 // decided, the hub keeps that until vm's End, across the windows:
 // wb-netd's channel is held (holdStopped), and wb-proxyd's records of
@@ -69,6 +85,9 @@ func (r *Receiver) countOverrun(vm eventchan.VM, b audit.Budget, size int) {
 	if o == nil || o.rule != b.Rule || !o.until.Equal(b.Until) {
 		o = &overrun{rule: b.Rule, until: b.Until}
 		r.overruns[vm] = o
+	}
+	if w := h.recordsWindow(b); !o.minute.Equal(w) {
+		o.minute, o.records = w, 0
 	}
 	o.records++
 	o.bytes += size
@@ -122,14 +141,17 @@ type lateCount struct {
 	generation, sequence uint64
 }
 
-// dropRecord is the audit record of c's drops by sender, for the slot's
-// End or the receiver's exit: one record with event-vm-ended and the
-// count, so the log says how many records it lacks (S09-13-event-senders,
-// "Late records"). It reports false when c dropped none.
-func (c *lateCount) dropRecord(slot auditv1.Slot, sender string) (audit.Record, bool) {
+// takeDrops returns the audit record of c's drops by sender since the
+// last one, for the slot's End, the receiver's exit or the drop timer
+// (flushDrops): one record with event-vm-ended and the count, so the log
+// says how many records it lacks (S09-13-event-senders, "Late
+// records"). It starts the drop count again, and reports false when c
+// dropped none. The caller holds hub.mu.
+func (c *lateCount) takeDrops(slot auditv1.Slot, sender string) (audit.Record, bool) {
 	if c == nil || c.dropped == 0 {
 		return audit.Record{}, false
 	}
+	defer func() { c.dropped = 0 }()
 	// The window is the seconds from the first drop to the last, counted
 	// up, from 1 to the longest window a run may name.
 	window := uint32(eventchan.MaxRunWindow)
@@ -151,8 +173,8 @@ func (c *lateCount) dropRecord(slot auditv1.Slot, sender string) (audit.Record, 
 // its own record and gets no notice and no margin count. At most the
 // stop allowance of them is written per End of the slot. Past it they
 // fail closed for that VM only: each is dropped, the drops are logged
-// with the rule, and their count is written at the slot's End or the
-// receiver's exit (dropRecord).
+// with the rule, and their count is written at the slot's End, at the
+// receiver's exit, and each dropEvery while it isn't zero (takeDrops).
 func (r *Receiver) writeLate(from audit.From, vm eventchan.VM, rec *auditv1.EventRecord) {
 	h := r.hub
 	now := time.Now()
@@ -184,12 +206,45 @@ func (r *Receiver) writeLate(from audit.From, vm eventchan.VM, rec *auditv1.Even
 	}
 }
 
-// writeDrops writes the drop records End or detach collected, and logs
-// each with the rule.
+// writeDrops writes the drop records End, detach or flushDrops
+// collected, and logs each with the rule.
 func (h *Hub) writeDrops(drops []audit.Record) {
 	for _, d := range drops {
 		h.log.RecordCounted(d)
 		h.logger.Warn("dropped late event records counted in the audit log", "rule", RuleVMEnded, "decision", "drop",
-			"vm", d.Slot, "generation", d.Generation, "records", d.Fields().Run.Count)
+			"slot", d.Slot, "generation", d.Generation, "records", d.Fields().Run.Count)
+	}
+}
+
+// takeAllDrops returns the drop records of every slot's late records
+// the receiver dropped since the last ones (takeDrops).
+func (r *Receiver) takeAllDrops() []audit.Record {
+	h := r.hub
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var drops []audit.Record
+	for slot, c := range r.late {
+		if d, ok := c.takeDrops(slot, r.src.Sender); ok {
+			drops = append(drops, d)
+		}
+	}
+	return drops
+}
+
+// flushDrops writes the count of the receiver's dropped late records
+// each every while it isn't zero, so a slot that doesn't end soon, or a
+// receiver that runs on, still has its drops in the log within a
+// minute (S09-13-event-senders, "Late records"). It returns once the
+// receiver is Done.
+func (r *Receiver) flushDrops(every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-r.done:
+			return
+		case <-t.C:
+			r.hub.writeDrops(r.takeAllDrops())
+		}
 	}
 }

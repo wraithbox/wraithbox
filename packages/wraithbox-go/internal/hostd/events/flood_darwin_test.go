@@ -184,18 +184,23 @@ func newFlood(t *testing.T, queueCap int) *floodSetup {
 }
 
 // sendOne sends the record after *seq, and tries again while the
-// socket is full, for up to 10 seconds.
-func sendOne(t *testing.T, raw *os.File, seq *uint64) {
+// socket is full, for up to 10 seconds. It reports false, without the
+// send, once stopped reports true while the socket is full: the
+// receiver holds a stopped VM's channel, so it reads no more.
+func sendOne(t *testing.T, raw *os.File, seq *uint64, stopped func() bool) bool {
 	t.Helper()
 	record := marshal(t, eventRecord(*seq+1, work, validEvent()))
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
 		err := syscall.Sendmsg(int(raw.Fd()), record, nil, nil, 0)
 		if err == nil {
 			*seq++
-			return
+			return true
 		}
 		if !blocked(err) {
 			t.Fatal(err)
+		}
+		if stopped() {
+			return false
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("the receiver read nothing for 10s, %d records sent", *seq)
@@ -233,8 +238,11 @@ func TestFloodStopsVM(t *testing.T) {
 	}
 	close(f.gate)
 	limit := f.w.Budget("work").EventsPerMinute + uint64(defaultMargin.records)
-	for len(f.stops.Stops()) == 0 && f.w.Budget("work").EventsThisMinute < 2*limit {
-		sendOne(t, f.raw, &seq)
+	stopped := func() bool { return len(f.stops.Stops()) > 0 }
+	for !stopped() && f.w.Budget("work").EventsThisMinute < 2*limit {
+		if !sendOne(t, f.raw, &seq, stopped) {
+			break
+		}
 	}
 	f.waitText(t, "rule="+RuleBudgetIgnored+" decision=hold")
 	held := f.w.Budget("work").EventsThisMinute

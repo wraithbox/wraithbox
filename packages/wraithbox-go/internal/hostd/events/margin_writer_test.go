@@ -57,6 +57,7 @@ func newWriterMargin(t *testing.T, m margin) *writerMargin {
 	w.Attach(f.stops)
 	hub := NewHub(w, slog.New(slog.DiscardHandler))
 	hub.margin, hub.allowance = m, writerAllowance
+	hub.now = func() time.Time { return now }
 	hub.Begin(work)
 	f.r = hub.Attach(f.conn, Netd(work), &ender{})
 	go func() {
@@ -135,8 +136,9 @@ func TestBytesMarginChargesLines(t *testing.T) {
 }
 
 // TestRecordsMarginUnderBytes: over audit_vm_bytes_per_day the records
-// count too, so a sender of records far smaller than eventchan.MaxRecord
-// is stopped at the margin's records, long before its bytes.
+// of each UTC minute count too, so a sender of records far smaller than
+// eventchan.MaxRecord is stopped at the margin's records in one minute,
+// long before its bytes.
 func TestRecordsMarginUnderBytes(t *testing.T) {
 	f := newWriterMargin(t, defaultMargin)
 	stop := f.atStop(t)

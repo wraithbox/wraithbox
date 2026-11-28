@@ -3,6 +3,7 @@ package events
 import (
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -318,5 +319,72 @@ func TestLateRecordsCountNoMargin(t *testing.T) {
 	waitDone(t, r)
 	if got := s.log.stopped(); len(got) != 0 {
 		t.Fatalf("stops %v", got)
+	}
+}
+
+// TestRecordsMarginPerMinuteUnderBytes: over audit_vm_bytes_per_day the
+// records count of the margin starts again each UTC minute, so a sender
+// that sends a few records a minute isn't stopped over the day, and one
+// that passes the margin in one minute is.
+func TestRecordsMarginPerMinuteUnderBytes(t *testing.T) {
+	s := newSetup()
+	var mu sync.Mutex
+	now := time.Date(2026, 11, 1, 12, 0, 10, 0, time.UTC)
+	s.hub.now = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	s.hub.margin = margin{records: 2, bytes: 1 << 30}
+	s.log.setWorkBudget(audit.Budget{Rule: audit.RuleBytes, Until: now.Add(12 * time.Hour)})
+	conn := newFakeConn()
+	r := s.hub.Attach(conn, Netd(work), &ender{})
+	seq := send(t, conn, 1, work, 2)
+	waitFor(t, func() bool { return len(s.log.got()) == 2 })
+	mu.Lock()
+	now = now.Add(time.Minute)
+	mu.Unlock()
+	seq = send(t, conn, seq, work, 2)
+	waitFor(t, func() bool { return len(s.log.got()) == 4 })
+	if got := s.log.stopped(); len(got) != 0 {
+		t.Fatalf("stopped %v with 2 records in each minute", got)
+	}
+	send(t, conn, seq, work, 1)
+	waitFor(t, func() bool { return len(s.log.stopped()) == 1 })
+	r.SenderGone()
+	waitDone(t, r)
+	if got := s.log.stopped(); !slices.Equal(got, []string{workStop}) {
+		t.Fatalf("stops %v, want one %q", got, workStop)
+	}
+}
+
+// dropCount sums the counts of the drop records in recs.
+func dropCount(recs []audit.Record) uint64 {
+	var n uint64
+	for _, rec := range recs {
+		if f := rec.Fields(); f.Rule == RuleVMEnded && f.Decision == "drop" && f.Run != nil {
+			n += f.Run.Count
+		}
+	}
+	return n
+}
+
+// TestLateDropsCountedOnTimer: the count of dropped late records is
+// written while the slot doesn't end and the receiver runs on, each
+// dropEvery, and each drop is counted once, the receiver's exit
+// included.
+func TestLateDropsCountedOnTimer(t *testing.T) {
+	s := newSetup()
+	s.hub.allowance = 2
+	s.hub.dropEvery = 5 * time.Millisecond
+	s.hub.End(endedWork)
+	conn := newFakeConn()
+	r := s.hub.Attach(conn, Proxyd(), &ender{})
+	send(t, conn, 1, endedWork, 4)
+	waitFor(t, func() bool { return dropCount(s.log.got()) == 2 })
+	close(conn.in)
+	waitDone(t, r)
+	time.Sleep(20 * time.Millisecond)
+	if n := dropCount(s.log.got()); n != 2 {
+		t.Fatalf("%d drops counted, want 2", n)
+	}
+	if !strings.Contains(s.logText(), "rule="+RuleVMEnded+" decision=drop slot=work") {
+		t.Fatalf("the drop record isn't logged with its slot:\n%s", s.logText())
 	}
 }
