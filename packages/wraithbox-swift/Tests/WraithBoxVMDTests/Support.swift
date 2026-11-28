@@ -443,7 +443,9 @@ func peerIsClosed(_ fd: Int32) -> Bool {
 
 /// The device and inode of the file open as `fd`, or nil when `fd` is
 /// closed. A descriptor number can be reused at once by a test running in
-/// parallel, so a test that checks a close compares these instead.
+/// parallel, and on darwin a closed socket's inode can be reused too, so a
+/// test that checks a close compares these while it holds a copy of the
+/// descriptor.
 func fileIdentity(_ fd: Int32) -> [UInt64]? {
     var status = stat()
     guard fstat(fd, &status) == 0 else {

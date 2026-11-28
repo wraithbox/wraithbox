@@ -232,7 +232,14 @@ struct HandoffKeeperTests {
         #expect(fixture.recorded.events("handoff-ack-timeout").count == 1)
         // The ended channel's descriptor stays open until close(), and
         // close() then closes it at once: the read source stopped already.
-        let vmdEnd = try #require(fileIdentity(fixture.handoff.vmd))
+        // wb-hostd's end is closed, so no peer can see the close. The test
+        // holds a copy of wb-vmd's end instead: while the copy keeps the
+        // socket open, no new socket can take its device and inode, so a
+        // descriptor number reused by a parallel test still shows a change.
+        let held = dup(fixture.handoff.vmd)
+        try #require(held >= 0, "dup: \(String(cString: strerror(errno)))")
+        defer { close(held) }
+        let vmdEnd = try #require(fileIdentity(held))
         fixture.keeper.close()
         #expect(fileIdentity(fixture.handoff.vmd) != vmdEnd)
     }
