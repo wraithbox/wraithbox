@@ -222,6 +222,13 @@ func encodingCases(g []byte, f form) []wrappedCase {
 		{"indefinite length of ed", edIndefinite.encode()},
 		{"long-form length of bid", f.withField("bid", bidLong).encode()},
 		{"long-form length of the outer octet string", slices.Concat([]byte{tagOctetString, 0x83, 0, 0x01, 0x40}, g[4:])},
+		// rk's length 0xf5 as 0x82 0x00 0xf5, with its parents' lengths
+		// one longer to match.
+		{"long-form length of rk", slices.Concat([]byte{
+			tagOctetString, 0x82, 0x01, 0x41,
+			tagSet, 0x82, 0x01, 0x3d,
+			tagSequence, 0x82, 0x00, 0xf5,
+		}, g[11:])},
 		{"tag of the outer octet string", changedByte(g, 0, tagSequence)},
 		{"tag of the set", changedByte(g, 4, tagSequence)},
 		{"tag of rk", changedByte(g, 8, tagSet)},
@@ -294,7 +301,7 @@ func tailCases(g []byte, f form) []wrappedCase {
 }
 
 // TestWrappedRefused: checkWrapped refuses each form that differs from
-// the shape of the generated one, and says what differs.
+// the structure of the generated one, and says what differs.
 func TestWrappedRefused(t *testing.T) {
 	g := generated(t)
 	f := generatedForm(t)
@@ -313,8 +320,8 @@ func TestWrappedRefused(t *testing.T) {
 	}
 }
 
-// TestWrappedKeyBytes: any key's bytes in bid, pub, wk, kid and rkm
-// are taken.
+// TestWrappedKeyBytes: any bytes in bid, pub, wk, kid and rkm are
+// taken. The reader doesn't check them.
 func TestWrappedKeyBytes(t *testing.T) {
 	g := generated(t)
 	for _, r := range keyBytes {
@@ -329,7 +336,7 @@ func TestWrappedKeyBytes(t *testing.T) {
 }
 
 // FuzzWrappedForm: checkWrapped never panics and never changes its
-// input, and a form it takes has the generated form's shape: the same
+// input, and a form it takes has the generated form's structure: the same
 // length, the same ed, and the same bytes outside the key bytes.
 func FuzzWrappedForm(f *testing.F) {
 	g := generated(f)
@@ -346,7 +353,7 @@ func FuzzWrappedForm(f *testing.F) {
 			return
 		}
 		if len(wrapped) != len(g) || !bytes.Equal(wrapped[edOffset:], edForm) {
-			t.Fatalf("checkWrapped took a form of another shape:\n%x", wrapped)
+			t.Fatalf("checkWrapped took a form of another structure:\n%x", wrapped)
 		}
 		masked, want := slices.Clone(wrapped), slices.Clone(g)
 		for _, r := range keyBytes {
@@ -354,7 +361,7 @@ func FuzzWrappedForm(f *testing.F) {
 			clear(want[r[0]:r[1]])
 		}
 		if !bytes.Equal(masked, want) {
-			t.Fatalf("checkWrapped took a form of another shape:\n%x", wrapped)
+			t.Fatalf("checkWrapped took a form of another structure:\n%x", wrapped)
 		}
 	})
 }

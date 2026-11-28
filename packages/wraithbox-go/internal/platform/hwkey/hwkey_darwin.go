@@ -275,24 +275,47 @@ func Open() Provider { return enclave{} }
 type enclave struct{}
 
 // Generate makes a new key in the Secure Enclave, with the attributes of
-// S09-06-ca-keys, "Attributes".
+// S09-06-ca-keys, "Attributes". It fails, and releases the key, when the
+// key's wrapped form doesn't have the exact structure and encoding that
+// checkWrapped takes, so every form Generate gives passes Restore's
+// check.
 func (enclave) Generate(ctx context.Context) (Key, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return newKey("generate", C.wb_generate())
+	k, err := newKey("generate", C.wb_generate())
+	if err != nil {
+		return nil, err
+	}
+	if err := checkWrapped(k.Wrapped()); err != nil {
+		k.Close()
+		return nil, fmt.Errorf("hwkey: generate: %w", err)
+	}
+	return k, nil
 }
 
-// Restore rebuilds a key from its token object ID. It refuses an empty
-// wrapped form, one longer than maxWrapped, and one without the shape
-// of a wrapped form Generate gives (checkWrapped), before it calls the
-// Secure Enclave: Wraith Box only passes the Secure Enclave the bytes
-// the Secure Enclave gave it (S09-06-ca-keys, "Restore"). The key it
-// gives may be a new one, and the caller compares its public key. That
-// public key is read from the token object ID's bytes, so Restore also signs a
-// fixed digest with the key and fails unless the signature verifies
-// with it (S09-06-ca-keys, "`kSecAttrTokenOID` is undocumented").
+// restoreKey rebuilds a key from a wrapped form through the shim. It is
+// a variable so a test can put a stub in its place and see that Restore
+// refuses a form without calling the Secure Enclave.
+var restoreKey = func(wrapped []byte) (Key, error) {
+	return newKey("restore", C.wb_restore(unsafe.Pointer(&wrapped[0]), C.long(len(wrapped))))
+}
+
+// Restore rebuilds a key from its token object ID. It works on its own
+// copy of wrapped, so the bytes it checks are the bytes it passes. It
+// refuses an empty wrapped form, one longer than maxWrapped, and one
+// without the exact structure and encoding that Generate gives
+// (checkWrapped), before it calls the Secure Enclave: Wraith Box only
+// passes the Secure Enclave forms with the exact structure and encoding
+// that Generate gives (S09-06-ca-keys, "Restore"). The check doesn't
+// read the key fields bid, pub, wk, kid and rkm beyond their sizes. The
+// key Restore gives may be a new one, and
+// the caller compares its public key. That public key is read from the
+// token object ID's bytes, so Restore also signs a fixed digest with
+// the key and fails unless the signature verifies with it
+// (S09-06-ca-keys, "`kSecAttrTokenOID` is undocumented").
 func (enclave) Restore(ctx context.Context, wrapped []byte) (Key, error) {
+	wrapped = slices.Clone(wrapped)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -305,7 +328,7 @@ func (enclave) Restore(ctx context.Context, wrapped []byte) (Key, error) {
 	if err := checkWrapped(wrapped); err != nil {
 		return nil, fmt.Errorf("hwkey: restore: %w", err)
 	}
-	k, err := newKey("restore", C.wb_restore(unsafe.Pointer(&wrapped[0]), C.long(len(wrapped))))
+	k, err := restoreKey(wrapped)
 	if err != nil {
 		return nil, err
 	}

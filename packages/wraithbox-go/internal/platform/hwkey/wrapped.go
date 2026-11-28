@@ -5,14 +5,17 @@ import (
 	"fmt"
 )
 
-// The shape of a Secure Enclave P-256 key's wrapped form, its token
-// object ID, as Generate gives it. Restore refuses any other bytes
-// before it calls Security.framework (S09-06-ca-keys, "Restore"): Wraith
-// Box only passes the Secure Enclave the bytes the Secure Enclave gave
-// it. The reader is pure Go with no build tags, so its tests run on
-// every OS.
+// The structure of a Secure Enclave P-256 key's wrapped form, its token
+// object ID, as Generate gives it. Restore refuses a form with another
+// structure or encoding before it calls Security.framework
+// (S09-06-ca-keys, "Restore"): Wraith Box only passes the Secure Enclave
+// forms with the exact structure and encoding that Generate gives. The
+// reader doesn't check the bytes of the key fields bid, pub, wk, kid and
+// rkm, only their sizes. The reader is pure Go with no build tags, so its tests run on every OS.
 //
-// The form is DER:
+// The form is in the exact encoding Generate gives, which is close to
+// DER: BOOLEAN true is 0x01, and the fields of a SET aren't in DER's
+// order.
 //
 //	OCTET STRING
 //	  SET
@@ -44,9 +47,8 @@ type rkField struct {
 	value []byte
 }
 
-// rkFields are the fields of rk, in their order. The integer values are
-// those of a key Generate made on a Mac with a Secure Enclave, and the
-// public key is an uncompressed P-256 point.
+// rkFields are the fields of rk, in their order. The pinned integer
+// values are those Generate gave on a Mac with a Secure Enclave.
 var rkFields = []rkField{
 	{name: "bid", tag: tagOctetString, size: 4},
 	{name: "pub", tag: tagOctetString, size: 65},
@@ -76,8 +78,8 @@ var edForm = []byte{
 	tagSequence, 0x08, tagUTF8String, 0x03, 'o', 'k', 'd', tagBoolean, 0x01, 0x01,
 }
 
-// checkWrapped returns nil when wrapped has the shape of a wrapped form
-// Generate gives, and an error that names the first thing that differs
+// checkWrapped returns nil when wrapped has the exact structure and
+// encoding of a wrapped form Generate gives, and an error that names the first thing that differs
 // otherwise. It reads wrapped and never changes it.
 func checkWrapped(wrapped []byte) error {
 	outer, err := only(wrapped, tagOctetString, "outer octet string")
