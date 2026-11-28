@@ -3,6 +3,7 @@ package handoff
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -40,7 +41,10 @@ type socket struct {
 	r   *Receiver
 	vm  *vmState
 	gen uint64
-	ch  Conn
+	// number is the socket number wb-hostd gave it
+	// (S07-20-handoff-sockets, "Identity").
+	number uint64
+	ch     Conn
 
 	queue      chan item
 	done       chan struct{}
@@ -58,9 +62,9 @@ type item struct {
 	err error
 }
 
-func newSocket(r *Receiver, st *vmState, gen uint64, ch Conn) *socket {
+func newSocket(r *Receiver, st *vmState, gen, number uint64, ch Conn) *socket {
 	return &socket{
-		r: r, vm: st, gen: gen, ch: ch,
+		r: r, vm: st, gen: gen, number: number, ch: ch,
 		queue:      make(chan item, r.cfg.Caps.Pending),
 		done:       make(chan struct{}),
 		readerDone: make(chan struct{}),
@@ -124,7 +128,7 @@ func (s *socket) decide() {
 			break
 		}
 		if !s.handle(it, first) {
-			s.close()
+			// handle closed the socket and reported it.
 			break
 		}
 		first = false
@@ -179,8 +183,7 @@ func (s *socket) droppedMessage(err error, prev *fdchan.Refusal) *fdchan.Refusal
 	return ref
 }
 
-// handle decides one item, and returns false when the socket must
-// close.
+// handle decides one item, and returns false when it closed the socket.
 func (s *socket) handle(it item, first bool) bool {
 	if it.err != nil {
 		return s.readFailed(it.err)
@@ -206,23 +209,34 @@ func (s *socket) handle(it item, first bool) bool {
 	return true
 }
 
-// readFailed handles the error that ended the reads. An fdchan refusal
-// is a malformed message (S07-05-stream-hand-off, "Message form"),
-// except a full descriptor table, which is this process's. End of file,
-// or any other error, ends the socket.
+// readFailed closes the socket for the error that ended the reads, and
+// reports it with the rule and check of S07-20-handoff-sockets,
+// "Closing a socket". Control data that was cut is control-cut, and end
+// of file is peer-closed, both charged to wb-netd. Another fdchan
+// refusal is a malformed message (S07-05-stream-hand-off, "Message
+// form"), except a full descriptor table, which is this process's: one
+// that ends the reads is receive-failed, as is any other error. It
+// returns false.
 func (s *socket) readFailed(err error) bool {
-	if ref, ok := errors.AsType[*fdchan.Refusal](err); ok && ref.Rule != fdchan.RuleFDTableFull {
+	ref, isRefusal := errors.AsType[*fdchan.Refusal](err)
+	switch {
+	case isRefusal && ref.Rule == fdchan.RuleControlTruncated:
+		s.ended(egressmsg.CheckControlCut, err)
+	case isRefusal && ref.Rule != fdchan.RuleFDTableFull:
 		s.malformed(egressmsg.CheckMessageForm, egressmsg.CheckMessageForm, slog.String("fdchan_rule", string(ref.Rule)))
-		return false
+	case isEOF(err):
+		s.ended(egressmsg.CheckPeerClosed, err)
+	default:
+		s.ended(egressmsg.CheckReceiveFailed, err)
 	}
-	level := slog.LevelInfo
-	if !isEOF(err) {
-		level = slog.LevelWarn
-	}
-	s.r.log.LogAttrs(context.Background(), level, "hand-off socket ended",
-		slog.String("rule", RuleHandoffSocketEnded), slog.String("vm", s.vm.slot),
-		slog.Uint64("generation", s.gen), slog.String("error", err.Error()))
 	return false
+}
+
+// ended closes the socket with handoff-socket-ended and check, logs it
+// with the error, and reports it to wb-hostd.
+func (s *socket) ended(check egressmsg.Check, err error) {
+	s.closeReported(closing{rule: RuleHandoffSocketEnded, check: check, reported: check},
+		slog.String("error", err.Error()))
 }
 
 func isEOF(err error) bool { return errors.Is(err, io.EOF) }
@@ -243,26 +257,52 @@ func (s *socket) versionRecord(m *fdchan.Message) bool {
 	return true
 }
 
-// malformed reports a malformed message from wb-netd: it logs it with
-// name-report-malformed and the check, and tells wb-hostd with a
-// HandoffSocketClosed that names the VM, the generation and the check
-// it takes (S07-06-name-mapping, "Malformed reports"). The caller then
-// closes the socket and its streams.
+// malformed closes the socket for a malformed message from wb-netd,
+// logged with name-report-malformed and the check, and reported to
+// wb-hostd with the check HandoffSocketClosed takes
+// (S07-06-name-mapping, "Malformed reports").
 func (s *socket) malformed(check, reported egressmsg.Check, attrs ...slog.Attr) {
 	if !closedCheck(reported) {
 		reported = egressmsg.CheckMessageForm
 	}
-	s.r.refused(Event{VM: s.vm.slot, Generation: s.gen, Rule: RuleNameReportMalformed, Check: check},
-		append(attrs, slog.String("reported_check", string(reported)))...)
+	s.closeReported(closing{rule: RuleNameReportMalformed, check: check, reported: reported}, attrs...)
+}
+
+// closing is why closeReported closes a socket.
+type closing struct {
+	rule string
+	// check is the check logged and given to the audit hook, and
+	// reported the one HandoffSocketClosed names.
+	check, reported egressmsg.Check
+}
+
+// closeReported closes the socket and every stream that came on it, logs
+// the rule and check, and sends wb-hostd one HandoffSocketClosed that
+// names the VM, generation and number with the rule and the reported
+// check (S07-20-handoff-sockets, "Closing a socket"). A socket that
+// closed already, because it was replaced, a HandoffSocketEnd covered
+// it or the receiver closed, sends no notice. A HandoffSocketClosed
+// that can't be sent ends the control channel, so no socket wb-proxyd
+// closed goes unreported (S07-20-handoff-sockets, "`wb-proxyd`'s end").
+func (s *socket) closeReported(c closing, attrs ...slog.Attr) {
+	s.r.mu.Lock()
+	finish := s.markClosed()
+	s.r.mu.Unlock()
+	if finish == nil {
+		return
+	}
+	finish()
+	s.r.decided("hand-off socket closed", "close",
+		Event{VM: s.vm.slot, Generation: s.gen, Rule: c.rule, Check: c.check},
+		append(attrs, slog.Uint64("number", s.number), slog.String("reported_check", string(c.reported)))...)
 	err := s.r.sendHostd(&egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketClosed{
 		HandoffSocketClosed: &egressv1.HandoffSocketClosed{
-			Vm: s.vm.slot, Generation: s.gen, Rule: RuleNameReportMalformed, Check: string(reported),
+			Vm: s.vm.slot, Generation: s.gen, Number: s.number, Rule: c.rule, Check: string(c.reported),
 		},
 	}})
 	if err != nil {
-		s.r.log.LogAttrs(context.Background(), slog.LevelError, "HandoffSocketClosed not sent",
-			slog.String("rule", RuleNameReportMalformed), slog.String("vm", s.vm.slot),
-			slog.Uint64("generation", s.gen), slog.String("error", err.Error()))
+		s.r.endControl(fmt.Errorf("handoff: HandoffSocketClosed for %s, generation %d, number %d not sent: %w",
+			s.vm.slot, s.gen, s.number, err))
 	}
 }
 
@@ -485,7 +525,8 @@ func closeEither(c net.Conn, f *os.File) {
 
 // sendReset sends a StreamReset in one attempt. When it fails the
 // hand-off socket closes, which wb-netd reads as a reset of every
-// stream of the VM (S07-05-stream-hand-off, "Resets").
+// stream of the VM (S07-05-stream-hand-off, "Resets"), and the close is
+// reported as resetUnsent sorts the error.
 func (s *socket) sendReset(id uint64) {
 	b, err := egressmsg.Marshal(&egressv1.ProxydMessage{Kind: &egressv1.ProxydMessage_StreamReset{
 		StreamReset: &egressv1.StreamReset{StreamId: id},
@@ -496,10 +537,26 @@ func (s *socket) sendReset(id uint64) {
 	if err == nil {
 		return
 	}
-	s.r.log.LogAttrs(context.Background(), slog.LevelWarn, "StreamReset not sent, hand-off socket closed",
-		slog.String("rule", RuleStreamResetFailed), slog.String("vm", s.vm.slot),
-		slog.Uint64("generation", s.gen), slog.Uint64("stream_id", id), slog.String("error", err.Error()))
-	s.close()
+	s.closeReported(resetUnsent(err), slog.Uint64("stream_id", id), slog.String("error", err.Error()))
+}
+
+// resetUnsent sorts the error of a StreamReset that couldn't be sent
+// into a rule and check of S07-20-handoff-sockets, "Closing a socket".
+// A passed write deadline is deadline, and a peer that closed its end is
+// handoff-socket-ended with peer-closed. Any other error, such as
+// ENOBUFS or EAGAIN, is buffer-full: each of them is charged to wb-netd,
+// as a socket without room is.
+func resetUnsent(err error) closing {
+	check := egressmsg.CheckBufferFull
+	rule := RuleStreamResetUnsent
+	switch {
+	case errors.Is(err, os.ErrDeadlineExceeded):
+		check = egressmsg.CheckDeadline
+	case errors.Is(err, syscall.EPIPE), errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.ENOTCONN),
+		errors.Is(err, syscall.ECONNREFUSED):
+		rule, check = RuleHandoffSocketEnded, egressmsg.CheckPeerClosed
+	}
+	return closing{rule: rule, check: check, reported: check}
 }
 
 // openStreams returns the streams open from the socket. The caller
@@ -520,22 +577,25 @@ func (s *socket) remove(st *Stream) {
 }
 
 // close closes the socket and every stream that came on it
-// (S07-05-stream-hand-off, "One hand-off socket per VM"). It is safe
-// to call more than once.
+// (S07-05-stream-hand-off, "One hand-off socket per VM"), with no
+// notice to wb-hostd. It is safe to call more than once.
 func (s *socket) close() {
 	s.r.mu.Lock()
 	finish := s.markClosed()
 	s.r.mu.Unlock()
-	finish()
+	if finish != nil {
+		finish()
+	}
 }
 
 // markClosed marks the socket closed, so its decider changes nothing of
 // the VM's state from then on, and returns what closes the channel and
 // the streams, which the caller runs after it releases the lock. The
-// caller holds the lock. A second call returns a no-op.
+// caller holds the lock. When the socket closed already it returns nil,
+// so only the call that closed it reports the close.
 func (s *socket) markClosed() (finish func()) {
 	if s.closed {
-		return func() {}
+		return nil
 	}
 	s.closed = true
 	open := s.openStreams()

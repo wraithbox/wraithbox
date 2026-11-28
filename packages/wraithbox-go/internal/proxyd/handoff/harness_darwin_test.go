@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -249,9 +250,18 @@ func (h *harness) recvHostd() *egressv1.ProxydToHostd {
 	return msg
 }
 
+// lastNumber is the number of the last hand-off socket a test made. Each
+// socket gets the next, so the numbers rise for every VM of every
+// receiver, as wb-hostd's do (S07-20-handoff-sockets, "Identity").
+var lastNumber atomic.Uint64
+
 func handoffSocket(vm string, gen uint64) *egressv1.HostdToProxyd {
+	return numberedSocket(vm, gen, lastNumber.Add(1))
+}
+
+func numberedSocket(vm string, gen, number uint64) *egressv1.HostdToProxyd {
 	return &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{
-		HandoffSocket: &egressv1.HandoffSocket{Vm: vm, Generation: gen},
+		HandoffSocket: &egressv1.HandoffSocket{Vm: vm, Generation: gen, Number: number},
 	}}
 }
 
@@ -285,14 +295,14 @@ func (h *harness) addFreshVM(vm string, gen uint64) *netd {
 // addVMWith is addVM with the HandoffSocket m.
 func (h *harness) addVMWith(m *egressv1.HostdToProxyd) *netd {
 	h.t.Helper()
-	vm, gen := m.GetHandoffSocket().GetVm(), m.GetHandoffSocket().GetGeneration()
+	hs := m.GetHandoffSocket()
 	nd := h.handoffWith(m)
 	if err := nd.ch.Send(hostversion.Record(testVersion), nil); err != nil {
 		h.t.Fatal(err)
 	}
 	ack := h.recvHostd().GetHandoffSocketAck()
-	if ack.GetVm() != vm || ack.GetGeneration() != gen {
-		h.t.Fatalf("HandoffSocketAck = %v, want %s %d", ack, vm, gen)
+	if ack.GetVm() != hs.GetVm() || ack.GetGeneration() != hs.GetGeneration() || ack.GetNumber() != hs.GetNumber() {
+		h.t.Fatalf("HandoffSocketAck = %v, want %s %d number %d", ack, hs.GetVm(), hs.GetGeneration(), hs.GetNumber())
 	}
 	return nd
 }

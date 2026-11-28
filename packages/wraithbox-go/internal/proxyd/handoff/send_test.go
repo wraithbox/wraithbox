@@ -19,7 +19,7 @@ func openStream(t *testing.T) *Stream {
 		t.Fatal(err)
 	}
 	vm := &vmState{slot: "work", copy: newMapping()}
-	sock := newSocket(r, vm, 1, &failConn{})
+	sock := newSocket(r, vm, 1, 1, &failConn{})
 	vm.sock = sock
 	c, peer := net.Pipe()
 	t.Cleanup(func() { _ = c.Close(); _ = peer.Close() })

@@ -127,8 +127,8 @@ func TestClearAndNewPeriod(t *testing.T) {
 	if _, ok := st.copy.lookup(synth(1)); ok || len(st.copy.wildcard) != 0 {
 		t.Fatalf("a fresh start kept the copy: %+v", st.copy)
 	}
-	if st.policy != nil || st.sequence != 0 || st.generation != 4 {
-		t.Fatalf("after a fresh start: policy %v, sequence %d, generation %d", st.policy, st.sequence, st.generation)
+	if st.policy != nil || st.sequence != 9 || st.generation != 4 {
+		t.Fatalf("after a fresh start: policy %v, sequence %d, generation %d; want no policy, and the sequence and generation addSocket keeps", st.policy, st.sequence, st.generation)
 	}
 	if a, check := st.copy.decideReport(st.policy, x, synth(1)); a != reportRefuse || check != CheckNotAllowed {
 		t.Fatalf("a report with no policy after a fresh start: %d %q", a, check)
