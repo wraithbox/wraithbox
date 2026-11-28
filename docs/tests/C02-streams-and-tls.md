@@ -381,15 +381,19 @@ Spec: S09-06-ca-keys, "Valid CA".
   the framework's error, has no test: CI has no such Mac.
 - In `internal/platform/hwkey`, in pure Go on every OS, feed the
   reader of the wrapped form a form generate gave, and see it pass.
-  See the reader refuse each form whose DER structure differs: a length
-  one short or long at each level, a long-form or indefinite length, a
-  wrong tag or name, fields out of order, a field more or less, a size
-  or fixed value changed, a changed `ed`, bytes after an element, and
-  the form cut short
-  (`TestWrappedGenerated`, `TestWrappedRefused`). Any key's bytes in
-  the key fields are taken (`TestWrappedKeyBytes`). These tests pass
-  their changed forms to the reader only, never to the Secure Enclave
-  or the Keychain.
+  See the reader refuse each form whose structure or encoding differs:
+  a length one short or long at each level, a long-form or indefinite
+  length, a wrong tag or name, fields out of order, a field more or
+  less, a size or fixed value changed, a changed `ed`, bytes after an
+  element, and the form cut short (`TestWrappedGenerated`,
+  `TestWrappedRefused`). Any bytes in the key fields are taken
+  (`TestWrappedKeyBytes`). These tests pass their changed forms to the
+  reader only, never to the Secure Enclave or the Keychain. So a form
+  with changed key-field bytes is deliberately not tested on hardware.
+- In `internal/platform/hwkey` on darwin, see Restore refuse a form
+  with one changed `ed` byte and a live context, with the shim's call
+  replaced by a stub that fails the test when called
+  (`TestRestoreRefusesForm`).
 - In `internal/platform/hwkey`, see the check that each restore runs
   refuse a key whose signature doesn't verify with its public key, and
   one that fails to sign (`TestCheckPossession`, S09-06-ca-keys,
