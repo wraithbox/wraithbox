@@ -62,8 +62,6 @@ type vmState struct {
 	// served is the generation of the hand-off socket wb-proxyd last
 	// acknowledged since the VM's start, and 0 for none.
 	served uint64
-	// ended is the generation whose wb-netd a HandoffSocketClosed ended.
-	ended uint64
 	// cleared is set when the VM's last start cleared its state: a start
 	// that isn't a restore, or a restore of a VM wb-hostd held nothing for.
 	cleared bool
@@ -102,6 +100,8 @@ type State struct {
 
 	mu  sync.Mutex
 	vms map[string]*vmState
+	// socks are each VM slot's hand-off sockets (sockets.go).
+	socks map[string]*vmSockets
 }
 
 // StateConfig is what NewState needs.
@@ -125,7 +125,7 @@ func NewState(cfg StateConfig) *State {
 	return &State{
 		log: log, rate: ratelog.New(log), now: now,
 		maxEntries: egressmsg.MaxEntries, maxNames: egressmsg.MaxWildcardNames,
-		vms: map[string]*vmState{},
+		vms: map[string]*vmState{}, socks: map[string]*vmSockets{},
 	}
 }
 
@@ -144,17 +144,21 @@ func (s *State) Start(vm string, restore bool) {
 	v.cleared = cleared
 	v.started = true
 	v.served = 0
-	v.ended = 0
 }
 
 // Stop marks vm as stopped. Its kept mapping and counts stay for a
 // restore. Records its daemons wrote before the stop are still kept.
+// Its hand-off socket that isn't final becomes ended
+// (S07-20-handoff-sockets, "States"), so a notice for it is stale.
 func (s *State) Stop(vm string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if v, ok := s.vms[vm]; ok {
 		v.started = false
 		v.served = 0
+	}
+	if vs, ok := s.socks[vm]; ok && vs.latest != nil && !vs.latest.state.final() {
+		vs.latest.move(sockEnded, checkVMStopped)
 	}
 }
 
@@ -195,64 +199,19 @@ func sortedNames(set map[dnsname.Name]bool) []dnsname.Name {
 }
 
 // served records that wb-proxyd acknowledged vm's hand-off socket of
-// generation gen. A VM that isn't started keeps none.
-//
-// An acknowledgment at or above the served generation is a new socket,
-// a replacement included, so it clears the mark of an ended socket: a
-// HandoffSocketClosed for the new one is acted on again.
+// generation gen.
 func (s *State) served(vm string, gen uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.markServed(vm, gen)
+}
+
+// markServed records an acknowledged socket of generation gen. A VM that
+// isn't started keeps none. The caller holds the lock.
+func (s *State) markServed(vm string, gen uint64) {
 	if v, ok := s.vms[vm]; ok && v.started && gen >= v.served {
 		v.served = gen
-		v.ended = 0
 	}
-}
-
-// handoffState returns the generation of vm's acknowledged hand-off
-// socket, 0 for none, whether vm is started, and whether the next
-// hand-off socket is fresh: the first since a start that cleared the
-// VM's state (control.proto, HandoffSocket.fresh).
-func (s *State) handoffState(vm string) (served uint64, started, fresh bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if v, ok := s.vms[vm]; ok && v.started {
-		return v.served, true, v.cleared && v.served == 0
-	}
-	return 0, false, false
-}
-
-// endOnce reports whether a HandoffSocketClosed for vm and gen names
-// the VM's current socket and is the first for it. It then marks the
-// generation as ended.
-func (s *State) endOnce(vm string, gen uint64) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v, ok := s.vms[vm]
-	if !ok || !v.started || v.served == 0 || gen != v.served || v.ended == gen {
-		return false
-	}
-	v.ended = gen
-	return true
-}
-
-// confirmCheck returns the check that refuses Confirm for vm's hand-off
-// socket of generation gen, and "" when the socket is the VM's current
-// one: the VM is started, wb-proxyd acknowledged gen last, and no
-// HandoffSocketClosed ended it.
-func (s *State) confirmCheck(vm string, gen uint64) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v, ok := s.vms[vm]
-	switch {
-	case !ok || !v.started:
-		return checkNotStarted
-	case gen == 0 || v.served != gen:
-		return checkNotServed
-	case v.ended == gen:
-		return checkHandoffClosed
-	}
-	return ""
 }
 
 // Record checks one accounting record from src, and whether a

@@ -20,17 +20,19 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
 )
 
-// AckTimeout bounds the wait for wb-proxyd's acknowledgment of a
-// HandoffSocket or a PolicyChange: the bound of a payload write, so a
-// policy wb-proxyd reads whole within its deadline is acknowledged in
-// time.
+// AckTimeout bounds the wait for an acknowledgment: wb-proxyd's of a
+// HandoffSocket, a PolicyChange or a HandoffSocketEnd, and wb-netd's of
+// its hand-off socket. It is the bound of a payload write, so a policy
+// wb-proxyd reads whole within its deadline is acknowledged in time.
 const AckTimeout = egressmsg.PayloadDeadline
 
 // The checks of a proxyd-setup-failed refusal.
 const (
 	checkSocketpair      = "socketpair"
 	checkSend            = "send"
+	checkGive            = "give"
 	checkAckTimeout      = "ack-timeout"
+	checkHeldTimeout     = "held-timeout"
 	checkProxydEnded     = "proxyd-ended"
 	checkCanceled        = "canceled"
 	checkGenerationOlder = "generation-older"
@@ -38,11 +40,11 @@ const (
 	checkNotStarted      = "vm-not-started"
 	checkPending         = "pending"
 	checkHandoffClosed   = "handoff-closed"
-	checkNotServed       = "handoff-not-served"
+	checkRequest         = "request"
 )
 
-// SetupError is the error of a VM start's message to wb-proxyd that
-// failed. It is logged with its rule and check.
+// SetupError is the error of a hand-off socket's setup or a policy
+// change that failed. It is logged with its rule and check.
 type SetupError struct {
 	Rule  string
 	Check string
@@ -56,21 +58,16 @@ func (e *SetupError) Error() string {
 
 func (e *SetupError) Unwrap() error { return e.err }
 
-// waitKey names the acknowledgment a call waits for.
+// waitKey names the PolicyAck a call waits for.
 type waitKey struct {
-	policy bool // a PolicyAck, else a HandoffSocketAck
-	vm     string
-	n      uint64 // the generation or the sequence
+	vm  string
+	seq uint64
 }
 
-// waiter is one call's wait for an acknowledgment. Its done channel
-// closes when the acknowledgment comes, or when a HandoffSocketClosed
-// for the socket it waits on comes first, which sets check and cause
-// before the close.
+// waiter is one call's wait for a PolicyAck. Its done channel closes
+// when the acknowledgment comes.
 type waiter struct {
-	done  chan struct{}
-	check string
-	cause error
+	done chan struct{}
 }
 
 // ProxydConfig is what NewProxyd needs.
@@ -83,14 +80,10 @@ type ProxydConfig struct {
 	Log *slog.Logger
 	// Proxyd ends wb-proxyd.
 	Proxyd Ender
-	// Netd returns the Ender of the VM's wb-netd, and nil when none runs.
-	// A wb-netd that holds its hand-off socket's end is returned from the
-	// time the caller calls Confirm for that socket.
-	Netd func(vm string) Ender
-	// State is where an acknowledged hand-off socket is marked.
+	// State keeps each VM's hand-off sockets and kept mapping.
 	State *State
-	// AckTimeout bounds the wait for an acknowledgment. Zero is
-	// AckTimeout.
+	// AckTimeout bounds the wait for an acknowledgment and for an end's
+	// answer. Zero is AckTimeout.
 	AckTimeout time.Duration
 	// Socketpair makes a hand-off socketpair. Nil is fdchan.Socketpair.
 	Socketpair func(maxRecord int) (a, b *os.File, err error)
@@ -98,11 +91,12 @@ type ProxydConfig struct {
 	Pipe func() (r, w *os.File, err error)
 }
 
-// Proxyd is wb-hostd's end of wb-proxyd's control channel
+// Proxyd is wb-hostd's end of one wb-proxyd's control channel
 // (S04-architecture, "Control channels"): it sends the start message,
-// each VM's policy and hand-off socket, and reads wb-proxyd's
-// acknowledgments and HandoffSocketClosed notices. The CA messages are
-// #583's. A message it refuses ends wb-proxyd.
+// each VM's policy, hand-off sockets and ends, and reads wb-proxyd's
+// acknowledgments, HandoffSocketClosed notices and end answers. The CA
+// messages are #583's. A message it refuses ends wb-proxyd. A restarted
+// wb-proxyd gets a new Proxyd.
 type Proxyd struct {
 	cfg ProxydConfig
 	log *slog.Logger
@@ -113,10 +107,18 @@ type Proxyd struct {
 
 	mu      sync.Mutex
 	waiters map[waitKey]*waiter
-	// abandoned counts, per key, the messages whose call gave up before
-	// their acknowledgment came. wb-proxyd acknowledges in order, so
-	// the next acknowledgments of the key are theirs.
+	// abandoned counts, per key, the PolicyChanges whose call gave up
+	// before their acknowledgment came. wb-proxyd acknowledges in order,
+	// so the next acknowledgments of the key are theirs.
 	abandoned map[waitKey]int
+	// first is the number of the first hand-off socket of each VM given
+	// to this wb-proxyd. A notice for a lower number names a socket it
+	// was never given (S07-20-handoff-sockets, "Notices for another
+	// socket").
+	first map[string]uint64
+	// ends are the waits for the answers of the ends sent
+	// (S07-21-vm-end, "The end exchange").
+	ends map[endKey]*endWait
 }
 
 // NewProxyd sends wb-hostd's version record on the control channel. A
@@ -137,6 +139,7 @@ func NewProxyd(cfg ProxydConfig) (*Proxyd, error) {
 	p := &Proxyd{
 		cfg: cfg, log: cfg.Log, done: make(chan struct{}),
 		waiters: map[waitKey]*waiter{}, abandoned: map[waitKey]int{},
+		first: map[string]uint64{}, ends: map[endKey]*endWait{},
 	}
 	if err := cfg.Conn.Send(hostversion.Record(cfg.Own), nil); err != nil {
 		return nil, fmt.Errorf("egress: send the version record to wb-proxyd: %w", err)
@@ -214,9 +217,9 @@ func (p *Proxyd) recvFailed(ctx context.Context, err error) error {
 	return p.endProxyd(RuleControlFailed, "recv", err)
 }
 
-// message decides one message from wb-proxyd. An acknowledgment no
-// call waits for, a CA reply, and a message egressmsg refuses end
-// wb-proxyd.
+// message decides one message from wb-proxyd. A message egressmsg
+// refuses, a notice the State refuses, an acknowledgment or answer no
+// call waits for, and a CA reply end wb-proxyd.
 func (p *Proxyd) message(m *fdchan.Message) error {
 	msg, ref := egressmsg.DecodeProxydToHostd(m.Record, m.File != nil)
 	_ = m.Close()
@@ -225,22 +228,36 @@ func (p *Proxyd) message(m *fdchan.Message) error {
 	}
 	switch k := msg.GetKind().(type) {
 	case *egressv1.ProxydToHostd_HandoffSocketAck:
-		return p.ack(waitKey{vm: k.HandoffSocketAck.GetVm(), n: k.HandoffSocketAck.GetGeneration()})
+		ack := k.HandoffSocketAck
+		return p.refused(p.cfg.State.acked(p, p.floor(ack.GetVm()), ack))
 	case *egressv1.ProxydToHostd_PolicyAck:
-		return p.ack(waitKey{policy: true, vm: k.PolicyAck.GetVm(), n: k.PolicyAck.GetSequence()})
+		return p.ack(waitKey{vm: k.PolicyAck.GetVm(), seq: k.PolicyAck.GetSequence()})
 	case *egressv1.ProxydToHostd_HandoffSocketClosed:
-		p.closed(k.HandoffSocketClosed)
-		return nil
+		return p.closed(k.HandoffSocketClosed)
+	case *egressv1.ProxydToHostd_HandoffSocketEnded:
+		return p.ended(k.HandoffSocketEnded)
 	}
 	return p.endProxyd(RuleControlRefused, string(egressmsg.CheckMessageForm),
 		errors.New("a CA reply, and wb-hostd sends no CA message yet"))
 }
 
-// ack hands an acknowledgment to the call that waits for it. One for a
-// message whose call gave up is logged and ignored, and one that no call
-// asked for ends wb-proxyd. An acknowledged hand-off socket is marked in
-// the State before the call sees it, so a HandoffSocketClosed that
-// follows it finds it.
+// refused ends wb-proxyd for a notice the State refused, a crash of
+// wb-proxyd (S07-20-handoff-sockets, "Notices for another socket"). It
+// returns nil for nil.
+func (p *Proxyd) refused(err error) error {
+	if err == nil {
+		return nil
+	}
+	check := checkNotOffered
+	if ne, ok := errors.AsType[*noticeError](err); ok {
+		check = ne.check
+	}
+	return p.endProxyd(RuleControlRefused, check, err)
+}
+
+// ack hands a PolicyAck to the call that waits for it. One for a
+// message whose call gave up is logged and ignored, and one that no
+// call asked for ends wb-proxyd.
 func (p *Proxyd) ack(k waitKey) error {
 	p.mu.Lock()
 	late := p.abandoned[k] > 0
@@ -253,80 +270,49 @@ func (p *Proxyd) ack(k waitKey) error {
 		}
 	case ok:
 		delete(p.waiters, k)
-		if !k.policy {
-			p.cfg.State.served(k.vm, k.n)
-		}
 	}
 	p.mu.Unlock()
 	switch {
 	case late:
-		p.log.Info("late acknowledgment ignored", "vm", k.vm, "number", k.n, "policy", k.policy)
+		p.log.Info("late acknowledgment ignored", "vm", k.vm, "sequence", k.seq)
 		return nil
 	case ok:
 		close(w.done)
 		return nil
 	}
 	return p.endProxyd(RuleControlRefused, "unexpected-ack",
-		fmt.Errorf("an acknowledgment for %s %d that wb-hostd didn't ask for", k.vm, k.n))
+		fmt.Errorf("a PolicyAck for %s %d that wb-hostd didn't ask for", k.vm, k.seq))
 }
 
-// closed acts on a HandoffSocketClosed (S07-06-name-mapping, "Malformed
-// reports"): wb-proxyd closed the VM's hand-off socket for a malformed
-// message, so wb-hostd ends that VM's wb-netd, which counts toward its
-// restart limit. A notice for an older socket, or a second one for the
-// same socket, is logged and ignored.
-//
-// A notice for a generation whose Handoff still waits fails that
-// Handoff, and one for the current socket while no wb-netd runs fails
-// the start at Confirm. Either way wb-hostd gives no wb-netd a socket
-// wb-proxyd closed (S07-05-stream-hand-off, "One hand-off socket per
-// VM"). A notice for an awaited generation is taken as the new
-// socket's, also when it may be for an older socket of the same
-// generation that a replacement Handoff sends again: the strict reading.
-func (p *Proxyd) closed(m *egressv1.HandoffSocketClosed) {
-	vm, gen := m.GetVm(), m.GetGeneration()
+// closed acts on a HandoffSocketClosed (S07-20-handoff-sockets,
+// "Closing a socket", "Who a failure is charged to"). The State fails or
+// closes the socket it names. For a running VM wb-hostd then ends the
+// daemon its rule and check are charged to: the wb-netd the socket was
+// given to, or wb-proxyd. A notice for a final socket is stale and
+// charges no one.
+func (p *Proxyd) closed(m *egressv1.HandoffSocketClosed) error {
+	c, err := p.cfg.State.closedNotice(p, p.floor(m.GetVm()), m)
+	if err != nil {
+		return p.refused(err)
+	}
 	attrs := []slog.Attr{
-		slog.String("vm", vm), slog.Uint64("generation", gen),
-		slog.String("proxyd_rule", m.GetRule()), slog.String("check", m.GetCheck()),
+		slog.String("vm", m.GetVm()), slog.Uint64("generation", m.GetGeneration()),
+		slog.Uint64("number", m.GetNumber()), slog.String("proxyd_rule", m.GetRule()), slog.String("check", m.GetCheck()),
 	}
-	if p.failWait(waitKey{vm: vm, n: gen}) {
-		p.log.LogAttrs(context.Background(), slog.LevelError, "hand-off notice before its acknowledgment",
-			append(attrs, slog.String("rule", RuleSetupFailed), slog.String("decision", "fail-start"))...)
-		return
+	switch {
+	case c.proxyd:
+		return p.endProxyd(RuleProxydEnded, m.GetCheck(),
+			fmt.Errorf("wb-proxyd closed the hand-off socket with %s %s", m.GetRule(), m.GetCheck()))
+	case c.netd != nil:
+		p.log.LogAttrs(context.Background(), slog.LevelError, "wb-netd ended",
+			append(attrs, slog.String("rule", RuleNetdEnded), slog.String("decision", "end-sender"))...)
+		c.netd.End(RuleNetdEnded)
+	case c.failed:
+		// A socket that hadn't served: its setup fails at its wait.
+		p.log.LogAttrs(context.Background(), slog.LevelWarn, "hand-off socket closed before it served",
+			append(attrs, slog.String("rule", RuleSetupFailed), slog.String("decision", "fail-socket"))...)
 	}
-	if !p.cfg.State.endOnce(vm, gen) {
-		p.log.LogAttrs(context.Background(), slog.LevelWarn, "hand-off notice ignored",
-			append(attrs, slog.String("rule", RuleNoticeStale), slog.String("decision", "ignore"))...)
-		return
-	}
-	end := p.cfg.Netd(vm)
-	if end == nil {
-		// endOnce marked the generation ended, so Confirm refuses it.
-		p.log.LogAttrs(context.Background(), slog.LevelWarn, "hand-off socket closed, no wb-netd runs for the VM",
-			append(attrs, slog.String("rule", egressmsg.RuleNameReportMalformed), slog.String("decision", "mark-ended"))...)
-		return
-	}
-	p.log.LogAttrs(context.Background(), slog.LevelError, "wb-netd ended",
-		append(attrs, slog.String("rule", egressmsg.RuleNameReportMalformed), slog.String("decision", "end-sender"))...)
-	end.End(egressmsg.RuleNameReportMalformed)
-}
-
-// failWait fails the Handoff that waits on k, when one does, and counts
-// its message abandoned, so an acknowledgment that comes after the
-// notice is logged and ignored.
-func (p *Proxyd) failWait(k waitKey) bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	w, ok := p.waiters[k]
-	if !ok {
-		return false
-	}
-	delete(p.waiters, k)
-	p.abandoned[k]++
-	w.check = checkHandoffClosed
-	w.cause = errors.New("wb-proxyd closed the hand-off socket before it acknowledged it")
-	close(w.done)
-	return true
+	return nil
 }
 
 // endProxyd logs why wb-proxyd ends and ends it, once.
@@ -352,7 +338,7 @@ func (p *Proxyd) Start(payload *egressv1.ProxydStartPayload) error {
 // waits for wb-proxyd's PolicyAck (S07-05-stream-hand-off, "Policy
 // order").
 func (p *Proxyd) Policy(ctx context.Context, vm string, seq uint64, policy *policyv1.EffectivePolicy) error {
-	k := waitKey{policy: true, vm: vm, n: seq}
+	k := waitKey{vm: vm, seq: seq}
 	w, err := p.expect(k)
 	if err != nil {
 		return err
@@ -365,81 +351,6 @@ func (p *Proxyd) Policy(ctx context.Context, vm string, seq uint64, policy *poli
 		return err
 	}
 	return p.wait(ctx, k, w)
-}
-
-// Handoff makes vm's hand-off socketpair for generation gen, at the
-// VM's start (S07-05-stream-hand-off, "One hand-off socket per VM"). It
-// passes one end to wb-proxyd and waits for the HandoffSocketAck, and
-// only then returns the other end, which the caller gives to wb-netd.
-// On any failure it closes both ends and returns a *SetupError, and the
-// start fails.
-//
-// The caller calls State.Start for vm first: Handoff refuses a VM that
-// isn't started, whose acknowledgment the State would drop. It also
-// refuses a second Handoff for the same VM and generation while one
-// waits.
-//
-// The first Handoff after a start that cleared the VM's state sets
-// fresh, so wb-proxyd clears what the VM's previous run left
-// (S07-06-name-mapping, "Lifetime"). The caller sends the run's first
-// Policy after it, as wb-proxyd drops the VM's policy at a fresh
-// socket.
-func (p *Proxyd) Handoff(ctx context.Context, vm string, gen uint64) (*os.File, error) {
-	held, started, fresh := p.cfg.State.handoffState(vm)
-	if !started {
-		return nil, p.setupFailed(vm, checkNotStarted, errors.New("the VM isn't started"))
-	}
-	if gen < held {
-		// wb-proxyd would refuse it and end its control channel.
-		return nil, p.setupFailed(vm, checkGenerationOlder, fmt.Errorf("generation %d is older than %d", gen, held))
-	}
-	k := waitKey{vm: vm, n: gen}
-	w, err := p.expect(k)
-	if err != nil {
-		return nil, err
-	}
-	proxydEnd, netdEnd, err := p.cfg.Socketpair(egressmsg.MaxRecord)
-	if err != nil {
-		p.forget(k, w)
-		return nil, p.setupFailed(vm, checkSocketpair, err)
-	}
-	m := &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{
-		HandoffSocket: &egressv1.HandoffSocket{Vm: vm, Generation: gen, Fresh: fresh},
-	}}
-	// wb-hostd keeps its copy of wb-proxyd's end until the wait ends:
-	// the ack shows wb-proxyd holds it. On macOS the kernel's collector
-	// of sockets in flight can take a socket whose every reference is in
-	// a message, and wb-proxyd would then read a 0-byte record on it
-	// (S07-05-stream-hand-off, "Transport").
-	defer func() { _ = proxydEnd.Close() }()
-	err = p.send(vm, m, proxydEnd)
-	if err == nil {
-		err = p.wait(ctx, k, w)
-	} else {
-		p.forget(k, w)
-	}
-	if err != nil {
-		_ = netdEnd.Close()
-		return nil, err
-	}
-	return netdEnd, nil
-}
-
-// Confirm is the last step of a hand-off socket's setup, after the
-// caller gave the end Handoff returned to vm's wb-netd and that wb-netd
-// is what ProxydConfig.Netd returns for vm. It passes only for the VM's
-// current socket: the VM is started, gen is the generation wb-proxyd
-// acknowledged last, and no HandoffSocketClosed ended it. Otherwise it
-// fails the start with a *SetupError. A notice that came while no
-// wb-netd ran ended no process, and the VM would have no network
-// (S07-05-stream-hand-off, "One hand-off socket per VM", step 4). A
-// notice after Confirm ends that wb-netd.
-func (p *Proxyd) Confirm(vm string, gen uint64) error {
-	check := p.cfg.State.confirmCheck(vm, gen)
-	if check == "" {
-		return nil
-	}
-	return p.setupFailed(vm, check, fmt.Errorf("the hand-off socket of generation %d isn't the VM's current one", gen))
 }
 
 // NewActivePeriod starts vm's new active period (S07-01-per-vm-policy,
@@ -475,7 +386,7 @@ func (p *Proxyd) expect(k waitKey) (*waiter, error) {
 	}
 	p.mu.Unlock()
 	if pending {
-		return nil, p.setupFailed(k.vm, checkPending, fmt.Errorf("a call waits for the acknowledgment of %d", k.n))
+		return nil, p.setupFailed(k.vm, checkPending, fmt.Errorf("a call waits for the acknowledgment of %d", k.seq))
 	}
 	return w, nil
 }
@@ -491,8 +402,7 @@ func (p *Proxyd) forget(k waitKey, w *waiter) {
 
 // wait waits for the acknowledgment of k within the ack timeout. A call
 // that gives up counts its message abandoned, so its late
-// acknowledgment is ignored and not taken for a later call's. A
-// HandoffSocketClosed that came first fails the call (failWait).
+// acknowledgment is ignored and not taken for a later call's.
 func (p *Proxyd) wait(ctx context.Context, k waitKey, w *waiter) error {
 	timer := time.NewTimer(p.cfg.AckTimeout)
 	defer timer.Stop()
@@ -500,7 +410,7 @@ func (p *Proxyd) wait(ctx context.Context, k waitKey, w *waiter) error {
 	var cause error
 	select {
 	case <-w.done:
-		return p.answered(k, w)
+		return nil
 	case <-timer.C:
 		check, cause = checkAckTimeout, fmt.Errorf("no acknowledgment within %v", p.cfg.AckTimeout)
 	case <-p.done:
@@ -516,20 +426,10 @@ func (p *Proxyd) wait(ctx context.Context, k waitKey, w *waiter) error {
 	}
 	p.mu.Unlock()
 	if !waiting {
-		// The acknowledgment or a notice came as the call gave up.
-		<-w.done
-		return p.answered(k, w)
+		// The acknowledgment came as the call gave up.
+		return nil
 	}
 	return p.setupFailed(k.vm, check, cause)
-}
-
-// answered returns the result of a wait whose done channel closed: nil
-// for an acknowledgment, and a *SetupError for a notice that came first.
-func (p *Proxyd) answered(k waitKey, w *waiter) error {
-	if w.cause != nil {
-		return p.setupFailed(k.vm, w.check, w.cause)
-	}
-	return nil
 }
 
 // sendPayload sends m with the read end of a payload pipe, then writes
@@ -581,7 +481,7 @@ func (p *Proxyd) transmit(m *egressv1.HostdToProxyd, fd syscall.Conn) error {
 }
 
 func (p *Proxyd) setupFailed(vm, check string, err error) error {
-	p.log.LogAttrs(context.Background(), slog.LevelError, "VM start's message to wb-proxyd failed",
+	p.log.LogAttrs(context.Background(), slog.LevelError, "hand-off setup failed",
 		slog.String("rule", RuleSetupFailed), slog.String("decision", "fail-start"), slog.String("check", check),
 		slog.String("vm", vm), slog.String("reason", err.Error()))
 	return &SetupError{Rule: RuleSetupFailed, Check: check, VM: vm, err: err}
