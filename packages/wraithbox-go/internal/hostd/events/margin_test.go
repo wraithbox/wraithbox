@@ -29,7 +29,7 @@ func overBudget(until time.Time) audit.Budget {
 func marginSetup() *setup {
 	s := newSetup()
 	s.hub.margin = testMargin
-	s.log.setSlotBudget("work", overBudget(time.Now().Add(time.Minute)))
+	s.log.setWorkBudget(overBudget(time.Now().Add(time.Minute)))
 	return s
 }
 
@@ -43,12 +43,13 @@ func send(t *testing.T, conn *fakeConn, seq uint64, vm eventchan.VM, n int) uint
 	return seq
 }
 
-const workStop = "work " + RuleBudgetIgnored
+const workStop = "work/2 " + RuleBudgetIgnored
 
 // TestBudgetIgnoredStopsVM: a wb-netd that sends past the margin while
 // its VM is over a budget has the VM stopped with event-budget-ignored,
-// once, with a log line of the rule and the sender. Its channel isn't
-// held: every record it sends is read and written, and it isn't ended.
+// once, with a log line of the rule and the sender. Then its channel is
+// held, and its stop releases the hold: the records it sent on are read
+// and written once the stop begins, and it isn't ended.
 func TestBudgetIgnoredStopsVM(t *testing.T) {
 	s := marginSetup()
 	conn, end := newFakeConn(), &ender{}
@@ -59,6 +60,9 @@ func TestBudgetIgnoredStopsVM(t *testing.T) {
 		t.Fatalf("stopped %v within the margin", got)
 	}
 	send(t, conn, 3, work, 5)
+	waitFor(t, func() bool { return len(s.log.stopped()) == 1 })
+	stillQueued(t, conn, 4)
+	r.Stopping()
 	close(conn.in)
 	waitDone(t, r)
 	if got := s.log.stopped(); !slices.Equal(got, []string{workStop}) {
@@ -67,23 +71,58 @@ func TestBudgetIgnoredStopsVM(t *testing.T) {
 	if n := len(s.log.got()); n != 7 || len(end.got()) != 0 {
 		t.Fatalf("%d records written, ends %v", n, end.got())
 	}
-	for _, want := range []string{"rule=" + RuleBudgetIgnored, "decision=stop-vm", "sender=wb-netd", "vm=work/2"} {
+	for _, want := range []string{
+		"rule=" + RuleBudgetIgnored + " decision=stop-vm sender=wb-netd vm=work/2",
+		"rule=" + RuleBudgetIgnored + " decision=hold sender=wb-netd vm=work/2",
+	} {
 		if !strings.Contains(s.logText(), want) {
 			t.Fatalf("log has no %s:\n%s", want, s.logText())
 		}
 	}
 }
 
+// TestStoppedNetdGetsTheAllowance: a wb-netd that sends on after its
+// VM's stop is decided gets no more than the stop allowance read, once
+// its stop begins and once it is gone, though the stop never takes
+// effect and the budget's minute turns. The record past the allowance
+// is dropped.
+func TestStoppedNetdGetsTheAllowance(t *testing.T) {
+	s := marginSetup()
+	s.hub.allowance = 2
+	conn := newFakeConn()
+	r := s.hub.Attach(conn, Netd(work), &ender{})
+	send(t, conn, 1, work, 8)
+	waitFor(t, func() bool { return len(s.log.stopped()) == 1 })
+	s.log.setWorkBudget(overBudget(time.Now().Add(2 * time.Minute)))
+	stillQueued(t, conn, 5)
+	r.Stopping()
+	waitFor(t, func() bool { return len(s.log.got()) == 5 })
+	stillQueued(t, conn, 3)
+	r.SenderGone()
+	waitDone(t, r)
+	if n := len(s.log.got()); n != 5 {
+		t.Fatalf("%d records written, want the 3 to the stop and the allowance of 2", n)
+	}
+	if got := s.log.stopped(); !slices.Equal(got, []string{workStop}) {
+		t.Fatalf("stops %v, want one %q", got, workStop)
+	}
+	if !strings.Contains(s.logText(), "rule="+RuleStopAllowance+" decision=drop") {
+		t.Fatalf("log has no drop:\n%s", s.logText())
+	}
+}
+
 // TestBytesMarginStopsVM: over audit_vm_bytes_per_day the margin
-// counts the bytes of the records, not their number.
+// counts the bytes the writer counted for the records, not only their
+// number.
 func TestBytesMarginStopsVM(t *testing.T) {
 	s := newSetup()
 	s.hub.margin = margin{records: 1000, bytes: 1}
-	s.log.setSlotBudget("work", audit.Budget{Rule: audit.RuleBytes, Until: time.Now().Add(time.Hour)})
+	s.log.setWorkBudget(audit.Budget{Rule: audit.RuleBytes, Until: time.Now().Add(time.Hour)})
 	conn, end := newFakeConn(), &ender{}
 	r := s.hub.Attach(conn, Netd(work), end)
 	send(t, conn, 1, work, 2)
-	close(conn.in)
+	waitFor(t, func() bool { return len(s.log.stopped()) == 1 })
+	r.SenderGone()
 	waitDone(t, r)
 	if got := s.log.stopped(); !slices.Equal(got, []string{workStop}) {
 		t.Fatalf("stops %v, want one %q", got, workStop)
@@ -114,7 +153,7 @@ func TestMarginRestartsWithTheWindow(t *testing.T) {
 	r := s.hub.Attach(conn, Netd(work), &ender{})
 	seq := send(t, conn, 1, work, 2)
 	waitFor(t, func() bool { return len(s.log.got()) == 2 })
-	s.log.setSlotBudget("work", overBudget(time.Now().Add(2*time.Minute)))
+	s.log.setWorkBudget(overBudget(time.Now().Add(2 * time.Minute)))
 	send(t, conn, seq, work, 2)
 	close(conn.in)
 	waitDone(t, r)
@@ -145,6 +184,7 @@ func TestMarginPerSender(t *testing.T) {
 	waitFor(t, func() bool { return len(s.log.got()) == 10 })
 	close(proxyd.in)
 	close(netd.in)
+	rn.SenderGone()
 	waitDone(t, rp)
 	waitDone(t, rn)
 	if got := s.log.stopped(); !slices.Equal(got, []string{workStop}) {
@@ -159,17 +199,41 @@ func TestMarginPerSender(t *testing.T) {
 }
 
 // TestProxydPastMarginStopsItsVMOnly: wb-proxyd past the margin for the
-// work VM stops the work VM alone, and reads on.
+// work VM stops the work VM alone, and reads on. Its records of the work
+// VM after the stop are late, across the budget's minute turning: the
+// stop allowance of them is written, the rest dropped, and the drops
+// counted in one record at the work VM's End. The isolated VM's records
+// are all written.
 func TestProxydPastMarginStopsItsVMOnly(t *testing.T) {
 	s := marginSetup()
+	s.hub.allowance = 2
 	conn, end := newFakeConn(), &ender{}
 	r := s.hub.Attach(conn, Proxyd(), end)
 	seq := send(t, conn, 1, work, 4)
+	waitFor(t, func() bool { return len(s.log.got()) == 4 })
+	s.log.setWorkBudget(overBudget(time.Now().Add(2 * time.Minute)))
+	seq = send(t, conn, seq, work, 3)
 	send(t, conn, seq, isolated, 4)
+	waitFor(t, func() bool { return len(s.log.got()) == 9 })
+	s.hub.End(work)
 	close(conn.in)
 	waitDone(t, r)
-	if got := s.log.stopped(); !slices.Equal(got, []string{workStop}) || len(end.got()) != 0 || len(s.log.got()) != 8 {
-		t.Fatalf("stops %v, ends %v, %d records", got, end.got(), len(s.log.got()))
+	if got := s.log.stopped(); !slices.Equal(got, []string{workStop}) || len(end.got()) != 0 {
+		t.Fatalf("stops %v, ends %v", got, end.got())
+	}
+	got := s.log.got()
+	if len(got) != 10 {
+		t.Fatalf("%d records, want 9 and the count of the drops", len(got))
+	}
+	checkDrops(t, got[9], "work", 2)
+}
+
+// checkDrops checks that rec counts n dropped late records of slot.
+func checkDrops(t *testing.T, rec audit.Record, slot string, n uint64) {
+	t.Helper()
+	f := rec.Fields()
+	if rec.Slot != slot || f.Rule != RuleVMEnded || f.Decision != "drop" || f.Run == nil || f.Run.Count != n {
+		t.Fatalf("record %+v, fields %+v, want %d drops of %s", rec, f, n, slot)
 	}
 }
 
@@ -210,7 +274,9 @@ func TestStopWithProxydQueued(t *testing.T) {
 
 // TestLateRecordsPastAllowanceDropped: past the stop allowance, late
 // records of a stopped VM are dropped and logged with the rule, and
-// wb-proxyd reads on. The next End of the slot gives a new allowance.
+// wb-proxyd reads on. The next End of the slot writes the count of the
+// drops and gives a new allowance, and the receiver's exit writes the
+// count of the drops since.
 func TestLateRecordsPastAllowanceDropped(t *testing.T) {
 	s := newSetup()
 	s.hub.allowance = 2
@@ -228,9 +294,12 @@ func TestLateRecordsPastAllowanceDropped(t *testing.T) {
 	send(t, conn, seq, work, 3)
 	close(conn.in)
 	waitDone(t, r)
-	if n := len(s.log.got()); n != 5 || len(end.got()) != 0 {
-		t.Fatalf("%d records written, ends %v", n, end.got())
+	got := s.log.got()
+	if len(got) != 7 || len(end.got()) != 0 {
+		t.Fatalf("%d records written, ends %v", len(got), end.got())
 	}
+	checkDrops(t, got[3], "work", 2)
+	checkDrops(t, got[6], "work", 1)
 	if !strings.Contains(s.logText(), "rule="+RuleVMEnded+" decision=drop") {
 		t.Fatalf("log has no drop:\n%s", s.logText())
 	}

@@ -22,8 +22,9 @@ with the next record.
 `wb-hostd` stops reading a sender's channel while the audit writer
 holds its cap of records, and none of the sender's records is dropped.
 The sender's writes then fail, and it refuses new work with
-`event-channel-blocked`. That is the only hold. A budget never holds a
-channel.
+`event-channel-blocked`. A budget never holds `wb-proxyd`'s channel,
+which serves every VM. The one other hold is of a `wb-netd` whose VM's
+stop is decided ("The margin").
 
 Each sender queues its records until a write succeeds, and drops none.
 The queue holds at most 4096 records of up to 4 KiB each, so 16 MiB. At
@@ -45,21 +46,36 @@ that make runs bound them.
 
 A sender that ignores the notice has its VM stopped. `wb-hostd` counts
 each sender's records of a VM over a budget on their own, apart from
-the other senders' records of that VM. Over the events budget it
-counts the records, and over the bytes budget their bytes. The count
-starts again when the budget's minute or day turns.
+the other senders' records of that VM. It counts the records over
+either budget. Over the bytes budget it also counts their bytes: the
+bytes the audit writer counts against the VM, the length of each
+record's line in the log. The count starts again when the budget's
+minute or day turns.
 
 The margin leaves room for the records of work the sender admitted
 before the notice: its full queue, and as many again in its socket's
-buffer. So the margin is 8192 records, or 32 MiB over the bytes budget. When
-one sender's count passes it, `wb-hostd` stops the VM at once with
-`event-budget-ignored` ("Stops for the audit log"), and logs the rule
-with the sender and the VM.
+buffer. So the margin is 8192 records, and over the bytes budget also
+32 MiB. When one sender's count passes either, `wb-hostd` stops the VM
+at once with `event-budget-ignored` ("Stops for the audit log"), and
+logs the rule with the sender and the VM.
 
-`wb-hostd` writes every record it reads, the ones past the margin too.
-So one sender's overrun never counts against another sender's records
-of the same VM. A `wb-netd` that ignores its notices can't hold
-`wb-proxyd`, which serves every VM (T14-shared-proxyd).
+`wb-hostd` writes every record it reads up to the stop decision, the
+ones past the margin too. So one sender's overrun never counts against
+another sender's records of the same VM. A `wb-netd` that ignores its
+notices can't hold `wb-proxyd`, which serves every VM
+(T14-shared-proxyd).
+
+After the stop decision, until the VM's events end, `wb-hostd` holds
+the channel of the VM's `wb-netd`, which serves that VM alone, until
+its stop begins. Then it reads the stop allowance and no more ("At a
+VM's stop"). `wb-proxyd`'s records of the VM are late ("Late
+records"). So a sender that sends on after the decision is bounded,
+even when the stop doesn't take effect.
+
+Since the count starts again each window, a sender that stays within
+the margin is never stopped. Each of a VM's two senders may then have
+8192 records a minute written past the events budget, and past the
+bytes budget 8192 records a day, at most 32 MiB.
 
 ### Stops for the audit log
 
@@ -97,24 +113,30 @@ the closes of every VM's sockets may queue past the cap.
 
 ### Late records
 
-A record from `wb-proxyd` of a VM whose events already ended is late.
-It isn't a crash of `wb-proxyd`, because ending `wb-proxyd` would cost
-every other VM its network. `wb-hostd` writes it as its own record,
-after the VM's stop record, and logs it with `event-vm-ended`.
+A record from `wb-proxyd` of a VM whose events already ended, or whose
+stop is decided, is late. It isn't a crash of `wb-proxyd`, because
+ending `wb-proxyd` would cost every other VM its network. `wb-hostd`
+writes it as its own record and logs it with `event-vm-ended`. It
+doesn't get a notice or count toward a margin.
 
 Per end of the VM's slot, `wb-hostd` writes at most the stop allowance
 of late records. Past that it drops each late record of that slot, the
 other exception, and logs the drops with `event-vm-ended`. So a late
 record fails closed for its own VM only (S07-21-vm-end, "When
-`wb-proxyd` may name a generation").
+`wb-proxyd` may name a generation"). At the slot's next end, and when
+the channel closes, `wb-hostd` writes the exact count of the drops as
+one audit record with `event-vm-ended`. The log then states what it
+lacks.
 
 ### Invalid records
 
 `wb-hostd` ends a sender whose record is malformed, or names a VM the
 sender may not name, with the rule `event-record-invalid`. `wb-netd`
-may name only its own VM. `wb-proxyd` may name a VM that runs or whose
-events ended, but not one that never ran. A read of the channel that
-fails otherwise ends it with `event-channel-failed`.
+may name only its own VM. `wb-proxyd` may name a VM that runs, or a
+generation at or below its slot's last ended generation. That takes in
+a lower generation that never ran, whose records are late as well, and
+leaves out a higher one. A read of the channel that fails otherwise
+ends it with `event-channel-failed`.
 
 ## Decisions
 

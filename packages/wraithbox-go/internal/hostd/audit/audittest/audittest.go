@@ -23,15 +23,27 @@ type Recorder struct {
 	stops        []Stop
 }
 
-// Stop is one call of ForceStop.
-type Stop struct{ Slot, Cause string }
+// Stop is one call of ForceStop or ForceStopRun. Generation is 0 for
+// ForceStop, which names no run.
+type Stop struct {
+	Slot       string
+	Generation uint64
+	Cause      string
+}
 
-// ForceStop keeps the stop, which audit.Writer.ForceStop hands to the
-// VM manager.
+// ForceStop keeps the stop, as the VM manager's audit.Stopper.
 func (r *Recorder) ForceStop(slot, cause string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.stops = append(r.stops, Stop{Slot: slot, Cause: cause})
+}
+
+// ForceStopRun keeps the stop, which audit.Writer.ForceStopRun hands to
+// the VM manager.
+func (r *Recorder) ForceStopRun(slot string, generation uint64, cause string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.stops = append(r.stops, Stop{Slot: slot, Generation: generation, Cause: cause})
 }
 
 // Stops returns the stops ForceStop kept, in order.
@@ -98,6 +110,18 @@ func (r *Recorder) Record(rec audit.Record) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.records = append(r.records, rec)
+}
+
+// RecordCounted keeps rec, and returns the length of its JSON with a
+// newline, as audit.Writer.RecordCounted counts a line. The fake sets no
+// time or metadata, so the length is close to the writer's, not equal.
+func (r *Recorder) RecordCounted(rec audit.Record) int {
+	r.Record(rec)
+	data, err := json.Marshal(rec.Event)
+	if err != nil {
+		return 0
+	}
+	return len(data) + 1
 }
 
 // Write keeps rec and returns nil, or returns the set refusal without

@@ -1,6 +1,9 @@
 package audit
 
 import (
+	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -125,5 +128,47 @@ func TestChannelGuestText(t *testing.T) {
 	}
 	if e.HTTPRequest.HTTPMethod != "GET" || e.ActivityID != 3 {
 		t.Errorf("method %q activity %d, want GET 3", e.HTTPRequest.HTTPMethod, e.ActivityID)
+	}
+}
+
+// TestRecordCounted: RecordCounted returns the bytes the writer counted
+// against the slot, the length of the record's line in the log with its
+// newline, which the event receiver charges to the margin
+// (S09-13-event-senders, "The margin").
+func TestRecordCounted(t *testing.T) {
+	h := newHarness(t, nil)
+	n := h.w.RecordCounted(netRecord())
+	h.flush()
+	data, err := os.ReadFile(filepath.Join(h.dir, dayName(start)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := h.w.Budget("work"); n != len(data) || uint64(n) != b.BytesToday {
+		t.Fatalf("counted %d bytes, the line has %d, the budget %d", n, len(data), b.BytesToday)
+	}
+}
+
+// TestForceStopRun: the writer hands a stop of one run to the attached
+// VM manager with the generation. Before a manager is attached it stops
+// nothing, and logs the stop it couldn't make with the rule and the
+// slot.
+func TestForceStopRun(t *testing.T) {
+	h := newHarness(t, nil)
+	h.w.ForceStopRun("work", 3, "event-budget-ignored")
+	h.checkStops("work/3:event-budget-ignored")
+
+	logs := &lockedBuffer{}
+	w, err := New(Config{
+		Dir: t.TempDir(), DataDir: t.TempDir(), RetentionDays: 90, FloorMiB: 1, Version: "test",
+		Logger: slog.New(slog.NewTextHandler(logs, nil)), Tick: make(chan time.Time),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	w.ForceStopRun("work", 3, "event-budget-ignored")
+	want := "rule=event-budget-ignored decision=none slot=work generation=3"
+	if !strings.Contains(logs.String(), want) {
+		t.Fatalf("log has no %q:\n%s", want, logs.String())
 	}
 }

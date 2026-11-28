@@ -70,10 +70,10 @@ func unknownBytes(m protoreflect.Message) int {
 }
 
 // checkVM checks the VM a record names: wb-netd names its own VM only,
-// and wb-proxyd a VM that runs or ran in this wb-hostd: a record of a
-// VM whose events ended is late, not invalid (S07-21-vm-end, "When
-// `wb-proxyd` may name a generation"; S04-08-records-and-bounds, "Event
-// records").
+// and wb-proxyd a VM that runs, or a generation at or below the slot's
+// last ended generation (Hub.hasRun). Such a record is late, not
+// invalid (S07-21-vm-end, "When `wb-proxyd` may name a generation";
+// S04-08-records-and-bounds, "Event records").
 func checkVM(v *auditv1.VM, src Source, hasRun func(eventchan.VM) bool) (eventchan.VM, *invalid) {
 	vm, ok := eventchan.VMOf(v)
 	if !ok {

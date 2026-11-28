@@ -415,23 +415,39 @@ Spec: S04-architecture.
   with `fdchan`'s rule or `event-channel-failed`, and
   `TestRealChannelOversizeEndsSender` with `fdchan-record-size` for a
   record over 4 KiB.
-- A sender that ignores its budget has its VM stopped, and no channel
-  is held for a budget (S09-13-event-senders, "The margin").
-  `TestFloodStopsVM` floods a real socketpair with well-formed records
-  that ignore every notice. It sees the audit writer's queue stay at
-  its cap, logged with `event-queue-full`, the sender's writes fail,
-  then the VM stopped once with `event-budget-ignored` past the margin,
-  the receiver read on after the stop, and every record it sent
-  written. In `margin_test.go`, `TestBudgetIgnoredStopsVM` and
-  `TestBytesMarginStopsVM` see the stop and its log line with the rule
-  and the sender. `TestMarginPerSender` sees a flood of the work VM
-  from its `wb-netd` stop that VM while `wb-proxyd`'s records of it and
-  of the isolated VM are read, written, and neither held nor refused.
+- A sender that ignores its budget has its VM stopped, and
+  `wb-proxyd`'s channel is never held for a budget
+  (S09-13-event-senders, "The margin"). `TestFloodStopsVM` floods a
+  real socketpair with well-formed records that ignore every notice.
+  It sees the audit writer's queue stay at its cap, logged with
+  `event-queue-full`, the sender's writes fail, then the VM's run
+  stopped once with `event-budget-ignored` at the margin's end. The
+  receiver then reads nothing the sender sends on until it is gone,
+  and every record it sent is written. In `margin_test.go`,
+  `TestBudgetIgnoredStopsVM` and `TestBytesMarginStopsVM` see the stop
+  and its log line with the rule and the sender, and the hold of
+  `wb-netd` after it. `TestStoppedNetdGetsTheAllowance` sees a `wb-netd`
+  that sends on read no more than the stop allowance, across a minute's
+  turn. `TestMarginPerSender` sees a flood of the work VM from its
+  `wb-netd` stop that VM while `wb-proxyd`'s records of the isolated VM
+  are read, written, and neither held nor refused.
+- `TestProxydPastMarginStopsItsVMOnly` sees `wb-proxyd`'s records of a
+  VM after its stop decision go the late way, the drops past the
+  allowance counted in one record at the VM's end.
   `TestStopWithProxydQueued` stops the work VM while `wb-proxyd` holds
   queued records of it, and sees them written with `event-vm-ended`
   and `wb-proxyd` not ended. `TestLateRecordsPastAllowanceDropped`
-  sees late records past the stop allowance dropped and logged, and
+  sees late records past the stop allowance dropped and logged, the
+  count of the drops written at the next end and at the exit, and
   `wb-proxyd` read on.
+- With the real audit writer, `TestBytesMarginChargesLines` sees the
+  bytes past the budget at the stop within the margin and one line,
+  and the stop allowance read after it. `TestRecordsMarginUnderBytes`
+  sees small records stopped at the margin's records over the bytes
+  budget. `TestRecordCounted` and `TestForceStopRun` in
+  `internal/hostd/audit`, and `TestAuditForceStopRun` in
+  `internal/hostd/vm`, see the counted bytes, and a stop reach the
+  named run only.
 - A sender is held back while the audit writer holds its cap
   (S04-08-records-and-bounds, "Host work the guest can cause"). The
   flood tests run on macOS only, because `fdchan.Socketpair` is
