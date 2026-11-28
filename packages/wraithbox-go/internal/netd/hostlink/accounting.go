@@ -102,7 +102,8 @@ type AccountingConfig struct {
 	// Zero is hostversion.Timeout.
 	VersionTimeout time.Duration
 	// Now is the clock writes are timed on (netd.Within). Nil is
-	// time.Now.
+	// time.Now. Outside tests it must be time.Now, or a monotonic clock
+	// in step with it.
 	Now func() time.Time
 }
 

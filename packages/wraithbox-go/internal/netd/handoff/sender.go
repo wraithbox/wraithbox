@@ -71,7 +71,8 @@ type Config struct {
 	// stream's end it sent. Zero is StreamHoldTimeout.
 	StreamHold time.Duration
 	// Now is the clock sends are timed on (netd.Within). Nil is
-	// time.Now.
+	// time.Now. Outside tests it must be time.Now, or a monotonic clock
+	// in step with it.
 	Now func() time.Time
 }
 

@@ -96,7 +96,8 @@ type Config struct {
 	// Events gets every refusal and drop with its rule.
 	Events netd.Events
 	// Now is the clock a debit's record is timed on (netd.Within). Nil
-	// means time.Now.
+	// means time.Now. Outside tests it must be time.Now, or a monotonic
+	// clock in step with it.
 	Now func() time.Time
 }
 
