@@ -2,20 +2,20 @@ package egress
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
 
-type endResult struct {
-	seq uint64
-	err error
-}
-
 // stopEnd starts a stop end and returns its result.
 func (h *proxydHarness) stopEnd(vm string, gen uint64) chan endResult {
+	return h.stopEndCtx(context.Background(), vm, gen)
+}
+
+func (h *proxydHarness) stopEndCtx(ctx context.Context, vm string, gen uint64) chan endResult {
 	res := make(chan endResult, 1)
 	go func() {
-		seq, err := h.p.End(context.Background(), vm, gen)
+		seq, err := h.p.End(ctx, vm, gen)
 		res <- endResult{seq, err}
 	}()
 	return res
@@ -163,4 +163,53 @@ func TestSocketEndTimeout(t *testing.T) {
 	h.state.NetdEnded("work", h.netd["work"])
 	h.expectEnd("work", 1, n, false)
 	h.proxyd.expect(t, RuleEndTimeout)
+}
+
+// TestStopEndCanceled: a canceled End returns at once, but its wait
+// stays to the deadline. A late answer is taken and wb-proxyd goes on,
+// and a missing one still ends wb-proxyd (S07-21-vm-end, "The end
+// exchange", "Deadline").
+func TestStopEndCanceled(t *testing.T) {
+	t.Run("late answer", func(t *testing.T) {
+		h := newProxyd(t, wait)
+		n := h.serve("work", 1, false)
+		ctx, cancel := context.WithCancel(context.Background())
+		res := h.stopEndCtx(ctx, "work", 1)
+		h.expectEnd("work", 1, n, true)
+		cancel()
+		if r := endOf(t, res); !errors.Is(r.err, context.Canceled) {
+			t.Fatalf("End = %v, want canceled", r.err)
+		}
+		h.conn.pushMsg(t, endedOf("work", 1, n, true, 3))
+		expectLog(t, h.logs, "hand-off socket end answered", `"stop":true`, `"sequence":3`)
+		h.expectNotEnded()
+	})
+	t.Run("no answer", func(t *testing.T) {
+		h := newProxyd(t, 200*time.Millisecond)
+		n := h.serve("work", 1, false)
+		ctx, cancel := context.WithCancel(context.Background())
+		res := h.stopEndCtx(ctx, "work", 1)
+		h.expectEnd("work", 1, n, true)
+		cancel()
+		if r := endOf(t, res); !errors.Is(r.err, context.Canceled) {
+			t.Fatalf("End = %v, want canceled", r.err)
+		}
+		h.proxyd.expect(t, RuleEndTimeout)
+	})
+}
+
+// TestHandoffAfterStopEnd: no socket of a generation follows its stop
+// end, and the next generation's does (S07-21-vm-end, "Order at a VM
+// stop").
+func TestHandoffAfterStopEnd(t *testing.T) {
+	h := newProxyd(t, wait)
+	n := h.serve("work", 1, false)
+	res := h.stopEnd("work", 1)
+	h.answerEnd("work", 1, n, true)
+	if r := endOf(t, res); r.err != nil {
+		t.Fatal(r.err)
+	}
+	expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 1, false)), checkVMStopped)
+	h.serve("work", 2, false)
+	h.expectNotEnded()
 }

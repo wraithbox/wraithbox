@@ -54,7 +54,7 @@ func (p *Proxyd) Handoff(ctx context.Context, req HandoffRequest) error {
 	if req.Netd == nil || req.Give == nil {
 		return p.setupFailed(req.VM, checkRequest, errors.New("the request has no wb-netd"))
 	}
-	sk, check, err := p.cfg.State.offer(req.VM, req.Generation, p, req.Running)
+	sk, check, err := p.cfg.State.offer(req.VM, req.Generation, req.Running)
 	if err != nil {
 		return p.setupFailed(req.VM, check, err)
 	}
@@ -80,7 +80,7 @@ func (p *Proxyd) offerSocket(ctx context.Context, sk *socket, proxydEnd *os.File
 	// a message, and wb-proxyd would then read a 0-byte record on it
 	// (S07-05-stream-hand-off, "Transport").
 	defer func() { _ = proxydEnd.Close() }()
-	p.given(sk.vm, sk.number)
+	p.cfg.State.handTo(sk, p)
 	m := &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{
 		HandoffSocket: &egressv1.HandoffSocket{Vm: sk.vm, Generation: sk.gen, Number: sk.number, Fresh: sk.fresh},
 	}}
@@ -161,22 +161,4 @@ func (p *Proxyd) chargeDeadline(sk *socket, check string) {
 		slog.String("rule", RuleNetdEnded), slog.String("decision", "end-sender"), slog.String("check", check),
 		slog.String("vm", sk.vm), slog.Uint64("generation", sk.gen), slog.Uint64("number", sk.number))
 	sk.netd.End(RuleNetdEnded)
-}
-
-// given records that wb-proxyd was given vm's socket number: the first
-// one of each VM is the floor of the notices it may send.
-func (p *Proxyd) given(vm string, number uint64) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.first[vm] == 0 {
-		p.first[vm] = number
-	}
-}
-
-// floor returns the number of the first socket of vm given to wb-proxyd,
-// and 0 for none.
-func (p *Proxyd) floor(vm string) uint64 {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.first[vm]
 }

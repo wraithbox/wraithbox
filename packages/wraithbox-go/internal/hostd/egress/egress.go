@@ -73,6 +73,10 @@ const (
 	// RuleEndTimeout: wb-proxyd didn't answer a HandoffSocketEnd within
 	// AckTimeout. It ends wb-proxyd (S07-21-vm-end, "Deadline").
 	RuleEndTimeout = "handoff-end-timeout"
+	// RuleNoStopEnd: a VM's stop end wasn't sent to a wb-proxyd that was
+	// given no socket of the generation. It is logged only
+	// (S07-21-vm-end, "When `wb-proxyd` exits").
+	RuleNoStopEnd = "handoff-stop-end-skipped"
 	// RuleNameUnserved: a wb-proxyd wildcard name for a VM that is
 	// stopped, or whose hand-off socket wb-proxyd hasn't acknowledged
 	// since its start. It is logged, rate-limited, and kept, or dropped
