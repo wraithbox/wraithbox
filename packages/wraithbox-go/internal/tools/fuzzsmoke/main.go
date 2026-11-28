@@ -23,6 +23,13 @@
 // output is printed whole when the target is done, so the outputs of
 // targets that run at once don't mix.
 //
+// Each target's `go test` has a deadline, which counts from its start
+// and so covers the build too: by default overhead plus three times the
+// target's fuzz time, or countDeadline when -fuzztime is a count, and
+// -deadline sets it. A target still running at its deadline is killed
+// and fails like any other, named in the output, so a hung target ends
+// the run with its name and not at the CI job's time limit (#724).
+//
 // With -shard <i>/<n> it runs only the i-th of n parts of the sorted list
 // of targets, so CI can run the parts as parallel jobs. Each target is in
 // exactly one part, and the parts differ in size by at most one target.
@@ -39,6 +46,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -74,6 +82,34 @@ const maxInputBytes = 64 << 10
 // multiple of, so the time it prints reads as 5.4s and not 5.454545454s.
 const shareStep = 100 * time.Millisecond
 
+// overhead is the part of a target's deadline that isn't fuzzing:
+// building its test binary, running the seed inputs, and minimizing a
+// failing input, which `go test` bounds at 60s by default
+// (-fuzzminimizetime, #333). A whole CI shard of about 17 targets,
+// builds included, took at most 5 minutes in November 2026.
+const overhead = 5 * time.Minute
+
+// deadlineFactor is how many times its fuzz time a target may take,
+// on top of overhead, before fuzzsmoke kills it. -fuzztime doesn't bound
+// a fuzz worker that hangs, so without a deadline nothing would.
+const deadlineFactor = 3
+
+// countDeadline is a target's deadline when -fuzztime is a count such as
+// 100x, which has no duration to multiply.
+const countDeadline = 15 * time.Minute
+
+// waitDelay is how long fuzzsmoke waits for the output of a killed
+// target to close. Killing `go` leaves its test binary running, and the
+// test binary holds the output pipe open until it exits. After waitDelay
+// fuzzsmoke closes the pipe and reports the target. The test binary then
+// dies on its next progress line, and a fuzz worker once the input it
+// runs returns. In CI the runner ends what is left with the job.
+const waitDelay = 10 * time.Second
+
+// goTool is the program fuzzsmoke runs for `go test`. A test replaces it
+// with a program that hangs.
+var goTool = "go"
+
 // fuzzName matches a line of `go test -list` output that names a fuzz
 // target. `-list '^Fuzz'` prints the matching names one per line, among
 // the package's other output.
@@ -108,7 +144,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "fuzzsmoke: %v\n", err)
 		return 2
 	}
-	fmt.Fprintf(stdout, "fuzzsmoke: targets: %d, time each: %s, at a time: %d, workers each: %d\n", len(targets), p.fuzztime, p.jobs, p.workers)
+	fmt.Fprintf(stdout, "fuzzsmoke: targets: %d, time each: %s, deadline each: %s, at a time: %d, workers each: %d\n", len(targets), p.fuzztime, p.deadline, p.jobs, p.workers)
 	failed, skipped := fuzzAll(ctx, o.dir, targets, p, stdout, stderr)
 	if failed > 0 {
 		fmt.Fprintf(stderr, "fuzzsmoke: FAIL: %d of %d fuzz targets failed, %d not started after the failure (%s)\n", failed, len(targets), skipped, rule)
@@ -124,6 +160,7 @@ type options struct {
 	fuzztime string        // the longest one target fuzzes, as go test takes it
 	longest  time.Duration // fuzztime as a duration, when budget is set
 	budget   time.Duration // 0 for none
+	deadline time.Duration // 0 derives it from the fuzz time
 	jobs     int
 	part     shard
 }
@@ -136,6 +173,7 @@ func parseFlags(args []string, stderr io.Writer) (options, bool) {
 	flags.StringVar(&o.dir, "dir", ".", "the Go module directory")
 	flags.StringVar(&o.fuzztime, "fuzztime", "5s", "the longest one target fuzzes, as go test -fuzztime takes it")
 	flags.DurationVar(&o.budget, "budget", 60*time.Second, "how long the fuzzing takes in all, shared equally by the targets; 0 fuzzes each target for -fuzztime")
+	flags.DurationVar(&o.deadline, "deadline", 0, "how long one target's go test may run, build included, before it is killed and fails; 0 is 5m plus 3 times its fuzz time, or 15m for a count")
 	flags.IntVar(&o.jobs, "jobs", 4, "how many targets fuzz at once")
 	shardFlag := flags.String("shard", "", "run only part `i/n` of the targets, i from 1 to n; empty runs every target")
 	if err := flags.Parse(args); err != nil {
@@ -147,6 +185,8 @@ func parseFlags(args []string, stderr io.Writer) (options, bool) {
 	case err != nil:
 	case o.jobs < 1:
 		err = fmt.Errorf("-jobs %d: want at least 1", o.jobs)
+	case o.deadline < 0:
+		err = fmt.Errorf("-deadline %s: want 0 or more", o.deadline)
 	case o.budget < 0:
 		err = fmt.Errorf("-budget %s: want 0 or more", o.budget)
 	case o.budget > 0:
@@ -164,28 +204,41 @@ func parseFlags(args []string, stderr io.Writer) (options, bool) {
 
 // plan is how a run fuzzes its targets.
 type plan struct {
-	fuzztime string // each target's go test -fuzztime
-	jobs     int    // how many targets fuzz at once
-	workers  int    // each target's go test -parallel
+	fuzztime string        // each target's go test -fuzztime
+	deadline time.Duration // when each target's go test is killed
+	jobs     int           // how many targets fuzz at once
+	workers  int           // each target's go test -parallel
 }
 
 // newPlan shares the budget of o among n targets, o.jobs at a time, on
 // numCPU CPUs. The targets run in rounds of jobs, so each gets the budget
 // divided by the number of rounds, cut to a multiple of shareStep and at
-// most o.longest. n is at least 1.
+// most o.longest. n is at least 1. The deadline is o.deadline when set,
+// and otherwise follows from the fuzz time (deadlineFor).
 func newPlan(o options, n, numCPU int) (plan, error) {
 	p := plan{fuzztime: o.fuzztime, jobs: min(o.jobs, n)}
 	p.workers = max(1, numCPU/p.jobs)
-	if o.budget == 0 {
-		return p, nil
+	if o.budget > 0 {
+		rounds := (n + p.jobs - 1) / p.jobs
+		share := min(o.longest, o.budget/time.Duration(rounds)).Truncate(shareStep)
+		if share <= 0 {
+			return plan{}, fmt.Errorf("-budget %s leaves less than %s for each of %d targets, %d at a time", o.budget, shareStep, n, p.jobs)
+		}
+		p.fuzztime = share.String()
 	}
-	rounds := (n + p.jobs - 1) / p.jobs
-	share := min(o.longest, o.budget/time.Duration(rounds)).Truncate(shareStep)
-	if share <= 0 {
-		return plan{}, fmt.Errorf("-budget %s leaves less than %s for each of %d targets, %d at a time", o.budget, shareStep, n, p.jobs)
-	}
-	p.fuzztime = share.String()
+	p.deadline = cmp.Or(o.deadline, deadlineFor(p.fuzztime))
 	return p, nil
+}
+
+// deadlineFor is the deadline of a target that fuzzes for fuzztime, as
+// go test -fuzztime takes it: overhead plus deadlineFactor times a
+// duration, or countDeadline for a count.
+func deadlineFor(fuzztime string) time.Duration {
+	d, err := time.ParseDuration(fuzztime)
+	if err != nil {
+		return countDeadline
+	}
+	return overhead + deadlineFactor*d
 }
 
 // result is how fuzzing one target went.
@@ -352,18 +405,26 @@ func parseList(r io.Reader) ([]target, error) {
 
 // fuzz runs one target for p.fuzztime with p.workers fuzz workers, and
 // keeps the output of `go test` in r. `-run '^$'` skips the package's
-// other tests, which go:test runs.
+// other tests, which go:test runs. At p.deadline it kills `go test`, and
+// the target fails with an error that says so.
 func fuzz(ctx context.Context, dir string, p plan, r *result) {
 	r.ran = true
 	// Whole seconds: some file systems keep coarse modification times.
 	r.start = time.Now().Truncate(time.Second)
-	cmd := exec.CommandContext(ctx, "go", "test", "-run", "^$", "-fuzz", "^"+r.t.name+"$", "-fuzztime", p.fuzztime, "-parallel", strconv.Itoa(p.workers), r.t.pkg) //nolint:gosec // G204: the arguments come from the flags and from go test -list over the developer's own module, and no shell parses them
+	ctx, cancel := context.WithTimeout(ctx, p.deadline)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, goTool, "test", "-run", "^$", "-fuzz", "^"+r.t.name+"$", "-fuzztime", p.fuzztime, "-parallel", strconv.Itoa(p.workers), r.t.pkg) //nolint:gosec // G204: the arguments come from the flags and from go test -list over the developer's own module, and no shell parses them
 	cmd.Dir = dir
 	// One buffer for both, so the lines stay in order. exec writes to
 	// it from one goroutine at a time when Stdout and Stderr are equal.
 	cmd.Stdout = &r.output
 	cmd.Stderr = &r.output
-	if err := cmd.Run(); err != nil {
+	cmd.WaitDelay = waitDelay
+	err := cmd.Run()
+	switch {
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		r.err = fmt.Errorf("go test -fuzz still ran at its deadline of %s and was killed: %w", p.deadline, err)
+	case err != nil:
 		r.err = fmt.Errorf("go test -fuzz: %w", err)
 	}
 }
