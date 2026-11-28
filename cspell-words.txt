@@ -273,6 +273,7 @@ xcrun
 envrc
 libc
 libsandbox
+libdispatch
 errbuf
 cmsg
 ctrunc
