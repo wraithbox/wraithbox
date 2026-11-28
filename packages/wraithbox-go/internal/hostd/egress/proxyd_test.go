@@ -485,6 +485,14 @@ func TestNoticeRefused(t *testing.T) {
 		h.proxyd.expect(t, RuleControlRefused)
 		expectLog(t, h.logs, `"check":"notice-not-awaited"`)
 	})
+	t.Run("ack for a socket not sent", func(t *testing.T) {
+		h := newProxyd(t, wait)
+		h.pipes.err = errors.New("no descriptors")
+		expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 1, false)), checkSocketpair)
+		h.conn.pushMsg(t, ackOf("work", 1, 1))
+		h.proxyd.expect(t, RuleControlRefused)
+		expectLog(t, h.logs, `"check":"socket-not-offered"`)
+	})
 	t.Run("ack of another VM's number", func(t *testing.T) {
 		h := newProxyd(t, wait)
 		h.handoff("work", 1, false)
@@ -527,8 +535,8 @@ func TestNoticeRefused(t *testing.T) {
 
 // TestHandoffClosedCharges: a HandoffSocketClosed for a serving socket
 // ends the daemon its rule and check are charged to, once, and the other
-// VM's socket goes on. A repeat is stale (S07-20-handoff-sockets, "Who a
-// failure is charged to").
+// VM's socket goes on (S07-20-handoff-sockets, "Who a failure is charged
+// to").
 func TestHandoffClosedCharges(t *testing.T) {
 	tests := []struct {
 		rule, check string
@@ -558,8 +566,6 @@ func TestHandoffClosedCharges(t *testing.T) {
 			if _, st := h.latest("work"); st != sockClosed {
 				t.Fatalf("work's socket is %s, want closed", st)
 			}
-			h.conn.pushMsg(t, closedOf("work", 1, n, tt.rule, tt.check))
-			expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"notice":"HandoffSocketClosed"`)
 			if _, st := h.latest("isolated"); st != sockServing {
 				t.Fatalf("isolated's socket is %s, want serving", st)
 			}
@@ -572,23 +578,84 @@ func TestHandoffClosedCharges(t *testing.T) {
 	}
 }
 
-// TestLateNoticeForReplaced: a late ack or HandoffSocketClosed for a
-// replaced socket is stale, and the replacement keeps serving.
+// TestLateNoticeForReplaced: a late HandoffSocketClosed for a replaced
+// socket is stale, and the replacement keeps serving.
 func TestLateNoticeForReplaced(t *testing.T) {
 	h := newProxyd(t, wait)
 	old := h.serve("work", 1, false)
 	n := h.serve("work", 1, true)
 	h.conn.pushMsg(t, noticeOf(old))
 	expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"notice":"HandoffSocketClosed"`)
-	// The VM's stale log records are rate-limited, so the ack's is
-	// suppressed. Isolated's setup reads the messages after it.
-	h.conn.pushMsg(t, ackOf("work", 1, old))
-	h.serve("isolated", 1, false)
-	if err := h.state.Held("work", h.netd["work"], heldOf(1, old)); err != nil {
-		t.Fatalf("a late Held for the replaced socket: %v", err)
-	}
 	if got, st := h.latest("work"); got != n || st != sockServing {
 		t.Fatalf("socket %d is %s, want %d serving", got, st, n)
+	}
+	h.expectNotEnded()
+}
+
+// TestOldNoticeRefused: a notice for an older socket is refused when
+// that socket didn't go to the sender under the notice's generation,
+// when it repeats a notice the socket got, stale or not, and when the
+// socket is older than the ones wb-hostd keeps (S07-20-handoff-sockets,
+// "Notices for another socket"). So a sender can't flood stale notices.
+func TestOldNoticeRefused(t *testing.T) {
+	tests := []struct {
+		name  string
+		check string
+		send  func(h *proxydHarness, old uint64)
+	}{
+		{"another generation", checkNotOffered, func(h *proxydHarness, old uint64) {
+			h.conn.pushMsg(h.t, closedOf("work", 2, old, "handoff-socket-ended", "peer-closed"))
+		}},
+		{"second closed", checkNotWaited, func(h *proxydHarness, old uint64) {
+			h.conn.pushMsg(h.t, noticeOf(old))
+			h.conn.pushMsg(h.t, noticeOf(old))
+		}},
+		{"second ack", checkNotWaited, func(h *proxydHarness, old uint64) {
+			h.conn.pushMsg(h.t, ackOf("work", 1, old))
+		}},
+		{"past the kept sockets", checkNotOffered, func(h *proxydHarness, old uint64) {
+			for range keptSockets {
+				h.serve("work", 1, true)
+			}
+			h.conn.pushMsg(h.t, noticeOf(old))
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newProxyd(t, wait)
+			old := h.serve("work", 1, false)
+			h.serve("work", 1, true)
+			tt.send(h, old)
+			h.proxyd.expect(t, RuleControlRefused)
+			expectLog(t, h.logs, `"check":"`+tt.check+`"`)
+		})
+	}
+}
+
+// TestOldHeldRefused: a wb-netd's second HandoffSocketHeld for a socket
+// is refused, stale or not, and so is one for a socket given to the
+// wb-netd before it.
+func TestOldHeldRefused(t *testing.T) {
+	h := newProxyd(t, wait)
+	old := h.serve("work", 1, false)
+	first := h.netd["work"]
+	h.state.NetdEnded("work", first)
+	h.answerEnd("work", 1, old, false)
+	h.netd["work"] = newEnder()
+	n := h.serve("work", 1, true)
+	for _, bad := range []struct {
+		name   string
+		netd   Ender
+		number uint64
+	}{
+		{"repeat for the latest", h.netd["work"], n},
+		{"repeat for the old socket", first, old},
+		{"old socket from the new wb-netd", h.netd["work"], old},
+	} {
+		err := h.state.Held("work", bad.netd, heldOf(1, bad.number))
+		if _, ok := errors.AsType[*noticeError](err); !ok {
+			t.Fatalf("%s: Held = %v, want a refusal", bad.name, err)
+		}
 	}
 	h.expectNotEnded()
 }

@@ -49,8 +49,18 @@ const (
 	checkVMStopped = "vm-stopped"
 )
 
+// noticeKind is one kind of notice a socket gets from a daemon. Each
+// kind comes at most once per socket.
+type noticeKind uint8
+
+const (
+	noticeAck noticeKind = 1 << iota
+	noticeHeld
+	noticeClosed
+)
+
 // socket is wb-hostd's record of one hand-off socket of a VM. Its
-// fields after number are guarded by the State's lock.
+// fields after running are guarded by the State's lock.
 type socket struct {
 	vm          string
 	gen, number uint64
@@ -61,10 +71,12 @@ type socket struct {
 	// the start fails (S07-20-handoff-sockets, "Who a failure is charged
 	// to").
 	running bool
-	// owner is the wb-proxyd that was given one end.
-	owner *Proxyd
 
-	state sockState
+	// owner is the wb-proxyd that was given one end, nil before.
+	owner *Proxyd
+	// noticed holds the kinds of notice the socket got, stale or not.
+	noticed noticeKind
+	state   sockState
 	// check says why the socket left the states that wait.
 	check string
 	// netd is the wb-netd that was given the other end, nil before.
@@ -87,6 +99,12 @@ func (sk *socket) move(to sockState, check string) {
 	}
 }
 
+// keptSockets is how many of a VM's sockets wb-hostd keeps to sort
+// notices by. A daemon sends its notice for a socket before it
+// acknowledges a later one, so an honest notice names one of the last
+// few sockets (S07-20-handoff-sockets, "Notices for another socket").
+const keptSockets = 16
+
 // vmSockets is what the State keeps of a VM slot's hand-off sockets.
 // A start doesn't clear it, so a number is never reused while wb-hostd
 // runs (S07-20-handoff-sockets, "Identity").
@@ -94,6 +112,9 @@ type vmSockets struct {
 	// latest is the socket offered last, nil before the first. Its
 	// number is the highest offered for the VM.
 	latest *socket
+	// kept are the VM's last keptSockets sockets, oldest first, with
+	// latest last. Only latest may be in a state that isn't final.
+	kept []*socket
 	// stopEnded is the generation whose stop end was sent last.
 	stopEnded uint64
 	// stale logs the VM's stale notices, rate-limited per VM.
@@ -134,12 +155,13 @@ func (s *State) sockets(vm string) *vmSockets {
 	return vs
 }
 
-// offer makes vm's next hand-off socket for generation gen, given to p,
-// in the state offered. It refuses a VM that isn't started, a generation
-// below the latest socket's, and a new socket while the latest one waits
-// for an acknowledgment: it returns the check and the cause. A serving
-// socket becomes replaced (S07-20-handoff-sockets, "States").
-func (s *State) offer(vm string, gen uint64, p *Proxyd, running bool) (*socket, string, error) {
+// offer makes vm's next hand-off socket for generation gen in the state
+// offered. It refuses a VM that isn't started, a generation whose stop
+// end was sent, a generation below the latest socket's, and a new socket
+// while the latest one waits for an acknowledgment: it returns the check
+// and the cause. A serving socket becomes replaced
+// (S07-20-handoff-sockets, "States").
+func (s *State) offer(vm string, gen uint64, running bool) (*socket, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.vms[vm]
@@ -147,6 +169,11 @@ func (s *State) offer(vm string, gen uint64, p *Proxyd, running bool) (*socket, 
 		return nil, checkNotStarted, errors.New("the VM isn't started")
 	}
 	vs := s.sockets(vm)
+	if gen <= vs.stopEnded {
+		// No socket follows a generation's stop end (S07-21-vm-end,
+		// "Order at a VM stop").
+		return nil, checkVMStopped, fmt.Errorf("the stop end of generation %d was sent", vs.stopEnded)
+	}
 	number := uint64(1)
 	if cur := vs.latest; cur != nil {
 		switch {
@@ -161,37 +188,52 @@ func (s *State) offer(vm string, gen uint64, p *Proxyd, running bool) (*socket, 
 		number = cur.number + 1
 	}
 	sk := &socket{
-		vm: vm, gen: gen, number: number, fresh: v.cleared && v.served == 0, running: running, owner: p,
+		vm: vm, gen: gen, number: number, fresh: v.cleared && v.served == 0, running: running,
 		ackWait: make(chan struct{}), heldWait: make(chan struct{}),
 	}
 	vs.latest = sk
+	vs.kept = append(vs.kept, sk)
+	if len(vs.kept) > keptSockets {
+		vs.kept = append(vs.kept[:0], vs.kept[len(vs.kept)-keptSockets:]...)
+	}
 	return sk, "", nil
 }
 
-// sortNotice sorts a notice for vm's socket gen and number
-// (S07-20-handoff-sockets, "Notices for another socket"). It returns
-// the latest socket when the notice names it and mine says it was given
-// to the sender. An older number at or above floor, the first number
-// given to the sender, is stale: it names a socket the latest one made
-// final. Generations rise with the numbers, so its generation is at
-// most the latest one's. Anything else was never given to the sender.
-// The caller holds the lock.
-func (s *State) sortNotice(vm string, gen, number uint64, mine func(*socket) bool, floor uint64) (*socket, sorted) {
-	vs, ok := s.socks[vm]
-	if !ok || vs.latest == nil || floor == 0 {
-		return nil, sortRefused
-	}
-	cur := vs.latest
-	switch {
-	case number == cur.number && gen == cur.gen && mine(cur):
-		if cur.state.final() {
-			return cur, sortStale
+// handTo records that p is given sk's end, before wb-hostd sends it.
+func (s *State) handTo(sk *socket, p *Proxyd) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sk.owner = p
+}
+
+// sortNotice sorts a notice of kind for vm's socket gen and number
+// (S07-20-handoff-sockets, "Notices for another socket"). When a kept
+// socket has the number and generation and mine says it was given to
+// the sender, it returns the socket with sortLatest if it isn't final
+// and sortStale if it is. Otherwise it returns sortRefused and the
+// check: checkNotOffered for a socket that isn't kept, has another
+// generation or wasn't given to the sender, and checkNotWaited for a
+// second notice of a kind for one socket. The caller holds the lock.
+func (s *State) sortNotice(vm string, gen, number uint64, kind noticeKind, mine func(*socket) bool) (*socket, sorted, string) {
+	var sk *socket
+	if vs, ok := s.socks[vm]; ok {
+		for _, k := range vs.kept {
+			if k.number == number {
+				sk = k
+			}
 		}
-		return cur, sortLatest
-	case number >= floor && number < cur.number && gen <= cur.gen:
-		return nil, sortStale
 	}
-	return nil, sortRefused
+	switch {
+	case sk == nil || sk.gen != gen || !mine(sk):
+		return nil, sortRefused, checkNotOffered
+	case sk.noticed&kind != 0:
+		return nil, sortRefused, checkNotWaited
+	}
+	sk.noticed |= kind
+	if sk.state.final() {
+		return sk, sortStale, ""
+	}
+	return sk, sortLatest, ""
 }
 
 // logStale logs a notice for a socket in a final state, rate-limited
@@ -206,21 +248,21 @@ func refuseNotice(check, kind, vm string, gen, number uint64) error {
 	return &noticeError{check: check, err: fmt.Errorf("a %s for %s generation %d socket %d", kind, vm, gen, number)}
 }
 
-// ackNotice acts on a HandoffSocketAck from p, whose first socket of the VM
-// had the number floor: an offered socket becomes acknowledged. It
-// returns a *noticeError for a notice it refuses.
-func (s *State) ackNotice(p *Proxyd, floor uint64, m *egressv1.HandoffSocketAck) error {
+// ackNotice acts on a HandoffSocketAck from p: an offered socket
+// becomes acknowledged. It returns a *noticeError for a notice it
+// refuses.
+func (s *State) ackNotice(p *Proxyd, m *egressv1.HandoffSocketAck) error {
 	const kind = "HandoffSocketAck"
 	vm, gen, number := m.GetVm(), m.GetGeneration(), m.GetNumber()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sk, sort := s.sortNotice(vm, gen, number, func(sk *socket) bool { return sk.owner == p }, floor)
+	sk, sort, check := s.sortNotice(vm, gen, number, noticeAck, func(sk *socket) bool { return sk.owner == p })
 	switch {
 	case sort == sortStale:
 		s.logStale(vm, kind, gen, number)
 		return nil
 	case sort == sortRefused:
-		return refuseNotice(checkNotOffered, kind, vm, gen, number)
+		return refuseNotice(check, kind, vm, gen, number)
 	case sk.state != sockOffered:
 		return refuseNotice(checkNotWaited, kind, vm, gen, number)
 	}
@@ -239,13 +281,13 @@ func (s *State) Held(vm string, netd Ender, m *egressv1.HandoffSocketHeld) error
 	gen, number := m.GetGeneration(), m.GetNumber()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sk, sort := s.sortNotice(vm, gen, number, func(sk *socket) bool { return sk.netd == netd }, 1)
+	sk, sort, check := s.sortNotice(vm, gen, number, noticeHeld, func(sk *socket) bool { return sk.netd == netd })
 	switch {
 	case sort == sortStale:
 		s.logStale(vm, kind, gen, number)
 		return nil
 	case sort == sortRefused:
-		return refuseNotice(checkNotOffered, kind, vm, gen, number)
+		return refuseNotice(check, kind, vm, gen, number)
 	case sk.state != sockAcknowledged:
 		return refuseNotice(checkNotWaited, kind, vm, gen, number)
 	}
@@ -262,23 +304,22 @@ type charge struct {
 	failed bool
 }
 
-// closedNotice acts on a HandoffSocketClosed from p, whose first socket
-// of the VM had the number floor (S07-20-handoff-sockets, "Closing a
-// socket"). A socket that didn't serve yet fails, and one that served
+// closedNotice acts on a HandoffSocketClosed from p
+// (S07-20-handoff-sockets, "Closing a socket"). A socket that didn't serve yet fails, and one that served
 // closes. For a running VM it returns the daemon the rule and check are
 // charged to. A notice it refuses returns a *noticeError.
-func (s *State) closedNotice(p *Proxyd, floor uint64, m *egressv1.HandoffSocketClosed) (charge, error) {
+func (s *State) closedNotice(p *Proxyd, m *egressv1.HandoffSocketClosed) (charge, error) {
 	const kind = "HandoffSocketClosed"
 	vm, gen, number := m.GetVm(), m.GetGeneration(), m.GetNumber()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sk, sort := s.sortNotice(vm, gen, number, func(sk *socket) bool { return sk.owner == p }, floor)
+	sk, sort, check := s.sortNotice(vm, gen, number, noticeClosed, func(sk *socket) bool { return sk.owner == p })
 	switch sort {
 	case sortStale:
 		s.logStale(vm, kind, gen, number)
 		return charge{}, nil
 	case sortRefused:
-		return charge{}, refuseNotice(checkNotOffered, kind, vm, gen, number)
+		return charge{}, refuseNotice(check, kind, vm, gen, number)
 	case sortLatest:
 		// The latest socket, which isn't final: acted on below.
 	}

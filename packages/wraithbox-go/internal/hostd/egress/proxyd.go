@@ -111,11 +111,6 @@ type Proxyd struct {
 	// before their acknowledgment came. wb-proxyd acknowledges in order,
 	// so the next acknowledgments of the key are theirs.
 	abandoned map[waitKey]int
-	// first is the number of the first hand-off socket of each VM given
-	// to this wb-proxyd. A notice for a lower number names a socket it
-	// was never given (S07-20-handoff-sockets, "Notices for another
-	// socket").
-	first map[string]uint64
 	// ends are the waits for the answers of the ends sent
 	// (S07-21-vm-end, "The end exchange").
 	ends map[endKey]*endWait
@@ -139,7 +134,7 @@ func NewProxyd(cfg ProxydConfig) (*Proxyd, error) {
 	p := &Proxyd{
 		cfg: cfg, log: cfg.Log, done: make(chan struct{}),
 		waiters: map[waitKey]*waiter{}, abandoned: map[waitKey]int{},
-		first: map[string]uint64{}, ends: map[endKey]*endWait{},
+		ends: map[endKey]*endWait{},
 	}
 	if err := cfg.Conn.Send(hostversion.Record(cfg.Own), nil); err != nil {
 		return nil, fmt.Errorf("egress: send the version record to wb-proxyd: %w", err)
@@ -229,7 +224,7 @@ func (p *Proxyd) message(m *fdchan.Message) error {
 	switch k := msg.GetKind().(type) {
 	case *egressv1.ProxydToHostd_HandoffSocketAck:
 		ack := k.HandoffSocketAck
-		return p.refused(p.cfg.State.ackNotice(p, p.floor(ack.GetVm()), ack))
+		return p.refused(p.cfg.State.ackNotice(p, ack))
 	case *egressv1.ProxydToHostd_PolicyAck:
 		return p.ack(waitKey{vm: k.PolicyAck.GetVm(), seq: k.PolicyAck.GetSequence()})
 	case *egressv1.ProxydToHostd_HandoffSocketClosed:
@@ -291,7 +286,7 @@ func (p *Proxyd) ack(k waitKey) error {
 // given to, or wb-proxyd. A notice for a final socket is stale and
 // charges no one.
 func (p *Proxyd) closed(m *egressv1.HandoffSocketClosed) error {
-	c, err := p.cfg.State.closedNotice(p, p.floor(m.GetVm()), m)
+	c, err := p.cfg.State.closedNotice(p, m)
 	if err != nil {
 		return p.refused(err)
 	}
