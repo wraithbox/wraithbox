@@ -28,8 +28,8 @@
 //
 // It is a Go program, not a shell script, so the tasks run under Windows
 // cmd.exe as S02-toolchain requires. It imports only the standard
-// library, so Renovate, which runs `write` with its App token in the
-// environment, compiles no dependency's code to run it.
+// library, so the Renovate run that holds the App token compiles no
+// dependency's code to run `write`.
 package main
 
 import (
