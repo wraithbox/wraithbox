@@ -313,7 +313,8 @@ func (s *socket) writeWildcardName(name dnsname.Name, addr netip.Addr, o reportO
 		if writes > 0 {
 			s.r.log.LogAttrs(context.Background(), slog.LevelInfo, "wildcard name written again after a new active period",
 				slog.String("rule", RuleWildcardNameRewritten), slog.String("decision", "rewrite"),
-				slog.String("vm", s.vm.slot), slog.Uint64("generation", s.gen), slog.Int("write", writes+1))
+				slog.String("vm", s.vm.slot), slog.Uint64("generation", s.gen),
+				slog.String("name", guesttext.LogField(name.String(), logCut)), slog.Int("write", writes+1))
 		}
 		period := o.period
 		if check := s.writeWildcard(name); check != "" {
