@@ -75,11 +75,6 @@ func (pp *payloadPipe) pipe() (r, w *os.File, err error) {
 	return r, w, nil
 }
 
-func servedGen(s *State, vm string) uint64 {
-	gen, _, _ := s.handoffState(vm)
-	return gen
-}
-
 // isClosed reports whether wb-hostd closed f.
 func isClosed(f *os.File) bool { return errors.Is(f.Close(), os.ErrClosed) }
 
@@ -87,6 +82,13 @@ func isClosed(f *os.File) bool { return errors.Is(f.Close(), os.ErrClosed) }
 func isOpen(f *os.File) bool {
 	_, err := f.Stat()
 	return err == nil
+}
+
+// gave is one call of a HandoffRequest's Give.
+type gave struct {
+	vm     string
+	f      *os.File
+	number uint64
 }
 
 type proxydHarness struct {
@@ -100,8 +102,16 @@ type proxydHarness struct {
 	pay    *payloadPipe
 	logs   *syncBuffer
 	served chan error
+	// gave gets each wb-netd end a Handoff gives.
+	gave chan gave
+	// giveErr is the error Give returns.
+	giveErr error
+
+	mu sync.Mutex
 	// sent is the last HandoffSocket a Handoff sent.
 	sent *egressv1.HandoffSocket
+	// ends are the HandoffSocketEnds sent and not yet checked.
+	ends []*egressv1.HandoffSocketEnd
 }
 
 // newProxyd starts a Proxyd on a fake channel whose wb-proxyd sent its
@@ -112,18 +122,13 @@ func newProxyd(t *testing.T, ackTimeout time.Duration) *proxydHarness {
 	h := &proxydHarness{
 		t: t, conn: newFakeConn(), proxyd: newEnder(),
 		netd:  map[string]*ender{"work": newEnder(), "isolated": newEnder()},
-		state: NewState(StateConfig{Log: log}), pipes: &pipes{}, pay: &payloadPipe{}, logs: buf, served: make(chan error, 1),
+		state: NewState(StateConfig{Log: log}), pipes: &pipes{}, pay: &payloadPipe{}, logs: buf,
+		served: make(chan error, 1), gave: make(chan gave, 8),
 	}
 	h.state.Start("work", false)
 	h.state.Start("isolated", false)
 	p, err := NewProxyd(ProxydConfig{
 		Conn: h.conn, Own: own, Log: log, Proxyd: h.proxyd, State: h.state, AckTimeout: ackTimeout,
-		Netd: func(vm string) Ender {
-			if e, ok := h.netd[vm]; ok {
-				return e
-			}
-			return nil
-		},
 		Socketpair: h.pipes.socketpair,
 		Pipe:       h.pay.pipe,
 	})
@@ -138,60 +143,160 @@ func newProxyd(t *testing.T, ackTimeout time.Duration) *proxydHarness {
 	return h
 }
 
-func ackOf(vm string, gen uint64) *egressv1.ProxydToHostd {
+func ackOf(vm string, gen, number uint64) *egressv1.ProxydToHostd {
 	return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketAck{
-		HandoffSocketAck: &egressv1.HandoffSocketAck{Vm: vm, Generation: gen},
+		HandoffSocketAck: &egressv1.HandoffSocketAck{Vm: vm, Generation: gen, Number: number},
 	}}
 }
 
-func noticeOf(vm string, gen uint64) *egressv1.ProxydToHostd {
+func closedOf(vm string, gen, number uint64, rule, check string) *egressv1.ProxydToHostd {
 	return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketClosed{
-		HandoffSocketClosed: &egressv1.HandoffSocketClosed{Vm: vm, Generation: gen, Rule: "name-report-malformed", Check: "name-form"},
+		HandoffSocketClosed: &egressv1.HandoffSocketClosed{Vm: vm, Generation: gen, Number: number, Rule: rule, Check: check},
 	}}
 }
 
-type handoffResult struct {
-	f   *os.File
-	err error
+// noticeOf is a HandoffSocketClosed for work generation 1, charged to
+// wb-netd.
+func noticeOf(number uint64) *egressv1.ProxydToHostd {
+	return closedOf("work", 1, number, "name-report-malformed", "name-form")
+}
+
+func endedOf(vm string, gen, number uint64, stop bool, seq uint64) *egressv1.ProxydToHostd {
+	return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketEnded{
+		HandoffSocketEnded: &egressv1.HandoffSocketEnded{Vm: vm, Generation: gen, Number: number, Stop: stop, Sequence: seq},
+	}}
+}
+
+func heldOf(gen, number uint64) *egressv1.HandoffSocketHeld {
+	return &egressv1.HandoffSocketHeld{Generation: gen, Number: number}
+}
+
+// req is a HandoffRequest for vm whose Give hands the end to the test.
+func (h *proxydHarness) req(vm string, gen uint64, running bool) HandoffRequest {
+	r := HandoffRequest{VM: vm, Generation: gen, Running: running, Give: func(f *os.File, number uint64) error {
+		h.gave <- gave{vm: vm, f: f, number: number}
+		return h.giveErr
+	}}
+	if e, ok := h.netd[vm]; ok {
+		r.Netd = e
+	}
+	return r
+}
+
+// nextHandoff returns the next HandoffSocket sent. The ends sent before
+// it are kept for expectEnd.
+func (h *proxydHarness) nextHandoff() (*egressv1.HandoffSocket, bool) {
+	h.t.Helper()
+	for {
+		m, hasFD := h.conn.nextControl(h.t)
+		if e := m.GetHandoffSocketEnd(); e != nil {
+			h.mu.Lock()
+			h.ends = append(h.ends, e)
+			h.mu.Unlock()
+			continue
+		}
+		return m.GetHandoffSocket(), hasFD
+	}
+}
+
+// expectEnd checks that the next HandoffSocketEnd sent names vm, gen,
+// number and stop.
+func (h *proxydHarness) expectEnd(vm string, gen, number uint64, stop bool) {
+	h.t.Helper()
+	h.mu.Lock()
+	var e *egressv1.HandoffSocketEnd
+	if len(h.ends) > 0 {
+		e, h.ends = h.ends[0], h.ends[1:]
+	}
+	h.mu.Unlock()
+	if e == nil {
+		m, hasFD := h.conn.nextControl(h.t)
+		e = m.GetHandoffSocketEnd()
+		if e == nil || hasFD {
+			h.t.Fatalf("sent %v (descriptor %v), want a HandoffSocketEnd", m, hasFD)
+		}
+	}
+	if e.GetVm() != vm || e.GetGeneration() != gen || e.GetNumber() != number || e.GetStop() != stop {
+		h.t.Fatalf("sent %v, want the end of %s %d socket %d, stop %v", e, vm, gen, number, stop)
+	}
+}
+
+// answerEnd expects an end and answers it.
+func (h *proxydHarness) answerEnd(vm string, gen, number uint64, stop bool) {
+	h.t.Helper()
+	h.expectEnd(vm, gen, number, stop)
+	h.conn.pushMsg(h.t, endedOf(vm, gen, number, stop, 0))
 }
 
 // handoff starts a Handoff and checks the HandoffSocket message it
-// sends.
-func (h *proxydHarness) handoff(vm string, gen uint64) chan handoffResult {
+// sends. It returns the call's error and the socket's number.
+func (h *proxydHarness) handoff(vm string, gen uint64, running bool) (chan error, uint64) {
 	h.t.Helper()
-	res := make(chan handoffResult, 1)
-	go func() {
-		f, err := h.p.Handoff(context.Background(), vm, gen)
-		res <- handoffResult{f, err}
-	}()
-	m, hasFD := h.conn.nextControl(h.t)
-	if s := m.GetHandoffSocket(); s.GetVm() != vm || s.GetGeneration() != gen || !hasFD {
-		h.t.Fatalf("sent %v (descriptor %v), want a HandoffSocket for %s %d", m, hasFD, vm, gen)
+	res := make(chan error, 1)
+	r := h.req(vm, gen, running)
+	go func() { res <- h.p.Handoff(context.Background(), r) }()
+	s, hasFD := h.nextHandoff()
+	if s.GetVm() != vm || s.GetGeneration() != gen || !hasFD {
+		h.t.Fatalf("sent %v (descriptor %v), want a HandoffSocket for %s %d", s, hasFD, vm, gen)
 	}
-	h.sent = m.GetHandoffSocket()
-	return res
+	h.mu.Lock()
+	h.sent = s
+	h.mu.Unlock()
+	return res, s.GetNumber()
 }
 
-func result(t *testing.T, res chan handoffResult) handoffResult {
+// hold waits for Give and sends wb-netd's HandoffSocketHeld for it.
+func (h *proxydHarness) hold(vm string, gen uint64) {
+	h.t.Helper()
+	g := h.given()
+	if g.vm != vm {
+		h.t.Fatalf("gave %s's end, want %s's", g.vm, vm)
+	}
+	if err := h.state.Held(vm, h.netd[vm], heldOf(gen, g.number)); err != nil {
+		h.t.Fatalf("Held: %v", err)
+	}
+}
+
+func (h *proxydHarness) given() gave {
+	h.t.Helper()
+	select {
+	case g := <-h.gave:
+		return g
+	case <-time.After(wait):
+		h.t.Fatal("Give wasn't called")
+		return gave{}
+	}
+}
+
+func result(t *testing.T, res chan error) error {
 	t.Helper()
 	select {
-	case r := <-res:
-		return r
+	case err := <-res:
+		return err
 	case <-time.After(wait):
 		t.Fatal("Handoff didn't return")
-		return handoffResult{}
+		return nil
 	}
 }
 
-// acknowledge sends the ack of a hand-off socket, and checks that Handoff returns
-// wb-netd's end.
-func (h *proxydHarness) acknowledge(vm string, gen uint64) {
+// serve sets up a serving socket and returns its number.
+func (h *proxydHarness) serve(vm string, gen uint64, running bool) uint64 {
 	h.t.Helper()
-	res := h.handoff(vm, gen)
-	h.conn.pushMsg(h.t, ackOf(vm, gen))
-	if r := result(h.t, res); r.err != nil || r.f == nil {
-		h.t.Fatalf("Handoff: %v", r.err)
+	res, number := h.handoff(vm, gen, running)
+	h.conn.pushMsg(h.t, ackOf(vm, gen, number))
+	h.hold(vm, gen)
+	if err := result(h.t, res); err != nil {
+		h.t.Fatalf("Handoff: %v", err)
 	}
+	return number
+}
+
+// latest returns the state of vm's latest socket.
+func (h *proxydHarness) latest(vm string) (uint64, sockState) {
+	h.state.mu.Lock()
+	defer h.state.mu.Unlock()
+	sk := h.state.socks[vm].latest
+	return sk.number, sk.state
 }
 
 func (h *proxydHarness) expectServeEnded() {
@@ -207,70 +312,337 @@ func (h *proxydHarness) expectServeEnded() {
 	}
 }
 
-// TestHandoffAfterAck: wb-netd's end is returned only after wb-proxyd
-// acknowledged its end. wb-hostd keeps its copy of wb-proxyd's end until
-// the ack shows wb-proxyd holds it, and then closes it
-// (S07-05-stream-hand-off, "Transport", "One hand-off socket per VM").
-func TestHandoffAfterAck(t *testing.T) {
-	h := newProxyd(t, wait)
-	res := h.handoff("work", 4)
-	proxydEnd, netdEnd := h.pipes.last(t)
-	select {
-	case r := <-res:
-		t.Fatalf("Handoff returned %v before the ack", r)
-	case <-time.After(50 * time.Millisecond):
+// expectNotEnded checks that no daemon was ended.
+func (h *proxydHarness) expectNotEnded() {
+	h.t.Helper()
+	if got := h.proxyd.got(); len(got) != 0 {
+		h.t.Fatalf("wb-proxyd ended with %q", got)
 	}
-	if !isOpen(proxydEnd) {
-		t.Fatal("wb-hostd closed its copy of wb-proxyd's end before the ack")
-	}
-	h.conn.pushMsg(t, ackOf("work", 4))
-	r := result(t, res)
-	if r.err != nil || r.f != netdEnd {
-		t.Fatalf("Handoff = %v, %v; want wb-netd's end", r.f, r.err)
-	}
-	if !isClosed(proxydEnd) {
-		t.Fatal("wb-hostd kept its copy of wb-proxyd's end")
-	}
-	if got := servedGen(h.state, "work"); got != 4 {
-		t.Fatalf("served generation %d, want 4", got)
+	for vm, e := range h.netd {
+		if got := e.got(); len(got) != 0 {
+			h.t.Fatalf("wb-netd of %s ended with %q", vm, got)
+		}
 	}
 }
 
-// TestHandoffNoAck: no ack within the timeout fails the start with
-// proxyd-setup-failed and closes both ends. The late ack is logged and
-// ignored, and wb-proxyd goes on.
-func TestHandoffNoAck(t *testing.T) {
-	h := newProxyd(t, 50*time.Millisecond)
-	res := h.handoff("work", 1)
-	r := result(t, res)
-	var se *SetupError
-	if !errors.As(r.err, &se) || se.Rule != RuleSetupFailed || se.Check != checkAckTimeout || r.f != nil {
-		t.Fatalf("Handoff = %v, %v; want %s %s", r.f, r.err, RuleSetupFailed, checkAckTimeout)
+func expectSetupError(t *testing.T, err error, check string) {
+	t.Helper()
+	if se, ok := errors.AsType[*SetupError](err); !ok || se.Rule != RuleSetupFailed || se.Check != check {
+		t.Fatalf("error %v, want %s %s", err, RuleSetupFailed, check)
 	}
+}
+
+func expectPending(t *testing.T, res chan error, what string) {
+	t.Helper()
+	select {
+	case err := <-res:
+		t.Fatalf("Handoff returned %v before %s", err, what)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// TestHandoffServes: Handoff numbers the socket from 1, returns only
+// once wb-proxyd acknowledged its end and wb-netd held its own, and
+// closes wb-hostd's copies of both (S07-20-handoff-sockets, "States").
+func TestHandoffServes(t *testing.T) {
+	h := newProxyd(t, wait)
+	res, number := h.handoff("work", 4, false)
+	if number != 1 || !h.sent.GetFresh() {
+		t.Fatalf("first socket %d fresh %v, want 1 and fresh", number, h.sent.GetFresh())
+	}
+	proxydEnd, netdEnd := h.pipes.last(t)
+	expectPending(t, res, "the ack")
+	if !isOpen(proxydEnd) {
+		t.Fatal("wb-hostd closed its copy of wb-proxyd's end before the ack")
+	}
+	h.conn.pushMsg(t, ackOf("work", 4, 1))
+	g := h.given()
+	if g.f != netdEnd || g.number != 1 {
+		t.Fatalf("gave %v number %d, want wb-netd's end and 1", g.f, g.number)
+	}
+	expectPending(t, res, "HandoffSocketHeld")
+	if !isOpen(netdEnd) {
+		t.Fatal("wb-hostd closed its copy of wb-netd's end before HandoffSocketHeld")
+	}
+	if err := h.state.Held("work", h.netd["work"], heldOf(4, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := result(t, res); err != nil {
+		t.Fatal(err)
+	}
+	if !isClosed(proxydEnd) || !isClosed(netdEnd) {
+		t.Fatal("wb-hostd kept a copy of an end")
+	}
+	if n, st := h.latest("work"); n != 1 || st != sockServing {
+		t.Fatalf("socket %d is %s, want 1 serving", n, st)
+	}
+	if n := h.serve("work", 4, true); n != 2 {
+		t.Fatalf("replacement number %d, want 2", n)
+	}
+	h.expectNotEnded()
+}
+
+// TestHandoffNoAck: no ack within the timeout fails the start with
+// proxyd-setup-failed, closes both ends and sends a socket end. At a
+// start no daemon is charged. The late ack is stale, and the retry gets
+// a new number that only its own ack serves (S07-20-handoff-sockets,
+// "Notices for another socket").
+func TestHandoffNoAck(t *testing.T) {
+	h := newProxyd(t, 300*time.Millisecond)
+	res, number := h.handoff("work", 1, false)
+	expectSetupError(t, result(t, res), checkAckTimeout)
 	proxydEnd, netdEnd := h.pipes.last(t)
 	if !isClosed(proxydEnd) || !isClosed(netdEnd) {
 		t.Fatal("an end is still open")
 	}
 	expectLog(t, h.logs, `"rule":"proxyd-setup-failed"`, `"decision":"fail-start"`, `"check":"ack-timeout"`, `"vm":"work"`)
-	h.conn.pushMsg(t, ackOf("work", 1))
-	expectLog(t, h.logs, "late acknowledgment ignored")
-	if got := servedGen(h.state, "work"); got != 0 {
-		t.Fatalf("a late ack marked generation %d served", got)
+	h.answerEnd("work", 1, number, false)
+	h.conn.pushMsg(t, ackOf("work", 1, number))
+	expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"notice":"HandoffSocketAck"`, `"number":1`)
+	if n := h.serve("work", 1, false); n != 2 {
+		t.Fatalf("retry number %d, want 2", n)
 	}
-	h.acknowledge("work", 2)
-	if got := h.proxyd.got(); len(got) != 0 {
-		t.Fatalf("wb-proxyd ended with %q", got)
+	h.expectNotEnded()
+}
+
+// TestHandoffRetryAfterTimeout: a retry after a timeout gets a new
+// number, and the timed-out attempt's late ack is stale and doesn't
+// acknowledge the retry.
+func TestHandoffRetryAfterTimeout(t *testing.T) {
+	h := newProxyd(t, 300*time.Millisecond)
+	res, old := h.handoff("work", 1, false)
+	expectSetupError(t, result(t, res), checkAckTimeout)
+	res, number := h.handoff("work", 1, false)
+	h.answerEnd("work", 1, old, false)
+	if number != old+1 {
+		t.Fatalf("retry number %d, want %d", number, old+1)
 	}
+	h.conn.pushMsg(t, ackOf("work", 1, old))
+	expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"number":1`)
+	expectPending(t, res, "its own ack")
+	h.conn.pushMsg(t, ackOf("work", 1, number))
+	h.hold("work", 1)
+	if err := result(t, res); err != nil {
+		t.Fatal(err)
+	}
+	h.expectNotEnded()
+}
+
+// TestHandoffRunningDeadlines: on a running VM a missed ack ends
+// wb-proxyd, and a missed HandoffSocketHeld ends the wb-netd the socket
+// was given to (S07-20-handoff-sockets, "Who a failure is charged to").
+// At a start neither is charged.
+func TestHandoffRunningDeadlines(t *testing.T) {
+	t.Run("ack-timeout", func(t *testing.T) {
+		h := newProxyd(t, 100*time.Millisecond)
+		res, _ := h.handoff("work", 1, true)
+		expectSetupError(t, result(t, res), checkAckTimeout)
+		h.proxyd.expect(t, RuleProxydEnded)
+		expectLog(t, h.logs, `"rule":"handoff-proxyd-ended"`, `"check":"ack-timeout"`)
+	})
+	t.Run("held-timeout", func(t *testing.T) {
+		h := newProxyd(t, 300*time.Millisecond)
+		res, number := h.handoff("work", 1, true)
+		h.conn.pushMsg(t, ackOf("work", 1, number))
+		h.given()
+		expectSetupError(t, result(t, res), checkHeldTimeout)
+		h.netd["work"].expect(t, RuleNetdEnded)
+		h.answerEnd("work", 1, number, false)
+		if got := h.proxyd.got(); len(got) != 0 {
+			t.Fatalf("wb-proxyd ended with %q", got)
+		}
+	})
+	t.Run("held-timeout at a start", func(t *testing.T) {
+		h := newProxyd(t, 300*time.Millisecond)
+		res, number := h.handoff("work", 1, false)
+		h.conn.pushMsg(t, ackOf("work", 1, number))
+		h.given()
+		expectSetupError(t, result(t, res), checkHeldTimeout)
+		h.answerEnd("work", 1, number, false)
+		h.expectNotEnded()
+	})
+}
+
+// TestNoticeRefused: an ack for a number wb-hostd didn't send, a
+// duplicate ack, and an ack before any socket end wb-proxyd with
+// control-message-refused. A HandoffSocketHeld for a number not given to
+// that wb-netd, and a duplicate, are refused, and the caller ends that
+// wb-netd (S07-20-handoff-sockets, "Notices for another socket").
+func TestNoticeRefused(t *testing.T) {
+	t.Run("ack for an unsent number", func(t *testing.T) {
+		h := newProxyd(t, wait)
+		h.handoff("work", 1, false)
+		h.conn.pushMsg(t, ackOf("work", 1, 2))
+		h.proxyd.expect(t, RuleControlRefused)
+		expectLog(t, h.logs, `"check":"socket-not-offered"`)
+	})
+	t.Run("duplicate ack", func(t *testing.T) {
+		h := newProxyd(t, wait)
+		_, number := h.handoff("work", 1, false)
+		h.conn.pushMsg(t, ackOf("work", 1, number))
+		h.given()
+		h.conn.pushMsg(t, ackOf("work", 1, number))
+		h.proxyd.expect(t, RuleControlRefused)
+		expectLog(t, h.logs, `"check":"notice-not-awaited"`)
+	})
+	t.Run("ack of another VM's number", func(t *testing.T) {
+		h := newProxyd(t, wait)
+		h.handoff("work", 1, false)
+		h.conn.pushMsg(t, ackOf("isolated", 1, 1))
+		h.proxyd.expect(t, RuleControlRefused)
+	})
+	t.Run("held", func(t *testing.T) {
+		h := newProxyd(t, wait)
+		res, number := h.handoff("work", 1, false)
+		if err := h.state.Held("work", h.netd["work"], heldOf(1, number)); err == nil {
+			t.Fatal("a Held before the ack passed")
+		}
+		h.conn.pushMsg(t, ackOf("work", 1, number))
+		h.given()
+		for _, bad := range []struct {
+			name string
+			netd Ender
+			gen  uint64
+			num  uint64
+		}{
+			{"unsent number", h.netd["work"], 1, number + 1},
+			{"another wb-netd", h.netd["isolated"], 1, number},
+			{"another generation", h.netd["work"], 2, number},
+		} {
+			if err := h.state.Held("work", bad.netd, heldOf(bad.gen, bad.num)); err == nil {
+				t.Fatalf("%s: Held passed", bad.name)
+			}
+		}
+		if err := h.state.Held("work", h.netd["work"], heldOf(1, number)); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.state.Held("work", h.netd["work"], heldOf(1, number)); err == nil {
+			t.Fatal("a duplicate Held passed")
+		}
+		if err := result(t, res); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// TestHandoffClosedCharges: a HandoffSocketClosed for a serving socket
+// ends the daemon its rule and check are charged to, once, and the other
+// VM's socket goes on. A repeat is stale (S07-20-handoff-sockets, "Who a
+// failure is charged to").
+func TestHandoffClosedCharges(t *testing.T) {
+	tests := []struct {
+		rule, check string
+		proxyd      bool
+	}{
+		{"name-report-malformed", "name-form", false},
+		{"name-report-malformed", "synthetic-range", false},
+		{"stream-reset-unsent", "buffer-full", false},
+		{"handoff-socket-ended", "peer-closed", false},
+		{"handoff-socket-ended", "control-cut", false},
+		{"handoff-socket-ended", "receive-failed", true},
+		{"handoff-socket-ended", "version-record", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.rule+"/"+tt.check, func(t *testing.T) {
+			h := newProxyd(t, wait)
+			n := h.serve("work", 1, false)
+			h.serve("isolated", 1, false)
+			h.conn.pushMsg(t, closedOf("work", 1, n, tt.rule, tt.check))
+			if tt.proxyd {
+				h.proxyd.expect(t, RuleProxydEnded)
+				expectLog(t, h.logs, `"rule":"handoff-proxyd-ended"`, `"check":"`+tt.check+`"`)
+				return
+			}
+			h.netd["work"].expect(t, RuleNetdEnded)
+			expectLog(t, h.logs, `"rule":"handoff-netd-ended"`, `"vm":"work"`, `"proxyd_rule":"`+tt.rule+`"`)
+			if _, st := h.latest("work"); st != sockClosed {
+				t.Fatalf("work's socket is %s, want closed", st)
+			}
+			h.conn.pushMsg(t, closedOf("work", 1, n, tt.rule, tt.check))
+			expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"notice":"HandoffSocketClosed"`)
+			if _, st := h.latest("isolated"); st != sockServing {
+				t.Fatalf("isolated's socket is %s, want serving", st)
+			}
+			// Still once.
+			h.netd["work"].expect(t, RuleNetdEnded)
+			if got := append(h.proxyd.got(), h.netd["isolated"].got()...); len(got) != 0 {
+				t.Fatalf("another daemon ended with %q", got)
+			}
+		})
+	}
+}
+
+// TestLateNoticeForReplaced: a late ack or HandoffSocketClosed for a
+// replaced socket is stale, and the replacement keeps serving.
+func TestLateNoticeForReplaced(t *testing.T) {
+	h := newProxyd(t, wait)
+	old := h.serve("work", 1, false)
+	n := h.serve("work", 1, true)
+	h.conn.pushMsg(t, noticeOf(old))
+	expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"notice":"HandoffSocketClosed"`)
+	// The VM's stale log records are rate-limited, so the ack's is
+	// suppressed. Isolated's setup reads the messages after it.
+	h.conn.pushMsg(t, ackOf("work", 1, old))
+	h.serve("isolated", 1, false)
+	if err := h.state.Held("work", h.netd["work"], heldOf(1, old)); err != nil {
+		t.Fatalf("a late Held for the replaced socket: %v", err)
+	}
+	if got, st := h.latest("work"); got != n || st != sockServing {
+		t.Fatalf("socket %d is %s, want %d serving", got, st, n)
+	}
+	h.expectNotEnded()
+}
+
+// TestNetdRestartLateClosed: after a wb-netd ends, its socket is ended
+// and gets a socket end. A late HandoffSocketClosed for it is stale and
+// doesn't end the restarted wb-netd.
+func TestNetdRestartLateClosed(t *testing.T) {
+	h := newProxyd(t, wait)
+	old := h.serve("work", 1, false)
+	first := h.netd["work"]
+	h.state.NetdEnded("work", first)
+	h.answerEnd("work", 1, old, false)
+	if _, st := h.latest("work"); st != sockEnded {
+		t.Fatalf("socket is %s, want ended", st)
+	}
+	h.netd["work"] = newEnder()
+	n := h.serve("work", 1, true)
+	h.state.NetdEnded("work", first)
+	h.conn.pushMsg(t, closedOf("work", 1, old, "handoff-socket-ended", "peer-closed"))
+	expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"number":1`)
+	if got, st := h.latest("work"); got != n || st != sockServing {
+		t.Fatalf("socket %d is %s, want %d serving", got, st, n)
+	}
+	h.expectNotEnded()
+}
+
+// TestHandoffNoticeBeforeAck: a HandoffSocketClosed for the socket a
+// Handoff waits on fails that Handoff with handoff-closed and closes
+// both ends, so wb-netd never gets a socket wb-proxyd closed. At a start
+// no daemon is ended, and the ack after the notice is stale.
+func TestHandoffNoticeBeforeAck(t *testing.T) {
+	h := newProxyd(t, wait)
+	res, number := h.handoff("work", 1, false)
+	h.conn.pushMsg(t, noticeOf(number))
+	expectSetupError(t, result(t, res), checkHandoffClosed)
+	proxydEnd, netdEnd := h.pipes.last(t)
+	if !isClosed(proxydEnd) || !isClosed(netdEnd) {
+		t.Fatal("an end is still open")
+	}
+	expectLog(t, h.logs, "hand-off socket closed before it served", `"rule":"proxyd-setup-failed"`, `"vm":"work"`)
+	h.conn.pushMsg(t, ackOf("work", 1, number))
+	expectLog(t, h.logs, `"rule":"handoff-notice-stale"`)
+	h.serve("work", 2, false)
+	h.expectNotEnded()
 }
 
 // TestHandoffProxydEnds: the end of wb-proxyd's channel while a start
 // waits fails the start, and closes wb-netd's end.
 func TestHandoffProxydEnds(t *testing.T) {
 	h := newProxyd(t, wait)
-	res := h.handoff("work", 1)
+	res, _ := h.handoff("work", 1, false)
 	close(h.conn.in)
-	r := result(t, res)
-	expectSetupError(t, r.err, checkProxydEnded)
+	expectSetupError(t, result(t, res), checkProxydEnded)
 	if _, netdEnd := h.pipes.last(t); !isClosed(netdEnd) {
 		t.Fatal("wb-netd's end is open")
 	}
@@ -283,42 +655,45 @@ func TestHandoffSendFails(t *testing.T) {
 	h.conn.mu.Lock()
 	h.conn.sendErr = errors.New("broken")
 	h.conn.mu.Unlock()
-	_, err := h.p.Handoff(context.Background(), "work", 1)
-	expectSetupError(t, err, checkSend)
+	expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 1, false)), checkSend)
 	h.proxyd.expect(t, RuleControlFailed)
 	if a, b := h.pipes.last(t); !isClosed(a) || !isClosed(b) {
 		t.Fatal("an end is open")
 	}
 }
 
-// TestHandoffRefusedBeforeSend: a failed socketpair, an older
-// generation, and a canceled start fail the start.
+// TestHandoffGiveFails: a failed Give fails the start, and the socket
+// gets a socket end.
+func TestHandoffGiveFails(t *testing.T) {
+	h := newProxyd(t, wait)
+	h.giveErr = errors.New("no channel")
+	res, number := h.handoff("work", 1, false)
+	h.conn.pushMsg(t, ackOf("work", 1, number))
+	h.given()
+	expectSetupError(t, result(t, res), checkGive)
+	h.answerEnd("work", 1, number, false)
+	h.expectNotEnded()
+}
+
+// TestHandoffRefusedBeforeSend: a request with no wb-netd, a failed
+// socketpair, an older generation, and a canceled start fail the start.
 func TestHandoffRefusedBeforeSend(t *testing.T) {
 	h := newProxyd(t, wait)
+	expectSetupError(t, h.p.Handoff(context.Background(), HandoffRequest{VM: "work", Generation: 1}), checkRequest)
 	h.pipes.err = errors.New("no descriptors")
-	_, err := h.p.Handoff(context.Background(), "work", 1)
-	expectSetupError(t, err, checkSocketpair)
+	expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 1, false)), checkSocketpair)
 	h.pipes.err = nil
 
-	h.acknowledge("work", 5)
-	_, err = h.p.Handoff(context.Background(), "work", 4)
-	expectSetupError(t, err, checkGenerationOlder)
+	h.serve("work", 5, false)
+	expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 4, false)), checkGenerationOlder)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err = h.p.Handoff(ctx, "work", 6)
-	expectSetupError(t, err, checkCanceled)
+	expectSetupError(t, h.p.Handoff(ctx, h.req("work", 6, false)), checkCanceled)
 }
 
-func expectSetupError(t *testing.T, err error, check string) {
-	t.Helper()
-	if se, ok := errors.AsType[*SetupError](err); !ok || se.Rule != RuleSetupFailed || se.Check != check {
-		t.Fatalf("error %v, want %s %s", err, RuleSetupFailed, check)
-	}
-}
-
-// TestControlMessageRefused: a message wb-hostd refuses, an ack it
-// didn't ask for, and a CA reply end wb-proxyd with
+// TestControlMessageRefused: a message wb-hostd refuses, an ack or an
+// answer it didn't ask for, and a CA reply end wb-proxyd with
 // control-message-refused, and Serve stops.
 func TestControlMessageRefused(t *testing.T) {
 	tests := []struct {
@@ -327,7 +702,9 @@ func TestControlMessageRefused(t *testing.T) {
 	}{
 		{"garbage", func(_ *testing.T, c *fakeConn) { c.push([]byte{0xff}) }},
 		{"no kind", func(t *testing.T, c *fakeConn) { t.Helper(); c.pushMsg(t, &egressv1.ProxydToHostd{}) }},
-		{"unasked ack", func(t *testing.T, c *fakeConn) { t.Helper(); c.pushMsg(t, ackOf("work", 1)) }},
+		{"unasked ack", func(t *testing.T, c *fakeConn) { t.Helper(); c.pushMsg(t, ackOf("work", 1, 1)) }},
+		{"unasked notice", func(t *testing.T, c *fakeConn) { t.Helper(); c.pushMsg(t, noticeOf(1)) }},
+		{"unasked end answer", func(t *testing.T, c *fakeConn) { t.Helper(); c.pushMsg(t, endedOf("work", 1, 1, true, 0)) }},
 		{"unasked policy ack", func(t *testing.T, c *fakeConn) {
 			t.Helper()
 			c.pushMsg(t, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_PolicyAck{PolicyAck: &egressv1.PolicyAck{Vm: "work", Sequence: 1}}})
@@ -364,151 +741,15 @@ func TestProxydVersionRefused(t *testing.T) {
 	end.expect(t, hostversion.RuleMismatch)
 }
 
-// TestHandoffSocketClosed: a HandoffSocketClosed for the VM's current
-// socket ends that VM's wb-netd with name-report-malformed, once. The
-// other VM's wb-netd and wb-proxyd go on. A notice for an older socket,
-// a repeat, and one for a VM with no acknowledged socket are logged
-// with handoff-notice-stale and ignored (S07-06-name-mapping,
-// "Malformed reports").
-func TestHandoffSocketClosed(t *testing.T) {
-	h := newProxyd(t, wait)
-	h.acknowledge("work", 1)
-	h.acknowledge("work", 2)
-	h.conn.pushMsg(t, noticeOf("work", 1))
-	expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"generation":1`)
-	h.conn.pushMsg(t, noticeOf("isolated", 1))
-	expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"vm":"isolated"`)
-	h.conn.pushMsg(t, noticeOf("work", 2))
-	h.netd["work"].expect(t, "name-report-malformed")
-	expectLog(t, h.logs, `"rule":"name-report-malformed"`, `"decision":"end-sender"`, `"vm":"work"`, `"check":"name-form"`)
-	h.conn.pushMsg(t, noticeOf("work", 2))
-	expectLog(t, h.logs, `"rule":"handoff-notice-stale"`, `"generation":2`)
-	h.acknowledge("isolated", 1)
-	if got := h.netd["work"].got(); len(got) != 1 {
-		t.Fatalf("wb-netd of work ended %d times", len(got))
-	}
-	if got := h.netd["isolated"].got(); len(got) != 0 {
-		t.Fatalf("wb-netd of isolated ended with %q", got)
-	}
-	if got := h.proxyd.got(); len(got) != 0 {
-		t.Fatalf("wb-proxyd ended with %q", got)
-	}
-}
-
-// TestHandoffNoticeBeforeAck: a HandoffSocketClosed for the generation
-// a Handoff waits on fails that Handoff with proxyd-setup-failed and
-// closes both ends, so wb-netd never gets a socket wb-proxyd closed. No
-// wb-netd is ended, and the acknowledgment that comes after the notice
-// is logged and ignored (S07-05-stream-hand-off, "One hand-off socket
-// per VM").
-func TestHandoffNoticeBeforeAck(t *testing.T) {
-	h := newProxyd(t, wait)
-	res := h.handoff("work", 1)
-	h.conn.pushMsg(t, noticeOf("work", 1))
-	r := result(t, res)
-	expectSetupError(t, r.err, checkHandoffClosed)
-	if r.f != nil {
-		t.Fatal("Handoff returned wb-netd's end")
-	}
-	proxydEnd, netdEnd := h.pipes.last(t)
-	if !isClosed(proxydEnd) || !isClosed(netdEnd) {
-		t.Fatal("an end is still open")
-	}
-	expectLog(t, h.logs, "hand-off notice before its acknowledgment", `"rule":"proxyd-setup-failed"`,
-		`"decision":"fail-start"`, `"vm":"work"`, `"generation":1`)
-	h.conn.pushMsg(t, ackOf("work", 1))
-	expectLog(t, h.logs, "late acknowledgment ignored")
-	if got := servedGen(h.state, "work"); got != 0 {
-		t.Fatalf("an ack after the notice marked generation %d served", got)
-	}
-	h.acknowledge("work", 2)
-	if got := h.netd["work"].got(); len(got) != 0 {
-		t.Fatalf("wb-netd of work ended with %q", got)
-	}
-	if got := h.proxyd.got(); len(got) != 0 {
-		t.Fatalf("wb-proxyd ended with %q", got)
-	}
-}
-
-// TestConfirm: a HandoffSocketClosed for a VM's acknowledged socket
-// while no wb-netd runs for it ends no process, and Confirm then fails
-// the start with proxyd-setup-failed. Confirm passes only for the VM's
-// current socket, and refuses a VM that isn't started and a generation
-// wb-proxyd didn't acknowledge last (S07-05-stream-hand-off, "One
-// hand-off socket per VM", step 4).
-func TestConfirm(t *testing.T) {
-	h := newProxyd(t, wait)
-	// No wb-netd runs for isolated.
-	delete(h.netd, "isolated")
-	expectSetupError(t, h.p.Confirm("isolated", 1), checkNotServed)
-	h.acknowledge("isolated", 1)
-	if err := h.p.Confirm("isolated", 1); err != nil {
-		t.Fatalf("Confirm before a notice: %v", err)
-	}
-	h.conn.pushMsg(t, noticeOf("isolated", 1))
-	expectLog(t, h.logs, "hand-off socket closed, no wb-netd runs for the VM", `"rule":"name-report-malformed"`,
-		`"decision":"mark-ended"`, `"vm":"isolated"`)
-	expectSetupError(t, h.p.Confirm("isolated", 1), checkHandoffClosed)
-	expectLog(t, h.logs, `"check":"handoff-closed"`, `"vm":"isolated"`)
-
-	h.acknowledge("isolated", 2)
-	if err := h.p.Confirm("isolated", 2); err != nil {
-		t.Fatalf("Confirm of a new socket: %v", err)
-	}
-	expectSetupError(t, h.p.Confirm("isolated", 1), checkNotServed)
-	expectSetupError(t, h.p.Confirm("isolated", 3), checkNotServed)
-	expectSetupError(t, h.p.Confirm("isolated", 0), checkNotServed)
-	expectSetupError(t, h.p.Confirm("build", 1), checkNotStarted)
-
-	h.state.Stop("isolated")
-	expectSetupError(t, h.p.Confirm("isolated", 2), checkNotStarted)
-	h.state.Start("isolated", false)
-	expectSetupError(t, h.p.Confirm("isolated", 2), checkNotServed)
-	h.acknowledge("isolated", 3)
-	if err := h.p.Confirm("isolated", 3); err != nil {
-		t.Fatalf("Confirm after a new start: %v", err)
-	}
-	if got := h.proxyd.got(); len(got) != 0 {
-		t.Fatalf("wb-proxyd ended with %q", got)
-	}
-}
-
-// TestReplacementAfterNotice: a replacement socket of the same
-// generation, as at a wb-netd restart, is acted on again. After a
-// notice ended the old socket, the replacement's acknowledgment clears
-// the mark, Confirm passes, and a notice for the replacement ends the
-// new wb-netd (S07-06-name-mapping, "Malformed reports").
-func TestReplacementAfterNotice(t *testing.T) {
-	h := newProxyd(t, wait)
-	h.acknowledge("work", 1)
-	h.conn.pushMsg(t, noticeOf("work", 1))
-	h.netd["work"].expect(t, "name-report-malformed")
-	h.acknowledge("work", 1)
-	if err := h.p.Confirm("work", 1); err != nil {
-		t.Fatalf("Confirm of the replacement: %v", err)
-	}
-	h.conn.pushMsg(t, noticeOf("work", 1))
-	deadline := time.Now().Add(wait)
-	for len(h.netd["work"].got()) < 2 {
-		if time.Now().After(deadline) {
-			t.Fatalf("wb-netd of work ended %d times, want 2", len(h.netd["work"].got()))
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if got := h.proxyd.got(); len(got) != 0 {
-		t.Fatalf("wb-proxyd ended with %q", got)
-	}
-}
-
 // TestHandoffNotStarted: a Handoff for a VM the State doesn't hold as
 // started fails the start before anything is sent.
 func TestHandoffNotStarted(t *testing.T) {
 	h := newProxyd(t, wait)
 	h.state.Stop("work")
-	_, err := h.p.Handoff(context.Background(), "work", 1)
-	expectSetupError(t, err, checkNotStarted)
-	_, err = h.p.Handoff(context.Background(), "build", 1)
-	expectSetupError(t, err, checkNotStarted)
+	expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 1, false)), checkNotStarted)
+	r := h.req("build", 1, false)
+	r.Netd = newEnder()
+	expectSetupError(t, h.p.Handoff(context.Background(), r), checkNotStarted)
 	select {
 	case s := <-h.conn.sent:
 		t.Fatalf("sent %v", s)
@@ -516,48 +757,47 @@ func TestHandoffNotStarted(t *testing.T) {
 	}
 }
 
-// TestHandoffPending: a second Handoff for a VM and generation that one
-// waits for is refused, and the first still gets its acknowledgment.
+// TestHandoffPending: a second Handoff for a VM while its latest socket
+// waits is refused, and the first still serves.
 func TestHandoffPending(t *testing.T) {
 	h := newProxyd(t, wait)
-	res := h.handoff("work", 1)
-	_, err := h.p.Handoff(context.Background(), "work", 1)
-	expectSetupError(t, err, checkPending)
-	h.conn.pushMsg(t, ackOf("work", 1))
-	if r := result(t, res); r.err != nil {
-		t.Fatal(r.err)
+	res, number := h.handoff("work", 1, false)
+	expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 1, false)), checkPending)
+	h.conn.pushMsg(t, ackOf("work", 1, number))
+	h.hold("work", 1)
+	if err := result(t, res); err != nil {
+		t.Fatal(err)
 	}
 }
 
-// TestHandoffRetryAfterTimeout: a retry with the generation of an
-// attempt that timed out isn't acknowledged by that attempt's late
-// acknowledgment, only by its own.
-func TestHandoffRetryAfterTimeout(t *testing.T) {
-	h := newProxyd(t, 200*time.Millisecond)
-	expectSetupError(t, result(t, h.handoff("work", 1)).err, checkAckTimeout)
-	res := h.handoff("work", 1)
-	h.conn.pushMsg(t, ackOf("work", 1))
-	expectLog(t, h.logs, "late acknowledgment ignored")
-	select {
-	case r := <-res:
-		t.Fatalf("the late acknowledgment ended the retry: %v", r)
-	case <-time.After(50 * time.Millisecond):
+// TestWithheldHeldDoesNotDelayOtherVM: a wb-netd that withholds its
+// HandoffSocketHeld after a wb-proxyd restart delays only its own VM's
+// socket. The other VM serves at once, and the withholding wb-netd is
+// ended at the deadline.
+func TestWithheldHeldDoesNotDelayOtherVM(t *testing.T) {
+	h := newProxyd(t, 500*time.Millisecond)
+	slow, slowNumber := h.handoff("isolated", 1, true)
+	h.conn.pushMsg(t, ackOf("isolated", 1, slowNumber))
+	h.given()
+	start := time.Now()
+	h.serve("work", 1, true)
+	if d := time.Since(start); d >= 500*time.Millisecond {
+		t.Fatalf("work waited %v for isolated's wb-netd", d)
 	}
-	h.conn.pushMsg(t, ackOf("work", 1))
-	if r := result(t, res); r.err != nil {
-		t.Fatal(r.err)
-	}
-	if got := h.proxyd.got(); len(got) != 0 {
-		t.Fatalf("wb-proxyd ended with %q", got)
+	expectSetupError(t, result(t, slow), checkHeldTimeout)
+	h.netd["isolated"].expect(t, RuleNetdEnded)
+	h.answerEnd("isolated", 1, slowNumber, false)
+	if got := append(h.proxyd.got(), h.netd["work"].got()...); len(got) != 0 {
+		t.Fatalf("another daemon ended with %q", got)
 	}
 }
 
 // TestHandoffFresh: the first HandoffSocket after a start that cleared
 // the VM's state is fresh, and so is a retry after a timeout. A
-// replacement after an acknowledged one and the first after a restore
-// aren't (S07-06-name-mapping, "Lifetime").
+// replacement after a served one and the first after a restore aren't
+// (S07-06-name-mapping, "Lifetime").
 func TestHandoffFresh(t *testing.T) {
-	h := newProxyd(t, 200*time.Millisecond)
+	h := newProxyd(t, 300*time.Millisecond)
 	for _, step := range []struct {
 		name    string
 		restart func()
@@ -574,20 +814,19 @@ func TestHandoffFresh(t *testing.T) {
 		if step.restart != nil {
 			step.restart()
 		}
-		res := h.handoff("work", step.gen)
+		res, number := h.handoff("work", step.gen, false)
 		if h.sent.GetFresh() != step.fresh {
 			t.Fatalf("%s: fresh = %v, want %v", step.name, h.sent.GetFresh(), step.fresh)
 		}
 		if !step.ack {
-			expectSetupError(t, result(t, res).err, checkAckTimeout)
-			// The abandoned attempt's acknowledgment comes late, and the
-			// retry ignores it.
-			h.conn.pushMsg(t, ackOf("work", step.gen))
+			expectSetupError(t, result(t, res), checkAckTimeout)
+			h.answerEnd("work", step.gen, number, false)
 			continue
 		}
-		h.conn.pushMsg(t, ackOf("work", step.gen))
-		if r := result(t, res); r.err != nil {
-			t.Fatalf("%s: %v", step.name, r.err)
+		h.conn.pushMsg(t, ackOf("work", step.gen, number))
+		h.hold("work", step.gen)
+		if err := result(t, res); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
 		}
 	}
 }
@@ -597,7 +836,7 @@ func TestHandoffFresh(t *testing.T) {
 // descriptor.
 func TestNewActivePeriod(t *testing.T) {
 	h := newProxyd(t, wait)
-	h.acknowledge("work", 1)
+	h.serve("work", 1, false)
 	mustRecord(t, h.state, ProxydSource(), proxydNameRecord(t, "work", "x.wild.example.com"))
 	if _, _, kept := h.state.Kept("work"); len(kept) != 1 {
 		t.Fatalf("wb-proxyd's names before the new period: %v", names(kept))
