@@ -120,6 +120,14 @@ request and a passing `CI result`, and the App is not a bypass actor.
 Renovate also waits for checks the ruleset doesn't require, such as
 `Dependency vulnerability scan`. A red one stops the merge.
 
+The workflow sets `RENOVATE_ALLOWED_COMMANDS`, the post-upgrade
+commands Renovate may run. It holds one regular expression, anchored at
+both ends, for `go -C packages/wraithbox-go run
+./internal/tools/worksum write`, which writes `go.work.sum` after a Go
+update (S02-03-dependency-updates, "go.work.sum"). Change it together
+with the command in `renovate.json`. Renovate refuses a command the
+expression doesn't match, and the update fails.
+
 Run it by hand under **Actions > Renovate > Run workflow**, or:
 
 ```sh
