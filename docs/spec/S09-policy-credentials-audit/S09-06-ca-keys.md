@@ -86,9 +86,9 @@ checks that the key's public key equals the one in the CA certificate
 before it signs.
 
 The public key a restored key reports comes from the token object ID's
-own bytes (I509), so it alone doesn't show which key signs. So the
-restore signs a fixed digest with the key and verifies
-the signature with that public key, and an error or a signature that
+own bytes (I509), so it alone doesn't show which key signs. To check
+that, the restore signs a fixed digest with the key and verifies the
+signature with that public key, and an error or a signature that
 doesn't verify fails the restore. With that, the public key check is a
 check of the key that signs.
 
@@ -169,13 +169,21 @@ overwrites or deletes the item of a CA in use.
 #### Restore
 
 Before it calls Security.framework, the restore parses the wrapped form
-against the fixed DER structure of a wrapped Secure Enclave P-256 key,
-as generate gives it, and refuses anything else as an error of the
-restore. Wraith Box only passes the Secure Enclave the bytes that the
-Secure Enclave gave it. The structure is strict DER with definite, minimal
-lengths and no trailing bytes: each field of `rk` in its order, with
-its exact length or value, and the `ed` element equal byte for byte to
-the one generate gives.
+against the fixed structure of a wrapped Secure Enclave P-256 key, as
+generate gives it, and refuses anything else as an error of the
+restore. Wraith Box only passes the Secure Enclave forms with the exact
+structure and encoding that generate gives. The reader takes only the
+exact encoding generate gives. Its lengths are definite and minimal,
+with no trailing bytes. Each field of `rk` is in its order with its
+exact length or value, and the `ed` element equals byte for byte the
+one generate gives.
+Generate checks its own new key's form the same way, and fails when it
+differs.
+
+The reader doesn't check the bytes of the key fields `bid`, `pub`,
+`wk`, `kid` and `rkm`, only their lengths. A form with changed key-field bytes is
+deliberately not tested on hardware, because the tests don't hand the
+Secure Enclave altered bytes.
 
 In every build and on every backend, a read that fails because the
 store is locked waits for the unlock (S15-03-access-rules, rule 7).
@@ -243,12 +251,13 @@ expected generate and restore to fail there. CI's runner
 
 ### The restore takes only the structure generate gives
 
-The restore refuses a wrapped form whose DER structure differs from the
-one generate gives for a Secure Enclave P-256 key, before any call of
-Security.framework.
+The restore refuses a wrapped form whose structure or encoding differs
+from the one generate gives for a Secure Enclave P-256 key, before any
+call of Security.framework. The key fields `bid`, `pub`, `wk`, `kid`
+and `rkm` aren't checked beyond their lengths.
 
-- **Why:** Wraith Box only passes the Secure Enclave the bytes that the
-  Secure Enclave gave it.
+- **Why:** Wraith Box only passes the Secure Enclave forms with the
+  exact structure and encoding that generate gives.
 - **Decided:** I509, by the maintainer, 2026-11-28.
 
 **Status:** Draft
