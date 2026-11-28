@@ -88,7 +88,7 @@ func (p *Proxyd) offerSocket(ctx context.Context, sk *socket, proxydEnd *os.File
 		p.cfg.State.fail(sk, checkSend)
 		return err
 	}
-	return p.await(ctx, sk, sk.acked, sockAcknowledged, checkAckTimeout)
+	return p.await(ctx, sk, sk.ackWait, sockAcknowledged, checkAckTimeout)
 }
 
 // giveSocket gives wb-netd its end and waits for its HandoffSocketHeld.
@@ -102,7 +102,7 @@ func (p *Proxyd) giveSocket(ctx context.Context, sk *socket, req HandoffRequest,
 		}
 		return p.setupFailed(sk.vm, checkGive, err)
 	}
-	return p.await(ctx, sk, sk.held, sockServing, checkHeldTimeout)
+	return p.await(ctx, sk, sk.heldWait, sockServing, checkHeldTimeout)
 }
 
 // await waits for woken, which closes when sk leaves the state it waits
