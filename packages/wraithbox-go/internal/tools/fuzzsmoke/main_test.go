@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -13,6 +14,65 @@ import (
 	"testing"
 	"time"
 )
+
+// helperEnv makes the test binary stand in for `go` in TestDeadline:
+// "hang" starts a child that sleeps with the same output, as `go test`
+// starts its test binary, and sleeps itself. "sleep" sleeps. Both sleep
+// for helperSleep, so a process the test leaves behind ends by itself.
+const helperEnv = "FUZZSMOKE_TEST_HELPER"
+
+const helperSleep = 30 * time.Second
+
+func TestMain(m *testing.M) {
+	switch os.Getenv(helperEnv) {
+	case "":
+		os.Exit(m.Run())
+	case "hang":
+		child := exec.Command(os.Args[0]) //nolint:noctx // the child ends by itself after helperSleep
+		child.Env = append(os.Environ(), helperEnv+"=sleep")
+		child.Stdout = os.Stdout
+		child.Stderr = os.Stderr
+		if err := child.Start(); err != nil {
+			os.Exit(2)
+		}
+		fmt.Println("hanging")
+		time.Sleep(helperSleep)
+	case "sleep":
+		time.Sleep(helperSleep)
+	}
+	os.Exit(0)
+}
+
+// TestDeadline: a target whose `go test` still runs at its deadline is
+// killed, even when a child of `go test` holds its output open, and
+// fails with its name, its output and the deadline in the report.
+func TestDeadline(t *testing.T) {
+	t.Setenv(helperEnv, "hang")
+	old := goTool
+	goTool = os.Args[0]
+	t.Cleanup(func() { goTool = old })
+
+	p := plan{fuzztime: "100x", deadline: time.Second, jobs: 1, workers: 1}
+	r := &result{t: target{pkg: "example.com/m/a", name: "FuzzHang"}}
+	began := time.Now()
+	fuzz(context.Background(), t.TempDir(), p, r)
+	if took := time.Since(began); took > p.deadline+waitDelay+helperSleep/2 {
+		t.Errorf("fuzz returned after %s, want about %s", took, p.deadline+waitDelay)
+	}
+	if r.err == nil {
+		t.Fatal("fuzz() passed a target that hung")
+	}
+
+	var stdout, stderr bytes.Buffer
+	report(context.Background(), t.TempDir(), p, r, &stdout, &stderr)
+	if !strings.Contains(stdout.String(), "hanging") {
+		t.Errorf("stdout does not hold the target's output:\n%s", &stdout)
+	}
+	want := regexp.MustCompile(`fuzzsmoke: FAIL example\.com/m/a FuzzHang: go test -fuzz still ran at its deadline of 1s and was killed: .*\(S11-verification-and-spikes`)
+	if !want.MatchString(stderr.String()) {
+		t.Errorf("stderr does not match %q:\n%s", want, &stderr)
+	}
+}
 
 func TestParseList(t *testing.T) {
 	tests := []struct {
@@ -172,31 +232,43 @@ func TestNewPlan(t *testing.T) {
 			name: "local smoke run: 43 targets in 11 rounds of 4 share 60s",
 			opts: options{fuzztime: "10s", longest: 10 * time.Second, budget: time.Minute, jobs: 4},
 			n:    43, numCPU: 8,
-			want: plan{fuzztime: "5.4s", jobs: 4, workers: 2},
+			want: plan{fuzztime: "5.4s", deadline: 5*time.Minute + 16200*time.Millisecond, jobs: 4, workers: 2},
 		},
 		{
 			name: "a share is at most -fuzztime",
 			opts: options{fuzztime: "10s", longest: 10 * time.Second, budget: time.Minute, jobs: 4},
 			n:    11, numCPU: 4,
-			want: plan{fuzztime: "10s", jobs: 4, workers: 1},
+			want: plan{fuzztime: "10s", deadline: 5*time.Minute + 30*time.Second, jobs: 4, workers: 1},
 		},
 		{
 			name: "no more jobs than targets, and the CPUs go to the jobs that run",
 			opts: options{fuzztime: "10s", longest: 10 * time.Second, budget: time.Minute, jobs: 4},
 			n:    2, numCPU: 8,
-			want: plan{fuzztime: "10s", jobs: 2, workers: 4},
+			want: plan{fuzztime: "10s", deadline: 5*time.Minute + 30*time.Second, jobs: 2, workers: 4},
 		},
 		{
 			name: "daily run: 43 targets in 11 rounds of 4 share 10m",
 			opts: options{fuzztime: "10m", longest: 10 * time.Minute, budget: 10 * time.Minute, jobs: 4},
 			n:    43, numCPU: 4,
-			want: plan{fuzztime: "54.5s", jobs: 4, workers: 1},
+			want: plan{fuzztime: "54.5s", deadline: 5*time.Minute + 163500*time.Millisecond, jobs: 4, workers: 1},
 		},
 		{
 			name: "no budget: every target fuzzes for -fuzztime",
 			opts: options{fuzztime: "100x", jobs: 4},
 			n:    43, numCPU: 8,
-			want: plan{fuzztime: "100x", jobs: 4, workers: 2},
+			want: plan{fuzztime: "100x", deadline: 15 * time.Minute, jobs: 4, workers: 2},
+		},
+		{
+			name: "no budget: a duration for -fuzztime sets the deadline",
+			opts: options{fuzztime: "20s", jobs: 4},
+			n:    43, numCPU: 8,
+			want: plan{fuzztime: "20s", deadline: 6 * time.Minute, jobs: 4, workers: 2},
+		},
+		{
+			name: "-deadline overrides the derived deadline",
+			opts: options{fuzztime: "10s", longest: 10 * time.Second, budget: time.Minute, deadline: 2 * time.Minute, jobs: 4},
+			n:    43, numCPU: 8,
+			want: plan{fuzztime: "5.4s", deadline: 2 * time.Minute, jobs: 4, workers: 2},
 		},
 		{
 			name: "a budget too small for the targets is refused",
@@ -261,6 +333,7 @@ func TestRun(t *testing.T) {
 		budget     string // empty is 0: each target fuzzes for fuzztime
 		jobs       string // empty is 4, the default
 		shard      string
+		deadline   string // empty is 0: derived from the fuzz time
 		wantCode   int
 		wantStdout string
 		wantStderr string // a regular expression
@@ -294,7 +367,7 @@ func TestRun(t *testing.T) {
 			fuzztime:   "100x",
 			shard:      "2/2",
 			wantCode:   0,
-			wantStdout: "fuzzsmoke: shard 2/2 runs 1 of 2 fuzz targets\nfuzzsmoke: targets: 1, time each: 100x, at a time: 1",
+			wantStdout: "fuzzsmoke: shard 2/2 runs 1 of 2 fuzz targets\nfuzzsmoke: targets: 1, time each: 100x, deadline each: 15m0s, at a time: 1",
 		},
 		{
 			name:       "a shard with no targets is a pass",
@@ -319,7 +392,7 @@ func TestRun(t *testing.T) {
 			budget:     "2s",
 			jobs:       "1",
 			wantCode:   0,
-			wantStdout: "fuzzsmoke: targets: 2, time each: 1s, at a time: 1",
+			wantStdout: "fuzzsmoke: targets: 2, time each: 1s, deadline each: 5m3s, at a time: 1",
 		},
 		{
 			name:       "targets fuzz at once",
@@ -328,7 +401,7 @@ func TestRun(t *testing.T) {
 			budget:     "1s",
 			jobs:       "2",
 			wantCode:   0,
-			wantStdout: "fuzzsmoke: targets: 2, time each: 1s, at a time: 2",
+			wantStdout: "fuzzsmoke: targets: 2, time each: 1s, deadline each: 5m3s, at a time: 2",
 		},
 		{
 			name:       "no target starts after a failure",
@@ -345,6 +418,14 @@ func TestRun(t *testing.T) {
 			budget:     "60s",
 			wantCode:   2,
 			wantStderr: `fuzzsmoke: -budget 1m0s needs -fuzztime as a duration such as 10s, not "100x"`,
+		},
+		{
+			name:       "a negative deadline is refused",
+			files:      map[string]string{"a/a_test.go": passingTarget},
+			fuzztime:   "100x",
+			deadline:   "-1s",
+			wantCode:   2,
+			wantStderr: `fuzzsmoke: -deadline -1s: want 0 or more`,
 		},
 		{
 			name:       "fewer than one job is refused",
@@ -372,7 +453,7 @@ func TestRun(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			// An empty -shard is the same as none: every target.
-			args := []string{"-dir", dir, "-fuzztime", tt.fuzztime, "-budget", cmp.Or(tt.budget, "0"), "-jobs", cmp.Or(tt.jobs, "4"), "-shard", tt.shard}
+			args := []string{"-dir", dir, "-fuzztime", tt.fuzztime, "-budget", cmp.Or(tt.budget, "0"), "-jobs", cmp.Or(tt.jobs, "4"), "-shard", tt.shard, "-deadline", cmp.Or(tt.deadline, "0")}
 			code := run(context.Background(), args, &stdout, &stderr)
 			if code != tt.wantCode {
 				t.Fatalf("run() = %d, want %d\nstdout:\n%s\nstderr:\n%s", code, tt.wantCode, &stdout, &stderr)
