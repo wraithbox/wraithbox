@@ -75,8 +75,8 @@ after it tells that apart from a failure.
 Step 2 can't wait on a peer, because a close ends every write in
 progress (S07-20-handoff-sockets, "`wb-proxyd`'s end"). No step waits
 on the event channel's delivery or on room in its queue. The records
-of a close go into the queue even at its cap, as S09-11-audit
-("Telling the senders") bounds them. So an honest `wb-proxyd` answers within the
+of a close go into the queue even at its cap, as S09-13-event-senders
+("The hold") bounds them. So an honest `wb-proxyd` answers within the
 deadline whether or not `wb-hostd` reads its channel.
 
 After its stop answer, `wb-proxyd` queues no record that names the VM
@@ -101,8 +101,8 @@ the last record that names the VM and generation it read from that
 `wb-proxyd`. A refused answer is a crash of `wb-proxyd`. A high
 sequence isn't refused, because the read below ends at its own bound.
 
-That read runs under the stop allowance of S09-11-audit ("Telling the
-senders"). It reads past the holds. Its bound is as many records as the
+That read runs under the stop allowance of S09-13-event-senders ("At a VM's
+stop"). It reads past the hold. Its bound is as many records as the
 allowance gives a `wb-netd`, plus the records the closes of every VM's
 sockets may queue past the cap. So the read's last sequence is the last one read when the
 answer came plus that bound. Records of another VM read under it count
@@ -125,17 +125,21 @@ before the first `HandoffSocket` of that generation up to the sequence
 its stop answer names. `wb-hostd` opens the window before it sends that
 `HandoffSocket`.
 
-A record that names the VM and generation outside the window ends
-`wb-proxyd` with `event-record-invalid`. A record above the named
-sequence is outside it.
+A record that names a generation before the window, one that never
+ran, ends `wb-proxyd` with `event-record-invalid`.
 
-After a read that stopped short, records of the VM and generation at or
-below the named sequence still come. `wb-hostd` drops each and logs it
-with `event-stop-allowance`, because `wb-proxyd` sent it in the window.
-It drops at most as many as the read's bound, and one more ends
-`wb-proxyd` with `event-record-invalid`. An honest `wb-proxyd` queued
-no more than that for the VM after the read, so a high named sequence gives no open
-license to name a stopped VM.
+A record that names a generation whose events already ended is late:
+it comes after a read that stopped short, or above the named sequence.
+It doesn't end `wb-proxyd`, because that would cost every other VM its
+network (T14-shared-proxyd). `wb-hostd` writes it as its own record,
+after the VM's stop record, and logs it with `event-vm-ended`. Per end
+of the VM's slot it writes at most the stop allowance of late records,
+and drops each one past that, logged with `event-vm-ended`
+(S09-13-event-senders, "Late records").
+
+A late record gets no budget notice and counts toward no margin. So a
+late record fails closed for its own VM only, and a high named sequence
+gives no open license to name a stopped VM.
 
 ### Deadline
 
@@ -169,14 +173,14 @@ restart, each running VM's new socket goes through its states alone.
 A `wb-netd` that withholds `HandoffSocketHeld` fails only its own VM's
 socket.
 
-### The hold of I741
+### No hold for a budget
 
-S09-11-audit ("Telling the senders") may hold `wb-proxyd`'s channel
-for one VM's budget. The end doesn't depend on that hold. `wb-proxyd`
-queues the end's records past its cap and answers without waiting on
-delivery, and `wb-hostd` reads past a hold under the allowance. Without
-the hold, it reads as usual. Whether one VM's budget may hold the other
-VM's network while both run is I741's.
+A VM's budget never holds `wb-proxyd`'s channel: a sender that ignores
+it has its own VM stopped (S09-13-event-senders, "The margin"). Only a
+full audit queue holds the channel, and the end doesn't depend on that
+hold. `wb-proxyd` queues the end's records past its cap and answers
+without waiting on delivery, and `wb-hostd` reads past the hold under
+the allowance.
 
 ## Decisions
 
@@ -229,10 +233,21 @@ VM's network while both run is I741's.
 ### The end's records may pass the queue's cap
 
 - **Why:** at its cap, a queue waits for `wb-hostd` to read. A hold for
-  the other VM's budget would then make an honest `wb-proxyd` miss the
+  a full audit queue would then make an honest `wb-proxyd` miss the
   answer's deadline. The per-VM caps bound what the end adds.
-- **Rejected:** read past the holds from when the end is sent. Records
+- **Rejected:** read past the hold from when the end is sent. Records
   of the other VM could still fill the queue first.
 - **Decided:** I754 (2026-11-11), round 3 of the reviews.
+
+### A late record is written, not refused
+
+- **Why:** a queued record of a VM that was just stopped would
+  otherwise end `wb-proxyd` with `event-record-invalid`, and with it
+  every other VM's network (T14-shared-proxyd). Writing it keeps the
+  record, and the stop allowance per end of the slot bounds what a
+  buggy or compromised `wb-proxyd` adds.
+- **Rejected:** drop late records at once. An honest `wb-proxyd` that
+  queued them after a short read would lose them for no reason.
+- **Decided:** I741 (2026-11-10).
 
 **Status:** Draft

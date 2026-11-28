@@ -9,7 +9,7 @@ writer, free space, and the data disk steps.
 S06-11-reconnect-and-recovery ("Reconnect"), S06-06-devices-and-warm-start ("When the host sends the time", "Network device per slot", "The Xcode disk", "MAC address"), S07-02-packet-path ("Packet transport", "MTU"), S04-08-records-and-bounds ("Host work the guest can cause"),
 S04-03-self-sandboxing ("Each host daemon is self-sandboxed", "Confined first thing in `main`"),
 S04-07-supervision, S04-05-helper-programs ("`wb-build-ssh`"), S07-05-stream-hand-off ("Message form", "Streams", "Resets"), S07-06-name-mapping ("Name reports", "Releases"), S04-08-records-and-bounds ("Accounting and event channels", "Logs and health"), S06-05-disks, S06-13-data-disk-format,
-S09-11-audit, S04-04-vm-processes, S05-03-management-commands ("`wb vm`"), S06-07-slot-admission ("Other software"), S06-12-guest-agent ("Guest tools disk")
+S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-commands ("`wb vm`"), S06-07-slot-admission ("Other software"), S06-12-guest-agent ("Guest tools disk")
 
 ## Unit tests
 
@@ -411,22 +411,34 @@ Spec: S04-architecture.
   sees each logged with `event-record-invalid`, the
   sender ended, and nothing written. So do
   `TestRepeatedSequenceEndsSender`, `TestDescriptorEndsSender` and
-  `TestProxydNamesStoppedVM`. `TestRecvErrorsEndSender` ends the sender
+  `TestProxydNamesVMThatNeverRan`. `TestRecvErrorsEndSender` ends the sender
   with `fdchan`'s rule or `event-channel-failed`, and
   `TestRealChannelOversizeEndsSender` with `fdchan-record-size` for a
   record over 4 KiB.
-- A sender that ignores its budget is held back (S04-08-records-and-bounds,
-  "Host work the guest can cause"). `TestFloodHeldBack` floods a real
-  socketpair with well-formed records that ignore every notice. It sees
-  the audit writer's queue stay at its cap, logged with
-  `event-queue-full`, then the receiver hold at the budget plus its
-  margin, logged with `event-budget-ignored`, the sender's writes fail
-  each time, and every record it sent written. The flood tests run on
-  macOS only, because `fdchan.Socketpair` is unsupported elsewhere, and
-  the tests in `hold_test.go` check the holds on every OS.
-  `TestFloodStopWhileQueueFull`, `TestQueueFullReleasedWhenSenderGone`,
-  `TestBudgetHoldReleasedWhenSenderGone`, `TestStoppingReleasesBudgetHold`
-  and `TestSenderGoneWakesRecv` see a VM stop not wait for either hold.
+- A sender that ignores its budget has its VM stopped, and no channel
+  is held for a budget (S09-13-event-senders, "The margin").
+  `TestFloodStopsVM` floods a real socketpair with well-formed records
+  that ignore every notice. It sees the audit writer's queue stay at
+  its cap, logged with `event-queue-full`, the sender's writes fail,
+  then the VM stopped once with `event-budget-ignored` past the margin,
+  the receiver read on after the stop, and every record it sent
+  written. In `margin_test.go`, `TestBudgetIgnoredStopsVM` and
+  `TestBytesMarginStopsVM` see the stop and its log line with the rule
+  and the sender. `TestMarginPerSender` sees a flood of the work VM
+  from its `wb-netd` stop that VM while `wb-proxyd`'s records of it and
+  of the isolated VM are read, written, and neither held nor refused.
+  `TestStopWithProxydQueued` stops the work VM while `wb-proxyd` holds
+  queued records of it, and sees them written with `event-vm-ended`
+  and `wb-proxyd` not ended. `TestLateRecordsPastAllowanceDropped`
+  sees late records past the stop allowance dropped and logged, and
+  `wb-proxyd` read on.
+- A sender is held back while the audit writer holds its cap
+  (S04-08-records-and-bounds, "Host work the guest can cause"). The
+  flood tests run on macOS only, because `fdchan.Socketpair` is
+  unsupported elsewhere, and the tests in `hold_test.go` check the hold
+  on every OS. `TestFloodStopWhileQueueFull`,
+  `TestQueueFullReleasedWhenSenderGone` and `TestSenderGoneWakesRecv`
+  see a VM stop not wait for the hold.
   `TestStoppingReadsTheAllowance` sees the receiver read no more than
   the stop allowance past a hold, and log the rest with
   `event-stop-allowance`. `TestHoldLogLimited` sees a repeated hold
@@ -437,7 +449,7 @@ Spec: S04-architecture.
   its close. `TestQueueCapRoom` and `TestRoomOnClose` in
   `internal/hostd/audit` check the writer's cap.
 - A `wb-netd` that ignores its stop gets no more than the stop
-  allowance read (S09-11-audit, "Telling the senders").
+  allowance read (S09-13-event-senders, "At a VM's stop").
   `TestStopBoundsASenderThatIgnoresIt` in `internal/hostd/netdproc`
   starts the stand-in built to keep sending after its control channel
   closes. The test kills the stand-in once it has written past the

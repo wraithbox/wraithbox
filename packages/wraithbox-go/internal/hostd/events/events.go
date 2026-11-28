@@ -13,14 +13,19 @@
 // can shape what a sender reports, so every record is treated as
 // adversarial.
 //
-// A sender that ignores its budget notices is held back, never dropped
-// (S04-08-records-and-bounds, "Host work the guest can cause";
-// SEC13-bounded-resources). The receiver stops reading its channel while
-// the audit writer holds its cap of records, and while the VM of the
-// last record is past a budget by a margin. The sender's writes then
-// fail, and it refuses new work with event-channel-blocked. Once the
-// sender's stop begins, the receiver reads a bounded allowance past the
-// holds, so the stop record gets the runs the sender flushes.
+// A sender is held back while the audit writer holds its cap of
+// records, never dropped (S04-08-records-and-bounds, "Host work the
+// guest can cause"; SEC13-bounded-resources). The receiver stops
+// reading its channel, the sender's writes then fail, and it refuses
+// new work with event-channel-blocked. Once the sender's stop begins,
+// the receiver reads a bounded allowance past the hold, so the stop
+// record gets the runs the sender flushes.
+//
+// A sender that ignores its budget notices isn't held: the receiver
+// counts each sender's records of a VM while the VM is over a budget,
+// and once one sender's count passes the margin it stops that VM with
+// event-budget-ignored (margin.go). So one VM's sender never holds
+// wb-proxyd's channel, which every VM shares (T14-shared-proxyd).
 package events
 
 import (
@@ -51,28 +56,18 @@ const (
 	// RuleQueueFull: the receiver stopped reading while the audit
 	// writer's queue is at its cap.
 	RuleQueueFull = "event-queue-full"
-	// RuleBudgetIgnored: the receiver stopped reading while a VM is past
-	// its budget by the margin, so its sender ignored the notice.
+	// RuleBudgetIgnored: one sender's records of a VM passed the margin
+	// while the VM is over a budget, so the sender ignored the notice,
+	// and wb-hostd stopped the VM.
 	RuleBudgetIgnored = "event-budget-ignored"
-	// RuleStopAllowance: the receiver read past its holds for a sender
+	// RuleStopAllowance: the receiver read past its hold for a sender
 	// whose stop began, up to stopAllowance records.
 	RuleStopAllowance = "event-stop-allowance"
+	// RuleVMEnded: wb-proxyd sent a record of a VM whose events ended
+	// (Hub.End). It is written as its own record, up to the stop
+	// allowance per end, and dropped past it.
+	RuleVMEnded = "event-vm-ended"
 )
-
-// The margins past a VM's budget at which its sender counts as one that
-// ignores the notice, and the receiver stops reading it
-// (S04-08-records-and-bounds, "Host work the guest can cause"). A sender
-// that heeds the notice still sends the records of work it admitted
-// before, at most a full queue of them (eventchan.DefaultQueueCap), so
-// the margins leave room for that.
-const (
-	eventsMargin = eventchan.DefaultQueueCap
-	bytesMargin  = 2 * eventchan.DefaultQueueCap * eventchan.MaxRecord
-)
-
-// recheckEvery is how often a receiver held for a VM's budget checks
-// the budget again.
-const recheckEvery = time.Second
 
 // maxOpenRuns bounds the open runs the hub holds for one VM's stop
 // record. A run past it is written as its own record.
@@ -84,6 +79,9 @@ type Log interface {
 	Budget(slot string) audit.Budget
 	// Room is closed while the writer's queue is below its cap.
 	Room() <-chan struct{}
+	// ForceStop stops slot's VM at once, without waiting for it, for a
+	// sender of the VM past the margin (audit.Writer.ForceStop).
+	ForceStop(slot, cause string)
 }
 
 // Ender ends a sender process: wb-hostd's restart rules decide what
@@ -112,22 +110,25 @@ func (s Source) serves(vm eventchan.VM) bool { return s.VM == nil || *s.VM == vm
 type Hub struct {
 	log    Log
 	logger *slog.Logger
-	// recheck is recheckEvery, shorter in tests, and allowance is
-	// stopAllowance, smaller in tests.
-	recheck   time.Duration
+	// allowance is stopAllowance, and margin the margins of margin.go,
+	// both smaller in tests.
 	allowance int
+	margin    margin
 
-	mu        sync.Mutex
-	live      map[eventchan.VM]bool
-	openRuns  map[eventchan.VM][]audit.OpenRun
+	mu       sync.Mutex
+	live     map[eventchan.VM]bool
+	openRuns map[eventchan.VM][]audit.OpenRun
+	// ended is the highest generation of each slot whose events ended.
+	ended     map[auditv1.Slot]uint64
 	receivers map[*Receiver]bool
 }
 
-// NewHub returns a hub that writes to log.
+// NewHub returns a hub that writes to log, and stops a VM through it.
 func NewHub(log Log, logger *slog.Logger) *Hub {
 	return &Hub{
-		log: log, logger: logger, recheck: recheckEvery, allowance: stopAllowance,
-		live: map[eventchan.VM]bool{}, openRuns: map[eventchan.VM][]audit.OpenRun{}, receivers: map[*Receiver]bool{},
+		log: log, logger: logger, allowance: stopAllowance, margin: defaultMargin,
+		live: map[eventchan.VM]bool{}, openRuns: map[eventchan.VM][]audit.OpenRun{},
+		ended: map[auditv1.Slot]uint64{}, receivers: map[*Receiver]bool{},
 	}
 }
 
@@ -140,17 +141,21 @@ func (h *Hub) Begin(vm eventchan.VM) {
 
 // End marks vm as stopped and returns the runs its senders sent as
 // open, for its stop record (S09-11-audit, "Runs with a count"). It
-// forgets the notices sent for vm. The caller first waits for the VM's
-// wb-netd receiver to be Done, and for wb-proxyd's open runs of the VM.
-// An open run that arrives after End is written as its own record.
+// forgets the notices sent for vm and its senders' margin counts. The
+// caller first waits for the VM's wb-netd receiver to be Done, and for
+// wb-proxyd's open runs of the VM. An open run that arrives after End
+// is written as its own record. A record wb-proxyd sends of vm after
+// End is late, not a crash of wb-proxyd (margin.go, writeLate).
 func (h *Hub) End(vm eventchan.VM) []audit.OpenRun {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.live, vm)
+	h.ended[vm.Slot] = max(h.ended[vm.Slot], vm.Generation)
 	runs := h.openRuns[vm]
 	delete(h.openRuns, vm)
 	for r := range h.receivers {
 		delete(r.sent, vm)
+		delete(r.overruns, vm)
 	}
 	return runs
 }
@@ -159,6 +164,22 @@ func (h *Hub) isLive(vm eventchan.VM) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.live[vm]
+}
+
+// hasRun reports whether vm runs, or ran and its events ended: the VMs
+// wb-proxyd may name (S07-21-vm-end, "When `wb-proxyd` may name a
+// generation"). Generations of a slot only grow, so a generation at or
+// below the last that ended has ended too.
+func (h *Hub) hasRun(vm eventchan.VM) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.live[vm] || vm.Generation <= h.ended[vm.Slot]
+}
+
+func (h *Hub) endedOf(slot auditv1.Slot) uint64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.ended[slot]
 }
 
 // Receiver reads one sender's channel.
@@ -176,15 +197,17 @@ type Receiver struct {
 	stopping chan struct{}
 	stopOnce sync.Once
 	// spent is the records read since the sender's stop began, against
-	// stopAllowance. The loop's own, as are the hold logs.
-	spent               int
-	queueLog, budgetLog holdLog
-	// over is the VM of the last record when it was past a budget by
-	// the margin, read by the next hold. The loop's own.
-	over *eventchan.VM
+	// stopAllowance. The loop's own, as are the log limits and late.
+	spent                      int
+	queueLog, lateLog, dropLog holdLog
+	// late counts the records of ended VMs, by slot (writeLate).
+	late map[auditv1.Slot]*lateCount
 
-	// sent is the last notice sent for each VM, guarded by hub.mu.
-	sent map[eventchan.VM]audit.Budget
+	// sent is the last notice sent for each VM, and overruns the
+	// sender's count of each VM's records while the VM is over a
+	// budget (margin.go). Both are guarded by hub.mu.
+	sent     map[eventchan.VM]audit.Budget
+	overruns map[eventchan.VM]*overrun
 }
 
 // Attach starts a receiver of src on conn. end ends the sender when a
@@ -193,7 +216,8 @@ func (h *Hub) Attach(conn Conn, src Source, end Ender) *Receiver {
 	r := &Receiver{
 		hub: h, conn: conn, src: src, end: end, done: make(chan struct{}),
 		gone: make(chan struct{}), stopping: make(chan struct{}),
-		sent: map[eventchan.VM]audit.Budget{},
+		late: map[auditv1.Slot]*lateCount{},
+		sent: map[eventchan.VM]audit.Budget{}, overruns: map[eventchan.VM]*overrun{},
 	}
 	h.mu.Lock()
 	h.receivers[r] = true
@@ -210,7 +234,6 @@ func (r *Receiver) loop() {
 	defer close(r.done)
 	defer r.detach()
 	for {
-		r.holdBudget()
 		r.holdQueue()
 		if r.isGone() {
 			r.drain()
@@ -269,7 +292,7 @@ func (r *Receiver) accept(m *fdchan.Message) bool {
 		r.endSender(RuleRecordInvalid, "a record carries a descriptor")
 		return false
 	}
-	rec, vm, bad := check(m.Record, r.src, r.last, r.hub.isLive)
+	rec, vm, bad := check(m.Record, r.src, r.last, r.hub.hasRun)
 	if bad != nil {
 		r.endSender(RuleRecordInvalid, bad.reason)
 		return false
@@ -278,21 +301,25 @@ func (r *Receiver) accept(m *fdchan.Message) bool {
 	from := audit.From{
 		Slot: eventchan.SlotName(vm.Slot), Generation: vm.Generation, Sender: r.src.Sender, Sequence: rec.GetSequence(),
 	}
-	if run := rec.GetRun(); run != nil {
-		r.writeRun(from, vm, run)
-	} else {
-		r.hub.log.Record(audit.EventFromChannel(from, channelEvent(rec.GetEvent())))
+	// check lets wb-proxyd name a VM whose events ended, and such a
+	// record is late. wb-netd names its own VM only, and its receiver
+	// is Done before its VM's End.
+	if r.src.VM == nil && !r.hub.isLive(vm) {
+		r.writeLate(from, vm, rec)
+		return true
 	}
-	if b := r.hub.notify(vm, from.Slot); pastMargin(b) {
-		r.over = &vm
-	}
+	r.write(from, vm, rec)
+	r.countOverrun(vm, r.hub.notify(vm, from.Slot), len(m.Record))
 	return true
 }
 
-// pastMargin reports whether a VM is past one of its budgets by the
-// margin.
-func pastMargin(b audit.Budget) bool {
-	return b.EventsThisMinute >= b.EventsPerMinute+eventsMargin || b.BytesToday >= b.BytesPerDay+bytesMargin
+// write writes one checked record to the audit log.
+func (r *Receiver) write(from audit.From, vm eventchan.VM, rec *auditv1.EventRecord) {
+	if run := rec.GetRun(); run != nil {
+		r.writeRun(from, vm, run)
+		return
+	}
+	r.hub.log.Record(audit.EventFromChannel(from, channelEvent(rec.GetEvent())))
 }
 
 // writeRun writes a run, or holds an open one for the VM's stop record.

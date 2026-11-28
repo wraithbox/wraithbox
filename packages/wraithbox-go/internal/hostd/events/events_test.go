@@ -115,13 +115,39 @@ func (c *fakeConn) notices(t *testing.T) []*auditv1.BudgetNotice {
 	return out
 }
 
-// fakeLog is an audit writer that keeps the records, with a set budget.
+// fakeLog is an audit writer that keeps the records and the VM stops,
+// with a set budget, or one for a slot.
 type fakeLog struct {
 	mu      sync.Mutex
 	records []audit.Record
 	budget  audit.Budget
+	budgets map[string]audit.Budget
+	stops   []string
 	// full is Room's channel while the test holds the queue full.
 	full chan struct{}
+}
+
+func (l *fakeLog) ForceStop(slot, cause string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.stops = append(l.stops, slot+" "+cause)
+}
+
+func (l *fakeLog) stopped() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]string(nil), l.stops...)
+}
+
+// setSlotBudget makes Budget return b for slot, and the set budget for
+// the other slots.
+func (l *fakeLog) setSlotBudget(slot string, b audit.Budget) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.budgets == nil {
+		l.budgets = map[string]audit.Budget{}
+	}
+	l.budgets[slot] = b
 }
 
 func (l *fakeLog) Record(r audit.Record) {
@@ -130,9 +156,12 @@ func (l *fakeLog) Record(r audit.Record) {
 	l.records = append(l.records, r)
 }
 
-func (l *fakeLog) Budget(string) audit.Budget {
+func (l *fakeLog) Budget(slot string) audit.Budget {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if b, ok := l.budgets[slot]; ok {
+		return b
+	}
 	return l.budget
 }
 
@@ -182,6 +211,9 @@ func (e *ender) got() []string {
 var (
 	work     = eventchan.VM{Slot: auditv1.Slot_SLOT_WORK, Generation: 2}
 	isolated = eventchan.VM{Slot: auditv1.Slot_SLOT_ISOLATED, Generation: 5}
+	// endedWork is the work slot's run before work, whose events a test
+	// may end.
+	endedWork = eventchan.VM{Slot: auditv1.Slot_SLOT_WORK, Generation: 1}
 )
 
 func pvm(vm eventchan.VM) *auditv1.VM {
@@ -329,7 +361,7 @@ func refusedCases(t testing.TB) []struct {
 		{"unknown slot", false, marshal(t, eventRecord(1, eventchan.VM{Slot: 9, Generation: 2}, validEvent()))},
 		{"netd names the other VM", false, marshal(t, eventRecord(1, isolated, validEvent()))},
 		{"netd names an old run", false, marshal(t, eventRecord(1, eventchan.VM{Slot: work.Slot, Generation: 1}, validEvent()))},
-		{"proxyd names a VM not running", true, marshal(t, eventRecord(1, eventchan.VM{Slot: work.Slot, Generation: 9}, validEvent()))},
+		{"proxyd names a VM that never ran", true, marshal(t, eventRecord(1, eventchan.VM{Slot: work.Slot, Generation: 9}, validEvent()))},
 		{"no kind", false, marshal(t, &auditv1.EventRecord{Sequence: 1, Vm: pvm(work)})},
 		{"unknown class", false, ev(func(e *auditv1.Event) { e.Class = 4003 })},
 		{"no class", false, ev(func(e *auditv1.Event) { e.Class = 0 })},
@@ -537,17 +569,24 @@ func TestEndForgetsTheVM(t *testing.T) {
 	}
 }
 
-// TestProxydNamesStoppedVM: once End marks a VM stopped, wb-proxyd may
-// no longer name it.
-func TestProxydNamesStoppedVM(t *testing.T) {
-	s := newSetup()
-	s.hub.End(work)
-	conn, end := newFakeConn(), &ender{}
-	r := s.hub.Attach(conn, Proxyd(), end)
-	conn.push(marshal(t, eventRecord(1, work, validEvent())))
-	waitDone(t, r)
-	if len(end.got()) != 1 {
-		t.Fatalf("ends %v", end.got())
+// TestProxydNamesVMThatNeverRan: wb-proxyd may not name a generation
+// that never ran, above the slot's last End or never begun.
+func TestProxydNamesVMThatNeverRan(t *testing.T) {
+	for _, vm := range []eventchan.VM{
+		{Slot: work.Slot, Generation: work.Generation + 1},
+		{Slot: isolated.Slot, Generation: isolated.Generation + 1},
+	} {
+		t.Run(vm.String(), func(t *testing.T) {
+			s := newSetup()
+			s.hub.End(work)
+			conn, end := newFakeConn(), &ender{}
+			r := s.hub.Attach(conn, Proxyd(), end)
+			conn.push(marshal(t, eventRecord(1, vm, validEvent())))
+			waitDone(t, r)
+			if got := end.got(); len(got) != 1 || got[0] != RuleRecordInvalid || len(s.log.got()) != 0 {
+				t.Fatalf("ends %v, records %d", got, len(s.log.got()))
+			}
+		})
 	}
 }
 
@@ -664,11 +703,13 @@ func FuzzEventRecord(f *testing.F) {
 	f.Add(marshal(f, eventRecord(1, work, validEvent())), false)
 	f.Add(marshal(f, runRecord(1, work, false)), true)
 	f.Add(marshal(f, runRecord(1, isolated, true)), true)
+	f.Add(marshal(f, eventRecord(1, endedWork, validEvent())), true)
 	for _, tc := range refusedCases(f) {
 		f.Add(tc.record, tc.proxyd)
 	}
 	f.Fuzz(func(t *testing.T, record []byte, proxyd bool) {
 		s := newSetup()
+		s.hub.End(endedWork)
 		src := Netd(work)
 		if proxyd {
 			src = Proxyd()
@@ -708,7 +749,7 @@ func assertAccepted(t *testing.T, record []byte, src Source) {
 		t.Fatalf("accepted %d unknown bytes, sequence %d", n, rec.GetSequence())
 	}
 	vm := eventchan.VM{Slot: rec.GetVm().GetSlot(), Generation: rec.GetVm().GetGeneration()}
-	if src.VM != nil && vm != *src.VM || src.VM == nil && vm != work && vm != isolated {
+	if !mayName(src, vm) {
 		t.Fatalf("accepted %s from %s", vm, src.Sender)
 	}
 	if e := rec.GetEvent(); e != nil {
@@ -723,6 +764,16 @@ func assertAccepted(t *testing.T, record []byte, src Source) {
 	if r.GetCount() < 1 || r.GetCount() > eventchan.MaxRunCount || r.GetWindowSeconds() < 1 || r.GetWindowSeconds() > eventchan.MaxRunWindow {
 		t.Fatalf("accepted run count %d window %d", r.GetCount(), r.GetWindowSeconds())
 	}
+}
+
+// mayName reports whether the fuzz target's src may name vm: wb-netd its
+// own VM, wb-proxyd a live VM or an ended generation of the work slot.
+func mayName(src Source, vm eventchan.VM) bool {
+	if src.VM != nil {
+		return vm == *src.VM
+	}
+	ended := vm.Slot == endedWork.Slot && vm.Generation >= 1 && vm.Generation <= endedWork.Generation
+	return vm == work || vm == isolated || ended
 }
 
 func assertHead(t *testing.T, class auditv1.EventClass, decision, rule string) {
