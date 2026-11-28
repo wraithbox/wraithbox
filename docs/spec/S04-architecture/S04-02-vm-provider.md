@@ -132,14 +132,15 @@ From 1024 up, any guest user can bind a free port. In
 X27-vsock-confinement one answered the host as `wb-guestd` for 21.7 s
 while launchd restarted the daemon.
 
-`wb-guestd` logs and skips a failed `accept`. That is `ECONNABORTED`,
-which a guest process causes by connecting to the guest's own CID. So
-`wb-guestd` never stops listening because of one.
+`wb-guestd` logs and skips a failed `accept`, and never stops listening
+because of one. On macOS 27.0.1 a guest process that connects to the
+guest's own CID makes `accept` fail with `ECONNABORTED`
+(X27-vsock-confinement). On 27.2 a guest-side operation stopped the
+guest's kernel, cause open in I615 (T22-guest-kernel-panic).
 
-A guest process can repeat that connect in a loop: `connect` has no
-port check, and each one takes a slot in the listen queue until the
-`accept` fails. So the listener bounds what a flood costs it
-(SEC13-bounded-resources):
+A guest process can repeat that connect in a loop: `connect` has no port check, and each one takes a slot in the
+listen queue until the `accept` fails. So the listener bounds what a
+flood costs it (SEC13-bounded-resources):
 
 - It closes a connection from any CID but the host's, because only the
   host may talk to `wb-guestd`.

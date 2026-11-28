@@ -2,12 +2,16 @@
 // listener on Port that only the host may reach (S06-12-guest-agent,
 // "The port"; S12-01-platform-interfaces, "Host-guest socket on macOS").
 //
-// The listener keeps serving through everything a guest process can do
-// to it (S04-02-vm-provider, "Guest ports below 1024"):
+// The listener keeps serving through what a guest process can do to it
+// while the guest's kernel runs (S04-02-vm-provider, "Guest ports below
+// 1024"):
 //
-//   - A failed accept is logged and skipped, never fatal. A guest process
-//     that connects to the guest's own CID makes accept fail with
-//     ECONNABORTED (X27-vsock-confinement, condition 3).
+//   - A failed accept is logged and skipped, never fatal. On macOS
+//     27.0.1 a guest process that connects to the guest's own CID makes
+//     accept fail with ECONNABORTED (X27-vsock-confinement, condition 3).
+//     That was measured on 27.0.1 only. On 27.2 a guest-side operation
+//     stopped the guest's kernel, which no listener survives
+//     (T22-guest-kernel-panic, #615).
 //   - A connection from any peer but the host is closed and logged.
 //   - Both are logged at most once per window per kind, with the count
 //     held back, so a connect flood can't flood the log

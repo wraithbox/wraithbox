@@ -30,6 +30,10 @@ const (
 	// defaultLogPath is where the test guest's LaunchDaemon sends
 	// wb-guestd's standard error. WB_GUESTD_LOG overrides it.
 	defaultLogPath = "/var/log/wb-guestd.log"
+
+	// heldEnv opts in to the checks that #615 holds back. They are off
+	// by default.
+	heldEnv = "WB_CONFORMANCE_I615"
 )
 
 // localCID returns the guest's own CID, and skips the test outside a
@@ -90,9 +94,20 @@ func bind(t *testing.T, cid, port uint32) error {
 	return unix.Bind(fd, &unix.SockaddrVM{CID: cid, Port: port})
 }
 
-// connectSelf connects to a port on the guest's own CID. It succeeds when
-// something listens there, and wb-guestd's accept then fails with
-// ECONNABORTED (X27-vsock-confinement).
+// requireHeldOptIn skips the test unless WB_CONFORMANCE_I615=1. #615
+// holds these checks back until it says which guests they are safe on
+// (T22-guest-kernel-panic).
+func requireHeldOptIn(t *testing.T) {
+	t.Helper()
+	if os.Getenv(heldEnv) != "1" {
+		t.Skipf("held back by #615: set %s=1 to run it", heldEnv)
+	}
+}
+
+// connectSelf connects to a port on the guest's own CID. On macOS 27.0.1
+// it succeeds when something listens there, and wb-guestd's accept then
+// fails with ECONNABORTED (X27-vsock-confinement). Every caller runs
+// behind requireHeldOptIn.
 func connectSelf(cid, port uint32) error {
 	fd, err := unix.Socket(unix.AF_VSOCK, unix.SOCK_STREAM, 0)
 	if err != nil {
@@ -129,7 +144,9 @@ func TestFreeLowPortsNeedRoot(t *testing.T) {
 
 // TestGuestdPortRefused: a project user can't bind wb-guestd's port while
 // it runs (C09-guest-and-sessions, X27-vsock-confinement condition 4).
+// It is opt-in (requireHeldOptIn).
 func TestGuestdPortRefused(t *testing.T) {
+	requireHeldOptIn(t)
 	cid := localCID(t)
 	requireStandardUser(t)
 	requireGuestdListening(t, cid)
@@ -148,8 +165,9 @@ func TestGuestdPortRefused(t *testing.T) {
 // It runs as root, which can read the log and would get the port if
 // wb-guestd had let it go. The host connects to the port during the
 // flood, outside this test, and wb-guestd's log shows those connections
-// served.
+// served. It is opt-in (requireHeldOptIn).
 func TestSelfCIDFlood(t *testing.T) {
+	requireHeldOptIn(t)
 	cid := localCID(t)
 	requireRoot(t)
 	requireGuestdListening(t, cid)

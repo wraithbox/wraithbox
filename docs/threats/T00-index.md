@@ -26,6 +26,7 @@ trusts, and which risks it accepts rather than solves.
 | T19-pasted-login-code | A login code pasted into a guest | Accepted |
 | T20-config-root-links | Links inside a configuration root | Accepted |
 | T21-shared-graphics-cache | The VMs share a graphics cache | Accepted |
+| T22-guest-kernel-panic | A guest process can panic its own VM's kernel | Accepted |
 
 ## Model
 
@@ -372,3 +373,48 @@ print about returned work after `wb land` is outside it
   V1-M6-release-gate checks whether a guest works without the
   devices. If they leave the set, the profiles are ablated again, and
   the channel closes when these entries go. Proposed in I247.
+- **T22-guest-kernel-panic: A guest process can panic its own VM's
+  kernel.** In X31-admin-channel a guest-side operation by an
+  unprivileged user in a macOS 27.2 guest stopped the guest's kernel,
+  and the guest rebooted. Which users and states trigger it is open in
+  I615. The full reproduction and the panic report are held back from
+  the public docs until the maintainer says otherwise.
+
+  The cost is the availability of that VM. Every session in it is
+  lost, and each lost session's work waits on the data disk for
+  recovery (S06-11-reconnect-and-recovery, "Lost" and "Recovery"). Only
+  writes the guest flushed survive, and a data disk the guest can't
+  mount after the crash is lost (S06-05-disks, "Durability" and "After
+  a crash"). An in-place reboot isn't a cold stop, so a kill pending
+  across it fails closed: the VM refuses new sessions until a stop and
+  start (S06-10-leftover-processes, "Failing closed"). In the work VM,
+  one project can so stop the sessions of every project in it. A
+  project with `placement = isolated` that isn't marked shared has a
+  guest of its own (S06-04-vms-and-placement).
+
+  The host is outside it by design. A guest that stops its own kernel
+  does to the host only what guest root can already do: its sessions
+  are marked lost and their grants leave the VM
+  (S06-11-reconnect-and-recovery, "What a lost session counts as"), and
+  every control is enforced on the host (SEC11-root-gains-nothing). An
+  escape from the VM stays the accepted risk of T03-hypervisor-escape.
+
+  The session profile narrows it, once built, for a session's
+  processes: it denies `AF_VSOCK` sockets (S13-02-filesystem-profile,
+  "Host-guest socket"). That deny is specified, and measured on macOS
+  27.0.1 only (X27-vsock-confinement). Whether a session's process can
+  get outside the profile is open in I615. Processes outside it aren't
+  narrowed:
+
+  - the processes of S13-02-filesystem-profile, "Known gaps":
+    LaunchServices, `launchd` services and simulators;
+  - the toolchain steps of S06-01-image-layers, which run as the
+    toolchain user. A formula that one project declares can so stop
+    the VM for every project in it (T15-shared-toolchain), and
+    I615 considers running those steps under a profile with the same
+    deny.
+
+  Guest root is already in the model (T05-cross-proj-clones,
+  T06-forged-labels, T18-data-disk-persistence), and
+  SEC11-root-gains-nothing holds. The security review of PR619 asks
+  for a report to Apple before V1-M6-release-gate. Proposed in I615.
