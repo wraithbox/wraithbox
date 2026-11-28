@@ -7,20 +7,18 @@ The first version of Wraith Box (V1-initial) leaves some things out.
 This page lists the limits you meet while you use it, and what works
 instead.
 
-The image gives Claude Code instructions that name the first limit
-too (S14-04-commands-and-endpoints, "Guest instructions"). Claude Code
-reads them only while `CLAUDE.md` loading is on in the guest. With it
-off, you learn about the limit here.
+The first limit shows up as an `xcodebuild` error that doesn't name
+it, so this page is where you learn about it.
 
-## No macOS tests through `xcodebuild`
+## No macOS tests through `xcodebuild`, and no macOS apps
 
 In a macOS guest these fail:
 
-- `xcodebuild test` of a macOS target, a Swift package's included;
+- `xcodebuild test` of any macOS target, including a Swift package's;
 - launching a macOS app.
 
 Both need a GUI login session, and no project user has one in the guest
-(S06-04-vms-and-placement, "No GUI login session"). The test fails with
+(S06-04-vms-and-placement). The test fails with
 a `testmanagerd` error that doesn't name this limit.
 
 What works: Xcode builds, `swift build` and `swift test`, and signing to
