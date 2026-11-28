@@ -80,23 +80,66 @@ func watchQueue(w *audit.Writer, stop <-chan struct{}) <-chan int {
 	return most
 }
 
+// notifyWriter is a lockedWriter that tells logged after each write.
+// logged holds one value, so a write that finds it full is still seen.
+type notifyWriter struct {
+	lockedWriter
+	logged chan struct{}
+}
+
+func (n notifyWriter) Write(p []byte) (int, error) {
+	k, err := n.lockedWriter.Write(p)
+	select {
+	case n.logged <- struct{}{}:
+	default:
+	}
+	return k, err
+}
+
 // floodSetup is a real audit writer whose file takes no writes until
 // gate is closed, and a receiver on a real socketpair. raw is the
-// sender's end, set not to block.
+// sender's end, set not to block. logged is told after each log line.
 type floodSetup struct {
-	w    *audit.Writer
-	dir  string
-	gate chan struct{}
-	raw  *os.File
-	r    *Receiver
-	end  *ender
-	logs *bytes.Buffer
-	mu   *sync.Mutex
+	w      *audit.Writer
+	dir    string
+	gate   chan struct{}
+	raw    *os.File
+	r      *Receiver
+	end    *ender
+	logs   *bytes.Buffer
+	mu     *sync.Mutex
+	logged chan struct{}
+}
+
+func (f *floodSetup) logHas(rule string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return strings.Contains(f.logs.String(), "rule="+rule)
+}
+
+// waitHold waits until the receiver logs a hold with rule. The receiver
+// logs the first hold of each rule as it begins to wait, so once the
+// line is there it reads no more until the hold ends.
+func (f *floodSetup) waitHold(t *testing.T, rule string) {
+	t.Helper()
+	deadline := time.After(10 * time.Second)
+	for !f.logHas(rule) {
+		select {
+		case <-f.logged:
+		case <-deadline:
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			t.Fatalf("no hold with %s logged:\n%s", rule, f.logs)
+		}
+	}
 }
 
 func newFlood(t *testing.T, queueCap int) *floodSetup {
 	t.Helper()
-	f := &floodSetup{dir: t.TempDir(), gate: make(chan struct{}), end: &ender{}, logs: &bytes.Buffer{}, mu: &sync.Mutex{}}
+	f := &floodSetup{
+		dir: t.TempDir(), gate: make(chan struct{}), end: &ender{}, logs: &bytes.Buffer{}, mu: &sync.Mutex{},
+		logged: make(chan struct{}, 1),
+	}
 	now := time.Date(2026, 11, 1, 12, 0, 30, 0, time.UTC)
 	w, err := audit.New(audit.Config{
 		Dir: f.dir, DataDir: t.TempDir(), RetentionDays: 90, FloorMiB: 1, Version: "test", QueueCap: queueCap,
@@ -110,7 +153,7 @@ func newFlood(t *testing.T, queueCap int) *floodSetup {
 		t.Fatal(err)
 	}
 	f.w = w
-	hub := NewHub(w, slog.New(slog.NewTextHandler(lockedWriter{f.mu, f.logs}, nil)))
+	hub := NewHub(w, slog.New(slog.NewTextHandler(notifyWriter{lockedWriter{f.mu, f.logs}, f.logged}, nil)))
 	hub.recheck = 10 * time.Millisecond
 	hub.Begin(work)
 	fa, fb, err := fdchan.Socketpair(eventchan.MaxRecord)
@@ -144,6 +187,12 @@ func TestFloodHeldBack(t *testing.T) {
 	most := watchQueue(f.w, stop)
 
 	var seq uint64
+	// A full socket doesn't mean the receiver read up to the cap: it can
+	// fall behind the sender, as when it doesn't run for a while under
+	// load (#780). Once it logs the hold it reads no more, and the
+	// second flood fills what it read.
+	floodUntilBlocked(t, f.raw, &seq)
+	f.waitHold(t, RuleQueueFull)
 	floodUntilBlocked(t, f.raw, &seq)
 	if q := f.w.Queued(); q != queueCap {
 		t.Fatalf("queue of %d with the file shut, want the cap of %d", q, queueCap)
@@ -153,7 +202,7 @@ func TestFloodHeldBack(t *testing.T) {
 	for f.w.Budget("work").EventsThisMinute < limit {
 		floodUntilBlocked(t, f.raw, &seq)
 	}
-	time.Sleep(50 * time.Millisecond)
+	f.waitHold(t, RuleBudgetIgnored)
 	if n := f.w.Budget("work").EventsThisMinute; n != limit {
 		t.Fatalf("%d records read, want the receiver held at %d", n, limit)
 	}
@@ -174,13 +223,6 @@ func TestFloodHeldBack(t *testing.T) {
 	}
 	if n := uint64(bytes.Count(data, []byte("\n"))); n != seq || len(f.end.got()) != 0 {
 		t.Fatalf("%d records written of %d sent, ends %v", n, seq, f.end.got())
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, rule := range []string{RuleQueueFull, RuleBudgetIgnored} {
-		if !strings.Contains(f.logs.String(), "rule="+rule) {
-			t.Errorf("log has no %s:\n%s", rule, f.logs)
-		}
 	}
 }
 
