@@ -121,6 +121,11 @@ type Hub struct {
 	// both smaller in tests.
 	allowance int
 	margin    margin
+	// now is the clock of the records margin under audit-bytes, and
+	// dropEvery how often a receiver writes its count of dropped late
+	// records (flushDrops). Both are set in tests.
+	now       func() time.Time
+	dropEvery time.Duration
 
 	mu       sync.Mutex
 	live     map[eventchan.VM]bool
@@ -137,6 +142,7 @@ type Hub struct {
 func NewHub(log Log, logger *slog.Logger) *Hub {
 	return &Hub{
 		log: log, logger: logger, allowance: stopAllowance, margin: defaultMargin,
+		now: time.Now, dropEvery: time.Minute,
 		live: map[eventchan.VM]bool{}, openRuns: map[eventchan.VM][]audit.OpenRun{},
 		ended: map[auditv1.Slot]uint64{}, stopped: map[eventchan.VM]bool{}, receivers: map[*Receiver]bool{},
 	}
@@ -170,7 +176,7 @@ func (h *Hub) End(vm eventchan.VM) []audit.OpenRun {
 	for r := range h.receivers {
 		delete(r.sent, vm)
 		delete(r.overruns, vm)
-		if d, ok := r.late[vm.Slot].dropRecord(vm.Slot, r.src.Sender); ok {
+		if d, ok := r.late[vm.Slot].takeDrops(vm.Slot, r.src.Sender); ok {
 			drops = append(drops, d)
 		}
 		delete(r.late, vm.Slot)
@@ -248,6 +254,7 @@ func (h *Hub) Attach(conn Conn, src Source, end Ender) *Receiver {
 	h.receivers[r] = true
 	h.mu.Unlock()
 	go r.loop()
+	go r.flushDrops(h.dropEvery)
 	return r
 }
 
@@ -290,15 +297,8 @@ func (r *Receiver) detach() {
 	h := r.hub
 	h.mu.Lock()
 	delete(h.receivers, r)
-	var drops []audit.Record
-	for slot, c := range r.late {
-		if d, ok := c.dropRecord(slot, r.src.Sender); ok {
-			drops = append(drops, d)
-		}
-	}
-	r.late = map[auditv1.Slot]*lateCount{}
 	h.mu.Unlock()
-	h.writeDrops(drops)
+	h.writeDrops(r.takeAllDrops())
 }
 
 // failed handles an error of Recv: the sender's exit, or a refusal that

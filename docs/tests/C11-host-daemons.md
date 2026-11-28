@@ -439,7 +439,10 @@ Spec: S04-architecture.
   and `wb-proxyd` not ended. `TestLateRecordsPastAllowanceDropped`
   sees late records past the stop allowance dropped and logged, the
   count of the drops written at the next end and at the exit, and
-  `wb-proxyd` read on.
+  `wb-proxyd` read on. `TestLateDropsCountedOnTimer` sees the count of
+  the drops written on the timer, each drop counted once.
+  `TestRecordsMarginPerMinuteUnderBytes` sees the records count start
+  again each minute over the bytes budget.
 - With the real audit writer, `TestBytesMarginChargesLines` sees the
   bytes past the budget at the stop within the margin and one line,
   and the stop allowance read after it. `TestRecordsMarginUnderBytes`

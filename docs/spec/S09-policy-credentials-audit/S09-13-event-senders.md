@@ -47,35 +47,36 @@ that make runs bound them.
 A sender that ignores the notice has its VM stopped. `wb-hostd` counts
 each sender's records of a VM over a budget on their own, apart from
 the other senders' records of that VM. It counts the records over
-either budget. Over the bytes budget it also counts their bytes: the
+either budget in each UTC minute, which makes that count a rate. Over
+the bytes budget it also counts their bytes in the budget's day: the
 bytes the audit writer counts against the VM, the length of each
-record's line in the log. The count starts again when the budget's
-minute or day turns.
+record's line in the log.
 
 The margin leaves room for the records of work the sender admitted
 before the notice: its full queue, and as many again in its socket's
-buffer. So the margin is 8192 records, and over the bytes budget also
-32 MiB. When one sender's count passes either, `wb-hostd` stops the VM
-at once with `event-budget-ignored` ("Stops for the audit log"), and
-logs the rule with the sender and the VM.
+buffer. So the margin is 8192 records a minute, and over the bytes
+budget also 32 MiB a day. When one sender's count passes either,
+`wb-hostd` stops the VM at once with `event-budget-ignored` ("Stops for
+the audit log"), and logs the rule with the sender and the VM.
 
 `wb-hostd` writes every record it reads up to the stop decision, the
-ones past the margin too. So one sender's overrun never counts against
-another sender's records of the same VM. A `wb-netd` that ignores its
-notices can't hold `wb-proxyd`, which serves every VM
-(T14-shared-proxyd).
+ones past the margin too. One sender's records never count toward
+another sender's margin. A `wb-netd` that ignores its notices can't
+hold `wb-proxyd`, which serves every VM (T14-shared-proxyd).
 
 After the stop decision, until the VM's events end, `wb-hostd` holds
 the channel of the VM's `wb-netd`, which serves that VM alone, until
 its stop begins. Then it reads the stop allowance and no more ("At a
-VM's stop"). `wb-proxyd`'s records of the VM are late ("Late
-records"). So a sender that sends on after the decision is bounded,
-even when the stop doesn't take effect.
+VM's stop"). Each of `wb-proxyd`'s records of the VM is late from then
+on ("Late records"). So a sender that sends on after the decision is
+bounded, even when the stop doesn't take effect.
 
-Since the count starts again each window, a sender that stays within
-the margin is never stopped. Each of a VM's two senders may then have
-8192 records a minute written past the events budget, and past the
-bytes budget 8192 records a day, at most 32 MiB.
+A sender that stays within the margin is never stopped. Each of a VM's
+two senders may then have 8192 records a minute written past either
+budget, and past the bytes budget at most 32 MiB of lines a day. The
+count is kept per sender process and per run of the VM. A restarted
+`wb-netd` starts a new count, and the restart limit bounds how many
+it gets (S04-07-supervision, "Restarting a daemon").
 
 ### Stops for the audit log
 
@@ -120,13 +121,15 @@ writes it as its own record and logs it with `event-vm-ended`. It
 doesn't get a notice or count toward a margin.
 
 Per end of the VM's slot, `wb-hostd` writes at most the stop allowance
-of late records. Past that it drops each late record of that slot, the
+of late records. After another sender's overrun stopped the VM, an
+honest `wb-proxyd`'s records of that VM, its end-of-VM records
+included, share this allowance. Past that it drops each late record of that slot, the
 other exception, and logs the drops with `event-vm-ended`. So a late
 record fails closed for its own VM only (S07-21-vm-end, "When
 `wb-proxyd` may name a generation"). At the slot's next end, and when
-the channel closes, `wb-hostd` writes the exact count of the drops as
-one audit record with `event-vm-ended`. The log then states what it
-lacks.
+the channel closes, and each minute while the count isn't zero,
+`wb-hostd` writes the exact count of the drops as one audit record with
+`event-vm-ended`. The log then states what it lacks.
 
 ### Invalid records
 
