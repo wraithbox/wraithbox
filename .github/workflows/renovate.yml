@@ -1,5 +1,5 @@
-# Renovate for this repository, self-hosted (S02-toolchain, "Dependency
-# updates"). The policy is in renovate.json; all of Renovate's global
+# Renovate for this repository, self-hosted (S02-03-dependency-updates).
+# The policy is in renovate.json; all of Renovate's global
 # config is here, as RENOVATE_* variables. Modeled on lsimons/.github, but
 # independent of it: its own GitHub App in the wraithbox organization, and
 # only this repository. Setup: docs/github-settings.md, "Renovate".

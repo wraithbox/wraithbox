@@ -12,7 +12,7 @@
 #
 # Swift is the exception to "mise pins every toolchain": the Swift
 # compiler, `swift-format` and `xcodebuild` ship inside Xcode and are
-# pinned implicitly by the Xcode version (see docs/spec/S02-toolchain.md).
+# pinned implicitly by the Xcode version (S02-05-swift-contracts-dotnet).
 # Only SwiftLint, which Xcode does not ship, is pinned here.
 
 [settings]
@@ -29,8 +29,7 @@ lockfile = true
 # exception. This is a supply-chain rule, not a stability one: an upstream
 # compromise must never be auto-downloaded. Renovate proposes each bump,
 # and mise.lock with it, once the release is 7 days old, and merges it when
-# CI passes (renovate.json, docs/spec/S02-toolchain.md, "Dependency
-# updates"). It moves the go pin together with `go.work` and the `go`
+# CI passes (renovate.json, S02-03-dependency-updates). It moves the go pin together with `go.work` and the `go`
 # directive of each `go.mod`. To bump by hand, run `mise up`, read the
 # diff, and keep those native pin files in step.
 #
@@ -138,7 +137,7 @@ rm -rf build
 # go:build and swift:build depend on this task, so `mise run build` runs
 # it once and both read the same build/version. A build task run alone
 # makes a new nonce, so a partial rebuild of a modified tree needs a full
-# build. A Go program, so it runs under cmd.exe (S02-toolchain).
+# build. A Go program, so it runs under cmd.exe (S02-04-go).
 #
 # It depends on app:identity, so an invalid WB_TEAM_ID or WB_BUNDLE_ID stops
 # every build task before it starts (S17-01-bundle, "Signing identity").
@@ -152,7 +151,7 @@ run = "go run ./internal/tools/buildversion stamp"
 # One Go module, packages/wraithbox-go. The tasks run there with plain
 # commands rather than shell loops, because the Go jobs also run on
 # Windows, where mise executes `run` with cmd.exe. A second Go module
-# means extending these tasks deliberately (see docs/spec/S02-toolchain.md).
+# means extending these tasks deliberately (S02-04-go).
 #
 # golangci-lint also enforces gofumpt and goimports (`formatters:` in
 # .golangci.yml), so there is no separate format check.
@@ -201,7 +200,7 @@ run_windows = ["go tool -n covdata", "go test -cover ./..."]
 # targets at once, and each target fuzzes for 60s divided by the number
 # of rounds of 4, at most 5s. Building the test binaries takes time on
 # top. It is a Go program rather than a shell loop so that it runs under
-# cmd.exe (S02-toolchain). CI runs it on Linux only, in the `fuzz` job of
+# cmd.exe (S02-04-go). CI runs it on Linux only, in the `fuzz` job of
 # ci.yml, as parallel shards: `mise run go:fuzz -- -shard <i>/<n>` runs
 # part i of n of the targets, with the 60s for the shard.
 #
@@ -247,7 +246,7 @@ run = "go test -c -tags conformance -o .build/conformance/ ./conformance/..."
 
 # Vet, lint and build for every host OS from one machine, so files with
 # GOOS suffixes cannot rot on the OSes a developer does not use. CI runs
-# go:lint/go:vet/go:test natively on all three instead (S02-toolchain). Unix
+# go:lint/go:vet/go:test natively on all three instead (S02-04-go). Unix
 # shell only; not run on Windows.
 #
 # golangci-lint refuses to run while another instance holds its lock
@@ -314,7 +313,7 @@ done
 # ---------- Swift ----------
 # Each packages/*-swift directory is a standalone SwiftPM package. The
 # compiler and swift-format come from the selected Xcode (`xcode-select
-# -p`); see docs/spec/S02-toolchain.md for which Xcode. Every task that
+# -p`); see S02-05-swift-contracts-dotnet for which Xcode. Every task that
 # builds passes --force-resolved-versions, so a stale Package.resolved
 # fails instead of resolving again.
 #
@@ -448,7 +447,7 @@ echo "signed $out/wb-vmd"
 
 # Prints the bundle identifier. Fails on a WB_TEAM_ID that isn't an
 # Apple team ID or an invalid WB_BUNDLE_ID. A Go program, so it runs
-# under cmd.exe (S02-toolchain).
+# under cmd.exe (S02-04-go).
 [tasks."app:identity"]
 description = "Print the bundle identifier of this build; fails on an invalid WB_TEAM_ID or WB_BUNDLE_ID"
 dir = "packages/wraithbox-go"
@@ -758,7 +757,7 @@ exit "$status"
 # Vale reads Markdown and MDX only: README, AGENTS.md, CONTRIBUTING.md,
 # docs/spec/ and the docs site. It deliberately does not lint comments in
 # source code or config files: a trial run found little there besides
-# section rulers, command-line flags, and terse comment style (S02-toolchain).
+# section rulers, command-line flags, and terse comment style (S02-06-prose-secrets-vm-tests).
 # Errors fail. Warnings print and are for the author to judge. Vale's
 # exit code counts errors only, so one run does both.
 [tasks."prose:lint"]

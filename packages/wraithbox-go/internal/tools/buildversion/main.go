@@ -19,7 +19,7 @@
 // build with a version it can't vouch for.
 //
 // It is a Go program, not a shell script, so the tasks run under Windows
-// cmd.exe as S02-toolchain requires.
+// cmd.exe as S02-04-go requires.
 package main
 
 import (

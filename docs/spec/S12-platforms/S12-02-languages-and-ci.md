@@ -25,12 +25,12 @@ platform.
 
 Go is built, linted, vetted, and tested natively on macOS, Ubuntu, and
 Windows runners from the start. A pull request skips the Windows leg,
-and a push to `main` runs it (S02-toolchain, "CI"). Swift runs on macOS
+and a push to `main` runs it (S02-02-ci). Swift runs on macOS
 only. Both macOS jobs, Swift and Go's macOS leg, run on the `xcode-27`
 runner image, which is macOS 27 with Xcode 27, the oldest v1 host
 (NFR04-host-platforms). The darwin-only Go tests and `wb-vmd`'s host
 check then run on a macOS that v1 supports. The Swift package itself targets
-macOS 26, so its tests also run on an older Mac (S02-toolchain). A .NET job is added with the first .NET component.
+macOS 26, so its tests also run on an older Mac (S02-05-swift-contracts-dotnet). A .NET job is added with the first .NET component.
 
 ## Decisions
 

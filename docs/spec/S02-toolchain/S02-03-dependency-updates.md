@@ -1,0 +1,74 @@
+# S02-03 - Dependency Updates
+
+**Purpose:** How Renovate keeps every pin current, and what it leaves to
+the maintainer.
+
+## Design
+
+### Dependency updates
+
+[Renovate](https://docs.renovatebot.com/) keeps every pin current: the
+`.mise.toml` tools and `mise.lock`, the Go module, the docs site's
+`package.json` and `bun.lock`, the Swift package's `Package.swift` and
+`Package.resolved`, the GitHub Actions, and Renovate's own image.
+`renovate.json` is the policy, and `.github/workflows/renovate.yml`
+runs it as a GitHub App of the `wraithbox` organization, on this
+repository only (`docs/github-settings.md`, "Renovate").
+
+- Renovate's image tag is written once, in
+  `.github/workflows/renovate.yml`, and the `renovate:validate` task
+  reads it from there. Renovate runs `mise lock` with the names of the
+  dependencies it updates in `.mise.toml`, and mise refuses a name that
+  isn't a mise tool, so Renovate extracts no other dependency from
+  `.mise.toml` (I769).
+- Every version is pinned exactly. Actions are pinned to a commit SHA
+  with the version in a comment.
+- A release is proposed 7 days after it was published
+  (`minimumReleaseAge`). New pull requests open on Mondays. All
+  non-major updates go into one pull request, and each major into its
+  own.
+- Renovate merges its own pull request, by rebase, once every check on
+  it has passed, the vulnerability scan included. A red check stops it,
+  and the pull request waits for the maintainer.
+- Vulnerability fixes, from GitHub's alerts and OSV, skip the Monday
+  schedule and the 7-day wait.
+- Once a week, Renovate refreshes `bun.lock` and `mise.lock` (lock
+  file maintenance). A refresh has no release date, so it skips the
+  7-day wait. Each tool's own cooldown ages the transitive packages it
+  pulls in: `minimum_release_age` in `.mise.toml` and
+  `minimumReleaseAge` in `packages/wraithbox-doc/bunfig.toml`.
+- Renovate never moves TypeScript to a new major. 6 to 7 needs the
+  maintainer's agreement, and `astro check` needs the TypeScript 6
+  API. It leaves the `overrides` advisory floors in the docs site's
+  `package.json` alone, except to fix a vulnerability.
+- A Go module major changes the import path, and Renovate rewrites the
+  imports with it (`gomodUpdateImportPaths`). For `go.yaml.in/yaml`, v4
+  needs code changes (I770), so Renovate holds it on v3 until then.
+- Linux jobs run on an explicit Ubuntu image (`ubuntu-26.04`), never
+  `ubuntu-latest`, which lags behind the newest stable image. Renovate
+  proposes the next stable image, but doesn't merge it: PR CI runs only
+  `ci.yml`. The maintainer runs `fuzz.yml`, `deploy.yml`, `codeql.yml`
+  and `renovate.yml` by hand first. Until actionlint knows a new image's
+  label, `.github/actionlint.yaml` lists it. The macOS runner stays on
+  the oldest v1 host (S02-05-swift-contracts-dotnet, "Swift comes from
+  Xcode, not mise"), and Renovate leaves it alone.
+- Renovate updates the direct pins of `Package.resolved` and nothing
+  else, because it does not run SwiftPM. When a bump needs a
+  transitive package to move too, the Swift job fails on
+  `--force-resolved-versions`, and the maintainer resolves it.
+- The Dependency Dashboard issue lists pending, held, and failed
+  updates.
+
+## Decisions
+
+### Renovate instead of Dependabot
+
+- **Decided:** PR639. The `.mise.toml` tools were refreshed by hand
+  before.
+- **Why:** Renovate covers the tools, `mise.lock` and the `go`
+  directive that Dependabot doesn't, groups updates into one pull
+  request, and merges them once CI passes. The policy follows the
+  maintainer's other repositories, but the configuration, the App, and
+  the workflow are this repository's own.
+
+**Status:** Active

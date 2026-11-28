@@ -92,7 +92,7 @@ The issue lists the generated-code question without options. These are mine.
 
 Every build and test task runs `buf generate` first, and Git ignores the output.
 
-- **Cost:** `go build` from a fresh clone fails. The Go tasks on Windows must stay single plain `cmd.exe` commands (S02-toolchain). Each one then needs a generate step in front. Xcode builds need the step too.
+- **Cost:** `go build` from a fresh clone fails. The Go tasks on Windows must stay single plain `cmd.exe` commands (S02-04-go). Each one then needs a generate step in front. Xcode builds need the step too.
 
 </div>
 <div class="wb-option">
@@ -152,7 +152,7 @@ Each option leaves the `SEC*` controls unchanged. The contracts themselves serve
 - <Badge text="verified" variant="success" /> mise resolves `buf` to `aqua:bufbuild/buf` (`mise registry buf`), and `go get -tool` adds a `tool` line to `go.mod` (`go help get`, Go 1.27.1).
 - <Badge text="verified" variant="success" /> The grpc-swift 2 quick start uses `swift-tools-version: 6.1` and `.macOS("15.0")` ([grpc-swift-2 README](https://github.com/grpc/grpc-swift-2)).
 - <Badge text="verified" variant="success" /> cspell runs over every tracked file, and `cspell.json` excludes no generated paths. SwiftLint checks every file under `packages/wraithbox-swift/Sources` for size (`.swiftlint.yml`).
-- <Badge text="verified" variant="success" /> The Go tasks CI runs on Windows are single plain commands (S02-toolchain, "Design").
+- <Badge text="verified" variant="success" /> The Go tasks CI runs on Windows are single plain commands (S02-04-go).
 - <Badge text="inferred" variant="note" /> gRPC sends messages over HTTP/2 and has no way to pass a file descriptor, so `SCM_RIGHTS` needs its own socket.
 - <Badge text="verified" variant="success" /> golangci-lint skips files marked `Code generated … DO NOT EDIT.` by default: it reports 0 issues on the generated Go code of I159.
 - <Badge text="verified" variant="success" /> `grpc-swift-protobuf` ships `protoc-gen-grpc-swift-2`, which SwiftPM builds and `buf` runs as a local plugin (I159).

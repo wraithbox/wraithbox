@@ -77,8 +77,8 @@ them; otherwise the workflow fails to start.
 
 ### Renovate
 
-Renovate keeps the dependencies current (S02-toolchain, "Dependency
-updates"). `.github/workflows/renovate.yml` runs it daily, as a GitHub
+Renovate keeps the dependencies current
+(S02-03-dependency-updates). `.github/workflows/renovate.yml` runs it daily, as a GitHub
 App of the `wraithbox` organization, on this repository only. Nothing is shared
 with the maintainer's other Renovate setups: it has its own App,
 secrets, and configuration.
