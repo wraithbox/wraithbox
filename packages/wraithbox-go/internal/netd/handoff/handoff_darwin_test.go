@@ -34,14 +34,9 @@ var (
 	}
 )
 
-// setup returns a Sender with a hand-off socket of generation, and the
-// fake wb-proxyd at its far end, which hasn't read or sent anything.
-func setup(t *testing.T) (*handoff.Sender, *nt.Peer) {
-	t.Helper()
-	return setupWith(t, handoff.Config{})
-}
-
-// setupWith is setup with cfg, whose Own and Log it sets.
+// setupWith returns a Sender of cfg, whose Own and Log it sets, with a
+// hand-off socket of generation, and the fake wb-proxyd at its far end,
+// which hasn't read or sent anything.
 func setupWith(t *testing.T, cfg handoff.Config) (*handoff.Sender, *nt.Peer) {
 	t.Helper()
 	ours, theirs := nt.ChanPair(t)
@@ -50,6 +45,41 @@ func setupWith(t *testing.T, cfg handoff.Config) (*handoff.Sender, *nt.Peer) {
 	s.Replace(ours, generation)
 	t.Cleanup(s.Close)
 	return s, nt.NewPeer(t, theirs)
+}
+
+// setupEvents is setupWith with an event channel fake in cfg, which it
+// returns.
+func setupEvents(t *testing.T, cfg handoff.Config) (*handoff.Sender, *nt.Peer, *nt.Events) {
+	t.Helper()
+	ev := &nt.Events{}
+	cfg.Events = ev
+	s, proxyd := setupWith(t, cfg)
+	return s, proxyd, ev
+}
+
+// wantRecorded checks that rule was recorded n times, and that each
+// record reached the event channel (S07-20-handoff-sockets, "Audit").
+func wantRecorded(t *testing.T, s *handoff.Sender, ev *nt.Events, rule netd.Rule, n uint64) {
+	t.Helper()
+	if got := s.Recorder().Count(rule); got != n {
+		t.Errorf("%s counted %d, want %d", rule, got, n)
+	}
+	if got := ev.Count(rule); got != n {
+		t.Errorf("%s on the event channel %d times, want %d", rule, got, n)
+	}
+}
+
+// wantLogOnly checks that rule was counted n times, and never reached
+// the event channel: it goes to the daemon log only
+// (S07-20-handoff-sockets, "Audit").
+func wantLogOnly(t *testing.T, s *handoff.Sender, ev *nt.Events, rule netd.Rule, n uint64) {
+	t.Helper()
+	if got := s.Recorder().Count(rule); got != n {
+		t.Errorf("%s counted %d, want %d", rule, got, n)
+	}
+	if got := ev.Count(rule); got != 0 {
+		t.Errorf("%s on the event channel %d times, want the log only", rule, got)
+	}
 }
 
 // handOff runs HandOffStream and closes the channel it returns when
@@ -162,7 +192,7 @@ func TestStreamEnds(t *testing.T) {
 		{"StreamReset gives an RST", true, syscall.ECONNRESET},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, proxyd := setup(t)
+			s, proxyd, ev := setupEvents(t, handoff.Config{})
 			proxyd.Hello()
 			ours, guest := nt.TCPPair(t)
 			done := handOff(s, ours)
@@ -177,14 +207,14 @@ func TestStreamEnds(t *testing.T) {
 				t.Fatalf("the guest's end is %v, want %v", err, tc.want)
 			}
 			wait(t, done)
-			if got := s.Recorder().Count(netd.RuleStreamReset) == 1; got != tc.reset {
-				t.Errorf("stream-reset counted: %v, want %v", got, tc.reset)
+			var resets uint64
+			if tc.reset {
+				resets = 1
 			}
+			wantRecorded(t, s, ev, netd.RuleStreamReset, resets)
 			// wb-proxyd's byte released wb-netd's copy of its end, so
 			// its close reached the guest long before StreamHoldTimeout.
-			if n := s.Recorder().Count(netd.RuleStreamHoldExpired); n != 0 {
-				t.Errorf("stream-hold-expired counted %d, want 0", n)
-			}
+			wantLogOnly(t, s, ev, netd.RuleStreamHoldExpired, 0)
 		})
 	}
 }
@@ -208,7 +238,7 @@ func TestStreamHold(t *testing.T) {
 		{"StreamReset releases the copy", time.Minute, true, syscall.ECONNRESET, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, proxyd := setupWith(t, handoff.Config{StreamHold: tc.hold})
+			s, proxyd, ev := setupEvents(t, handoff.Config{StreamHold: tc.hold})
 			proxyd.Hello()
 			ours, guest := nt.TCPPair(t)
 			start := time.Now() // before the send, which starts the deadline
@@ -226,9 +256,7 @@ func TestStreamHold(t *testing.T) {
 			}
 			_ = guest.CloseWrite() // so the copy toward wb-proxyd ends too
 			wait(t, done)
-			if n := s.Recorder().Count(netd.RuleStreamHoldExpired); n != tc.expired {
-				t.Errorf("stream-hold-expired counted %d, want %d", n, tc.expired)
-			}
+			wantLogOnly(t, s, ev, netd.RuleStreamHoldExpired, tc.expired)
 		})
 	}
 }
@@ -264,7 +292,7 @@ func TestGuestWriteFails(t *testing.T) {
 		{"failure", syscall.EPIPE, netd.RuleGuestWriteFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, proxyd := setup(t)
+			s, proxyd, ev := setupEvents(t, handoff.Config{})
 			proxyd.Hello()
 			ours, guest := nt.TCPPair(t)
 			done := handOff(s, failWrite{TCPConn: ours, err: tc.err})
@@ -274,9 +302,7 @@ func TestGuestWriteFails(t *testing.T) {
 				t.Fatalf("the guest's end is %v, want an RST", err)
 			}
 			wait(t, done)
-			if n := s.Recorder().Count(tc.rule); n != 1 {
-				t.Errorf("%s counted %d, want 1", tc.rule, n)
-			}
+			wantRecorded(t, s, ev, tc.rule, 1)
 		})
 	}
 }
@@ -329,7 +355,7 @@ func TestStreamReadFails(t *testing.T) {
 		{"StreamReset first", true, netd.RuleStreamReset, netd.RuleProxydStreamReadFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, proxyd := setupWith(t, handoff.Config{StreamPair: tcpStreamPair(t)})
+			s, proxyd, ev := setupEvents(t, handoff.Config{StreamPair: tcpStreamPair(t)})
 			proxyd.Hello()
 			ours, guest := nt.TCPPair(t)
 			done := handOff(s, ours)
@@ -344,21 +370,18 @@ func TestStreamReadFails(t *testing.T) {
 				t.Fatalf("the guest's end is %v, want an RST", err)
 			}
 			wait(t, done)
-			if n := s.Recorder().Count(tc.rule); n != 1 {
-				t.Errorf("%s counted %d, want 1", tc.rule, n)
-			}
-			if n := s.Recorder().Count(tc.other); n != 0 {
-				t.Errorf("%s counted %d, want 0", tc.other, n)
-			}
+			wantRecorded(t, s, ev, tc.rule, 1)
+			wantRecorded(t, s, ev, tc.other, 0)
 		})
 	}
 }
 
 // TestStreamSendFails checks that a stream whose Stream message can't
-// go out within SendTimeout resets the guest, logged with
-// handoff-send-failed, and is never sent later.
+// go out within SendTimeout resets the guest, recorded with
+// handoff-send-failed on the event channel too (I730), and is never sent
+// later.
 func TestStreamSendFails(t *testing.T) {
-	s, proxyd := setup(t)
+	s, proxyd, ev := setupEvents(t, handoff.Config{})
 	proxyd.ReadVersion() // and never sends its own, so every send waits
 	ours, guest := nt.TCPPair(t)
 	start := time.Now()
@@ -370,8 +393,9 @@ func TestStreamSendFails(t *testing.T) {
 	if d := time.Since(start); d < handoff.SendTimeout {
 		t.Errorf("reset after %v, before SendTimeout", d)
 	}
-	if n := s.Recorder().Count(netd.RuleHandoffSendFailed); n != 1 {
-		t.Errorf("handoff-send-failed counted %d, want 1", n)
+	wantRecorded(t, s, ev, netd.RuleHandoffSendFailed, 1)
+	if got := ev.List(); len(got) != 1 || got[0].Decision != netd.Reset {
+		t.Errorf("events %+v, want one reset", got)
 	}
 	proxyd.SendVersion()
 	if err := report(s); err != nil {
@@ -415,7 +439,7 @@ func TestSocketEnds(t *testing.T) {
 		}, netd.RuleHandoffSocketEnded},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, proxyd := setup(t)
+			s, proxyd, ev := setupEvents(t, handoff.Config{})
 			proxyd.Hello()
 			ours, guest := nt.TCPPair(t)
 			done := handOff(s, ours)
@@ -425,9 +449,10 @@ func TestSocketEnds(t *testing.T) {
 				t.Fatalf("the guest's end is %v, want an RST", err)
 			}
 			wait(t, done)
-			if s.Recorder().Count(tc.rule) == 0 {
-				t.Errorf("%s not counted", tc.rule)
-			}
+			wantRecorded(t, s, ev, tc.rule, 1)
+			// Each end is recorded with handoff-socket-ended, a refused
+			// message's too.
+			wantRecorded(t, s, ev, netd.RuleHandoffSocketEnded, 1)
 			if err := report(s); err == nil {
 				t.Error("a report after the socket ended was sent")
 			}
@@ -438,12 +463,13 @@ func TestSocketEnds(t *testing.T) {
 // TestStreamResetUnknown checks that a StreamReset for a stream wb-netd
 // doesn't hold is logged and ignored, and the socket goes on.
 func TestStreamResetUnknown(t *testing.T) {
-	s, proxyd := setup(t)
+	s, proxyd, ev := setupEvents(t, handoff.Config{})
 	proxyd.Hello()
 	resetStream(proxyd, 99)
 	if n := nt.WaitCount(s.Recorder(), netd.RuleStreamResetUnknown); n != 1 {
 		t.Fatalf("stream-reset-unknown counted %d, want 1", n)
 	}
+	wantLogOnly(t, s, ev, netd.RuleStreamResetUnknown, 1)
 	if err := report(s); err != nil {
 		t.Fatalf("a report after the unknown reset: %v", err)
 	}
@@ -471,16 +497,14 @@ func TestVersionRecordRefused(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s, proxyd := setup(t)
+			s, proxyd, ev := setupEvents(t, handoff.Config{})
 			proxyd.ReadVersion()
 			send(t, proxyd)
 			err := report(s)
 			if !errors.Is(err, handoff.ErrNoSocket) {
 				t.Fatalf("report: %v, want ErrNoSocket", err)
 			}
-			if n := s.Recorder().Count(netd.RuleProxydMessageRefused); n != 1 {
-				t.Errorf("proxyd-message-refused counted %d, want 1", n)
-			}
+			wantRecorded(t, s, ev, netd.RuleProxydMessageRefused, 1)
 		})
 	}
 }
@@ -566,14 +590,80 @@ func TestCloseOrder(t *testing.T) {
 // "The version record").
 func TestNoVersionRecord(t *testing.T) {
 	ours, theirs := nt.ChanPair(t)
-	s := handoff.New(handoff.Config{Own: nt.Own, Log: quiet, VersionTimeout: 50 * time.Millisecond})
+	ev := &nt.Events{}
+	s := handoff.New(handoff.Config{Own: nt.Own, Log: quiet, VersionTimeout: 50 * time.Millisecond, Events: ev})
 	s.Replace(ours, generation)
 	t.Cleanup(s.Close)
 	nt.NewPeer(t, theirs).ReadVersion()
-	if n := nt.WaitCount(s.Recorder(), netd.RuleProxydMessageRefused); n != 1 {
-		t.Fatalf("proxyd-message-refused counted %d, want 1", n)
+	if n := ev.WaitCount(netd.RuleProxydMessageRefused); n != 1 {
+		t.Fatalf("proxyd-message-refused on the event channel %d times, want 1", n)
 	}
 	if err := report(s); !errors.Is(err, handoff.ErrNoSocket) {
 		t.Fatalf("report: %v, want ErrNoSocket", err)
+	}
+}
+
+// TestRecordedBeforeReset checks that a reset's record is on the event
+// channel before the guest sees the RST (S07-20-handoff-sockets,
+// "Audit", SEC10-audit). The event channel fake holds each event of the
+// rule until the test has seen that the guest's connection is still
+// open.
+func TestRecordedBeforeReset(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		rule  netd.Rule
+		drive func(t *testing.T, s *handoff.Sender, proxyd *nt.Peer, ours netd.StreamConn) chan struct{}
+	}{
+		{"send failed", netd.RuleHandoffSendFailed, func(_ *testing.T, s *handoff.Sender, p *nt.Peer, ours netd.StreamConn) chan struct{} {
+			p.ReadVersion() // and never sends its own, so the send fails
+			return handOff(s, ours)
+		}},
+		{"socket ended", netd.RuleHandoffSocketEnded, func(t *testing.T, s *handoff.Sender, p *nt.Peer, ours netd.StreamConn) chan struct{} {
+			p.Hello()
+			done := handOff(s, ours)
+			takeStream(t, p)
+			_ = p.Ch.Close()
+			return done
+		}},
+		{"stream reset", netd.RuleStreamReset, func(t *testing.T, s *handoff.Sender, p *nt.Peer, ours netd.StreamConn) chan struct{} {
+			p.Hello()
+			done := handOff(s, ours)
+			id, conn := takeStream(t, p)
+			resetStream(p, id)
+			_ = conn.Close()
+			return done
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			seen := make(chan struct{})
+			release := make(chan struct{})
+			var once sync.Once
+			ev := &nt.Events{Hook: func(e nt.Event) {
+				if e.Rule == tc.rule {
+					once.Do(func() { close(seen) })
+					<-release
+				}
+			}}
+			s, proxyd := setupWith(t, handoff.Config{Events: ev})
+			ours, guest := nt.TCPPair(t)
+			done := tc.drive(t, s, proxyd, ours)
+			select {
+			case <-seen:
+			case <-time.After(2 * time.Second):
+				close(release)
+				t.Fatalf("no %s on the event channel", tc.rule)
+			}
+			_ = guest.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+			var buf [1]byte
+			_, err := guest.Read(buf[:])
+			close(release)
+			if !errors.Is(err, os.ErrDeadlineExceeded) {
+				t.Fatalf("while %s was being recorded, the guest's read returned %v, want no end yet", tc.rule, err)
+			}
+			if err := guestEnd(t, guest); !errors.Is(err, syscall.ECONNRESET) {
+				t.Fatalf("the guest's end is %v, want an RST", err)
+			}
+			wait(t, done)
+		})
 	}
 }

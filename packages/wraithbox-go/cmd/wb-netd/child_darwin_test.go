@@ -20,6 +20,7 @@ import (
 	"gvisor.dev/gvisor/pkg/tcpip/header"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
+	auditv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/audit/v1"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd"
 	nt "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/netdtest"
@@ -60,6 +61,7 @@ type child struct {
 	control    *nt.Peer
 	controlCh  *fdchan.Channel
 	accounting *nt.Peer
+	events     *nt.Peer
 	guest      *net.UnixConn
 }
 
@@ -142,7 +144,7 @@ func startChild(t *testing.T, env ...string) *child {
 	var control, accounting, events *os.File
 	c.control, c.controlCh, control = channelEnds(t)
 	c.accounting, accounting = channel(t)
-	_, events = channel(t)
+	c.events, events = channel(t)
 	guest, link := socketpair(t, syscall.SOCK_DGRAM)
 	conn, err := net.FileConn(guest)
 	_ = guest.Close()
@@ -332,6 +334,59 @@ func TestChildServes(t *testing.T) {
 	if code != 0 || !strings.Contains(stderr, `"rule":"netd-stopped"`) ||
 		!strings.Contains(stderr, `"rule":"link-not-started"`) {
 		t.Fatalf("exit %d\n%s", code, stderr)
+	}
+}
+
+// runs reads the event records the child wrote, until none comes for a
+// while, and returns the count of each rule's runs.
+func (c *child) runs() map[string]uint64 {
+	c.t.Helper()
+	counts := map[string]uint64{}
+	for {
+		m, err := c.events.Recv(500 * time.Millisecond)
+		if err != nil {
+			return counts
+		}
+		r := &auditv1.EventRecord{}
+		err = proto.Unmarshal(m.Record, r)
+		_ = m.Close()
+		if err != nil {
+			c.t.Fatalf("event record: %v", err)
+		}
+		if run := r.GetRun(); run != nil {
+			counts[run.GetRule()] += run.GetCount()
+		}
+	}
+}
+
+// TestChildHandoffAudit checks that wb-netd's hand-off refusals reach
+// its event channel, which build makes after the hand-off Sender and the
+// control channel exist (S07-20-handoff-sockets, "Audit", I730). Two
+// refused hand-off sockets are one run with a count of 2, rate-limited
+// per rule (S07-02-packet-path, "Events and rate limits"). The socket
+// wb-proxyd closes, and the one the stop closes, are each counted under
+// handoff-socket-ended.
+func TestChildHandoffAudit(t *testing.T) {
+	c := startChild(t)
+	c.start()
+	for range 2 {
+		_, theirs := channel(t)
+		c.control.Send(&egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{
+			HandoffSocket: &egressv1.HandoffSocket{Vm: testVM, Generation: testGen + 1},
+		}}, theirs)
+		_ = theirs.Close()
+	}
+	_ = c.handoff().Ch.Close()
+	proxyd := c.handoff()
+	_ = proxyd // held open until the stop closes wb-netd's end
+	_ = c.controlCh.Close()
+	if code, stderr := c.wait(); code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr)
+	}
+	runs := c.runs()
+	if runs[string(netd.RuleHandoffSocketRefused)] != 2 || runs[string(netd.RuleHandoffSocketEnded)] != 2 {
+		t.Fatalf("runs %v, want 2 of %s and 2 of %s\n%s", runs,
+			netd.RuleHandoffSocketRefused, netd.RuleHandoffSocketEnded, c.stderr.String())
 	}
 }
 

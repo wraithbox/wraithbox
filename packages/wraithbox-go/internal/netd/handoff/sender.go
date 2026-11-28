@@ -56,6 +56,11 @@ type Config struct {
 	// Log takes the Sender's log records. Records with a rule are
 	// rate-limited per rule (netd.Recorder). Nil is slog.Default.
 	Log *slog.Logger
+	// Events takes every refusal, reset and socket end the Sender
+	// records, with its rule, for the VM's event channel
+	// (S07-20-handoff-sockets, "Audit", SEC10-audit). Nil sends none,
+	// for tests.
+	Events netd.Events
 	// StreamPair makes the socketpair of one stream. Nil is
 	// fdchan.StreamPair.
 	StreamPair func() (ours, theirs *os.File, err error)
@@ -114,7 +119,7 @@ func New(cfg Config) *Sender {
 	return &Sender{
 		own:            cfg.Own,
 		log:            log,
-		rec:            netd.NewRecorder(log, nil),
+		rec:            netd.NewRecorder(log, cfg.Events),
 		streamPair:     pair,
 		versionTimeout: timeout,
 		streamHold:     hold,

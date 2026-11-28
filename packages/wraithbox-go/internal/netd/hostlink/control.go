@@ -42,6 +42,10 @@ type ControlConfig struct {
 	Own string
 	// Log takes the log records. Nil is slog.Default.
 	Log *slog.Logger
+	// Events takes each refused hand-off socket, with its rule, for the
+	// VM's event channel (S07-20-handoff-sockets, "Audit",
+	// SEC10-audit). Nil sends none, for tests.
+	Events netd.Events
 	// Handoff and Policy take the hand-off sockets and the policies.
 	Handoff HandoffTarget
 	Policy  PolicyTarget
@@ -103,7 +107,7 @@ func NewControl(cfg ControlConfig) (*Control, error) {
 			return fdchan.New(f, egressmsg.MaxRecord)
 		}
 	}
-	return &Control{cfg: cfg, rec: netd.NewRecorder(cfg.Log, nil)}, nil
+	return &Control{cfg: cfg, rec: netd.NewRecorder(cfg.Log, cfg.Events)}, nil
 }
 
 // Recorder returns the control channel's recorder, for its counts.
@@ -215,15 +219,17 @@ func (c *Control) next(ctx context.Context) (*egressv1.HostdToNetd, *os.File, er
 // handoffSocket takes a new hand-off socket, or refuses it when its VM
 // or generation isn't wb-netd's own or its descriptor isn't an AF_UNIX
 // SOCK_DGRAM socket (S04-07-supervision, "New hand-off sockets"). A
-// refusal closes the descriptor and is logged with
-// handoff-socket-refused. The channel goes on.
+// refusal closes the descriptor and is recorded with
+// handoff-socket-refused, on the event channel too. The channel goes on.
 func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) {
 	attrs := []slog.Attr{
 		slog.String("vm", m.GetVm()), slog.Uint64("generation", m.GetGeneration()),
 	}
 	refuse := func(check string, err error) {
-		c.rec.Note(netd.RuleHandoffSocketRefused, append(attrs,
-			slog.String("check", check), slog.String("decision", "refuse"), slog.String("error", err.Error()))...)
+		// Recorded, and queued on the event channel, before the
+		// descriptor is closed (S07-20-handoff-sockets, "Audit").
+		c.rec.Record(netd.Refuse, netd.RuleHandoffSocketRefused, append(attrs,
+			slog.String("check", check), slog.String("error", err.Error()))...)
 		_ = file.Close()
 	}
 	switch {

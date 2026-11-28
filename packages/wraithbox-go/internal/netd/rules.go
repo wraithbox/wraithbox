@@ -253,17 +253,20 @@ const (
 	RuleDHCPRelease Rule = "dhcp-release"
 )
 
-// Decision is what happened to a frame, connection or query: a drop, a
-// reset sent to its SYN, a close of a connection whose handshake had
-// finished, or a refusal of a DNS query's name.
+// Decision is what happened to a frame, connection, query or hand-off
+// socket: a drop, a reset sent to its SYN or to a stream, a close of a
+// connection whose handshake had finished, a refusal of a DNS query's
+// name or of a hand-off socket from wb-hostd, or the close of the
+// hand-off socket wb-netd held.
 type Decision string
 
 // The decisions a Recorder counts.
 const (
-	Drop   Decision = "drop"
-	Reset  Decision = "reset"
-	Close  Decision = "close"
-	Refuse Decision = "refuse"
+	Drop        Decision = "drop"
+	Reset       Decision = "reset"
+	Close       Decision = "close"
+	Refuse      Decision = "refuse"
+	CloseSocket Decision = "close-socket"
 )
 
 // Events receives every drop and reset with its rule, the count of the
