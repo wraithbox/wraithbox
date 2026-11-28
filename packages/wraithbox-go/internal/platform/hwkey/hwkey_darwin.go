@@ -284,10 +284,12 @@ func (enclave) Generate(ctx context.Context) (Key, error) {
 }
 
 // Restore rebuilds a key from its token object ID. It refuses an empty
-// wrapped form and one longer than maxWrapped before it calls the
-// Secure Enclave. The key it gives may be a new one, and the caller
-// compares its public key (S09-06-ca-keys, "Restore"). That public key
-// is read from the token object ID's bytes, so Restore also signs a
+// wrapped form, one longer than maxWrapped, and one without the shape
+// of a wrapped form Generate gives (checkWrapped), before it calls the
+// Secure Enclave: Wraith Box only passes the Secure Enclave the bytes
+// the Secure Enclave gave it (S09-06-ca-keys, "Restore"). The key it
+// gives may be a new one, and the caller compares its public key. That
+// public key is read from the token object ID's bytes, so Restore also signs a
 // fixed digest with the key and fails unless the signature verifies
 // with it (S09-06-ca-keys, "`kSecAttrTokenOID` is undocumented").
 func (enclave) Restore(ctx context.Context, wrapped []byte) (Key, error) {
@@ -299,6 +301,9 @@ func (enclave) Restore(ctx context.Context, wrapped []byte) (Key, error) {
 	}
 	if len(wrapped) > maxWrapped {
 		return nil, fmt.Errorf("hwkey: restore: the wrapped form is %d bytes, more than %d", len(wrapped), maxWrapped)
+	}
+	if err := checkWrapped(wrapped); err != nil {
+		return nil, fmt.Errorf("hwkey: restore: %w", err)
 	}
 	k, err := newKey("restore", C.wb_restore(unsafe.Pointer(&wrapped[0]), C.long(len(wrapped))))
 	if err != nil {
