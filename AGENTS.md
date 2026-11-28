@@ -53,6 +53,7 @@ Fresh clone: `mise trust && mise install`, then `mise run install`.
 | `mise run lint` / `format` / `typecheck` / `test` / `build` | All languages |
 | `mise run ci` | Full gate: lint + typecheck + test + build + Go cross-OS check (offline) |
 | `mise run go:cross` | go vet + golangci-lint + go build for darwin, linux, and windows |
+| `mise run go:worksum` | Rewrite `go.work.sum` after a Go dependency change. `lint` fails while it's stale |
 | `mise run gha:lint` | actionlint + shellcheck over workflows |
 | `mise run prose:lint` | Vale over Markdown and MDX; errors fail, warnings advise |
 | `mise run prose:spell` | cspell (American English) over every tracked file |
@@ -158,7 +159,7 @@ ai-tells rules flag them:
 - Dependencies must have permissive licenses (Apache-2.0, MIT, BSD, ISC)
   or a public domain dedication, such as SQLite's. No copyleft, no
   source-available licenses (S10-tech-stack).
-- Every lockfile is committed (`bun.lock`, each `go.sum`,
+- Every lockfile is committed (`bun.lock`, each `go.sum`, `go.work.sum`,
   `Package.resolved`, `mise.lock`), and Renovate keeps it current
   (`renovate.json`, S02-03-dependency-updates). A new
   lockfile needs a manager in Renovate that reads it.
