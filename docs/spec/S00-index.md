@@ -7,6 +7,12 @@ Wraith Box works and why.
 |----|-------------|--------|
 | S01-spec-based-development | Spec-Based Development | Implemented |
 | S02-toolchain | Toolchain | Active |
+| S02-01-mise-and-pins | mise and Pins | Active |
+| S02-02-ci | CI | Active |
+| S02-03-dependency-updates | Dependency Updates | Active |
+| S02-04-go | Go on Three Operating Systems | Active |
+| S02-05-swift-contracts-dotnet | Swift, Contracts and .NET | Active |
+| S02-06-prose-secrets-vm-tests | Prose, Secrets and VM Tests | Active |
 | S03-requirements | Requirements | Draft |
 | S04-architecture | Architecture | Draft |
 | S04-01-design-principles | Design Principles | Draft |

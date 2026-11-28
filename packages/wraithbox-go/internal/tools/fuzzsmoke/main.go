@@ -33,7 +33,7 @@
 // (S11-verification-and-spikes, "Fuzzing").
 //
 // It is a Go program, not a shell loop, so the task runs under Windows
-// cmd.exe as S02-toolchain requires.
+// cmd.exe as S02-04-go requires.
 package main
 
 import (

@@ -68,7 +68,8 @@ jobs:
     # macOS 27, the oldest v1 host (NFR04-host-platforms), so the
     # darwin-only tests (localipc peer credentials, vmdspawn, the
     # wb-diskfmt child) run on a supported macOS. See
-    # docs/spec/S02-toolchain.md. The fuzz smoke run is the `fuzz` job.
+    # docs/spec/S02-toolchain/S02-05-swift-contracts-dotnet.md. The fuzz
+    # smoke run is the `fuzz` job.
     #
     # Skipped only when detection succeeded and found no Go input changed.
     #
@@ -171,7 +172,8 @@ jobs:
     # tools version (6.4, Xcode 27) is the floor. The `xcode-27` image is
     # macOS 27 with Xcode 27, the oldest v1 host (NFR04-host-platforms),
     # so wb-vmd's process tests pass its host check. The package itself
-    # targets macOS 26. See docs/spec/S02-toolchain.md and
+    # targets macOS 26. See
+    # docs/spec/S02-toolchain/S02-05-swift-contracts-dotnet.md and
     # docs/spec/S12-platforms/S12-02-languages-and-ci.md.
     #
     # Skipped only when detection succeeded and found neither a Swift

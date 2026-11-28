@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Renovate policy for wraithbox/wraithbox; see docs/spec/S02-toolchain.md, \"Dependency updates\". Run by .github/workflows/renovate.yml.",
+  "description": "Renovate policy for wraithbox/wraithbox; see docs/spec/S02-toolchain/S02-03-dependency-updates.md. Run by .github/workflows/renovate.yml.",
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests",
@@ -37,7 +37,7 @@
   ],
   "packageRules": [
     {
-      "description": "The macOS runner is the oldest v1 host on purpose (S02-toolchain, \"Swift comes from Xcode, not mise\", NFR04-host-platforms), so it moves only when that host does, by hand.",
+      "description": "The macOS runner is the oldest v1 host on purpose (S02-05-swift-contracts-dotnet, \"Swift comes from Xcode, not mise\", NFR04-host-platforms), so it moves only when that host does, by hand.",
       "matchDatasources": [
         "github-runners"
       ],
@@ -128,7 +128,7 @@
   ],
   "customManagers": [
     {
-      "description": "The go directive of go.work, an exact pin that must equal the mise go pin and the go.mod go directive (S02-toolchain, \"Native pin files\"). All three are non-major updates of go, so group:allNonMajor puts them in one PR.",
+      "description": "The go directive of go.work, an exact pin that must equal the mise go pin and the go.mod go directive (S02-01-mise-and-pins, \"Native pin files\"). All three are non-major updates of go, so group:allNonMajor puts them in one PR.",
       "customType": "regex",
       "managerFilePatterns": [
         "/^go\\.work$/"

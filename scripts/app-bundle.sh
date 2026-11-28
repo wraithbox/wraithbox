@@ -135,7 +135,7 @@ fi
 # The macOS the app and the Swift package's programs are built for: the
 # oldest v1 host (NFR04-host-platforms), which is wb setup's MinMacOS, so
 # macOS won't open the app on a Mac that wb setup refuses. Package.swift
-# targets an older macOS so its tests run there (S02-toolchain), and its
+# targets an older macOS so its tests run there (S02-05-swift-contracts-dotnet), and its
 # programs check the version at run time (HostRequirement). The check of
 # step 8 refuses an app with another LSMinimumSystemVersion.
 target=$("$dev" min-macos)

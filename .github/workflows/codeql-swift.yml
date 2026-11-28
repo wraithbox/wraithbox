@@ -53,7 +53,7 @@ jobs:
   analyze:
     name: CodeQL (swift)
     # The Swift job's runner in ci.yml: macOS 27 with Xcode 27, whose
-    # Swift builds the package (S02-toolchain).
+    # Swift builds the package (S02-05-swift-contracts-dotnet).
     runs-on: xcode-27
     timeout-minutes: 60
     permissions:

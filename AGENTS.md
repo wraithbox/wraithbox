@@ -99,7 +99,7 @@ table-driven stdlib tests. Every parser that handles guest-controlled
 bytes gets a fuzz target. Platform-specific code goes in
 `internal/platform` (and its subpackages) in `_darwin.go`, `_linux.go`,
 and `_windows.go` files; shared code never branches on `runtime.GOOS`.
-Go tasks must run under Windows `cmd.exe` (S02-toolchain).
+Go tasks must run under Windows `cmd.exe` (S02-04-go).
 golangci-lint limits complexity and size (`.golangci.yml`): cognitive
 complexity 15 (`gocognit`), cyclomatic 15 (`cyclop`), `nestif` 4,
 functions of 80 lines or 50 statements (`funlen`, not in tests), 6
@@ -149,7 +149,7 @@ ai-tells rules flag them:
   environment on the mise task, not the workflow. On a pull request the
   workflow skips a check whose inputs did not change
   (`scripts/ci-changes.mjs`), and runs the fuzz smoke and Windows Go
-  leg only on the way into `main` (S02-toolchain, "CI"). `mise run ci` always runs
+  leg only on the way into `main` (S02-02-ci). `mise run ci` always runs
   every check.
 - **No `.editorconfig`**, deliberately: formatters own formatting.
 
@@ -160,7 +160,7 @@ ai-tells rules flag them:
   source-available licenses (S10-tech-stack).
 - Every lockfile is committed (`bun.lock`, each `go.sum`,
   `Package.resolved`, `mise.lock`), and Renovate keeps it current
-  (`renovate.json`, S02-toolchain, "Dependency updates"). A new
+  (`renovate.json`, S02-03-dependency-updates). A new
   lockfile needs a manager in Renovate that reads it.
 - `mise run vuln` must be clean. Fix a finding by moving the dependency,
   never by narrowing the scan. The one exception is an advisory with no

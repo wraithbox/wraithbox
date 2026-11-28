@@ -45,7 +45,7 @@ a new, empty build bundle before each build.
 Before it confines itself, `wb-vmd` refuses to start, logs the rule
 and exits:
 
-- on a macOS older than 27 (`vmd-host-unsupported`, S02-toolchain);
+- on a macOS older than 27 (`vmd-host-unsupported`, S02-05-swift-contracts-dotnet);
 - when the variable is missing (`vmd-slot-missing`);
 - when it holds any other value (`vmd-slot-unknown`);
 - when its bundle path isn't a directory (`vmd-bundle-missing`);

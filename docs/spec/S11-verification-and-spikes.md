@@ -8,7 +8,7 @@ gates a release, and where each area's test cases are.
 ### Unit tests
 
 Go `go test -race`, table-driven, and Swift Testing. They run in `ci`
-on every host OS (S02-toolchain).
+on every host OS (S02-04-go).
 
 ### Fuzzing
 
@@ -32,7 +32,7 @@ target's seeds and the failing inputs kept in `testdata/fuzz`.
 
 `ci` runs the smoke run locally before each push. CI runs it on a push
 to `main` and on a train's pull request into `main`, and not on other
-pull requests (S02-toolchain, "CI").
+pull requests (S02-02-ci).
 
 The smoke run is too short to find much that is new. A daily run
 (`go:fuzz-long`, the `Fuzz` workflow) fuzzes every target the same
@@ -138,7 +138,7 @@ These run on hosted runners:
 - the fuzz smoke runs, on Linux, as often as the Windows leg;
 - and once a day, the daily fuzz run, on Linux.
 
-Which jobs run on which event is in S02-toolchain, "CI".
+Which jobs run on which event is in S02-02-ci.
 
 CI compiles the conformance suite in its Go build step
 (`conformance:build`) and never runs it. A check that stops compiling
