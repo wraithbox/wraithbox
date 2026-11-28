@@ -30,5 +30,6 @@ B248-dev-signing
 | S09-10-approval-flow | How an approval request behaves, from the lookup to its answer or expiry |
 | S09-11-audit | The audit log, its budgets, and free space and failed writes |
 | S09-12-terminal-filter | The terminal filter's reports to `wb-hostd`, and the records written from them |
+| S09-13-event-senders | How the senders of event records learn of the budgets, the hold, and the VM stops for the audit log |
 
 **Status:** Draft

@@ -8,17 +8,18 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
 )
 
-// The holds of S04-08-records-and-bounds, "Host work the guest can
-// cause" (SEC13-bounded-resources): a sender that ignores its budget is
-// held back, and the stop of its VM still gets every record it sent.
+// The hold of S04-08-records-and-bounds, "Host work the guest can
+// cause" (SEC13-bounded-resources): a sender is held back while the
+// audit writer holds its cap, and the stop of its VM still gets every
+// record it sent.
 
-// stopAllowance is the records a receiver reads past its holds once its
+// stopAllowance is the records a receiver reads past its hold once its
 // sender's stop began: one sender's queue (eventchan.DefaultQueueCap)
 // and as many again for its socket's buffer. A stop that waits on a
 // held receiver would see the sender drop the records it flushes at
 // its close, its open runs among them, so the receiver reads them. A
-// sender that ignores the stop can't send past the allowance: the holds
-// apply again, and once it is gone the drain reads no more than what is
+// sender that ignores the stop can't send past the allowance: the hold
+// applies again, and once it is gone the drain reads no more than what is
 // left of the allowance.
 const stopAllowance = 2 * eventchan.DefaultQueueCap
 
@@ -34,8 +35,9 @@ type Conn interface {
 }
 
 // holdLog limits the log lines of one hold's rule: the first hold, then
-// at most one a second, with the holds since the last line. The loop's
-// own.
+// at most one a second, with the holds since the last line. The late
+// records of margin.go use it the same way, a record for a hold. The
+// loop's own.
 type holdLog struct {
 	last  time.Time
 	holds int
@@ -56,7 +58,7 @@ func (l *holdLog) due(now time.Time) (int, bool) {
 // Stopping tells the receiver that its sender's stop began: the sender
 // may flush what it holds, such as its open runs, and wait for it to be
 // read before it exits. The receiver reads up to stopAllowance records
-// past its holds, so the stop gets them. Call it before the sender is
+// past its hold, so the stop gets them. Call it before the sender is
 // told to stop.
 func (r *Receiver) Stopping() { r.stopOnce.Do(func() { close(r.stopping) }) }
 
@@ -64,7 +66,7 @@ func (r *Receiver) Stopping() { r.stopOnce.Do(func() { close(r.stopping) }) }
 // receiver reads what the sender left, without holding back, until the
 // channel is empty or what is left of stopAllowance is read, and stops.
 // The caller that waits for Done, such as a VM stop, doesn't wait for a
-// budget's turn or for a writer whose writes fail. Call it before
+// writer whose writes fail. Call it before
 // waiting for Done.
 func (r *Receiver) SenderGone() {
 	r.goneOnce.Do(func() {
@@ -92,7 +94,7 @@ func (r *Receiver) isStopping() bool {
 	}
 }
 
-// released reports whether the holds let the next read through: the
+// released reports whether the hold lets the next read through: the
 // sender is gone, or its stop began and the allowance isn't spent.
 func (r *Receiver) released() bool {
 	return r.isGone() || r.isStopping() && r.spent < r.hub.allowance
@@ -107,47 +109,12 @@ func (r *Receiver) stopWake() <-chan struct{} {
 	return r.stopping
 }
 
-// holdBudget waits before the next read while the VM of the last record
-// is past a budget by the margin, until the budget's minute or day turns
-// (S04-08-records-and-bounds, "Host work the guest can cause";
-// SEC13-bounded-resources). It stops waiting once the holds are
-// released, or for wb-proxyd once the VM stops.
-func (r *Receiver) holdBudget() {
-	if r.over == nil {
-		return
-	}
-	vm := *r.over
-	r.over = nil
-	slot := eventchan.SlotName(vm.Slot)
-	b := r.hub.log.Budget(slot)
-	if r.released() || !pastMargin(b) {
-		return
-	}
-	if n, ok := r.budgetLog.due(time.Now()); ok {
-		r.hub.logger.Warn("event channel held, the sender ignores its budget", "rule", RuleBudgetIgnored, "decision", "hold",
-			"sender", r.src.Sender, "vm", vm.String(), "holds", n, "events_this_minute", b.EventsThisMinute,
-			"bytes_today", b.BytesToday, "until", b.Until.UTC().Format(time.RFC3339))
-	}
-	t := time.NewTicker(r.hub.recheck)
-	defer t.Stop()
-	for pastMargin(b) && (r.src.VM != nil || r.hub.isLive(vm)) {
-		select {
-		case <-t.C:
-		case <-r.gone:
-			return
-		case <-r.stopWake():
-			return
-		}
-		b = r.hub.log.Budget(slot)
-	}
-}
-
 // holdQueue waits before the next read while the audit writer holds its
 // cap of records (S04-08-records-and-bounds, "Host work the guest can
 // cause"; SEC13-bounded-resources). Each receiver adds at most one
 // record before it waits again, so the writer holds at most the cap
 // plus one record per receiver, and the stop allowance of the senders
-// that stop. It stops waiting once the holds are released.
+// that stop. It stops waiting once the hold is released.
 func (r *Receiver) holdQueue() {
 	room := r.hub.log.Room()
 	select {

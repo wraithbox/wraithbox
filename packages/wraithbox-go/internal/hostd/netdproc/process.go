@@ -305,8 +305,8 @@ func (p *proc) Exited() <-chan struct{} { return p.exited }
 func (p *proc) Stop() []audit.OpenRun {
 	p.stopping.Store(true)
 	// wb-netd flushes its open runs at close and waits for them to be
-	// read, so a receiver held by a full audit queue or a budget reads a
-	// bounded allowance past its holds from here on
+	// read, so a receiver held by a full audit queue reads a bounded
+	// allowance past its hold from here on
 	// (S04-08-records-and-bounds, "Host work the guest can cause").
 	p.receiver.Stopping()
 	_ = p.control.Close()

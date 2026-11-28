@@ -271,13 +271,13 @@ down too:
 
 - a crash that a guest finds in it, until the restart;
 - its given-up state;
-- a blocked event channel (`event-channel-blocked`);
+- a blocked event channel (`event-channel-blocked`) at a full audit queue;
 - a socket fault charged to it (`handoff-proxyd-ended`);
 - a VM's end it misses in time (`handoff-end-timeout`, `handoff-end-read-timeout`);
 - the 1Password prompts its restarts cause, after V1.
 
-A VM's normal stop doesn't end it (S07-21-vm-end). That is a residual
-risk to availability, not to egress (T14-shared-proxyd).
+Neither a VM's normal stop nor its stop for the audit log ends it
+(S07-21-vm-end, S09-13-event-senders). That is a residual risk to availability, not to egress (T14-shared-proxyd).
 
 ## Decisions
 

@@ -215,6 +215,23 @@ func (w *Writer) Attach(s Stopper) {
 	w.stopper = s
 }
 
+// ForceStop stops slot's VM at once with cause as the rule, through the
+// attached stopper, for the event receiver: a sender of the VM that
+// ignores its budget notices (S09-13-event-senders, "The margin";
+// SEC13-bounded-resources). Like the writer's own stops it doesn't wait
+// for the VM. Before the stopper is attached no VM runs, so a call then
+// is logged and stops nothing.
+func (w *Writer) ForceStop(slot, cause string) {
+	w.mu.Lock()
+	stopper := w.stopper
+	w.mu.Unlock()
+	if stopper == nil {
+		w.log.Error("vm stop not possible, no VM manager attached", "rule", cause, "decision", "none", "vm", slot)
+		return
+	}
+	stopper.ForceStop(slot, cause)
+}
+
 // Record accepts r and returns at once. The writer writes it in the
 // order it accepted it.
 func (w *Writer) Record(r Record) {

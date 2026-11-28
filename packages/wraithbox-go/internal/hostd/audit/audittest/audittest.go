@@ -20,6 +20,25 @@ type Recorder struct {
 	// writeRefusal refuses Write alone.
 	writeRefusal *audit.Refusal
 	budgets      map[string]audit.Budget
+	stops        []Stop
+}
+
+// Stop is one call of ForceStop.
+type Stop struct{ Slot, Cause string }
+
+// ForceStop keeps the stop, which audit.Writer.ForceStop hands to the
+// VM manager.
+func (r *Recorder) ForceStop(slot, cause string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.stops = append(r.stops, Stop{Slot: slot, Cause: cause})
+}
+
+// Stops returns the stops ForceStop kept, in order.
+func (r *Recorder) Stops() []Stop {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]Stop(nil), r.stops...)
 }
 
 // SetBudget makes Budget return b for slot.

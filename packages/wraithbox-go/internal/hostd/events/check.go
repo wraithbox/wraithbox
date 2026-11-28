@@ -21,10 +21,10 @@ func refuse(format string, args ...any) *invalid {
 }
 
 // check decodes and checks one record from src. last is the sequence
-// number of src's last accepted record, 0 before the first. live
-// reports whether a VM is running, for a sender that serves more than
+// number of src's last accepted record, 0 before the first. hasRun
+// reports whether a VM runs or ran, for a sender that serves more than
 // one (S04-08-records-and-bounds, "Event records").
-func check(record []byte, src Source, last uint64, live func(eventchan.VM) bool) (*auditv1.EventRecord, eventchan.VM, *invalid) {
+func check(record []byte, src Source, last uint64, hasRun func(eventchan.VM) bool) (*auditv1.EventRecord, eventchan.VM, *invalid) {
 	rec := &auditv1.EventRecord{}
 	if err := proto.Unmarshal(record, rec); err != nil {
 		return nil, eventchan.VM{}, refuse("record of %d bytes doesn't decode: %v", len(record), err)
@@ -35,7 +35,7 @@ func check(record []byte, src Source, last uint64, live func(eventchan.VM) bool)
 	if rec.GetSequence() != last+1 {
 		return nil, eventchan.VM{}, refuse("sequence %d after %d", rec.GetSequence(), last)
 	}
-	vm, bad := checkVM(rec.GetVm(), src, live)
+	vm, bad := checkVM(rec.GetVm(), src, hasRun)
 	if bad != nil {
 		return nil, vm, bad
 	}
@@ -70,9 +70,11 @@ func unknownBytes(m protoreflect.Message) int {
 }
 
 // checkVM checks the VM a record names: wb-netd names its own VM only,
-// and wb-proxyd a VM that runs (S04-08-records-and-bounds, "Event
+// and wb-proxyd a VM that runs or ran in this wb-hostd: a record of a
+// VM whose events ended is late, not invalid (S07-21-vm-end, "When
+// `wb-proxyd` may name a generation"; S04-08-records-and-bounds, "Event
 // records").
-func checkVM(v *auditv1.VM, src Source, live func(eventchan.VM) bool) (eventchan.VM, *invalid) {
+func checkVM(v *auditv1.VM, src Source, hasRun func(eventchan.VM) bool) (eventchan.VM, *invalid) {
 	vm, ok := eventchan.VMOf(v)
 	if !ok {
 		return vm, refuse("no VM, or one with no slot or generation")
@@ -80,8 +82,8 @@ func checkVM(v *auditv1.VM, src Source, live func(eventchan.VM) bool) (eventchan
 	if src.VM != nil && vm != *src.VM {
 		return vm, refuse("%s names %s, its VM is %s", src.Sender, vm, *src.VM)
 	}
-	if src.VM == nil && !live(vm) {
-		return vm, refuse("%s names %s, which isn't running", src.Sender, vm)
+	if src.VM == nil && !hasRun(vm) {
+		return vm, refuse("%s names %s, which never ran", src.Sender, vm)
 	}
 	return vm, nil
 }

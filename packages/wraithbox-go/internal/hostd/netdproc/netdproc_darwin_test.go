@@ -389,8 +389,8 @@ func TestStopReadsPastAFullQueue(t *testing.T) {
 	}
 }
 
-// TestStopBoundsASenderThatIgnoresIt is S09-11-audit, "Telling the
-// senders": a wb-netd that keeps sending after its control channel
+// TestStopBoundsASenderThatIgnoresIt is S09-13-event-senders, "At a
+// VM's stop": a wb-netd that keeps sending after its control channel
 // closed gets no more than the stop allowance read past the hold. Once
 // it has written past the allowance it is killed, the receiver logs the
 // records past the allowance with event-stop-allowance, and the stop

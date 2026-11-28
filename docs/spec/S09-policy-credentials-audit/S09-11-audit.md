@@ -102,59 +102,9 @@ with it (T11-shared-vm-grants).
 
 #### Telling the senders
 
-`wb-netd` and `wb-proxyd` send their records over the event channel
-(S04-08-records-and-bounds, "Event records"). When a record puts a VM
-over a budget, `wb-hostd` sends each sender of that VM a budget notice
-with the rule and when it ends. The senders refuse new work until then.
-A notice that doesn't arrive is sent again with the next record.
-
-A sender that ignores the notice is held back, and none of its records
-is dropped. `wb-hostd` stops reading a sender's channel while the audit
-writer holds its cap of records, or while the VM of the last record is
-past a budget by a margin. The margin leaves room for the records of
-work admitted before the notice. The sender's writes then fail, and it
-refuses new work with `event-channel-blocked`.
-
-A budget counts the records of every sender of its VM. So a `wb-netd`
-that ignores its notices can put the VM past the margin, and the next
-record of that VM from `wb-proxyd` holds `wb-proxyd`'s channel, though
-`wb-proxyd` heeds its notices. `wb-proxyd` serves every VM, so that
-hold holds it for every VM (T14-shared-proxyd).
-
-Once a VM's stop begins, `wb-hostd` reads its `wb-netd`'s channel past
-the holds, up to a bound, and once the sender exits it reads what it
-left, up to the same bound. So the stop record gets the runs `wb-netd`
-flushes at its close, and a VM stop doesn't wait for the queue or the
-budget (S04-08-records-and-bounds, "Host work the guest can cause").
-The bound is the one exception to holding records back without a drop.
-A sender that keeps sending after its stop began has the records past
-the bound left unread, and `wb-hostd` logs that with
-`event-stop-allowance`.
-
-At a VM's stop, `wb-hostd` reads `wb-proxyd`'s channel the same way, up
-to the last record of the VM that `wb-proxyd` names at the VM's end
-(S07-21-vm-end, "Events in band"). That read's bound adds the records
-the closes of every VM's sockets may queue past the cap.
-
-Each sender queues its records until a write succeeds, and drops none.
-The queue holds at most 4096 records of up to 4 KiB each, so 16 MiB. At
-that cap the sender stops reading guest input, and refuses new work
-with `event-channel-blocked`, until the queue is empty. Only work the
-sender admitted adds records, so the per-VM caps on lookups,
-connections, streams and requests bound what fills the queue
-(S07-02-packet-path, "Events and rate limits" and "Per-VM caps").
-
-The one exception to the cap is the close of a VM's hand-off socket
-in `wb-proxyd`: a socket end, a replacement, a reported close, or a
-stop (S07-20-handoff-sockets, S07-21-vm-end). At a close, each stream's
-handler queues one last record past the cap and counts anything more in
-a run. A stop adds one record for each of the VM's open runs and one
-`stream-end-unrecorded` count. The per-VM caps on streams and the rules
-that make runs bound them.
-
-`wb-hostd` ends a sender whose record is malformed, or names a VM the
-sender may not name, with the rule `event-record-invalid`. A read of
-the channel that fails otherwise ends it with `event-channel-failed`.
+`wb-hostd` sends each sender of a VM over a budget a notice, and the
+senders refuse new work. A sender that ignores it has its VM stopped
+with `event-budget-ignored` (S09-13-event-senders).
 
 `wb vm status` shows both budgets of a VM: their use, and the rule and
 its end while the VM is over one.
@@ -292,8 +242,9 @@ Credential values, and request or response bodies.
 
 - **Why:** no guest keeps its network while its decisions aren't
   recorded (SEC10-audit).
-- **Exception:** the records a sender sends past the stop allowance
-  after its VM's stop began are left unread and logged ("Telling the
-  senders").
+- **Exceptions:** the records a sender sends past the stop allowance
+  after its VM's stop began are left unread and logged, and the late
+  `wb-proxyd` records of an ended VM past the stop allowance are dropped
+  and logged (S09-13-event-senders).
 
 **Status:** Draft

@@ -94,6 +94,7 @@ Wraith Box works and why.
 | S09-10-approval-flow | Approval Flow | Draft |
 | S09-11-audit | Audit | Draft |
 | S09-12-terminal-filter | Terminal Filter Records | Draft |
+| S09-13-event-senders | Event Senders | Draft |
 | S10-tech-stack | Technology Choices | Draft |
 | S10-01-libraries | Libraries | Draft |
 | S10-02-packaging-and-signing | Packaging and Signing | Draft |

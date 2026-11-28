@@ -1,7 +1,7 @@
 package events
 
 // The flood tests run on macOS only: fdchan.Socketpair is unsupported
-// elsewhere, and hold_test.go checks the holds on every OS.
+// elsewhere, and hold_test.go checks the hold on every OS.
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/eventchan"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/audit"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/audit/audittest"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
 )
 
@@ -99,8 +100,10 @@ func (n notifyWriter) Write(p []byte) (int, error) {
 // floodSetup is a real audit writer whose file takes no writes until
 // gate is closed, and a receiver on a real socketpair. raw is the
 // sender's end, set not to block. logged is told after each log line.
+// stops keeps the VM stops the writer hands its stopper.
 type floodSetup struct {
 	w      *audit.Writer
+	stops  *audittest.Recorder
 	dir    string
 	gate   chan struct{}
 	raw    *os.File
@@ -117,10 +120,10 @@ func (f *floodSetup) logHas(rule string) bool {
 	return strings.Contains(f.logs.String(), "rule="+rule)
 }
 
-// waitHold waits until the receiver logs a hold with rule. The receiver
-// logs the first hold of each rule as it begins to wait, so once the
+// waitLog waits until the receiver logs a line with rule. The receiver
+// logs the first hold of a rule as it begins to wait, so once a hold's
 // line is there it reads no more until the hold ends.
-func (f *floodSetup) waitHold(t *testing.T, rule string) {
+func (f *floodSetup) waitLog(t *testing.T, rule string) {
 	t.Helper()
 	deadline := time.After(10 * time.Second)
 	for !f.logHas(rule) {
@@ -153,8 +156,9 @@ func newFlood(t *testing.T, queueCap int) *floodSetup {
 		t.Fatal(err)
 	}
 	f.w = w
+	f.stops = &audittest.Recorder{}
+	w.Attach(f.stops)
 	hub := NewHub(w, slog.New(slog.NewTextHandler(notifyWriter{lockedWriter{f.mu, f.logs}, f.logged}, nil)))
-	hub.recheck = 10 * time.Millisecond
 	hub.Begin(work)
 	fa, fb, err := fdchan.Socketpair(eventchan.MaxRecord)
 	if err != nil {
@@ -173,15 +177,38 @@ func newFlood(t *testing.T, queueCap int) *floodSetup {
 	return f
 }
 
-// TestFloodHeldBack: a sender that ignores every notice floods a real
+// sendOne sends the record after *seq, and tries again while the
+// socket is full, for up to 10 seconds.
+func sendOne(t *testing.T, raw *os.File, seq *uint64) {
+	t.Helper()
+	record := marshal(t, eventRecord(*seq+1, work, validEvent()))
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		err := syscall.Sendmsg(int(raw.Fd()), record, nil, nil, 0)
+		if err == nil {
+			*seq++
+			return
+		}
+		if !blocked(err) {
+			t.Fatal(err)
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the receiver read nothing for 10s, %d records sent", *seq)
+		}
+	}
+}
+
+// TestFloodStopsVM: a sender that ignores every notice floods a real
 // socketpair with well-formed records (S04-08-records-and-bounds, "Host
-// work the guest can cause"; SEC13-bounded-resources). While the audit
-// file takes no writes, the writer's queue stays at its cap and the
-// sender's writes fail. Once it takes them, the receiver reads on until
-// the VM is past its budget by the margin, and holds again. Once the
-// sender is gone, every record it got into its socket is written.
-func TestFloodHeldBack(t *testing.T) {
-	const queueCap = 64
+// work the guest can cause"; S09-13-event-senders, "The hold";
+// SEC13-bounded-resources). While the audit file takes no writes, the
+// writer's queue stays at its cap and the sender's writes fail. Once it
+// takes them, the receiver reads on until the sender's records past the
+// budget pass the margin, and has the VM stopped with
+// event-budget-ignored, once. It isn't held for the budget: it reads
+// what the sender sends after the stop too. Once the sender is gone,
+// every record it got into its socket is written.
+func TestFloodStopsVM(t *testing.T) {
+	const queueCap, after = 64, 100
 	f := newFlood(t, queueCap)
 	stop := make(chan struct{})
 	most := watchQueue(f.w, stop)
@@ -192,19 +219,26 @@ func TestFloodHeldBack(t *testing.T) {
 	// load (#780). Once it logs the hold it reads no more, and the
 	// second flood fills what it read.
 	floodUntilBlocked(t, f.raw, &seq)
-	f.waitHold(t, RuleQueueFull)
+	f.waitLog(t, RuleQueueFull)
 	floodUntilBlocked(t, f.raw, &seq)
 	if q := f.w.Queued(); q != queueCap {
 		t.Fatalf("queue of %d with the file shut, want the cap of %d", q, queueCap)
 	}
 	close(f.gate)
-	limit := f.w.Budget("work").EventsPerMinute + eventsMargin
-	for f.w.Budget("work").EventsThisMinute < limit {
-		floodUntilBlocked(t, f.raw, &seq)
+	limit := f.w.Budget("work").EventsPerMinute + uint64(defaultMargin.records)
+	for len(f.stops.Stops()) == 0 && f.w.Budget("work").EventsThisMinute < 2*limit {
+		sendOne(t, f.raw, &seq)
 	}
-	f.waitHold(t, RuleBudgetIgnored)
-	if n := f.w.Budget("work").EventsThisMinute; n != limit {
-		t.Fatalf("%d records read, want the receiver held at %d", n, limit)
+	f.waitLog(t, RuleBudgetIgnored)
+	if n := f.w.Budget("work").EventsThisMinute; n < limit {
+		t.Fatalf("stopped after %d records, before the margin at %d", n, limit)
+	}
+	for range after {
+		sendOne(t, f.raw, &seq)
+	}
+	got := f.stops.Stops()
+	if len(got) != 1 || got[0] != (audittest.Stop{Slot: "work", Cause: RuleBudgetIgnored}) {
+		t.Fatalf("stops %v, want one of work with %s", got, RuleBudgetIgnored)
 	}
 	close(stop)
 	if m := <-most; m > queueCap {
