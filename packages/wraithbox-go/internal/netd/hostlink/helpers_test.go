@@ -28,9 +28,9 @@ func netdStart() *egressv1.HostdToNetd {
 	}}
 }
 
-func handoffSocket(vmName string, generation uint64) *egressv1.HostdToNetd {
+func handoffSocket(vmName string, generation, number uint64) *egressv1.HostdToNetd {
 	return &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{
-		HandoffSocket: &egressv1.HandoffSocket{Vm: vmName, Generation: generation},
+		HandoffSocket: &egressv1.HandoffSocket{Vm: vmName, Generation: generation, Number: number},
 	}}
 }
 

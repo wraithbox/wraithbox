@@ -185,19 +185,22 @@ func (d *daemon) fail(ctx context.Context, step string, err error) {
 		slog.String("step", step), slog.String("reason", err.Error()))
 }
 
-// close closes the hand-off socket, ends the VM's runs on the event
+// close ends the hand-off socket, ends the VM's runs on the event
 // channel and flushes it, then closes every channel. The hand-off
-// socket closes first, so its handoff-socket-ended is counted before
-// the runs end (S07-20-handoff-sockets, "Audit"). An event raised after
-// that, by a stream still closing, is logged as not sent with its rule
-// (lateEvents.end). Each part may be missing after an
-// early failure.
+// socket ends first, so its handoff-socket-ended is counted before the
+// runs end (S07-20-handoff-sockets, "Audit"). Its descriptor closes
+// only after the flush: wb-proxyd reports a peer close with
+// HandoffSocketClosed, and on a running VM wb-hostd ends this wb-netd
+// for it (S07-20-handoff-sockets, "Who a failure is charged to"), which
+// would cut the flush short. An event raised after the end, by a stream
+// still closing, is logged as not sent with its rule (lateEvents.end).
+// Each part may be missing after an early failure.
 func (d *daemon) close() {
 	if d.dns != nil {
 		d.dns.Close()
 	}
 	if d.sender != nil {
-		d.sender.Close()
+		d.sender.End()
 	}
 	if d.late != nil {
 		d.late.end()
@@ -209,6 +212,9 @@ func (d *daemon) close() {
 		ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
 		_ = d.events.Close(ctx)
 		cancel()
+	}
+	if d.sender != nil {
+		d.sender.Close()
 	}
 	if d.acct != nil {
 		_ = d.acct.Close()
