@@ -93,7 +93,11 @@ export function toPage(/** @type {string} */ rel, /** @type {string} */ source) 
 		}
 		const fromContent = path.relative(contentDir, path.resolve(repoRoot, fromRepo));
 		if (!fromContent.startsWith('..') && /\.mdx?$/.test(fromContent)) {
-			return `](${designUrl(fromContent)}${anchor})`;
+			if (!fs.existsSync(path.join(contentDir, fromContent))) {
+				throw new Error(`docs/${rel}: links to ${fromRepo}, which does not exist`);
+			}
+			// A page's index file is served at its directory (index.mdx at /).
+			return `](${designUrl(fromContent).replace(/(^|\/)index\/$/, '$1')}${anchor})`;
 		}
 		return `](${githubBlob}${fromRepo.split(path.sep).join('/')}${anchor})`;
 	});
