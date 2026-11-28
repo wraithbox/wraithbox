@@ -65,10 +65,13 @@ var roomNow = func() chan struct{} {
 var errClosed = errors.New("the audit writer is closed")
 
 // Stopper stops a VM at once, for a failed write and for a data disk
-// that grew below the floor. vm.Manager implements it. ForceStop must
-// not wait for the writer: the writer calls it from its own goroutine.
+// that grew below the floor, and for the event receiver one run of a VM
+// whose sender passed the margin. vm.Manager implements it. Neither
+// method may wait for the writer: the writer calls ForceStop from its
+// own goroutine.
 type Stopper interface {
 	ForceStop(slot, cause string)
+	ForceStopRun(slot string, generation uint64, cause string)
 }
 
 // Config configures a Writer.
@@ -215,27 +218,41 @@ func (w *Writer) Attach(s Stopper) {
 	w.stopper = s
 }
 
-// ForceStop stops slot's VM at once with cause as the rule, through the
-// attached stopper, for the event receiver: a sender of the VM that
-// ignores its budget notices (S09-13-event-senders, "The margin";
-// SEC13-bounded-resources). Like the writer's own stops it doesn't wait
-// for the VM. Before the stopper is attached no VM runs, so a call then
-// is logged and stops nothing.
-func (w *Writer) ForceStop(slot, cause string) {
+// ForceStopRun stops the run generation of slot's VM at once with cause
+// as the rule, through the attached stopper, for the event receiver: a
+// sender of the VM that ignores its budget notices (S09-13-event-senders,
+// "The margin"; SEC13-bounded-resources). Like the writer's own stops it
+// doesn't wait for the VM. Before the stopper is attached no VM runs, so
+// a call then is logged and stops nothing.
+func (w *Writer) ForceStopRun(slot string, generation uint64, cause string) {
 	w.mu.Lock()
 	stopper := w.stopper
 	w.mu.Unlock()
 	if stopper == nil {
-		w.log.Error("vm stop not possible, no VM manager attached", "rule", cause, "decision", "none", "vm", slot)
+		w.log.Error("vm stop not possible, no VM manager attached", "rule", cause, "decision", "none",
+			"slot", slot, "generation", generation)
 		return
 	}
-	stopper.ForceStop(slot, cause)
+	stopper.ForceStopRun(slot, generation, cause)
 }
 
 // Record accepts r and returns at once. The writer writes it in the
 // order it accepted it.
 func (w *Writer) Record(r Record) {
 	w.enqueue(r, nil)
+}
+
+// RecordCounted is Record, and returns the bytes it counted against r's
+// slot for audit_vm_bytes_per_day: the length of r's line in the log,
+// its newline included. A record the writer dropped counts 0. The event
+// receiver charges these bytes to the margin of the sender that sent r
+// (S09-13-event-senders, "The margin").
+func (w *Writer) RecordCounted(r Record) int {
+	it := w.enqueue(r, nil)
+	if it == nil {
+		return 0
+	}
+	return len(it.line)
 }
 
 // Write accepts r and waits until it is written: write(2) returned its

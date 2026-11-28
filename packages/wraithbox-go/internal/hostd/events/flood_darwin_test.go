@@ -114,10 +114,10 @@ type floodSetup struct {
 	logged chan struct{}
 }
 
-func (f *floodSetup) logHas(rule string) bool {
+func (f *floodSetup) logHas(text string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return strings.Contains(f.logs.String(), "rule="+rule)
+	return strings.Contains(f.logs.String(), text)
 }
 
 // waitLog waits until the receiver logs a line with rule. The receiver
@@ -125,14 +125,20 @@ func (f *floodSetup) logHas(rule string) bool {
 // line is there it reads no more until the hold ends.
 func (f *floodSetup) waitLog(t *testing.T, rule string) {
 	t.Helper()
+	f.waitText(t, "rule="+rule)
+}
+
+// waitText waits until the receiver logs a line with text.
+func (f *floodSetup) waitText(t *testing.T, text string) {
+	t.Helper()
 	deadline := time.After(10 * time.Second)
-	for !f.logHas(rule) {
+	for !f.logHas(text) {
 		select {
 		case <-f.logged:
 		case <-deadline:
 			f.mu.Lock()
 			defer f.mu.Unlock()
-			t.Fatalf("no hold with %s logged:\n%s", rule, f.logs)
+			t.Fatalf("no line with %s logged:\n%s", text, f.logs)
 		}
 	}
 }
@@ -204,11 +210,12 @@ func sendOne(t *testing.T, raw *os.File, seq *uint64) {
 // writer's queue stays at its cap and the sender's writes fail. Once it
 // takes them, the receiver reads on until the sender's records past the
 // budget pass the margin, and has the VM stopped with
-// event-budget-ignored, once. It isn't held for the budget: it reads
-// what the sender sends after the stop too. Once the sender is gone,
-// every record it got into its socket is written.
+// event-budget-ignored, once, for the VM's run. Then it holds the
+// channel, and reads nothing the sender sends on until the sender is
+// gone. Then every record it got into its socket is written, as the
+// socket holds fewer than the stop allowance.
 func TestFloodStopsVM(t *testing.T) {
-	const queueCap, after = 64, 100
+	const queueCap = 64
 	f := newFlood(t, queueCap)
 	stop := make(chan struct{})
 	most := watchQueue(f.w, stop)
@@ -229,16 +236,18 @@ func TestFloodStopsVM(t *testing.T) {
 	for len(f.stops.Stops()) == 0 && f.w.Budget("work").EventsThisMinute < 2*limit {
 		sendOne(t, f.raw, &seq)
 	}
-	f.waitLog(t, RuleBudgetIgnored)
-	if n := f.w.Budget("work").EventsThisMinute; n < limit {
-		t.Fatalf("stopped after %d records, before the margin at %d", n, limit)
+	f.waitText(t, "rule="+RuleBudgetIgnored+" decision=hold")
+	held := f.w.Budget("work").EventsThisMinute
+	if held != limit {
+		t.Fatalf("stopped after %d records, want the margin's end at %d", held, limit)
 	}
-	for range after {
-		sendOne(t, f.raw, &seq)
+	floodUntilBlocked(t, f.raw, &seq)
+	if n := f.w.Budget("work").EventsThisMinute; n != held {
+		t.Fatalf("%d records read after the stop, while the sender sent on", n-held)
 	}
 	got := f.stops.Stops()
-	if len(got) != 1 || got[0] != (audittest.Stop{Slot: "work", Cause: RuleBudgetIgnored}) {
-		t.Fatalf("stops %v, want one of work with %s", got, RuleBudgetIgnored)
+	if len(got) != 1 || got[0] != (audittest.Stop{Slot: "work", Generation: work.Generation, Cause: RuleBudgetIgnored}) {
+		t.Fatalf("stops %v, want one of work/2 with %s", got, RuleBudgetIgnored)
 	}
 	close(stop)
 	if m := <-most; m > queueCap {

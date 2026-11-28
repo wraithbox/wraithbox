@@ -235,7 +235,11 @@ print about returned work after `wb land` is outside it
   ignores its budget notices loses its own VM, not the other VM's
   network. A record `wb-proxyd` queued for a VM that was just stopped is
   written late, or dropped past a bound, and doesn't end `wb-proxyd`
-  (S09-13-event-senders; S07-21-vm-end). A
+  (S09-13-event-senders; S07-21-vm-end). The other way round, a
+  compromised `wb-proxyd` can get any running VM stopped with
+  `event-budget-ignored`, by sending records of that VM past its
+  budget and the margin. That too costs availability, not
+  egress. A
   VM's stop doesn't take the other VM's network down: `wb-proxyd`
   answers its end without waiting on the event channel, and only one
   that doesn't close the VM's sockets and streams in time is ended

@@ -125,17 +125,24 @@ before the first `HandoffSocket` of that generation up to the sequence
 its stop answer names. `wb-hostd` opens the window before it sends that
 `HandoffSocket`.
 
-A record that names a generation before the window, one that never
-ran, ends `wb-proxyd` with `event-record-invalid`.
+A record that names a generation above its slot's last ended
+generation that doesn't run, as one whose window hasn't opened, ends
+`wb-proxyd` with `event-record-invalid`.
 
-A record that names a generation whose events already ended is late:
-it comes after a read that stopped short, or above the named sequence.
-It doesn't end `wb-proxyd`, because that would cost every other VM its
-network (T14-shared-proxyd). `wb-hostd` writes it as its own record,
-after the VM's stop record, and logs it with `event-vm-ended`. Per end
-of the VM's slot it writes at most the stop allowance of late records,
-and drops each one past that, logged with `event-vm-ended`
-(S09-13-event-senders, "Late records").
+A record that names a generation at or below its slot's last ended
+generation is late: it comes after a read that stopped short, or above
+the named sequence. `wb-hostd` keeps only the last ended generation of
+each slot, so a lower generation that never ran is late too. So is a
+record of a VM whose stop `wb-hostd` decided for the margin
+(S09-13-event-senders, "The margin").
+
+A late record doesn't end `wb-proxyd`, because that would cost every
+other VM its network (T14-shared-proxyd). `wb-hostd` writes it as its
+own record, and logs it with `event-vm-ended`. Per end of the VM's slot
+it writes at most the stop allowance of late records, and drops each
+one past that, logged with `event-vm-ended`. It writes the count of the
+drops as one audit record at the slot's next end (S09-13-event-senders,
+"Late records").
 
 A late record gets no budget notice and counts toward no margin. So a
 late record fails closed for its own VM only, and a high named sequence

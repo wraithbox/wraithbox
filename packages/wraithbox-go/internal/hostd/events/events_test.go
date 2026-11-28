@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -127,10 +128,11 @@ type fakeLog struct {
 	full chan struct{}
 }
 
-func (l *fakeLog) ForceStop(slot, cause string) {
+// ForceStopRun keeps the stop as "slot/generation cause".
+func (l *fakeLog) ForceStopRun(slot string, generation uint64, cause string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.stops = append(l.stops, slot+" "+cause)
+	l.stops = append(l.stops, fmt.Sprintf("%s/%d %s", slot, generation, cause))
 }
 
 func (l *fakeLog) stopped() []string {
@@ -139,21 +141,28 @@ func (l *fakeLog) stopped() []string {
 	return append([]string(nil), l.stops...)
 }
 
-// setSlotBudget makes Budget return b for slot, and the set budget for
-// the other slots.
-func (l *fakeLog) setSlotBudget(slot string, b audit.Budget) {
+// setWorkBudget makes Budget return b for the work slot, and the set
+// budget for the other slots.
+func (l *fakeLog) setWorkBudget(b audit.Budget) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.budgets == nil {
 		l.budgets = map[string]audit.Budget{}
 	}
-	l.budgets[slot] = b
+	l.budgets["work"] = b
 }
 
-func (l *fakeLog) Record(r audit.Record) {
+// RecordCounted keeps r, and returns the length of its JSON with a
+// newline, close to the line the writer counts.
+func (l *fakeLog) RecordCounted(r audit.Record) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.records = append(l.records, r)
+	data, err := json.Marshal(r.Event)
+	if err != nil {
+		return 0
+	}
+	return len(data) + 1
 }
 
 func (l *fakeLog) Budget(slot string) audit.Budget {
