@@ -99,20 +99,21 @@ func (d *daemon) build(own string, kept hostlink.Kept, pol *policies) error {
 	if err != nil {
 		return err
 	}
-	ev := runEvents{s: d.events, vm: d.vm}
 	// From here on the hand-off refusals reach the event channel
-	// (S07-20-handoff-sockets, "Audit", SEC10-audit).
-	d.late.set(ev)
+	// (S07-20-handoff-sockets, "Audit", SEC10-audit). The pool, the DNS
+	// server and the stack record through d.late too, so close can stop
+	// all their events before the VM's runs end.
+	d.late.set(runEvents{s: d.events, vm: d.vm})
 	host := hostState{s: d.events, vm: d.vm}
 	d.pool, err = synth.New(netd.DefaultSynthetic, kept.Entries, synth.Deps{
-		Accounting: d.acct, Reports: d.sender, Ports: pol, HandOff: d.sender, Log: d.log, Events: ev,
+		Accounting: d.acct, Reports: d.sender, Ports: pol, HandOff: d.sender, Log: d.log, Events: d.late,
 	})
 	if err != nil {
 		return err
 	}
 	d.dns, err = dns.New(dns.Config{
 		Addresses: d.pool, Accounting: d.acct, Names: pol, Host: host,
-		Debited: kept.Debited, DebitCount: kept.DebitCount, Log: d.log, Events: ev,
+		Debited: kept.Debited, DebitCount: kept.DebitCount, Log: d.log, Events: d.late,
 	})
 	if err != nil {
 		return err
@@ -125,7 +126,7 @@ func (d *daemon) build(own string, kept hostlink.Kept, pol *policies) error {
 	// No DNS over TCP (S07-03-dns): a nil hook resets it with
 	// gateway-port-refused.
 	d.stack, err = stack.New(cfg, d.link, netd.Hooks{
-		Stream: netd.HostStateStreams{Policy: d.pool, Host: host}, DNSOverUDP: d.dns, Events: ev, Log: d.log,
+		Stream: netd.HostStateStreams{Policy: d.pool, Host: host}, DNSOverUDP: d.dns, Events: d.late, Log: d.log,
 	})
 	return err
 }
@@ -186,15 +187,20 @@ func (d *daemon) fail(ctx context.Context, step string, err error) {
 
 // close closes the hand-off socket, ends the VM's runs on the event
 // channel and flushes it, then closes every channel. The hand-off
-// socket closes first, so its handoff-socket-ended and its streams'
-// resets are counted before the runs end (S07-20-handoff-sockets,
-// "Audit"). Each part may be missing after an early failure.
+// socket closes first, so its handoff-socket-ended is counted before
+// the runs end (S07-20-handoff-sockets, "Audit"). An event raised after
+// that, by a stream still closing, is logged as not sent with its rule
+// (lateEvents.end). Each part may be missing after an
+// early failure.
 func (d *daemon) close() {
 	if d.dns != nil {
 		d.dns.Close()
 	}
 	if d.sender != nil {
 		d.sender.Close()
+	}
+	if d.late != nil {
+		d.late.end()
 	}
 	if d.events != nil {
 		// The open runs go to wb-hostd for the VM's stop record
