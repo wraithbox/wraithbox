@@ -49,7 +49,7 @@ func fullSocket(t *testing.T) *os.File {
 	if err := syscall.SetNonblock(fds[0], true); err != nil {
 		t.Fatal(err)
 	}
-	// Large datagrams first, then one-byte ones for the room left.
+	// Large records first, then one-byte ones for the room left.
 	for _, size := range []int{1024, 1} {
 		for i := 0; ; i++ {
 			if err := syscall.Sendto(fds[0], make([]byte, size), 0, nil); err != nil {

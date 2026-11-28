@@ -69,9 +69,9 @@ type socket struct {
 	check string
 	// netd is the wb-netd that was given the other end, nil before.
 	netd Ender
-	// acked closes when the socket leaves offered, and held when it
+	// ackWait closes when the socket leaves offered, and heldWait when it
 	// leaves offered or acknowledged for a state other than acknowledged.
-	acked, held chan struct{}
+	ackWait, heldWait chan struct{}
 }
 
 // move sets the socket's state and wakes the waits it ends. The states
@@ -80,10 +80,10 @@ func (sk *socket) move(to sockState, check string) {
 	from := sk.state
 	sk.state, sk.check = to, check
 	if from == sockOffered {
-		close(sk.acked)
+		close(sk.ackWait)
 	}
 	if from <= sockAcknowledged && to != sockAcknowledged {
-		close(sk.held)
+		close(sk.heldWait)
 	}
 }
 
@@ -162,7 +162,7 @@ func (s *State) offer(vm string, gen uint64, p *Proxyd, running bool) (*socket, 
 	}
 	sk := &socket{
 		vm: vm, gen: gen, number: number, fresh: v.cleared && v.served == 0, running: running, owner: p,
-		acked: make(chan struct{}), held: make(chan struct{}),
+		ackWait: make(chan struct{}), heldWait: make(chan struct{}),
 	}
 	vs.latest = sk
 	return sk, "", nil
@@ -206,10 +206,10 @@ func refuseNotice(check, kind, vm string, gen, number uint64) error {
 	return &noticeError{check: check, err: fmt.Errorf("a %s for %s generation %d socket %d", kind, vm, gen, number)}
 }
 
-// acked acts on a HandoffSocketAck from p, whose first socket of the VM
+// ackNotice acts on a HandoffSocketAck from p, whose first socket of the VM
 // had the number floor: an offered socket becomes acknowledged. It
 // returns a *noticeError for a notice it refuses.
-func (s *State) acked(p *Proxyd, floor uint64, m *egressv1.HandoffSocketAck) error {
+func (s *State) ackNotice(p *Proxyd, floor uint64, m *egressv1.HandoffSocketAck) error {
 	const kind = "HandoffSocketAck"
 	vm, gen, number := m.GetVm(), m.GetGeneration(), m.GetNumber()
 	s.mu.Lock()

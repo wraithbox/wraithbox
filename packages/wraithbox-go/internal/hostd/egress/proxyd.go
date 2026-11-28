@@ -229,7 +229,7 @@ func (p *Proxyd) message(m *fdchan.Message) error {
 	switch k := msg.GetKind().(type) {
 	case *egressv1.ProxydToHostd_HandoffSocketAck:
 		ack := k.HandoffSocketAck
-		return p.refused(p.cfg.State.acked(p, p.floor(ack.GetVm()), ack))
+		return p.refused(p.cfg.State.ackNotice(p, p.floor(ack.GetVm()), ack))
 	case *egressv1.ProxydToHostd_PolicyAck:
 		return p.ack(waitKey{vm: k.PolicyAck.GetVm(), seq: k.PolicyAck.GetSequence()})
 	case *egressv1.ProxydToHostd_HandoffSocketClosed:
