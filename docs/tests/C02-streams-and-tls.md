@@ -400,11 +400,21 @@ Spec: S09-06-ca-keys, "Valid CA".
   Enclave (S09-06-ca-keys, "macOS, every build"). Generate a key, and
   sign a SHA-256 digest that Go verifies. Restore the key from its
   wrapped form, and see the same public key and a signature that
-  verifies. Changed bytes give an error or another key, and a closed
-  key refuses to sign (`TestC02VMRoundTrip`). It makes no
+  verifies, and a closed key refuses to sign (`TestC02VMRoundTrip`). It makes no
   Keychain call and stores nothing, and it skips on a Mac that isn't a
   VM. A Mac without a Secure Enclave, whose generate and restore give
   the framework's error, has no test: CI has no such Mac.
+- In `internal/platform/hwkey`, in pure Go on every OS, feed the
+  reader of the wrapped form a form generate gave, and see it pass.
+  See the reader refuse each form whose DER structure differs: a length
+  one short or long at each level, a long-form or indefinite length, a
+  wrong tag or name, fields out of order, a field more or less, a size
+  or fixed value changed, a changed `ed`, bytes after an element, and
+  the form cut short
+  (`TestWrappedGenerated`, `TestWrappedRefused`). Any key's bytes in
+  the key fields are taken (`TestWrappedKeyBytes`). These tests pass
+  their changed forms to the reader only, never to the Secure Enclave
+  or the Keychain.
 - In `internal/platform/hwkey`, see the check that each restore runs
   refuse a key whose signature doesn't verify with its public key, and
   one that fails to sign (`TestCheckPossession`, S09-06-ca-keys,
@@ -417,21 +427,19 @@ Spec: S09-06-ca-keys, "Valid CA".
   - In `internal/platform/hwkey`, generate a key, sign and verify with
     Go, and restore it from its wrapped form in the same process and in
     a second one, whose signature verifies with the first public key
-    (`TestC02HostKeyRoundTrip`). Read back a new and a restored key and
+    (`TestC02HostKeyRoundTrip`). The same test restores a second key's
+    wrapped form and sees the second key, not the first. Read back a new and a restored key and
     see each in the Secure Enclave, in no keychain, and with
     `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` and nothing required
     for any operation (`TestC02HostKeyAttributes`). The same search
     finds a permanent key that the test makes and deletes again, and
     the test fails when an earlier run left one with its label
-    (`TestC02HostKeyPermanentProbe`). Restore
-    random bytes and another key's wrapped form, and see each fail or
-    give a key with another public key (`TestC02HostKeyRestoreWrong`).
+    (`TestC02HostKeyPermanentProbe`).
   - In `internal/proxyd/ca`, in a bundle named `wb-proxyd`, issue a CA,
     read back its item's attributes, and restore it in a second process
     that signs a leaf the CA verifies (`TestC02HostIssueRoundTrip`).
-    Overwrite the item with random bytes and with another CA's wrapped
-    form, and see each CA set fail with `ca-key-restore`
-    (`TestC02HostRestoreWrong`). Issue, restore and sign under
+    Overwrite the item with another CA's wrapped form, and see the CA
+    set fail with `ca-key-restore` (`TestC02HostRestoreWrong`). Issue, restore and sign under
     `wb-proxyd`'s profile as X23-sandboxed-daemons ran it
     (`TestC02HostConfined`). The bench step prints the leaf's
     signature with the Secure Enclave key beside the fake key's
@@ -624,6 +632,11 @@ Runs: none yet.
   check, and a set it accepts has 1 to 3 P-256 CAs.
   `FuzzParseRoots` feeds any bytes as the public roots file, and sees
   a root or an error.
+- The wrapped form of the CA key: `FuzzWrappedForm` feeds any bytes to
+  the reader the restore runs before it calls the Secure Enclave, in
+  pure Go. It never panics or changes its input, and a form it takes
+  has the length, the `ed` element, and every byte outside the key
+  fields of a form generate gave.
 
 ## Conformance
 

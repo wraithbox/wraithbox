@@ -97,7 +97,10 @@ func generate(t *testing.T) Key {
 // with Go, restores the key from its wrapped form in this process and in
 // a second one (the test runs itself again), and verifies the second
 // process's signature with the first public key (decisions 1 to 4 on
-// I509).
+// I509). It also restores a second key's wrapped form, and sees the
+// second key, not the first (S09-06-ca-keys, "`kSecAttrTokenOID` is
+// undocumented"). internal/proxyd/ca's host test sees the caller report
+// ca-key-restore for a CA item that holds another CA's wrapped form.
 func TestC02HostKeyRoundTrip(t *testing.T) {
 	hostStep(t, "")
 	k := generate(t)
@@ -121,12 +124,33 @@ func TestC02HostKeyRoundTrip(t *testing.T) {
 		t.Fatal("the restored key's signature doesn't verify with the first public key")
 	}
 
+	restoreOther(t, k)
+
 	child, sig := runChild(t, k.Wrapped())
 	if !pub.Equal(child) {
 		t.Error("the key restored in the second process has another public key")
 	}
 	if !ecdsa.VerifyASN1(pub, childDigest[:], sig) {
 		t.Error("the second process's signature doesn't verify with the first public key")
+	}
+}
+
+// restoreOther generates a second key, restores it from its wrapped
+// form, and fails the test unless the restore gives the second key's
+// public key and not the first key's.
+func restoreOther(t *testing.T, first Key) {
+	t.Helper()
+	other := generate(t)
+	k, err := Open().Restore(t.Context(), other.Wrapped())
+	if err != nil {
+		t.Fatalf("restore of the second key: %v", err)
+	}
+	defer k.Close()
+	if samePublic(first, k) {
+		t.Fatal("the restore of the second key's wrapped form gave the first key")
+	}
+	if !samePublic(other, k) {
+		t.Fatal("the restore of the second key's wrapped form gave another key")
 	}
 }
 
@@ -275,39 +299,4 @@ func TestC02HostKeyPermanentProbe(t *testing.T) {
 func samePublic(a, b Key) bool {
 	pa, ok := a.Public().(*ecdsa.PublicKey)
 	return ok && pa.Equal(b.Public())
-}
-
-// TestC02HostKeyRestoreWrong restores from random bytes and from another
-// key's wrapped form, and sees each fail or give a key whose public key
-// isn't the first key's (S09-06-ca-keys, "`kSecAttrTokenOID` is
-// undocumented"). internal/proxyd/ca's host test sees the caller report
-// ca-key-restore for both.
-func TestC02HostKeyRestoreWrong(t *testing.T) {
-	hostStep(t, "")
-	first := generate(t)
-	other := generate(t)
-	random := make([]byte, len(first.Wrapped()))
-	if _, err := rand.Read(random); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		name    string
-		wrapped []byte
-	}{
-		{"random bytes", random},
-		{"another key's wrapped form", other.Wrapped()},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			k, err := Open().Restore(t.Context(), tc.wrapped)
-			if err != nil {
-				t.Logf("restore failed: %v", err)
-				return
-			}
-			defer k.Close()
-			if samePublic(first, k) {
-				t.Fatal("the restore gave the first key")
-			}
-			t.Logf("restore gave a key with another public key; the other key's: %v", samePublic(other, k))
-		})
-	}
 }

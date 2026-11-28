@@ -11,7 +11,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -146,8 +145,9 @@ func TestCheckPossession(t *testing.T) {
 // Secure Enclave token is the hypervisor's virtual one, and it gives
 // working keys to an unsigned test binary. The test generates a key,
 // signs a SHA-256 digest and verifies it with Go, restores the key from
-// its wrapped form, and sees changed bytes fail or give another key,
-// and a closed key refuse to sign. It makes no Keychain call and stores
+// its unchanged wrapped form and sees the same public key, and sees a
+// closed key refuse to sign. Forms that differ from Generate's are
+// tested on the reader alone, in wrapped_test.go. It makes no Keychain call and stores
 // nothing: no key is permanent. On a Mac that isn't a VM it skips, so
 // it makes no key on a developer's Secure Enclave.
 func TestC02VMRoundTrip(t *testing.T) {
@@ -181,31 +181,10 @@ func TestC02VMRoundTrip(t *testing.T) {
 	}
 	verifySign(t, "the restored key", restored, pub, digest[:])
 
-	restoreChanged(t, pub, wrapped)
-
 	restored.Close()
 	if sig, err := restored.Sign(rand.Reader, digest[:], crypto.SHA256); sig != nil || !errors.Is(err, errClosed) {
 		t.Fatalf("Sign after Close = %x, %v; want errClosed", sig, err)
 	}
-}
-
-// restoreChanged restores wrapped with one byte changed, and fails the
-// test when that gives the key of pub.
-func restoreChanged(t *testing.T, pub *ecdsa.PublicKey, wrapped []byte) {
-	t.Helper()
-	changed := slices.Clone(wrapped)
-	changed[len(changed)/2] ^= 0xff
-	other, err := Open().Restore(t.Context(), changed)
-	if err != nil {
-		t.Logf("Restore of changed bytes: %v", err)
-		return
-	}
-	defer other.Close()
-	if pub.Equal(other.Public()) {
-		// Restore's checkPossession passed, so this key signs for pub.
-		t.Fatal("Restore of changed bytes gave the first key, and it signs for its public key")
-	}
-	t.Log("Restore of changed bytes gave a key with another public key")
 }
 
 // vmOnly skips the test unless hw.model names a Mac VM, and fails it

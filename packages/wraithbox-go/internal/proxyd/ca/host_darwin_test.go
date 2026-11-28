@@ -247,9 +247,11 @@ func TestC02HostRestoreChild(t *testing.T) {
 	restoreAndLeaf(t, hostAuthority(t), vm, os.Getenv(caIDEnv), der)
 }
 
-// TestC02HostRestoreWrong overwrites a CA's item with random bytes, and
-// then with another CA's wrapped form, and sees each restore fail with
-// ca-key-restore (S09-06-ca-keys, "Restore").
+// TestC02HostRestoreWrong overwrites a CA's item with another CA's
+// wrapped form, and sees the restore fail with ca-key-restore
+// (S09-06-ca-keys, "Restore"). A form that differs from the one Generate
+// gives is tested on hwkey's reader alone, and over the fakes in
+// TestC02RestoreFails.
 func TestC02HostRestoreWrong(t *testing.T) {
 	hostStep(t, "")
 	vmA, idA := hostCA(t)
@@ -262,26 +264,12 @@ func TestC02HostRestoreWrong(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch %s: %v", itemB, err)
 	}
-	randomBytes, err := hex.DecodeString(random(t, len(wrappedB)))
-	if err != nil {
-		t.Fatal(err)
+	if err := hostStore.Write(t.Context(), itemA, storeitem.RoleCA, wrappedB); err != nil {
+		t.Fatalf("overwrite %s: %v", itemA, err)
 	}
-	for _, tc := range []struct {
-		name  string
-		value []byte
-	}{
-		{"random bytes", randomBytes},
-		{"another CA's wrapped form", wrappedB},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if err := hostStore.Write(t.Context(), itemA, storeitem.RoleCA, tc.value); err != nil {
-				t.Fatalf("overwrite %s: %v", itemA, err)
-			}
-			reply := hostSet(t, hostAuthority(t), vmA, idA, derA)
-			if failed := reply.GetCaRestoreFailed(); failed == nil || failed.GetRule() != RuleKeyRestore || failed.GetCaId() != idA {
-				t.Fatalf("SetCAs = %v, want CaRestoreFailed %s for %s", reply, RuleKeyRestore, idA)
-			}
-		})
+	reply := hostSet(t, hostAuthority(t), vmA, idA, derA)
+	if failed := reply.GetCaRestoreFailed(); failed == nil || failed.GetRule() != RuleKeyRestore || failed.GetCaId() != idA {
+		t.Fatalf("SetCAs = %v, want CaRestoreFailed %s for %s", reply, RuleKeyRestore, idA)
 	}
 }
 
