@@ -103,9 +103,17 @@ can't be reached, the install is assumed to fail. The spike didn't
 test that.
 
 An older build that the signing server still signs passes both
-checks, and the SHA-1 doesn't stop it either. The floor and the
-rollback check above compare the version that the entry reports,
-which comes from `wb-download` too (I618).
+checks, and the SHA-1 doesn't stop it either. The server signed every
+VM build that X33-restore-downgrade tried, back to macOS 13.0 from
+2022. The floor and the rollback check above compare the version that
+the entry reports, which comes from `wb-download` too.
+
+The version that `VZMacOSRestoreImage` reads from the image doesn't
+close that gap. It comes from the image's build manifest, which no
+signature covers. A 27.0 image whose manifest said 27.2.1 reported
+27.2.1 and installed, and its guest said 27.0 (X33-restore-downgrade).
+A compromised `wb-download` can therefore install any build the server
+still signs, and nothing in this design stops it.
 
 ### A Claude Code release
 
