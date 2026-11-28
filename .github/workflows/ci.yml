@@ -117,6 +117,13 @@ jobs:
       - name: Lint + format check
         run: mise run go:lint
 
+      # One OS is enough: the check lists the packages for every GOOS
+      # (internal/tools/worksum). It fails the pull request that leaves
+      # go.work.sum stale, a Go dependency update included (#759).
+      - name: go.work.sum is fresh
+        if: ${{ runner.os == 'Linux' }}
+        run: mise run go:worksum-check
+
       # One OS is enough: the check reads .proto files and compares text.
       # Its task is a Unix shell script, like go:cross.
       - name: Contracts (buf lint + breaking + Go drift)

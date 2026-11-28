@@ -95,7 +95,7 @@ depends = ["doc:install-frozen"]
 
 [tasks.lint]
 description = "Run all linters"
-depends = ["go:lint", "proto:check", "swift:lint", "proto:check-swift", "gha:lint", "prose:lint", "prose:spell"]
+depends = ["go:lint", "go:worksum-check", "proto:check", "swift:lint", "proto:check-swift", "gha:lint", "prose:lint", "prose:spell"]
 
 [tasks.format]
 description = "Auto-format all languages"
@@ -167,6 +167,25 @@ run = "gofumpt -w ."
 [tasks."go:vet"]
 dir = "packages/wraithbox-go"
 run = "go vet ./..."
+
+# go.work.sum holds the checksums of the workspace's module graph that
+# go.sum doesn't. The go command adds lines to it and never removes one,
+# so after a dependency update it goes stale, and each later Go task
+# changes the working tree (#759). go:worksum writes the file from
+# nothing, and go:worksum-check fails when the file in git's index isn't
+# that one. Neither touches the working tree's file while they run, so
+# the check doesn't race the other Go tasks of `ci`. Renovate runs
+# go:worksum's program after each Go update (renovate.json,
+# postUpgradeTasks). See internal/tools/worksum.
+[tasks."go:worksum"]
+description = "Write go.work.sum from nothing, for the workspace's module graph"
+dir = "packages/wraithbox-go"
+run = "go run ./internal/tools/worksum write"
+
+[tasks."go:worksum-check"]
+description = "Fail when the committed go.work.sum isn't the one go:worksum writes"
+dir = "packages/wraithbox-go"
+run = "go run ./internal/tools/worksum check"
 
 # -race needs cgo and a C compiler, which hosted Windows runners do not
 # guarantee; Windows runs without it rather than failing on the toolchain.
