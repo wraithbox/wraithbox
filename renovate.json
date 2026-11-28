@@ -81,6 +81,24 @@
       "enabled": false
     },
     {
+      "description": "Renovate's gomod manager updates go.mod and go.sum but not go.work.sum, which then goes stale, and each later Go task changes the working tree (#759). So after each Go module update Renovate writes go.work.sum from nothing, with the program the go:worksum task runs (internal/tools/worksum; standard library only). The command must match RENOVATE_ALLOWED_COMMANDS in .github/workflows/renovate.yml exactly. CI's go:worksum-check fails an update that still leaves the file stale.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "postUpgradeTasks": {
+        "commands": [
+          "go -C packages/wraithbox-go run ./internal/tools/worksum write"
+        ],
+        "fileFilters": [
+          "go.work.sum"
+        ],
+        "executionMode": "branch",
+        "installTools": {
+          "golang": {}
+        }
+      }
+    },
+    {
       "description": "Lock file maintenance has no release timestamp, and by default (timestamp-required) a minimumReleaseAge without a timestamp is pending forever, so it never automerges. The transitives it pulls in are aged by each ecosystem's own cooldown (packages/wraithbox-doc/bunfig.toml, mise minimum_release_age).",
       "matchUpdateTypes": [
         "lockFileMaintenance"
