@@ -193,7 +193,7 @@ func FuzzNetdControl(f *testing.F) {
 			_ = c.Serve(context.Background())
 		}
 		checkControlSends(t, conn, tg)
-		checkControlEvents(t, cev)
+		checkControlEvents(t, c, cev)
 
 		hs := newFakeConn(frames(t, proxyd))
 		sev := &nt.Events{}
@@ -226,13 +226,18 @@ func onlyVersion(t *testing.T, what string, c *fakeConn) {
 // checkControlEvents checks that the control channel's only events are
 // its refusals of hand-off sockets, counted in order: no pipe is taken
 // as a hand-off socket, so each one it read is refused on the event
-// channel (S07-20-handoff-sockets, "Audit").
-func checkControlEvents(t *testing.T, ev *nt.Events) {
+// channel (S07-20-handoff-sockets, "Audit"). Every refusal the
+// control's recorder counted reached the event channel.
+func checkControlEvents(t *testing.T, c *hostlink.Control, ev *nt.Events) {
 	t.Helper()
-	for i, e := range ev.List() {
+	list := ev.List()
+	for i, e := range list {
 		if e.Decision != netd.Refuse || e.Rule != netd.RuleHandoffSocketRefused || e.Count != uint64(i+1) {
 			t.Fatalf("control: event %d is %+v, want refuse handoff-socket-refused with count %d", i, e, i+1)
 		}
+	}
+	if n := c.Recorder().Count(netd.RuleHandoffSocketRefused); uint64(len(list)) != n {
+		t.Fatalf("control: %d events, but the recorder counted %d of handoff-socket-refused", len(list), n)
 	}
 }
 
