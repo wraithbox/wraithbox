@@ -113,7 +113,8 @@ func TestResetSendFails(t *testing.T) {
 	}{
 		{"no buffer space", syscall.ENOBUFS, RuleStreamResetUnsent, egressmsg.CheckBufferFull},
 		{"would block", syscall.EAGAIN, RuleStreamResetUnsent, egressmsg.CheckBufferFull},
-		{"another error", errors.New("an error"), RuleStreamResetUnsent, egressmsg.CheckBufferFull},
+		{"another error", errors.New("an error"), RuleHandoffSocketEnded, egressmsg.CheckSendFailed},
+		{"bad descriptor", syscall.EBADF, RuleHandoffSocketEnded, egressmsg.CheckSendFailed},
 		{"deadline", os.ErrDeadlineExceeded, RuleStreamResetUnsent, egressmsg.CheckDeadline},
 		{"broken pipe", syscall.EPIPE, RuleHandoffSocketEnded, egressmsg.CheckPeerClosed},
 		{"connection reset", syscall.ECONNRESET, RuleHandoffSocketEnded, egressmsg.CheckPeerClosed},

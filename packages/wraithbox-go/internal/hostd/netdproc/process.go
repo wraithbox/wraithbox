@@ -302,7 +302,8 @@ func (p *proc) controlRecord(m *fdchan.Message) bool {
 	}
 	if err := p.s.cfg.Accounting.Held(string(p.slot), p, held); err != nil {
 		p.log.LogAttrs(context.Background(), slog.LevelWarn, "wb-netd HandoffSocketHeld refused",
-			slog.String("rule", egress.RuleControlRefused), slog.String("slot", string(p.slot)),
+			slog.String("rule", egress.RuleControlRefused), slog.String("decision", "end-sender"),
+			slog.String("check", egress.NoticeCheck(err)), slog.String("slot", string(p.slot)),
 			slog.String("reason", err.Error()))
 		return false
 	}

@@ -105,14 +105,18 @@ func build(pkg, name string, set ...string) (string, error) {
 	return out, nil
 }
 
-// buildNetd builds wb-netd, buildFlood testdata/flood-netd, and
-// buildIgnoreStop flood-netd in the mode that ignores the stop, once per
-// test binary.
+// buildNetd builds wb-netd, buildFlood testdata/flood-netd,
+// buildIgnoreStop flood-netd in the mode that ignores the stop, and
+// buildStrayHeld flood-netd in the mode that sends a stray
+// HandoffSocketHeld, once per test binary.
 var (
 	buildNetd       = sync.OnceValues(func() (string, error) { return build("../../../cmd/wb-netd", "wb-netd") })
 	buildFlood      = sync.OnceValues(func() (string, error) { return build("./testdata/flood-netd", "flood-netd") })
 	buildIgnoreStop = sync.OnceValues(func() (string, error) {
 		return build("./testdata/flood-netd", "flood-netd-ignore-stop", "main.mode=ignore-stop")
+	})
+	buildStrayHeld = sync.OnceValues(func() (string, error) {
+		return build("./testdata/flood-netd", "flood-netd-stray-held", "main.mode=stray-held")
 	})
 )
 
@@ -246,6 +250,36 @@ func TestNetdEndedExits(t *testing.T) {
 	_ = run.Stop()
 	if !strings.Contains(s.log.String(), `"rule":"netd-ended","decision":"end-netd"`) {
 		t.Errorf("the end isn't logged\n%s", s.log)
+	}
+}
+
+// TestStrayHeldEndsNetd: a HandoffSocketHeld for a socket wb-hostd
+// never gave the wb-netd is refused, logged with its rule, decision and
+// check, and ends that wb-netd (S07-20-handoff-sockets, "Notices for
+// another socket").
+func TestStrayHeldEndsNetd(t *testing.T) {
+	program, err := buildStrayHeld()
+	if err != nil {
+		t.Fatalf("build flood-netd: %v", err)
+	}
+	s := newSetup(t, program)
+	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
+	if err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
+	}
+	select {
+	case <-run.Exited():
+	case <-time.After(10 * time.Second):
+		t.Fatalf("wb-netd didn't exit\n%s", s.log)
+	}
+	_ = run.Stop()
+	for _, want := range []string{
+		`"msg":"wb-netd HandoffSocketHeld refused","rule":"control-message-refused","decision":"end-sender","check":"socket-not-offered"`,
+		`"rule":"netd-ended","decision":"end-netd"`,
+	} {
+		if !strings.Contains(s.log.String(), want) {
+			t.Errorf("no log line with %s\n%s", want, s.log)
+		}
 	}
 }
 

@@ -25,7 +25,7 @@ import (
 
 // HandoffTarget takes each new hand-off socket: the handoff.Sender.
 type HandoffTarget interface {
-	Replace(conn handoff.Conn, generation, number uint64)
+	Replace(conn handoff.Conn, generation, number uint64) error
 }
 
 // PolicyTarget takes each new effective policy of the VM. wb-netd's
@@ -223,8 +223,10 @@ func (c *Control) next(ctx context.Context) (*egressv1.HostdToNetd, *os.File, er
 // the one held, or its descriptor isn't an AF_UNIX SOCK_DGRAM socket
 // (S04-07-supervision, "New hand-off sockets"). A refusal closes the
 // descriptor and is recorded with handoff-socket-refused, on the event
-// channel too, and the channel goes on. A HandoffSocketHeld that can't
-// be sent ends the channel.
+// channel too, and the channel goes on. A socket the Sender ended
+// because its version record couldn't be sent gets no
+// HandoffSocketHeld. A HandoffSocketHeld that can't be sent ends the
+// channel.
 func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) error {
 	attrs := []slog.Attr{
 		slog.String("vm", m.GetVm()), slog.Uint64("generation", m.GetGeneration()),
@@ -264,7 +266,15 @@ func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) error 
 		return nil
 	}
 	c.held = m.GetNumber()
-	c.cfg.Handoff.Replace(conn, m.GetGeneration(), m.GetNumber())
+	if err := c.cfg.Handoff.Replace(conn, m.GetGeneration(), m.GetNumber()); err != nil {
+		// The Sender ended the socket and recorded handoff-socket-ended.
+		// No HandoffSocketHeld goes for a socket wb-netd ended
+		// (S07-20-handoff-sockets, "`wb-netd`'s end").
+		c.cfg.Log.LogAttrs(context.Background(), slog.LevelWarn, "netd hand-off socket ended before it was held",
+			append(attrs, slog.String("rule", string(netd.RuleHandoffSocketEnded)), slog.String("decision", "withhold-held"),
+				slog.String("check", "version-record"), slog.String("error", err.Error()))...)
+		return nil
+	}
 	c.cfg.Log.LogAttrs(context.Background(), slog.LevelInfo, "netd hand-off socket accepted",
 		append(attrs, slog.String("decision", "accept"))...)
 	held, err := egressmsg.Marshal(&egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_HandoffSocketHeld{

@@ -147,25 +147,31 @@ func (s *Sender) Recorder() *netd.Recorder { return s.rec }
 // version record on it first, and reads wb-proxyd's messages from it
 // until it ends. The old socket is closed and every stream of it reset
 // (S04-07-supervision, "New hand-off sockets"). The caller checked the
-// socket's type, generation and number.
+// socket's type, generation and number. A version record that can't be
+// sent ends the new socket, and Replace returns the error, so the
+// caller sends no HandoffSocketHeld for it (S07-20-handoff-sockets,
+// "`wb-netd`'s end").
 //
 // Replay of the live mapping on a new socket (S07-06-name-mapping,
 // "Replay") isn't built here.
-func (s *Sender) Replace(conn Conn, generation, number uint64) {
+func (s *Sender) Replace(conn Conn, generation, number uint64) error {
 	sock := newSocket(s, conn, generation, number)
 	s.lock <- struct{}{}
 	s.mu.Lock()
 	old := s.sock
 	s.sock = sock
 	s.mu.Unlock()
-	if err := conn.Send(hostversion.Record(s.own), nil); err != nil {
-		sock.end(fmt.Errorf("send the version record: %w", err))
+	verr := conn.Send(hostversion.Record(s.own), nil)
+	if verr != nil {
+		verr = fmt.Errorf("send the version record: %w", verr)
+		sock.end(verr)
 	}
 	<-s.lock
 	if old != nil {
 		old.end(errors.New("replaced by a new hand-off socket"))
 	}
 	go sock.read()
+	return verr
 }
 
 // End ends the hand-off socket, if there is one, and resets every

@@ -93,11 +93,12 @@ type countTargets struct {
 	applied  int
 }
 
-func (c *countTargets) Replace(conn handoff.Conn, _, _ uint64) {
+func (c *countTargets) Replace(conn handoff.Conn, _, _ uint64) error {
 	_ = conn.Close()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.replaced++
+	return nil
 }
 
 func (c *countTargets) ApplyPolicy(*policy.Policy) {

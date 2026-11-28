@@ -549,6 +549,7 @@ func TestHandoffClosedCharges(t *testing.T) {
 		{"handoff-socket-ended", "control-cut", false},
 		{"handoff-socket-ended", "receive-failed", true},
 		{"handoff-socket-ended", "version-record", true},
+		{"handoff-socket-ended", "send-failed", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.rule+"/"+tt.check, func(t *testing.T) {

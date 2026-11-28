@@ -131,6 +131,15 @@ func (e *noticeError) Error() string { return "egress: " + e.check + ": " + e.er
 
 func (e *noticeError) Unwrap() error { return e.err }
 
+// NoticeCheck returns the check of a notice the State refused, such as
+// socket-not-offered, and "" for another error.
+func NoticeCheck(err error) string {
+	if ne, ok := errors.AsType[*noticeError](err); ok {
+		return ne.check
+	}
+	return ""
+}
+
 // errNoSocket: wb-proxyd was given no socket of the generation a stop
 // end is for, so none is sent.
 var errNoSocket = errors.New("egress: wb-proxyd holds no socket of the generation")

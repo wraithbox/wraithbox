@@ -542,16 +542,19 @@ func (s *socket) sendReset(id uint64) {
 
 // resetUnsent sorts the error of a StreamReset that couldn't be sent
 // into a rule and check of S07-20-handoff-sockets, "Closing a socket".
-// A passed write deadline is deadline, and a peer that closed its end is
-// handoff-socket-ended with peer-closed. Any other error, such as
-// ENOBUFS or EAGAIN, is buffer-full: each of them is charged to wb-netd,
-// as a socket without room is.
+// ENOBUFS and EAGAIN are buffer-full, a passed write deadline is
+// deadline, and a peer that closed its end is handoff-socket-ended with
+// peer-closed: wb-netd is charged with each. Any other error, such as
+// EBADF or ENOMEM, is handoff-socket-ended with send-failed, a fault of
+// wb-proxyd or the host that wb-proxyd is charged with
+// (S07-20-handoff-sockets, "Who a failure is charged to").
 func resetUnsent(err error) closing {
-	check := egressmsg.CheckBufferFull
-	rule := RuleStreamResetUnsent
+	rule, check := RuleHandoffSocketEnded, egressmsg.CheckSendFailed
 	switch {
+	case errors.Is(err, syscall.ENOBUFS), errors.Is(err, syscall.EAGAIN):
+		rule, check = RuleStreamResetUnsent, egressmsg.CheckBufferFull
 	case errors.Is(err, os.ErrDeadlineExceeded):
-		check = egressmsg.CheckDeadline
+		rule, check = RuleStreamResetUnsent, egressmsg.CheckDeadline
 	case errors.Is(err, syscall.EPIPE), errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.ENOTCONN),
 		errors.Is(err, syscall.ECONNREFUSED):
 		rule, check = RuleHandoffSocketEnded, egressmsg.CheckPeerClosed

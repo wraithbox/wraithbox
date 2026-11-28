@@ -1283,8 +1283,8 @@ type HandoffSocketClosed struct {
 	// `name-report-malformed`: `message-form`, `name-form` or
 	// `synthetic-range`. For `stream-reset-unsent`: `buffer-full` or
 	// `deadline`. For `handoff-socket-ended`: `peer-closed`,
-	// `control-cut`, `receive-failed` or `version-record`. Another value
-	// is refused with the check `message-form`.
+	// `control-cut`, `receive-failed`, `version-record` or `send-failed`.
+	// Another value is refused with the check `message-form`.
 	Check string `protobuf:"bytes,4,opt,name=check,proto3" json:"check,omitempty"`
 	// The socket's number, at least 1.
 	Number        uint64 `protobuf:"varint,5,opt,name=number,proto3" json:"number,omitempty"`

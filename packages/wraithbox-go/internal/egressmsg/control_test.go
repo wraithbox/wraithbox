@@ -183,6 +183,7 @@ func TestDecodeProxydToHostd(t *testing.T) {
 		{"closed control-cut", closed(RuleHandoffSocketEnded, "control-cut"), false, ""},
 		{"closed receive-failed", closed(RuleHandoffSocketEnded, "receive-failed"), false, ""},
 		{"closed version-record", closed(RuleHandoffSocketEnded, "version-record"), false, ""},
+		{"closed send-failed", closed(RuleHandoffSocketEnded, "send-failed"), false, ""},
 		{"closed reset with another rule's check", closed(RuleStreamResetUnsent, "peer-closed"), false, CheckMessageForm},
 		{"closed ended with another rule's check", closed(RuleHandoffSocketEnded, "name-form"), false, CheckMessageForm},
 		{"closed number 0", unnumberedClosed, false, CheckMessageForm},

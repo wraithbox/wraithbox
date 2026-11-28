@@ -288,8 +288,8 @@ message HandoffSocketClosed {
   // `name-report-malformed`: `message-form`, `name-form` or
   // `synthetic-range`. For `stream-reset-unsent`: `buffer-full` or
   // `deadline`. For `handoff-socket-ended`: `peer-closed`,
-  // `control-cut`, `receive-failed` or `version-record`. Another value
-  // is refused with the check `message-form`.
+  // `control-cut`, `receive-failed`, `version-record` or `send-failed`.
+  // Another value is refused with the check `message-form`.
   string check = 4;
   // The socket's number, at least 1.
   uint64 number = 5;

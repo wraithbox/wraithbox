@@ -31,14 +31,23 @@ import (
 type targets struct {
 	replaced chan socketID
 	policies chan *policy.Policy
+	// fails holds the errors Replace returns, one per call, nil when
+	// empty.
+	fails chan error
 }
 
 // socketID is a hand-off socket's generation and number.
 type socketID struct{ gen, num uint64 }
 
-func (tg *targets) Replace(conn handoff.Conn, generation, number uint64) {
+func (tg *targets) Replace(conn handoff.Conn, generation, number uint64) error {
 	_ = conn.Close()
 	tg.replaced <- socketID{generation, number}
+	select {
+	case err := <-tg.fails:
+		return err
+	default:
+		return nil
+	}
 }
 
 func (tg *targets) ApplyPolicy(p *policy.Policy) { tg.policies <- p }
@@ -104,7 +113,7 @@ func newControl(t *testing.T) *control { return newControlTimeout(t, 0) }
 func newControlTimeout(t *testing.T, d time.Duration) *control {
 	t.Helper()
 	hostd, ours, raw := rawPair(t)
-	tg := &targets{replaced: make(chan socketID, 8), policies: make(chan *policy.Policy, 8)}
+	tg := &targets{replaced: make(chan socketID, 8), policies: make(chan *policy.Policy, 8), fails: make(chan error, 1)}
 	ev := &nt.Events{}
 	c, err := hostlink.NewControl(hostlink.ControlConfig{
 		Conn: ours, Own: nt.Own, Log: slog.New(slog.DiscardHandler), Handoff: tg, Policy: tg,
@@ -284,6 +293,27 @@ func TestHandoffSocketRefused(t *testing.T) {
 	if len(c.tg.replaced) != 0 {
 		t.Error("a refused socket was taken")
 	}
+}
+
+// TestHandoffSocketEndedBeforeHeld: a socket whose version record
+// can't be sent is taken and ended, and gets no HandoffSocketHeld
+// (S07-20-handoff-sockets, "`wb-netd`'s end"). The next one does.
+func TestHandoffSocketEndedBeforeHeld(t *testing.T) {
+	c, _ := started(t, nil)
+	done := c.serve(t)
+	c.tg.fails <- errors.New("send the version record: broken pipe")
+	c.hostd.Send(handoffSocket(vm, gen, 3), datagramEnd(t))
+	select {
+	case got := <-c.tg.replaced:
+		if got != (socketID{gen, 3}) {
+			t.Fatalf("took socket %+v, want 3", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("socket 3 wasn't taken")
+	}
+	// The next message on the channel is socket 4's Held, not one for 3.
+	c.hostd.Send(handoffSocket(vm, gen, 4), datagramEnd(t))
+	c.expectHeld(t, done, socketID{gen, 4})
 }
 
 // expectHeld waits for the socket want to be taken, and for the
