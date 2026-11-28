@@ -114,3 +114,35 @@ func TestLateEvents(t *testing.T) {
 		t.Fatalf("runs %v, want 2 of handoff-send-failed and 1 of handoff-socket-ended", runs)
 	}
 }
+
+// TestCloseEndsLateEvents checks that daemon.close ends lateEvents
+// before the VM's runs end: an event raised after close, as by a
+// stream still closing, is logged as not sent with its rule and isn't
+// in the flushed runs (S07-20-handoff-sockets, "Audit", SEC10-audit).
+func TestCloseEndsLateEvents(t *testing.T) {
+	var logs bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&logs, nil))
+	conn := &recordConn{closed: make(chan struct{})}
+	vm := eventchan.VM{Slot: eventchan.SlotOf("work"), Generation: 4}
+	s, err := eventchan.New(eventchan.Config{Conn: conn, Logger: slog.New(slog.DiscardHandler), Own: &vm})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &daemon{
+		log: log, ch: &channels{}, late: newLateEvents(log), events: s, vm: vm,
+		link: &gate{t: newFakeLink()},
+	}
+	d.late.set(runEvents{s: s, vm: vm})
+	d.late.Event(netd.CloseSocket, netd.RuleHandoffSocketEnded, 1, nil)
+	d.close()
+	d.late.Event(netd.Reset, netd.RuleHandoffSendFailed, 1, nil)
+
+	if got := logs.String(); !strings.Contains(got, `"msg":"netd event after the event channel ended, not sent"`) ||
+		!strings.Contains(got, `"rule":"handoff-send-failed"`) {
+		t.Fatalf("log %s, want the event after close logged as not sent with its rule", got)
+	}
+	runs := conn.runs(t)
+	if runs[string(netd.RuleHandoffSocketEnded)] != 1 || runs[string(netd.RuleHandoffSendFailed)] != 0 {
+		t.Fatalf("runs %v, want 1 of handoff-socket-ended and none of handoff-send-failed", runs)
+	}
+}
