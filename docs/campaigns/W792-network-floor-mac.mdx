@@ -7,30 +7,37 @@ description: "A campaign of waves on the V1-M3-network-floor milestone, lane mac
 
 ## Summary
 
-The campaign has started. No wave has run yet.
+Wave 1 merged PR794 and PR795 into the train, at 30 dollars. `wb-netd` now sends its hand-off refusals to the audit log (I730), and `wb-proxyd` writes a wildcard report again when a period starts during its write (I630). The train's CI failed once after the merges, in a test on the refusal path PR794 changed, and passed on a rerun (I797).
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 0.0 | 12 |
-| Dollars | $0.00 | $300.00 |
-| Issues | 0 | 40 |
-| Pull requests | 0 | 40 |
+| Hours | 1.2 | 12 |
+| Dollars | $30.08 | $300.00 |
+| Issues | 2 | 40 |
+| Pull requests | 2 | 40 |
 
 ## Pull requests
 
-No pull requests yet.
+| Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
+|---|---|---|---|---|---|---|
+| PR794 | I730 | fix(netd): send the hand-off refusals to the event channel | on the train | 2 | S07-02 | 15 |
+| PR795 | I630 | fix(proxyd): write a wildcard name again when a period starts during its write | on the train | 1 | S07-06, S07-20 | 8 |
 
 ## Choices to veto
 
 To veto a pull request on the train, comment `veto #<pr>` on PR793.
 
-None.
+- PR795: fixes the race in code, writing the wildcard report again when the period changed (new log rule `wildcard-name-rewritten`), instead of stating an undercount bound in S07-06-name-mapping. S07-06 now says that fails closed doesn't cover the availability case of an over-count at the maximum budget.
+- PR795: S07-20-handoff-sockets names the process that logs each daemon-log-only rule.
+- PR794: went past the round 1 findings. The pool, DNS server and stack also record through the late event path, and the end of recording runs right before `EndVM` (one line of S07-02 edited). The round 2 code and security reviews approve it.
 
 ## Waiting for you
 
-Nothing.
+- I796 needs a triage choice: cap the maximum wildcard budget below the name limit (users see the change), or have `wb-hostd` stop treating a one-name over-count from `wb-proxyd` as malformed.
+- I797: `TestAnswerBlocked/report_blocked` refused after 1 s instead of 100 ms on the train, on the hand-off refusal path PR794 changed. A rerun passed. It needs triage, since it may be a wait that PR794 added and not a slow runner.
+- Both security reviewers in wave 1 had their scratch probe writes refused by the worktree isolation check, and covered those cases by reading the code.
 
 ## Attended queue
 
@@ -38,10 +45,12 @@ Nothing.
 
 ## Health
 
-- First code review approved: 0 of 0 pull requests.
-- Code review rounds per reviewed pull request: none.
-- Follow-ups filed: 0.
-- Flaky tests filed: none.
+- First code review approved: 2 of 2 pull requests.
+- Code review rounds per reviewed pull request: 1.5.
+- Follow-ups filed: 1.
+- Flaky tests filed: I797.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
-No waves yet.
+| Wave | Length | Cost | Issues | Pull requests | Session ended |
+|---|---|---|---|---|---|
+| 1 | 70 min | $30.08 | 2 | 2 | success |

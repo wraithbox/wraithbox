@@ -3115,7 +3115,7 @@
 	},
 	"509": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "platform: Secure Enclave CA key kept as its wrapped form, with the CA item round trip on the maintainer's Mac",
 		"summary": "Package M3.9 of docs/implementation-plan.md, part 4 of 5 (M3.9d)."
 	},
@@ -3741,7 +3741,7 @@
 	},
 	"613": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(proxyd): strict HTTP/1.1 request head, request form and steps",
 		"summary": "Part of #498."
 	},
@@ -3846,7 +3846,7 @@
 	},
 	"630": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: a wildcard report in flight across ActivePeriodStart undercounts the second layer in wb-hostd",
 		"summary": "Found in the review of #628 (#573): code review F2 and security review F1."
 	},
@@ -4410,7 +4410,7 @@
 	},
 	"724": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "ci: a fuzz smoke shard hung for 26 minutes, and neither the job nor fuzzsmoke has a deadline",
 		"summary": "Follow-up of #547 (flaky CI runs of the week of 2026-10-26)."
 	},
@@ -4446,13 +4446,13 @@
 	},
 	"730": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-netd's hand-off refusals never reach the audit log (Sender has no Events)",
 		"summary": "Builds S07-20-handoff-sockets, \"Audit\", for wb-netd (#754, PR #758)."
 	},
 	"731": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-netd TestChildServes: the test's handoff() closes its copy of the passed socket at once (flaky on macOS 27)",
 		"summary": "Fix the test helper that breaks S04-12-descriptor-passing's keep rule (#754, PR #758)."
 	},
@@ -4518,7 +4518,7 @@
 	},
 	"742": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "datadisk: TestProcessShimKilled can fail under load with child.pid holds \"\"",
 		"summary": "Seen in the round 2 code review of #740 (#541)."
 	},
@@ -4560,7 +4560,7 @@
 	},
 	"749": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(go): Secure Enclave CA key kept as its wrapped form, with host tests",
 		"summary": "On a Mac, the inspection CA's private key is now made inside the Secure Enclave and never leaves it."
 	},
@@ -4621,7 +4621,7 @@
 	},
 	"759": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "go.work.sum goes stale after Go dependency updates, and every local mise run ci then fails in swift:build",
 		"summary": "mise run ci on a clean checkout of main fails."
 	},
@@ -4669,13 +4669,13 @@
 	},
 	"767": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "build(deps): update all non-major dependencies",
 		"summary": "[!NOTE] This PR body was truncated due to platform limits."
 	},
 	"768": {
 		"kind": "pr",
-		"state": "open",
+		"state": "closed",
 		"title": "build(deps): update module go.yaml.in/yaml/v3 to v4",
 		"summary": "This PR contains the following updates:"
 	},
@@ -4729,8 +4729,128 @@
 	},
 	"777": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "renovate: hold go.yaml.in/yaml on v3 until the move to v4 (#770) is taken up again",
 		"summary": "Hold go.yaml.in/yaml on v3 in Renovate for now."
+	},
+	"778": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "chore(renovate): hold go.yaml.in/yaml on v3 until #770",
+		"summary": "Renovate stops proposing the move of the YAML library from v3 to v4."
+	},
+	"779": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(netd): keep the test's hand-off socket copy until the child holds it",
+		"summary": "The wb-netd child test plays the host daemon and passes the network daemon its end of a hand-off socket."
+	},
+	"780": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "test: TestFloodHeldBack in internal/hostd/events failed once under a full mise run ci",
+		"summary": "Seen while building #724, on branch fix/724-fuzzsmoke-deadline (99db3285, a change to internal/tools/fuzzsmoke and ci.yml only), in a local mise run ci on macOS:"
+	},
+	"781": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "WraithBoxVMDTests: swiftpm-testing-helper exited with signal 11 once in a local mise run ci",
+		"summary": "Seen once in a local mise run ci on a macOS 27 (Darwin 27.2) host while building #731 (PR #779), which changes only a Go test."
+	},
+	"782": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(go): rename the stubborn shim's child.pid into place",
+		"summary": "A data disk test could fail now and then on a busy machine with an empty process id."
+	},
+	"783": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(ci): give each fuzz target and each CI job a deadline",
+		"summary": "A fuzz smoke shard in CI once hung for 26 minutes until it was cancelled by hand, and its log was lost, so nobody knows which fuzz target hung."
+	},
+	"784": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(ci): write go.work.sum from nothing and fail a change that leaves it stale",
+		"summary": "The workspace checksum file went stale after every Go dependency update."
+	},
+	"785": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "S02-toolchain: split into an overview and pages, as S06 and S09 were",
+		"summary": "S02-toolchain is 299 lines, at the 300-line page limit of S01-spec-based-development (\"Size and structure\")."
+	},
+	"786": {
+		"kind": "issue",
+		"state": "open",
+		"title": "fuzzsmoke: kill the whole process tree of a target at its deadline, so a hung fuzz worker doesn't outlive the run",
+		"summary": "Follow-up of #724 (from the review of #783, F2)."
+	},
+	"787": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): split S02-toolchain into an overview and pages",
+		"summary": "The toolchain spec was one page at its 300-line limit, so nothing could be added to it."
+	},
+	"788": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Renovate: tools in the token-holding run float at latest (gomodUpdateImportPaths' mod@latest, mise and Containerbase tools)",
+		"summary": "From the security review of #784 (F2)."
+	},
+	"789": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(swift): close the hand-off channel only after its read source stops",
+		"summary": "The Swift test run sometimes crashed with signal 11."
+	},
+	"790": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "test(hostd): wait for the receiver's hold in TestFloodHeldBack",
+		"summary": "A test of the audit event channel's flood protection failed once under a heavily loaded local gate."
+	},
+	"791": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(agents): point agents at go:worksum and list go.work.sum as a lockfile",
+		"summary": "Follow-up to #759 (#784)."
+	},
+	"792": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Campaign 2026-11-28 (V1-M3-network-floor, lane mac)",
+		"summary": "/campaign --lane mac --vm-slots 2 --hours 12 --usd 300 --issues 40 --prs 40"
+	},
+	"793": {
+		"kind": "pr",
+		"state": "open",
+		"title": "Train 792: network floor, lane mac",
+		"summary": "Train for campaign #792 (V1-M3-network-floor, lane mac)."
+	},
+	"794": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(netd): send the hand-off refusals to the event channel",
+		"summary": "wb-netd's hand-off sender and its control channel now send every refusal and socket end they record to the VM's event channel, not only to the daemon log."
+	},
+	"795": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(proxyd): write a wildcard name again when a period starts during its write",
+		"summary": "wb-proxyd now counts a new wildcard name only when no new active period started while it was telling wb-hostd about that name."
+	},
+	"796": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: a kept wildcard set over-counted by one ends wb-proxyd when the budget is at its maximum",
+		"summary": "Found by the security review of #795 (finding F3, round 1)."
+	},
+	"797": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-netd: TestAnswerBlocked/report_blocked refused after 1 s instead of 100 ms on CI (flaky)",
+		"summary": "TestAnswerBlocked/report_blocked (packages/wraithbox-go/internal/netd/hostlink/order_darwin_test.go:236) failed once on train/792 at 4e66afcfa132e52e76b5277ff4cd000299d82fb7, job Go (xcode-27) of run 46187520268:"
 	}
 }
