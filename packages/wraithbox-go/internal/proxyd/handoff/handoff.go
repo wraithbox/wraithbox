@@ -65,13 +65,20 @@ const (
 	// RuleAddressConflict: an open stream to an address a conflicting
 	// report removed, reset (S07-06-name-mapping, "Address conflicts").
 	RuleAddressConflict = "address-conflict"
-	// RuleStreamResetFailed: a StreamReset that couldn't be sent. The
+	// RuleStreamResetUnsent: a StreamReset that couldn't be sent. The
 	// VM's hand-off socket is closed before the stream's socket
-	// (S07-05-stream-hand-off, "Resets").
-	RuleStreamResetFailed = "stream-reset-failed"
-	// RuleHandoffSocketEnded: wb-netd closed its end, or the socket ended
-	// with a receive error. Every stream that came on it is closed.
-	RuleHandoffSocketEnded = "handoff-socket-ended"
+	// (S07-05-stream-hand-off, "Resets"; S07-20-handoff-sockets,
+	// "Closing a socket").
+	RuleStreamResetUnsent = egressmsg.RuleStreamResetUnsent
+	// RuleHandoffSocketEnded: wb-netd closed its end or sent control data
+	// that was cut, a receive failed, or wb-proxyd's version record on a
+	// new socket couldn't be sent. Every stream that came on it is closed
+	// (S07-20-handoff-sockets, "Closing a socket").
+	RuleHandoffSocketEnded = egressmsg.RuleHandoffSocketEnded
+	// RuleHandoffSocketEnd: a HandoffSocketEnd from wb-hostd closed the
+	// VM's sockets up to its number, with no HandoffSocketClosed
+	// (S07-21-vm-end, "The end exchange").
+	RuleHandoffSocketEnd = "handoff-socket-end"
 	// RuleFreshStart: a fresh HandoffSocket cleared the VM's copy, its
 	// wildcard names and its policy (S07-06-name-mapping, "Lifetime").
 	RuleFreshStart = "vm-fresh-start"
@@ -96,6 +103,9 @@ const (
 	// CheckGenerationOlder: a HandoffSocket older than the generation
 	// held for the VM.
 	CheckGenerationOlder egressmsg.Check = "generation-older"
+	// CheckNumber: a HandoffSocket whose number isn't above the one held
+	// for the VM (S07-05-stream-hand-off, "From `wb-hostd`").
+	CheckNumber egressmsg.Check = "number"
 	// CheckGeneration: a stream whose generation isn't its socket's.
 	CheckGeneration egressmsg.Check = "generation"
 	// CheckNoEntry: a stream to an address the copy doesn't hold.

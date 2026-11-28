@@ -150,7 +150,7 @@ func newPeriodRig(t *testing.T, budget uint32, out io.Writer) *periodRig {
 	g.r = r
 	g.st = r.vm("work")
 	g.st.policy = mustPolicy(t, policyProto(budget, endpoint("*.wild.example.com", 443)))
-	g.sock = newSocket(r, g.st, 1, &failConn{})
+	g.sock = newSocket(r, g.st, 1, 1, &failConn{})
 	g.st.sock = g.sock
 	return g
 }
