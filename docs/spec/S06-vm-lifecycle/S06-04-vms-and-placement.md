@@ -68,7 +68,9 @@ Claude Code meets the limit in the guest, and the explanation goes there
   through `xcodebuild` and launching a macOS app fail in the guest,
   why, and that `swift test` works. Claude Code can then tell the user
   (S14-04-commands-and-endpoints, "Guest instructions").
-- The user documentation lists the limit with the V1 limits.
+- The user documentation lists the limit on its
+  [V1 limits](../../../packages/wraithbox-doc/src/content/docs/limits.md)
+  page.
 
 No V1 work needs a console session, so S06-07-slot-admission has no
 rule for one. I195 holds the console session design for after V1.

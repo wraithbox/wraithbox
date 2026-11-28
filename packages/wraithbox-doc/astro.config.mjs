@@ -82,7 +82,10 @@ export default defineConfig({
 			sidebar: [
 				{
 					label: 'Overview',
-					items: [{ slug: 'design', label: 'Design overview' }],
+					items: [
+						{ slug: 'design', label: 'Design overview' },
+						{ slug: 'limits', label: 'V1 limits' },
+					],
 				},
 				// The design documents from docs/ (src/plugins/specs.mjs), one
 				// group per kind of ID (S01-spec-based-development).
