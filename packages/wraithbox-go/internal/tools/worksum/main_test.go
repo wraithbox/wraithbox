@@ -12,22 +12,22 @@ import (
 
 func TestDiffLines(t *testing.T) {
 	tests := []struct {
-		name          string
-		want, have    string
-		missing, extr []string
+		name                string
+		want, have          string
+		missing, extraLines []string
 	}{
 		{name: "equal", want: "a\nb\n", have: "a\nb\n"},
 		{name: "both empty", want: "", have: ""},
 		{name: "missing", want: "a\nb\nc\n", have: "a\n", missing: []string{"b", "c"}},
-		{name: "extra", want: "a\n", have: "b\na\n", extr: []string{"b"}},
-		{name: "both", want: "a\nc\n", have: "b\na\n", missing: []string{"c"}, extr: []string{"b"}},
+		{name: "extra", want: "a\n", have: "b\na\n", extraLines: []string{"b"}},
+		{name: "both", want: "a\nc\n", have: "b\na\n", missing: []string{"c"}, extraLines: []string{"b"}},
 		{name: "CRLF is the same line", want: "a\n", have: "a\r\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			missing, extra := diffLines([]byte(tt.want), []byte(tt.have))
-			if !reflect.DeepEqual(missing, tt.missing) || !reflect.DeepEqual(extra, tt.extr) {
-				t.Errorf("diffLines = %q, %q; want %q, %q", missing, extra, tt.missing, tt.extr)
+			if !reflect.DeepEqual(missing, tt.missing) || !reflect.DeepEqual(extra, tt.extraLines) {
+				t.Errorf("diffLines = %q, %q; want %q, %q", missing, extra, tt.missing, tt.extraLines)
 			}
 		})
 	}

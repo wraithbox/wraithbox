@@ -26,6 +26,7 @@ vmdv
 guestv
 contracttest
 fuzzsmoke
+worksum
 fdchan
 guestlink
 guestsock
@@ -417,6 +418,7 @@ toplevel
 GOEXE
 NOSYSTEM
 buildversion
+dropuse
 modernc
 mattn
 isatty
