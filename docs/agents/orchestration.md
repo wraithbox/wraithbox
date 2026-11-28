@@ -240,7 +240,7 @@ behind this.
 ## Hot files and collisions
 
 - **Shared config:** `.mise.toml`, `.github/workflows/ci.yml`,
-  `AGENTS.md`, `packages/wraithbox-go/go.mod` and `go.sum`,
+  `AGENTS.md`, `packages/wraithbox-go/go.mod` and `go.sum`, `go.work.sum`,
   `Package.swift` and `Package.resolved`. Two issues that change these in
   one wave means one rebases through conflicts. Keep the `ci` task list
   and the workflow steps in the same order in both files.
