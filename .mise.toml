@@ -506,6 +506,8 @@ run_windows = "echo store:host-test: the Keychain tests need macOS; skipped on W
 [tasks."swift:test-vm"]
 description = "Boot a macOS guest from WB_VM_TEST_BUNDLE, or install one from WB_VM_TEST_RESTORE_IMAGE, with the signed wb-vmd (needs-vm, macOS)"
 depends = ["swift:sign"]
+# As swift:test, for the same reason (I781).
+env = { LIBDISPATCH_STRICT = "1" }
 run = """
 set -e
 test -n "$WB_VM_TEST_BUNDLE$WB_VM_TEST_RESTORE_IMAGE" || { echo "set WB_VM_TEST_BUNDLE to a spike bundle, WB_VM_TEST_RESTORE_IMAGE to a restore image, or both" >&2; exit 2; }

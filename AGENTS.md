@@ -70,7 +70,7 @@ Native commands work standalone:
 | Language | Lint | Test |
 |---|---|---|
 | Go (in `packages/wraithbox-go`) | `golangci-lint run ./...` (add `GOOS=windows` etc. for other OSes) | `go test -race -cover ./...` |
-| Swift | `swift format lint --strict --recursive packages/wraithbox-swift/Sources` + `swiftlint lint --strict` | `swift test --package-path packages/wraithbox-swift` |
+| Swift | `swift format lint --strict --recursive packages/wraithbox-swift/Sources` + `swiftlint lint --strict` | `LIBDISPATCH_STRICT=1 swift test --package-path packages/wraithbox-swift` (strict, as `swift:test` runs it) |
 
 ## Structure
 
