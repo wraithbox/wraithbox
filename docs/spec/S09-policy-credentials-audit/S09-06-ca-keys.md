@@ -86,9 +86,8 @@ checks that the key's public key equals the one in the CA certificate
 before it signs.
 
 The public key a restored key reports comes from the token object ID's
-own bytes. On CI's Mac VM, a token object ID with one byte of its
-wrapped key changed restored with no error and the same public key
-(I509). So the restore signs a fixed digest with the key and verifies
+own bytes (I509), so it alone doesn't show which key signs. So the
+restore signs a fixed digest with the key and verifies
 the signature with that public key, and an error or a signature that
 doesn't verify fails the restore. With that, the public key check is a
 check of the key that signs.
@@ -169,6 +168,15 @@ overwrites or deletes the item of a CA in use.
 
 #### Restore
 
+Before it calls Security.framework, the restore parses the wrapped form
+against the fixed DER structure of a wrapped Secure Enclave P-256 key,
+as generate gives it, and refuses anything else as an error of the
+restore. Wraith Box only passes the Secure Enclave the bytes that the
+Secure Enclave gave it. The structure is strict DER with definite, minimal
+lengths and no trailing bytes: each field of `rk` in its order, with
+its exact length or value, and the `ed` element equal byte for byte to
+the one generate gives.
+
 In every build and on every backend, a read that fails because the
 store is locked waits for the unlock (S15-03-access-rules, rule 7).
 That is -25308 on the Keychain, or a locked 1Password after V1.
@@ -177,8 +185,8 @@ Any other failure is `ca-key-restore`:
 
 - a missing item;
 - a store error;
-- an error from the restore, including a key whose signature doesn't
-  verify with its own public key;
+- an error from the restore, including a wrapped form of another structure
+  and a key whose signature doesn't verify with its own public key;
 - a public key that differs.
 
 Then `wb-proxyd` serves none of the VM's streams, and the VM's start or
@@ -232,5 +240,15 @@ expected generate and restore to fail there. CI's runner
   a rule for a case nobody runs. Dropping the test, because the shim
   then has no CI coverage.
 - **Decided:** I509, by the maintainer, 2026-11-10.
+
+### The restore takes only the structure generate gives
+
+The restore refuses a wrapped form whose DER structure differs from the
+one generate gives for a Secure Enclave P-256 key, before any call of
+Security.framework.
+
+- **Why:** Wraith Box only passes the Secure Enclave the bytes that the
+  Secure Enclave gave it.
+- **Decided:** I509, by the maintainer, 2026-11-28.
 
 **Status:** Draft
