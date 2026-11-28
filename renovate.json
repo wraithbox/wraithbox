@@ -102,7 +102,7 @@
       }
     },
     {
-      "description": "The go directive of go.mod is an exact pin like the others (S02-toolchain, \"Native pin files\"), but the gomod manager only updates it with rangeStrategy bump, so without this rule go.mod stayed behind go.work and the mise pin.",
+      "description": "The go directive of go.mod is an exact pin like the others (S02-01-mise-and-pins, \"Native pin files\"), but the gomod manager only updates it with rangeStrategy bump, so without this rule go.mod stayed behind go.work and the mise pin.",
       "matchManagers": [
         "gomod"
       ],

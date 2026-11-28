@@ -59,6 +59,45 @@ repository only (`docs/github-settings.md`, "Renovate").
 - The Dependency Dashboard issue lists pending, held, and failed
   updates.
 
+### go.work.sum
+
+`go.work.sum` holds the checksums of the Go workspace's module graph
+that no `go.sum` holds. Renovate's gomod manager doesn't update it, and
+the go command adds lines to it but never removes one. A stale file
+changes the working tree on the next `go list -m all`, and the
+build-version check of `swift:build` then refuses the tree (I759).
+
+- `internal/tools/worksum` writes the file from nothing, in a temporary
+  copy of the workspace. It lists the module graph, then the packages
+  of each GOOS of `go:cross` with their tests and the `tool`
+  directives. On darwin it lists them without cgo, and again with cgo
+  and the build tags that select files.
+- It sets the Go environment of those commands itself. `GOFLAGS` is
+  empty, and every module is checked against `sum.golang.org` and
+  fetched only through the module proxy (`GOVCS=*:off`). It leaves
+  `GOTOOLCHAIN` alone, so a Go update can switch to its new toolchain.
+- `mise run go:worksum` writes the file. `go:worksum-check` fails when
+  the file in git's index differs from a fresh one, and refuses to run
+  while `go.work`, a `go.mod` or a `go.sum` differs from the index. A
+  changed hash for the same module version is reported as a checksum
+  mismatch, for the maintainer to look into, not as a stale file.
+- After each gomod update, Renovate runs `worksum write` as a
+  post-upgrade task, once per branch. `fileFilters` limits what the
+  task may add to the branch to `go.work.sum`.
+- The task runs where the App token is. So worksum imports only the
+  standard library, and `TestStandardLibraryOnly` fails when it imports
+  anything else. Renovate runs the code of the branch it updates, which
+  is main's code with new dependency versions that worksum doesn't use.
+- Renovate is self-hosted, and runs a post-upgrade command only when
+  `RENOVATE_ALLOWED_COMMANDS` in `.github/workflows/renovate.yml`
+  matches it. That holds one regular expression, anchored at both ends,
+  for the one command (`docs/github-settings.md`, "Renovate").
+- Renovate installs Go for its own Go commands. Without a constraint it
+  installs the newest Go 1.x, so `constraints.golang` in `renovate.json`
+  pins it to the other Go pins. A regex manager moves that pin in the
+  same pull request as the mise pin, `go.work` and the `go.mod` go
+  directive, which moves only with `rangeStrategy: "bump"`.
+
 ## Decisions
 
 ### Renovate instead of Dependabot
@@ -70,5 +109,13 @@ repository only (`docs/github-settings.md`, "Renovate").
   request, and merges them once CI passes. The policy follows the
   maintainer's other repositories, but the configuration, the App, and
   the workflow are this repository's own.
+
+### go.work.sum is written from nothing
+
+- **Decided:** PR784, for I759.
+- **Why:** A file the go command keeps only grows, so a check that runs
+  `go list -m all` and diffs the tree would miss lines no longer
+  needed. The check compares with git's index, because a Go task
+  running beside it in `mise run ci` can fill in the working tree first.
 
 **Status:** Active

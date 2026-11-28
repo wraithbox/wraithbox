@@ -1,6 +1,6 @@
 // Command worksum keeps go.work.sum, the checksums of the Go workspace's
 // module graph that no go.sum holds, in step with the module graph
-// (S02-toolchain, "Dependency updates"). `mise run` runs it from the
+// (S02-03-dependency-updates, "go.work.sum"). `mise run` runs it from the
 // module directory:
 //
 //	worksum check  # go:worksum-check: fail when git's go.work.sum isn't the one write makes
@@ -27,7 +27,7 @@
 // working tree's module graph, and the comparison would mix the two.
 //
 // It is a Go program, not a shell script, so the tasks run under Windows
-// cmd.exe as S02-toolchain requires. It imports only the standard
+// cmd.exe as S02-04-go requires. It imports only the standard
 // library, so the Renovate run that holds the App token compiles no
 // dependency's code to run `write`. TestStandardLibraryOnly enforces that.
 package main
@@ -46,7 +46,7 @@ import (
 )
 
 // rule names the requirement in every decision worksum prints.
-const rule = "S02-toolchain, Dependency updates"
+const rule = "S02-03-dependency-updates, go.work.sum"
 
 // fix is what to do about a stale go.work.sum. Agents restored the old
 // file from git twice (#759), which puts the stale file back.
