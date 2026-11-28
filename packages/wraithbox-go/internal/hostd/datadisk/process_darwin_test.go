@@ -86,6 +86,11 @@ const stubbornDir = "stubborn"
 
 // stubbornShim starts a child, as a diskutil run, writes its pid to
 // child.pid next to the link, and then ignores the closed exchange.
+//
+// The pid goes to child.pid.tmp first and is renamed into place, so
+// readChildPid sees either no child.pid or the whole pid. A direct
+// os.WriteFile creates the file empty before it writes, and a reader
+// between the two read "" (#742).
 func stubbornShim() int {
 	child := exec.Command("/bin/sleep", "120") //nolint:noctx // the test checks that the kill of the group stops it
 	if err := child.Start(); err != nil {
@@ -93,7 +98,12 @@ func stubbornShim() int {
 		return 1
 	}
 	pidFile := filepath.Join(filepath.Dir(os.Args[0]), "child.pid")
-	if err := os.WriteFile(pidFile, []byte(strconv.Itoa(child.Process.Pid)), 0o600); err != nil {
+	if err := os.WriteFile(pidFile+".tmp", []byte(strconv.Itoa(child.Process.Pid)), 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, "child.pid:", err)
+		return 1
+	}
+	if err := os.Rename(pidFile+".tmp", pidFile); err != nil {
+		fmt.Fprintln(os.Stderr, "child.pid:", err)
 		return 1
 	}
 	time.Sleep(2 * time.Minute)
@@ -136,7 +146,9 @@ func TestProcessShimKilled(t *testing.T) {
 	}
 }
 
-// readChildPid waits for the stubborn shim to write its child's pid.
+// readChildPid waits for the stubborn shim to rename child.pid into
+// place. The rename makes the file whole when it appears, so content
+// that isn't a pid fails the test at once.
 func readChildPid(t *testing.T, path string) int {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
