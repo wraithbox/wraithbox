@@ -6,7 +6,7 @@ still signs for a VM, by reporting a newer version in its catalog
 entry? And can `wb-vmd-install` read the build from the image itself,
 and check it against the entry before it installs?
 
-**Requirements:** SEC08-proj-isolation, SEC12-least-privilege
+**Requirements:** SEC08-proj-isolation, SEC12-least-privilege, SEC15-no-guest-disk-mount
 
 **Brief:** B618-restore-downgrade
 
@@ -95,7 +95,8 @@ bundle with 4 CPUs, 4 GiB and no network for the guest, one at a time.
 
 `fakever.py` rewrote c04's image. It changed `ProductVersion`,
 `ProductBuildVersion` and each build identity's `BuildNumber` in
-`BuildManifest.plist`, `Restore.plist`, `SystemVersion.plist` and the
+`BuildManifest.plist`, `Restore.plist`, the image's top-level
+`SystemVersion.plist` (not the one on the system volume) and the
 two plists under `BootabilityBundle/Restore/`, and copied every other
 entry unchanged. After the install, `mise run vm:provision i618/c04 20`
 booted the bundle, and `sw_vers` over SSH said:

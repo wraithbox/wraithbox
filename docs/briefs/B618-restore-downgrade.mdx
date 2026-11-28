@@ -5,10 +5,10 @@ description: Yes, and the image's own version can't stop it. Apple's signing ser
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-29.** Source: I618, X33-restore-downgrade. Affects S17-04-restore-and-release and I658.
+**Answered 2026-11-29: no. Awaiting decision: what stops a downgrade.** Source: I618, X33-restore-downgrade. Affects S17-04-restore-and-release and I658.
 
 <Aside type="tip" title="What we learned">
-**No**, the image's own version doesn't stop a downgrade. Old Apple builds install, back to 13.0 from 2022, and a 27.0 image whose build manifest says 27.2.1 reports 27.2.1 and installs. Approving records that in S17-04-restore-and-release, "The trust base". The recommendation is option A, a check of the guest's own version before the image is sealed, to be specified in a follow-up.
+**Yes, and the image's own version can't stop it.** The spike's answer to its question, whether that version stops a downgrade, is no. Old Apple builds install, back to 13.0 from 2022, and a 27.0 image whose build manifest says 27.2.1 reports 27.2.1 and installs. Approving records that in S17-04-restore-and-release, "The trust base". The recommendation is option A, a check of the guest's own version before the image is sealed, to be specified in a follow-up.
 </Aside>
 
 ## The picture
@@ -33,8 +33,8 @@ import { Aside, Badge } from '@astrojs/starlight/components';
   <text class="note" x="115" y="127">entry: 27.2.1</text>
 
   <rect class="box host" x="250" y="150" width="190" height="66" rx="10" />
-  <text class="label" x="345" y="175" text-anchor="middle">VZMacOSRestoreImage</text>
-  <text class="note" x="345" y="193" text-anchor="middle">reads the manifest</text>
+  <text class="label" x="345" y="175" text-anchor="middle">wb-vmd-install</text>
+  <text class="note" x="345" y="193" text-anchor="middle">VZ reads the manifest</text>
   <text class="note" x="345" y="208" text-anchor="middle">reports 27.2.1</text>
   <line class="edge" x1="190" y1="183" x2="248" y2="183" marker-end="url(#f1-arrow)" />
 
@@ -65,7 +65,7 @@ Figure 1. The downgrade path that X33-restore-downgrade measured. The checks of 
 
 ### A. Check the guest's version before sealing
 
-After the provisioning boot, `wb-guestd` reports the guest's macOS version and build, read from the system volume. `wb-hostd` requires the build to equal the entry's, and applies the floor and the rollback check to the guest's version. A mismatch fails the build before it seals the image.
+After the provisioning boot, `wb-guestd` reports the guest's macOS version and build, read from the system volume. `wb-hostd` requires the build to equal the entry's, and applies the floor and the rollback check to the guest's version. A mismatch fails the build before it seals the image. The value is read in the provisioning boot of the freshly restored system volume, which the restore OS checked, before any agent or project code runs and with only the build's own network, so `wb-hostd` parses it as adversarial input in a fixed form.
 
 - **Cost:** one field in a `wb-guestd` reply and a check in `wb-hostd`. The old build boots once, on the build's own network, before it is refused.
 - **Gives:** the value comes from the part of the image that Apple's checks cover, not from `wb-download`.

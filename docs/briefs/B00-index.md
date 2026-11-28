@@ -68,7 +68,7 @@ issue, the spike result, or the spec). A brief explains it.
 | B419-admin-path | How does the person at the host's terminal get root in their own guest, apart from every agent path? | Awaiting decision |
 | B448-admin-channel | Does a second guest daemon give the admin path a root shell while wb-guestd is down? | Answered 2026-11-08: yes, with conditions. Awaiting decision: Full Disk Access for wb-guestroot |
 | B543-project-metrics | Should Wraith Box continue to V1, and at what pace? | Awaiting decision |
-| B618-restore-downgrade | Can a compromised wb-download install an older macOS build? | Answered 2026-11-29 |
+| B618-restore-downgrade | Can a compromised wb-download install an older macOS build? | Answered 2026-11-29: no. Awaiting decision: what stops a downgrade |
 | B754-handoff-contract | What happens to one VM's hand-off socket, from its creation to its end? | Decided 2026-11-11: A |
 
 ## Order to decide
@@ -88,3 +88,6 @@ and B228-data-disk-followup on 2026-10-26.
 1. B448-admin-channel: whether `wb-guestroot` gets Full Disk Access.
    A wrong call leaves the admin shell short of a check, or the guest
    with a broader daemon, and I614 builds on it.
+2. B618-restore-downgrade: what stops a downgrade of the guest's macOS.
+   Until it is decided, a compromised `wb-download` can install any
+   build Apple still signs, back to 13.0, and I658 depends on it.

@@ -113,7 +113,8 @@ close that gap. It comes from the image's build manifest, which no
 signature covers. A 27.0 image whose manifest said 27.2.1 reported
 27.2.1 and installed, and its guest said 27.0 (X33-restore-downgrade).
 A compromised `wb-download` can therefore install any build the server
-still signs, and nothing in this design stops it.
+still signs, and nothing in this design stops it. The gap stays
+open until I658 is decided.
 
 ### A Claude Code release
 
