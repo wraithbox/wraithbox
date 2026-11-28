@@ -178,7 +178,8 @@ tools disk held version `0.0.0-x31.2` of both.
   `internal/platform/guestsock/guestsock.go` says the same, and the
   self-CID tests of C09-guest-and-sessions (`TestSelfCIDFlood`) make
   such connects. On macOS 27.2 that connect panicked the guest. This
-  pull request doesn't change those files.
+  pull request doesn't change those files. Fixed since: see
+  T22-guest-kernel-panic.
 
 ## Spike code
 

@@ -9,4 +9,8 @@
 // (S11-verification-and-spikes, "Conformance suite"). Each check skips,
 // saying why, when it doesn't run in a guest or not as the user it
 // needs.
+//
+// TestGuestdPortRefused and TestSelfCIDFlood skip unless
+// WB_CONFORMANCE_I615=1. #615 holds them back until it says which guests
+// they are safe on (T22-guest-kernel-panic).
 package guestsock

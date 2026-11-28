@@ -60,6 +60,9 @@ S13-guest-confinement, S15-04-guest-admin, S15-05-admin-path
   and see the host still reach the port and each of its connections
   logged as served from CID 2. In `conformance/guestsock`:
   `TestSelfCIDFlood`, with the host side run by hand.
+- `TestGuestdPortRefused` and `TestSelfCIDFlood` skip unless
+  `WB_CONFORMANCE_I615=1` is set. I615 holds them back until it says
+  which guests they are safe on (T22-guest-kernel-panic).
 - Kill `wb-guestd` with `SIGKILL`, and see launchd start it again and it
   hold its port again.
 - Inside a session, open an `AF_VSOCK` socket, and see `EPERM`
