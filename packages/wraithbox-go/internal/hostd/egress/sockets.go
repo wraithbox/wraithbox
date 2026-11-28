@@ -279,6 +279,8 @@ func (s *State) closedNotice(p *Proxyd, floor uint64, m *egressv1.HandoffSocketC
 		return charge{}, nil
 	case sortRefused:
 		return charge{}, refuseNotice(checkNotOffered, kind, vm, gen, number)
+	case sortLatest:
+		// The latest socket, which isn't final: acted on below.
 	}
 	serving := sk.state == sockServing
 	if serving {

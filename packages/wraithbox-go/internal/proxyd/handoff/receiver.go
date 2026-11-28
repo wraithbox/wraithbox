@@ -74,7 +74,7 @@ type vmState struct {
 	// one message's descriptor.
 	jobs    []job
 	working bool
-	copy     *mapping
+	copy    *mapping
 	// period counts the clears of the VM's wildcard names, by an
 	// ActivePeriodStart or a fresh HandoffSocket. A report whose
 	// ProxydWildcardName write was in flight across a clear writes the

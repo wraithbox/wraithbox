@@ -119,54 +119,80 @@ func TestResetSendFails(t *testing.T) {
 		{"connection reset", syscall.ECONNRESET, RuleHandoffSocketEnded, egressmsg.CheckPeerClosed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r, logs := logReceiver(t)
-			ctl := &ctlConn{}
-			r.ctl = ctl
-			conn := &failConn{err: tc.err}
-			st := &vmState{slot: "work", copy: newMapping()}
-			sock := newSocket(r, st, 1, 7, conn)
-			st.sock = sock
-			streams := make([]*Stream, 2)
-			peers := make([]net.Conn, 2)
-			for i := range streams {
-				var c net.Conn
-				c, peers[i] = net.Pipe()
-				streams[i] = &Stream{VM: "work", Generation: 1, ID: uint64(i + 1), Conn: c, sock: sock}
-				sock.streams[streams[i]] = struct{}{}
-			}
-
-			streams[0].Reset()
-
-			if !conn.closed || conn.sends != 1 {
-				t.Fatalf("hand-off socket closed %v after %d sends, want closed after 1", conn.closed, conn.sends)
-			}
-			for i, p := range peers {
-				if _, err := p.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
-					t.Fatalf("stream %d: read = %v, want EOF", i+1, err)
-				}
-			}
-			if st.sock != nil || len(sock.streams) != 0 {
-				t.Fatalf("socket still held: %v, %d streams", st.sock != nil, len(sock.streams))
-			}
-			for _, want := range []string{`"rule":"` + tc.rule + `"`, `"check":"` + string(tc.check) + `"`, `"stream_id":1`, `"vm":"work"`} {
-				if !strings.Contains(logs.String(), want) {
-					t.Fatalf("log lacks %s:\n%s", want, logs.String())
-				}
-			}
-			msgs := ctl.messages(t)
-			if len(msgs) != 1 {
-				t.Fatalf("sent %v, want one HandoffSocketClosed", msgs)
-			}
-			closed := msgs[0].GetHandoffSocketClosed()
-			if closed.GetVm() != "work" || closed.GetGeneration() != 1 || closed.GetNumber() != 7 ||
-				closed.GetRule() != tc.rule || closed.GetCheck() != string(tc.check) {
-				t.Fatalf("HandoffSocketClosed = %v, want %s %s for number 7", closed, tc.rule, tc.check)
-			}
-			streams[1].Reset()
-			if conn.sends != 1 || len(ctl.messages(t)) != 1 {
+			f := newResetFixture(t, tc.err)
+			f.streams[0].Reset()
+			f.expectClosed(t)
+			f.expectNotice(t, tc.rule, tc.check)
+			f.streams[1].Reset()
+			if f.conn.sends != 1 || len(f.ctl.messages(t)) != 1 {
 				t.Fatalf("a stream ended with its socket sent a StreamReset or a second notice")
 			}
 		})
+	}
+}
+
+// resetFixture is a hand-off socket number 7 of the work VM with two
+// streams, whose sends fail.
+type resetFixture struct {
+	logs    *bytes.Buffer
+	ctl     *ctlConn
+	conn    *failConn
+	st      *vmState
+	sock    *socket
+	streams []*Stream
+	peers   []net.Conn
+}
+
+func newResetFixture(t *testing.T, err error) *resetFixture {
+	t.Helper()
+	r, logs := logReceiver(t)
+	f := &resetFixture{logs: logs, ctl: &ctlConn{}, conn: &failConn{err: err}}
+	r.ctl = f.ctl
+	f.st = &vmState{slot: "work", copy: newMapping()}
+	f.sock = newSocket(r, f.st, 1, 7, f.conn)
+	f.st.sock = f.sock
+	for i := range 2 {
+		c, peer := net.Pipe()
+		s := &Stream{VM: "work", Generation: 1, ID: uint64(i + 1), Conn: c, sock: f.sock}
+		f.sock.streams[s] = struct{}{}
+		f.streams, f.peers = append(f.streams, s), append(f.peers, peer)
+	}
+	return f
+}
+
+// expectClosed checks that the socket closed after one send, with
+// every stream on it.
+func (f *resetFixture) expectClosed(t *testing.T) {
+	t.Helper()
+	if !f.conn.closed || f.conn.sends != 1 {
+		t.Fatalf("hand-off socket closed %v after %d sends, want closed after 1", f.conn.closed, f.conn.sends)
+	}
+	for i, p := range f.peers {
+		if _, err := p.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+			t.Fatalf("stream %d: read = %v, want EOF", i+1, err)
+		}
+	}
+	if f.st.sock != nil || len(f.sock.streams) != 0 {
+		t.Fatalf("socket still held: %v, %d streams", f.st.sock != nil, len(f.sock.streams))
+	}
+}
+
+// expectNotice checks the log and the one HandoffSocketClosed sent.
+func (f *resetFixture) expectNotice(t *testing.T, rule string, check egressmsg.Check) {
+	t.Helper()
+	for _, want := range []string{`"rule":"` + rule + `"`, `"check":"` + string(check) + `"`, `"stream_id":1`, `"vm":"work"`} {
+		if !strings.Contains(f.logs.String(), want) {
+			t.Fatalf("log lacks %s:\n%s", want, f.logs.String())
+		}
+	}
+	msgs := f.ctl.messages(t)
+	if len(msgs) != 1 {
+		t.Fatalf("sent %v, want one HandoffSocketClosed", msgs)
+	}
+	closed := msgs[0].GetHandoffSocketClosed()
+	if closed.GetVm() != "work" || closed.GetGeneration() != 1 || closed.GetNumber() != 7 ||
+		closed.GetRule() != rule || closed.GetCheck() != string(check) {
+		t.Fatalf("HandoffSocketClosed = %v, want %s %s for number 7", closed, rule, check)
 	}
 }
 

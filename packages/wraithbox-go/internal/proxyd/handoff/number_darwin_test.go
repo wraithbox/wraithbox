@@ -148,17 +148,17 @@ func TestVersionRecordUnsent(t *testing.T) {
 	h.addVMWith(numberedSocket("work", genA, 21))
 }
 
-// end sends a HandoffSocketEnd and checks the HandoffSocketEnded that
+// end sends a HandoffSocketEnd for the work VM and checks the HandoffSocketEnded that
 // answers it echoes its four values, with the sequence 0.
-func (h *harness) end(vm string, gen, number uint64, stop bool) {
+func (h *harness) end(gen, number uint64, stop bool) {
 	h.t.Helper()
 	h.send(&egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocketEnd{
-		HandoffSocketEnd: &egressv1.HandoffSocketEnd{Vm: vm, Generation: gen, Number: number, Stop: stop},
+		HandoffSocketEnd: &egressv1.HandoffSocketEnd{Vm: "work", Generation: gen, Number: number, Stop: stop},
 	}}, nil)
 	got := h.recvHostd().GetHandoffSocketEnded()
-	if got.GetVm() != vm || got.GetGeneration() != gen || got.GetNumber() != number || got.GetStop() != stop ||
+	if got.GetVm() != "work" || got.GetGeneration() != gen || got.GetNumber() != number || got.GetStop() != stop ||
 		got.GetSequence() != 0 {
-		h.t.Fatalf("HandoffSocketEnded = %v, want %s %d %d stop %v", got, vm, gen, number, stop)
+		h.t.Fatalf("HandoffSocketEnded = %v, want work %d %d stop %v", got, gen, number, stop)
 	}
 }
 
@@ -178,21 +178,21 @@ func TestHandoffSocketEnd(t *testing.T) {
 	b := h.addVMWith(numberedSocket("isolated", genB, 31))
 
 	// Below the number held: the socket stays.
-	h.end("work", genA, 29, false)
+	h.end(genA, 29, false)
 	a.barrier()
 	// Another generation: the socket stays.
-	h.end("work", genA-1, 30, false)
+	h.end(genA-1, 30, false)
 	a.barrier()
 
 	a.report("a.example.com", wire(1))
 	open := a.stream(genA, wire(1), 443, 1)
 	h.expectStream()
-	h.end("work", genA, 30, false)
+	h.end(genA, 30, false)
 	a.expectEnded()
 	expectEOF(t, open)
 	h.expectLog(`"rule":"handoff-socket-end"`, `"vm":"work"`, `"closed_number":30`)
 	// The socket closed: the stop end for its number is answered too.
-	h.end("work", genA, 30, true)
+	h.end(genA, 30, true)
 
 	// A start whose socket failed its version record, then a socket end
 	// and a stop end for its number.
@@ -200,11 +200,11 @@ func TestHandoffSocketEnd(t *testing.T) {
 	if closed := h.recvHostd().GetHandoffSocketClosed(); closed.GetNumber() != 32 {
 		t.Fatalf("HandoffSocketClosed = %v, want number 32", closed)
 	}
-	h.end("work", genA+1, 32, false)
-	h.end("work", genA+1, 32, true)
+	h.end(genA+1, 32, false)
+	h.end(genA+1, 32, true)
 
 	// A generation that never held a socket, as after a refused start.
-	h.end("work", genA+2, 33, true)
+	h.end(genA+2, 33, true)
 
 	// VM B's socket went on through all of it.
 	b.report("b.example.org", wire(2))
