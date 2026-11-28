@@ -451,6 +451,10 @@ Spec: S09-06-ca-keys, "Valid CA".
   - The run of 2026-11-10 passed every step with no dialog. A wrapped
     form was 324 bytes, and a leaf took about 4.7 ms with the Secure
     Enclave key and 0.10 ms with the fake (I509).
+  - The run of 2026-11-28 on a Mac mini (M6, macOS 27.2.1) at
+    `9dc62512` passed every step with no dialog. A wrapped form was 324
+    bytes, and a leaf took about 4.5 ms with the Secure Enclave key and
+    0.06 ms with the fake (I509).
 - In `internal/hostd/carecord`, see a restore failure refuse the start
   with `ca-key-restore` and issue nothing, and after `wb vm reset-ca`
   the next boot issue a new CA and remove the old one's item
