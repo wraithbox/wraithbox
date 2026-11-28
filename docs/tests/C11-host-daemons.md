@@ -136,7 +136,9 @@ S09-11-audit, S04-04-vm-processes, S05-03-management-commands ("`wb vm`"), S06-0
   `handoff-ack-channel-ended` once, when `wb-hostd` closes its end, on
   control data that was cut, or after the bound of failed receives in a
   row. The kept copies then close at their deadline. Closing the keeper closes every kept
-  copy at once and refuses later sends. `closeRights` closes the
+  copy at once and refuses later sends. It closes the channel's own
+  descriptor only once its read source has stopped, so libdispatch
+  never watches a closed descriptor (I781). `closeRights` closes the
   descriptors of one or two `SCM_RIGHTS` messages and none of a message
   whose length is under the header's or past the end, or of another
   type or level.

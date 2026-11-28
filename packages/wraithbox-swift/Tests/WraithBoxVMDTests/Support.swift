@@ -441,6 +441,17 @@ func peerIsClosed(_ fd: Int32) -> Bool {
     return [ECONNRESET, ENOTCONN, EDESTADDRREQ, EPIPE].contains(errno)
 }
 
+/// The device and inode of the file open as `fd`, or nil when `fd` is
+/// closed. A descriptor number can be reused at once by a test running in
+/// parallel, so a test that checks a close compares these instead.
+func fileIdentity(_ fd: Int32) -> [UInt64]? {
+    var status = stat()
+    guard fstat(fd, &status) == 0 else {
+        return nil
+    }
+    return [UInt64(UInt32(bitPattern: status.st_dev)), status.st_ino]
+}
+
 /// Reads from `fd` until end of file or `timeout` seconds, and returns
 /// what arrived.
 func readUntilClosed(_ fd: Int32, timeout: Int = 5) -> [UInt8] {

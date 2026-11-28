@@ -85,6 +85,9 @@ public final class HandoffKeeper {
     private var kept: [Key: [Kept]] = [:]
     private var nextToken: UInt64 = 0
     private var closed = false
+    /// Whether the read source's cancel handler has run, so dispatch no
+    /// longer watches the channel's descriptor and it can be closed.
+    private var readerStopped = false
 
     /// How many descriptors wb-vmd keeps now.
     public var keptCount: Int {
@@ -92,7 +95,8 @@ public final class HandoffKeeper {
     }
 
     /// Makes the keeper of `channel`, and starts reading acknowledgments
-    /// on the main queue.
+    /// on the main queue. The keeper owns the channel's descriptor from
+    /// here on, and close() closes it.
     public init(
         channel: HandoffChannel, log: EventLog, deadline: Duration = HandoffKeeper.defaultDeadline
     ) {
@@ -103,6 +107,25 @@ public final class HandoffKeeper {
         reader.setEventHandler { [weak self] in
             MainActor.assumeIsolated { self?.drain() }
         }
+        // Dispatch must stop watching a descriptor before it is closed: a
+        // descriptor closed while its source is still registered makes
+        // dispatch report the kevent as vanished, and that can crash the
+        // process (I781). So the descriptor is closed here, once the
+        // cancel handler runs, or by close() when the handler ran before
+        // it. With no keeper left, its deinit has called close().
+        let fd = channel.fd
+        reader.setCancelHandler { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else {
+                    Darwin.close(fd)
+                    return
+                }
+                self.readerStopped = true
+                if self.closed {
+                    Darwin.close(fd)
+                }
+            }
+        }
         reader.resume()
     }
 
@@ -112,14 +135,18 @@ public final class HandoffKeeper {
 
     /// Stops reading the channel and closes every kept descriptor now,
     /// without waiting for its acknowledgment or deadline. Later sends
-    /// fail with `.closed`. The channel's descriptor stays open: its owner
-    /// closes it after this.
+    /// fail with `.closed`. The channel's descriptor is closed once the
+    /// read source has stopped, which may be after this returns.
     public func close() {
         guard !closed else {
             return
         }
         closed = true
-        reader.cancel()
+        if readerStopped {
+            Darwin.close(channel.fd)
+        } else {
+            reader.cancel()
+        }
         let entries = Array(kept.values.joined())
         kept = [:]
         for entry in entries {
@@ -205,7 +232,8 @@ public final class HandoffKeeper {
     }
 
     /// Stops reading the channel. Every kept descriptor is closed at its
-    /// deadline.
+    /// deadline. The channel's descriptor stays open, and send still uses
+    /// it, until close().
     private func end(_ detail: String) {
         reader.cancel()
         log.error(

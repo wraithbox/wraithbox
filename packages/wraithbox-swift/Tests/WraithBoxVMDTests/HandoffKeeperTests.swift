@@ -230,6 +230,11 @@ struct HandoffKeeperTests {
             "the deadline did not close the kept copy within 2 s")
         #expect(fixture.recorded.events("handoff-ack-channel-ended").count == 1)
         #expect(fixture.recorded.events("handoff-ack-timeout").count == 1)
+        // The ended channel's descriptor stays open until close(), and
+        // close() then closes it at once: the read source stopped already.
+        let vmdEnd = try #require(fileIdentity(fixture.handoff.vmd))
+        fixture.keeper.close()
+        #expect(fileIdentity(fixture.handoff.vmd) != vmdEnd)
     }
 
     @Test("closing the keeper closes every kept copy at once and refuses later sends")
@@ -243,6 +248,11 @@ struct HandoffKeeperTests {
         #expect(connection.closes == 1)
         #expect(fixture.connector.inFlight == 0)
         #expect(fixture.keeper.keptCount == 0)
+        // The keeper closes wb-vmd's end of the channel once its read
+        // source has stopped, and not before (I781).
+        #expect(
+            try await closeShows { peerIsClosed(fixture.handoff.host) },
+            "the keeper did not close wb-vmd's end within 2 s")
         let pair = try makeSocketPair(SOCK_STREAM)
         defer { closeAll([pair.0, pair.1]) }
         var closes = 0
