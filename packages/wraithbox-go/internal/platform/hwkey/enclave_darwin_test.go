@@ -24,8 +24,9 @@ import (
 
 // TestRestoreRefusesSize: Restore refuses an empty wrapped form and one
 // longer than maxWrapped, and a canceled context, with no key
-// (decision 3 on I509).
+// (decision 3 on I509). The shim is stubbed, so the test never calls it.
 func TestRestoreRefusesSize(t *testing.T) {
+	stubRestore(t)
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
 	for _, tc := range []struct {
@@ -46,6 +47,34 @@ func TestRestoreRefusesSize(t *testing.T) {
 			t.Log(err)
 		})
 	}
+}
+
+// stubRestore puts a stub that fails the test in the place of
+// restoreKey until the test ends, so the test never calls the shim.
+func stubRestore(t *testing.T) {
+	t.Helper()
+	shim := restoreKey
+	t.Cleanup(func() { restoreKey = shim })
+	restoreKey = func([]byte) (Key, error) {
+		t.Error("Restore called the shim")
+		return nil, errors.New("the stub of restoreKey")
+	}
+}
+
+// TestRestoreRefusesForm: Restore with a live context refuses a form
+// of the generated form's size whose ed differs by one byte, and never
+// calls the shim. restoreKey is a stub that fails the test, so a
+// regression of the check fails here and doesn't reach the Secure
+// Enclave (S09-06-ca-keys, "Restore").
+func TestRestoreRefusesForm(t *testing.T) {
+	stubRestore(t)
+	changed := generated(t)
+	changed[len(changed)-1] = 0
+	k, err := Open().Restore(t.Context(), changed)
+	if k != nil || err == nil {
+		t.Fatalf("Restore = %v, %v; want an error and no key", k, err)
+	}
+	t.Log(err)
 }
 
 // TestGenerateCanceled: Generate with a canceled context makes no key.
