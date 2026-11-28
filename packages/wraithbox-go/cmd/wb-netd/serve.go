@@ -38,6 +38,7 @@ type daemon struct {
 	ch      *channels
 	link    *gate
 	sender  *handoff.Sender
+	late    *lateEvents
 	control *hostlink.Control
 	acct    *hostlink.Accounting
 	events  *eventchan.Sender
@@ -69,11 +70,15 @@ func serve(ctx context.Context, log *slog.Logger, ch *channels, own string) int 
 
 // start reads the start message. The hand-off sockets and the policies
 // that come later on the control channel go to the Sender and to pol.
+// The Sender and the control channel record their refusals through
+// d.late, which build points at the VM's event channel once the start
+// message named the VM.
 func (d *daemon) start(own string, pol *policies) (hostlink.Kept, error) {
-	d.sender = handoff.New(handoff.Config{Own: own, Log: d.log})
+	d.late = newLateEvents(d.log)
+	d.sender = handoff.New(handoff.Config{Own: own, Log: d.log, Events: d.late})
 	var err error
 	d.control, err = hostlink.NewControl(hostlink.ControlConfig{
-		Conn: d.ch.control, Own: own, Log: d.log, Handoff: d.sender, Policy: pol,
+		Conn: d.ch.control, Own: own, Log: d.log, Handoff: d.sender, Policy: pol, Events: d.late,
 	})
 	if err != nil {
 		return hostlink.Kept{}, err
@@ -95,6 +100,9 @@ func (d *daemon) build(own string, kept hostlink.Kept, pol *policies) error {
 		return err
 	}
 	ev := runEvents{s: d.events, vm: d.vm}
+	// From here on the hand-off refusals reach the event channel
+	// (S07-20-handoff-sockets, "Audit", SEC10-audit).
+	d.late.set(ev)
 	host := hostState{s: d.events, vm: d.vm}
 	d.pool, err = synth.New(netd.DefaultSynthetic, kept.Entries, synth.Deps{
 		Accounting: d.acct, Reports: d.sender, Ports: pol, HandOff: d.sender, Log: d.log, Events: ev,
@@ -176,11 +184,17 @@ func (d *daemon) fail(ctx context.Context, step string, err error) {
 		slog.String("step", step), slog.String("reason", err.Error()))
 }
 
-// close ends the VM's runs on the event channel and flushes it, then
-// closes every channel. Each part may be missing after an early failure.
+// close closes the hand-off socket, ends the VM's runs on the event
+// channel and flushes it, then closes every channel. The hand-off
+// socket closes first, so its handoff-socket-ended and its streams'
+// resets are counted before the runs end (S07-20-handoff-sockets,
+// "Audit"). Each part may be missing after an early failure.
 func (d *daemon) close() {
 	if d.dns != nil {
 		d.dns.Close()
+	}
+	if d.sender != nil {
+		d.sender.Close()
 	}
 	if d.events != nil {
 		// The open runs go to wb-hostd for the VM's stop record
@@ -192,9 +206,6 @@ func (d *daemon) close() {
 	}
 	if d.acct != nil {
 		_ = d.acct.Close()
-	}
-	if d.sender != nil {
-		d.sender.Close()
 	}
 	// The stack closes the transport when its Run returns. A stack that
 	// never ran left it open, and so did a start that failed.

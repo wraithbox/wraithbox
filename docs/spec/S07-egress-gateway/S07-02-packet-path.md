@@ -102,7 +102,7 @@ In `wb-netd` these are:
 - DNS refusals, and queries dropped with `dns-hold-full` or
   `dns-query-rate`;
 - approval events;
-- `handoff-send-failed`;
+- the hand-off rules of `wb-netd`'s row in S07-20-handoff-sockets, "Audit";
 - the build VM's `build-egress-refused` (S07-18-build-network).
 
 In `wb-proxyd` they are:

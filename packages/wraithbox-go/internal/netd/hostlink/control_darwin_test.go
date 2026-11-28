@@ -48,6 +48,7 @@ type control struct {
 	hostd *nt.Peer
 	raw   rawEnd
 	tg    *targets
+	ev    *nt.Events
 }
 
 // rawEnd is a copy of wb-hostd's descriptor, for a send fdchan's Send
@@ -101,14 +102,15 @@ func newControlTimeout(t *testing.T, d time.Duration) *control {
 	t.Helper()
 	hostd, ours, raw := rawPair(t)
 	tg := &targets{replaced: make(chan uint64, 8), policies: make(chan *policy.Policy, 8)}
+	ev := &nt.Events{}
 	c, err := hostlink.NewControl(hostlink.ControlConfig{
 		Conn: ours, Own: nt.Own, Log: slog.New(slog.DiscardHandler), Handoff: tg, Policy: tg,
-		VersionTimeout: d,
+		VersionTimeout: d, Events: ev,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &control{c: c, hostd: nt.NewPeer(t, hostd), raw: raw, tg: tg}
+	return &control{c: c, hostd: nt.NewPeer(t, hostd), raw: raw, tg: tg, ev: ev}
 }
 
 // withPayload sends m with the read end of a payload pipe, and writes
@@ -241,8 +243,9 @@ func datagramEnd(t *testing.T) *os.File {
 
 // TestHandoffSocketRefused checks that a hand-off socket with another
 // VM, another generation, or a descriptor that isn't an AF_UNIX
-// SOCK_DGRAM socket is refused and logged, and the channel goes on to
-// take a good one (S04-07-supervision, "New hand-off sockets").
+// SOCK_DGRAM socket is refused, logged and sent on the event channel
+// (S07-20-handoff-sockets, "Audit"), and the channel goes on to take a
+// good one (S04-07-supervision, "New hand-off sockets").
 func TestHandoffSocketRefused(t *testing.T) {
 	c, _ := started(t, nil)
 	done := c.serve(t)
@@ -267,6 +270,15 @@ func TestHandoffSocketRefused(t *testing.T) {
 	}
 	if n := c.c.Recorder().Count(netd.RuleHandoffSocketRefused); n != 3 {
 		t.Errorf("handoff-socket-refused counted %d, want 3", n)
+	}
+	got := c.ev.List()
+	if len(got) != 3 {
+		t.Fatalf("events %+v, want three", got)
+	}
+	for i, e := range got {
+		if want := (nt.Event{Decision: netd.Refuse, Rule: netd.RuleHandoffSocketRefused, Count: uint64(i + 1)}); e != want {
+			t.Errorf("event %d = %+v, want %+v", i, e, want)
+		}
 	}
 	if len(c.tg.replaced) != 0 {
 		t.Error("a refused socket was taken")

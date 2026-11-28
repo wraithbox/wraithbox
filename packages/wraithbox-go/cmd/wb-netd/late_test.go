@@ -1,0 +1,106 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+
+	auditv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/audit/v1"
+
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/eventchan"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
+)
+
+// recordConn is an event channel that keeps every record written, and
+// sends no notice.
+type recordConn struct {
+	mu     sync.Mutex
+	sent   [][]byte
+	closed chan struct{}
+	once   sync.Once
+}
+
+func (c *recordConn) Send(record []byte, _ syscall.Conn) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.sent = append(c.sent, append([]byte(nil), record...))
+	return nil
+}
+
+func (c *recordConn) Recv() (*fdchan.Message, error) {
+	<-c.closed
+	return nil, io.EOF
+}
+
+func (c *recordConn) Close() error {
+	c.once.Do(func() { close(c.closed) })
+	return nil
+}
+
+// runs returns the count of each rule's runs in the records written.
+func (c *recordConn) runs(t *testing.T) map[string]uint64 {
+	t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	counts := map[string]uint64{}
+	for _, b := range c.sent {
+		r := &auditv1.EventRecord{}
+		if err := proto.Unmarshal(b, r); err != nil {
+			t.Fatal(err)
+		}
+		if run := r.GetRun(); run != nil {
+			counts[run.GetRule()] += run.GetCount()
+		}
+	}
+	return counts
+}
+
+// TestLateEvents checks the events of the hand-off Sender and the
+// control channel: one raised before build made the event channel is
+// logged as not sent, with its rule, and never silently lost. Once set,
+// each one is counted in its rule's run on the event channel
+// (S07-20-handoff-sockets, "Audit", SEC10-audit).
+func TestLateEvents(t *testing.T) {
+	var logs bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&logs, nil))
+	late := newLateEvents(log)
+	late.Event(netd.Refuse, netd.RuleHandoffSocketRefused, 1, nil)
+	if got := logs.String(); !strings.Contains(got, `"msg":"netd event before the event channel, not sent"`) ||
+		!strings.Contains(got, `"rule":"handoff-socket-refused"`) || !strings.Contains(got, `"decision":"refuse"`) {
+		t.Fatalf("log %s, want the event logged as not sent with its rule", got)
+	}
+
+	conn := &recordConn{closed: make(chan struct{})}
+	vm := eventchan.VM{Slot: eventchan.SlotOf("work"), Generation: 4}
+	s, err := eventchan.New(eventchan.Config{Conn: conn, Logger: slog.New(slog.DiscardHandler), Own: &vm})
+	if err != nil {
+		t.Fatal(err)
+	}
+	late.set(runEvents{s: s, vm: vm})
+	logs.Reset()
+	late.Event(netd.Reset, netd.RuleHandoffSendFailed, 1, nil)
+	late.Event(netd.Reset, netd.RuleHandoffSendFailed, 2, nil)
+	late.Event(netd.CloseSocket, netd.RuleHandoffSocketEnded, 1, nil)
+	s.EndVM(vm)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := s.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	runs := conn.runs(t)
+	if runs[string(netd.RuleHandoffSendFailed)] != 2 || runs[string(netd.RuleHandoffSocketEnded)] != 1 {
+		t.Fatalf("runs %v, want 2 of handoff-send-failed and 1 of handoff-socket-ended", runs)
+	}
+	if strings.Contains(logs.String(), "not sent") {
+		t.Fatalf("an event after set was logged as not sent:\n%s", logs.String())
+	}
+}

@@ -77,10 +77,11 @@ func (k *socket) end(why error) {
 		drains := k.drains
 		k.drains = nil
 		k.mu.Unlock()
-		// Noted before any stream's reset reaches the guest: the resets
-		// below come after it, and a stream that asks isEnded waits for
-		// done, closed after it (SEC10-audit).
-		k.s.rec.Note(netd.RuleHandoffSocketEnded,
+		// Recorded, and queued on the event channel, before any
+		// stream's reset reaches the guest: the resets below come after
+		// it, and a stream that asks isEnded waits for done, closed
+		// after it (S07-20-handoff-sockets, "Audit", SEC10-audit).
+		k.s.rec.Record(netd.CloseSocket, netd.RuleHandoffSocketEnded,
 			slog.Uint64("generation", k.generation), slog.Int("streams_reset", len(streams)),
 			slog.String("reason", why.Error()))
 		close(k.done)
@@ -95,8 +96,8 @@ func (k *socket) end(why error) {
 }
 
 // isEnded reports whether the socket ended. When it did, it first waits
-// for done, which end closes after it noted handoff-socket-ended, so a
-// stream that resets its guest on the answer does so after the note
+// for done, which end closes after it recorded handoff-socket-ended, so a
+// stream that resets its guest on the answer does so after the record
 // (SEC10-audit). end never waits on a stream, so the wait can't
 // deadlock.
 func (k *socket) isEnded() bool {
@@ -281,10 +282,11 @@ func (k *socket) streamReset(m *fdchan.Message) bool {
 	return true
 }
 
-// refuse logs a message from wb-proxyd that failed check, and ends the
+// refuse records a message from wb-proxyd that failed check, on the
+// event channel too (S07-20-handoff-sockets, "Audit"), and ends the
 // socket.
 func (k *socket) refuse(check string, err error) {
-	k.s.rec.Note(netd.RuleProxydMessageRefused, slog.String("check", check),
-		slog.String("decision", "close-socket"), slog.String("error", err.Error()))
+	k.s.rec.Record(netd.CloseSocket, netd.RuleProxydMessageRefused, slog.String("check", check),
+		slog.String("error", err.Error()))
 	k.end(fmt.Errorf("a refused message from wb-proxyd: %w", err))
 }

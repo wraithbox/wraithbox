@@ -99,6 +99,8 @@ func TestStreamPolicy(t *testing.T) {
 			return netd.StreamDecision{Sink: conns}
 		case 22:
 			return netd.StreamDecision{Rule: "port-refused"}
+		case 8443:
+			return netd.StreamDecision{Rule: netd.RuleHandoffUnavailable}
 		case 25:
 			return netd.StreamDecision{Sink: conns, Rule: "port-refused"}
 		default:
@@ -117,7 +119,9 @@ func TestStreamPolicy(t *testing.T) {
 	_ = c.Close()
 	_ = server.Close()
 
-	for port, rule := range map[uint16]netd.Rule{22: "port-refused", 25: "port-refused", 80: netd.RuleStreamRefused} {
+	for port, rule := range map[uint16]netd.Rule{
+		22: "port-refused", 25: "port-refused", 80: netd.RuleStreamRefused, 8443: netd.RuleHandoffUnavailable,
+	} {
 		before := h.s.Recorder().Count(rule)
 		if _, err := g.dial(netip.AddrPortFrom(synthetic, port)); !isRefused(err) {
 			t.Fatalf("port %d: dial = %v, want refused", port, err)
@@ -125,6 +129,8 @@ func TestStreamPolicy(t *testing.T) {
 		if n := h.s.Recorder().Count(rule); n != before+1 {
 			t.Fatalf("port %d: %s count %d, want %d", port, rule, n, before+1)
 		}
+		// On the event channel too (S07-20-handoff-sockets, "Audit").
+		h.waitRule(rule)
 	}
 	mu.Lock()
 	defer mu.Unlock()
