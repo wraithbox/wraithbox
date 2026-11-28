@@ -169,16 +169,16 @@ acknowledgment of a later message about the VM says this one applied. A fresh `H
 ("Lifetime").
 
 Once `wb-hostd` has read `wb-proxyd`'s records, its set for the active
-period holds every name `wb-proxyd` counts in it, so a restart never seeds a count lower than the one
-`wb-proxyd` held. A write may be in flight when a period starts:
-`wb-hostd` may count the name in the period that ended and clear it
-with that period.
+period holds every name `wb-proxyd` counts in it. A restart thus never
+seeds a count lower than the one `wb-proxyd` held. A write may be in
+flight when a period starts: `wb-hostd` may count the name in the
+period that ended and clear it with that period.
 
-So `wb-proxyd` counts a name only when no
-`ActivePeriodStart` or fresh `HandoffSocket` for the VM applied during
-its write. Otherwise it writes the name again, logged with the rule
-`wildcard-name-rewritten`, and decides the report once more. After 3
-writes that a period start crossed, it refuses the report with
+So `wb-proxyd` counts a name only when no `ActivePeriodStart` or fresh
+`HandoffSocket` for the VM applied during its write. Otherwise it
+writes the name again and decides the report once more, and logs the
+each write after the first with the rule `wildcard-name-rewritten`. After 3 writes
+that a period start crossed, it refuses the report with
 `name-report-refused` and the check `wildcard-budget`. Counting a name
 in `wb-hostd`'s set that `wb-proxyd` then refuses fails closed.
 
