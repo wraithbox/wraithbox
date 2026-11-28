@@ -1,0 +1,3 @@
+{"buildVersion":"26B131","hardwareModelSupported":true,"ipsw":"\/Users\/lsimons\/Library\/Caches\/wraithbox-spikes\/x33\/fake\/27.0-as-27.2.1.ipsw","isSupported":true,"minimumCPUs":2,"minimumMemoryGiB":4,"operatingSystemVersion":"27.2.1","seconds":0.23562716699962039,"step":"restore-image-loaded","utc":"2026-11-28T22:55:43Z"}
+{"bundle":"\/Users\/lsimons\/Library\/Caches\/wraithbox-spikes\/i618\/c04","cpus":4,"memGiB":4,"seconds":0.24787062500035972,"step":"install-start","utc":"2026-11-28T22:55:43Z"}
+{"buildVersion":"26B131","seconds":143.72781204100102,"step":"installed","utc":"2026-11-28T22:58:06Z"}

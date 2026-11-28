@@ -1,0 +1,3 @@
+{"buildVersion":"25A354","hardwareModelSupported":true,"ipsw":"\/Users\/lsimons\/Library\/Caches\/wraithbox-spikes\/x33\/images\/UniversalMac_26.0_25A354_Restore.ipsw","isSupported":true,"minimumCPUs":2,"minimumMemoryGiB":4,"operatingSystemVersion":"26.0.0","seconds":0.18241266699988046,"step":"restore-image-loaded","utc":"2026-11-28T22:59:27Z"}
+{"bundle":"\/Users\/lsimons\/Library\/Caches\/wraithbox-spikes\/i618\/c03","cpus":4,"memGiB":4,"seconds":0.19445012500000303,"step":"install-start","utc":"2026-11-28T22:59:27Z"}
+{"buildVersion":"25A354","seconds":149.50607787499757,"step":"installed","utc":"2026-11-28T23:01:56Z"}

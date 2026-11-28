@@ -1,0 +1,5 @@
+{"entry": "BootabilityBundle/Restore/BuildManifest.plist", "changed": {"ProductVersion": ["27.0", "27.2.1"], "ProductBuildVersion": ["26A428", "26B131"], "BuildIdentities[*].Info.BuildNumber": ["26A428", "26B131"]}}
+{"entry": "BootabilityBundle/Restore/Restore.plist", "changed": {"ProductVersion": ["27.0", "27.2.1"], "ProductBuildVersion": ["26A428", "26B131"]}}
+{"entry": "BuildManifest.plist", "changed": {"ProductVersion": ["27.0", "27.2.1"], "ProductBuildVersion": ["26A428", "26B131"], "BuildIdentities[*].Info.BuildNumber": ["26A428", "26B131"]}}
+{"entry": "Restore.plist", "changed": {"ProductVersion": ["27.0", "27.2.1"], "ProductBuildVersion": ["26A428", "26B131"]}}
+{"entry": "SystemVersion.plist", "changed": {"ProductVersion": ["27.0", "27.2.1"], "ProductBuildVersion": ["26A428", "26B131"], "ProductUserVisibleVersion": ["27.0", "27.2.1"]}}

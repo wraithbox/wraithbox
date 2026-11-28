@@ -1,0 +1,3 @@
+{"buildVersion":"26B123","hardwareModelSupported":true,"ipsw":"\/Users\/lsimons\/Library\/Caches\/wraithbox-spikes\/restore-images\/UniversalMac_27.2_26B123_Restore.ipsw","isSupported":true,"minimumCPUs":2,"minimumMemoryGiB":4,"operatingSystemVersion":"27.2.0","seconds":0.80588741700194078,"step":"restore-image-loaded","utc":"2026-11-28T22:40:30Z"}
+{"bundle":"\/Users\/lsimons\/Library\/Caches\/wraithbox-spikes\/i618\/c01","cpus":4,"memGiB":4,"seconds":0.8323327079997398,"step":"install-start","utc":"2026-11-28T22:40:30Z"}
+{"buildVersion":"26B123","seconds":217.94933558299817,"step":"installed","utc":"2026-11-28T22:44:07Z"}

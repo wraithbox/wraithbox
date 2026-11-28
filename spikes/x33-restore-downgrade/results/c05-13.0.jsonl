@@ -1,0 +1,3 @@
+{"buildVersion":"22A380","hardwareModelSupported":true,"ipsw":"\/Users\/lsimons\/Library\/Caches\/wraithbox-spikes\/x33\/images\/UniversalMac_13.0_22A380_Restore.ipsw","isSupported":true,"minimumCPUs":2,"minimumMemoryGiB":4,"operatingSystemVersion":"13.0.0","seconds":0.081881999998586252,"step":"restore-image-loaded","utc":"2026-11-28T23:02:16Z"}
+{"bundle":"\/Users\/lsimons\/Library\/Caches\/wraithbox-spikes\/i618\/c05","cpus":4,"memGiB":4,"seconds":0.093937165998795535,"step":"install-start","utc":"2026-11-28T23:02:16Z"}
+{"buildVersion":"22A380","seconds":126.36934079099956,"step":"installed","utc":"2026-11-28T23:04:23Z"}
