@@ -363,6 +363,7 @@ sloglint
 usetesting
 govulncheck
 fuzztime
+fuzzminimizetime
 vulncheck
 swiftlint
 swiftpm
