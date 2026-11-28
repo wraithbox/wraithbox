@@ -14,7 +14,7 @@ const (
 	// (S07-05-stream-hand-off, "Resets").
 	RuleStreamResetUnsent = "stream-reset-unsent"
 	// RuleHandoffSocketEnded: the socket ended under wb-proxyd, by its
-	// peer or by a failed receive or version record.
+	// peer or by a failed receive, version record or send.
 	RuleHandoffSocketEnded = "handoff-socket-ended"
 )
 
@@ -33,6 +33,10 @@ const (
 	// CheckVersionRecord: wb-proxyd couldn't send its version record on
 	// the new socket.
 	CheckVersionRecord Check = "version-record"
+	// CheckSendFailed: a reset's send failed with an error that isn't a
+	// full buffer, its deadline or a peer that closed its end, such as
+	// EBADF or ENOMEM: a fault of wb-proxyd or the host.
+	CheckSendFailed Check = "send-failed"
 )
 
 // Charge names the daemon a closed socket is charged to
@@ -65,6 +69,7 @@ var closedRules = map[string]map[Check]Charge{
 		CheckControlCut:    ChargeNetd,
 		CheckReceiveFailed: ChargeProxyd,
 		CheckVersionRecord: ChargeProxyd,
+		CheckSendFailed:    ChargeProxyd,
 	},
 }
 

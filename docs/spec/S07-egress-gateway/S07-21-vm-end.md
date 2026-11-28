@@ -56,7 +56,8 @@ channels").
 that the stop then causes names an ended socket, so it is stale and
 charges no one. `wb-netd` sees its socket close first, so an honest
 `wb-netd` records `handoff-socket-ended` at each stop. The stop record
-after it tells that apart from a failure.
+after it tells that apart from a failure. No socket of the generation
+follows its stop end: `wb-hostd` refuses one with `vm-stopped`.
 
 `wb-proxyd` then, in this order:
 
@@ -161,8 +162,9 @@ A wait ends with the `wb-proxyd` it was sent to. When `wb-proxyd` exits
 or is ended, every wait for an end it didn't answer ends too. For a
 stop end, `wb-hostd` reads what is left on the channel under the
 allowance and ends the VM's events. A new `wb-proxyd` never gets an end
-for a socket it wasn't given. While no `wb-proxyd` runs, a VM's stop
-sends no end and ends the VM's events at once.
+for a socket it wasn't given: `wb-hostd` logs
+`handoff-stop-end-skipped` and sends none. While no `wb-proxyd` runs, a
+VM's stop sends no end and ends the VM's events at once.
 
 When `wb-proxyd` exits or is ended with records unsent, those records
 are lost. `wb-hostd` writes one audit record for each VM it served,
