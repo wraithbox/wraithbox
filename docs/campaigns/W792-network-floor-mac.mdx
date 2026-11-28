@@ -7,16 +7,16 @@ description: "A campaign of waves on the V1-M3-network-floor milestone, lane mac
 
 ## Summary
 
-Wave 1 merged PR794 and PR795 into the train, at 30 dollars. `wb-netd` now sends its hand-off refusals to the audit log (I730), and `wb-proxyd` writes a wildcard report again when a period starts during its write (I630). The train's CI failed once after the merges, in a test on the refusal path PR794 changed, and passed on a rerun (I797).
+Two waves merged four pull requests into the train, at 73 dollars. `wb-netd` sends its hand-off refusals to the audit log (I730), `wb-proxyd` writes a wildcard report again when a period starts during its write (I630), the fix of I736 landed in PR798, and `wb-hostd` counts an audit margin per event sender and stops the VM whose sender overruns it, in a new spec page S09-13-event-senders (I741). The train's CI failed twice: once in a test on the path PR794 changed, which passed on a rerun (I797), and once on a word the manager's own report commit added, which PR798 and PR799 fixed.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 1.2 | 12 |
-| Dollars | $30.08 | $300.00 |
-| Issues | 2 | 40 |
-| Pull requests | 2 | 40 |
+| Hours | 2.8 | 12 |
+| Dollars | $72.76 | $300.00 |
+| Issues | 4 | 40 |
+| Pull requests | 4 | 40 |
 
 ## Pull requests
 
@@ -24,6 +24,8 @@ Wave 1 merged PR794 and PR795 into the train, at 30 dollars. `wb-netd` now sends
 |---|---|---|---|---|---|---|
 | PR794 | I730 | fix(netd): send the hand-off refusals to the event channel | on the train | 2 | S07-02 | 15 |
 | PR795 | I630 | fix(proxyd): write a wildcard name again when a period starts during its write | on the train | 1 | S07-06, S07-20 | 8 |
+| PR798 | I736 | fix(netd): decide a late write or send on the clock, not ctx.Err() | on the train | 1 | none | 15 |
+| PR799 | I741 | feat(hostd): stop the VM whose event sender ignores its budget | on the train | 3 | S00, S04-07, S04-08, S07-21, S09, S09-11, S09-13 | 27 |
 
 ## Choices to veto
 
@@ -32,12 +34,18 @@ To veto a pull request on the train, comment `veto #<pr>` on PR793.
 - PR795: fixes the race in code, writing the wildcard report again when the period changed (new log rule `wildcard-name-rewritten`), instead of stating an undercount bound in S07-06-name-mapping. S07-06 now says that fails closed doesn't cover the availability case of an over-count at the maximum budget.
 - PR795: S07-20-handoff-sockets names the process that logs each daemon-log-only rule.
 - PR794: went past the round 1 findings. The pool, DNS server and stack also record through the late event path, and the end of recording runs right before `EndVM` (one line of S07-02 edited). The round 2 code and security reviews approve it.
+- PR799: skipped code review F6 (count an overrun only after a delivered notice), because it fails open. The security review agreed, so the strict side holds.
+- PR799: the margin count per sender is kept per run of the VM, not per slot. The restart limit bounds the number of runs.
+- PR799: late records from `wb-proxyd` after another sender of the VM overran share the plain allowance of 8192.
+- PR799: adds a new spec page, S09-13-event-senders.
 
 ## Waiting for you
 
 - I796 needs a triage choice: cap the maximum wildcard budget below the name limit (users see the change), or have `wb-hostd` stop treating a one-name over-count from `wb-proxyd` as malformed.
-- I797: `TestAnswerBlocked/report_blocked` refused after 1 s instead of 100 ms on the train, on the hand-off refusal path PR794 changed. A rerun passed. It needs triage, since it may be a wait that PR794 added and not a slow runner.
+- I797: `TestAnswerBlocked/report_blocked` refused after 1 s instead of 100 ms on the train, on the path PR794 changed for hand-off refusals. A rerun passed. It needs triage, since it may be a wait that PR794 added and not a slow runner.
 - Both security reviewers in wave 1 had their scratch probe writes refused by the worktree isolation check, and covered those cases by reading the code.
+- I800 needs a decision: is 8192 records a minute per sender and 32 MiB of lines a day, per run of the VM, an acceptable SEC13-bounded-resources bound? Before I741 it was the budget plus 4096 a minute for all senders together.
+- PR799: the event paths of `wb-proxyd` are tested only with fakes until I512 attaches the channel. I512 has a comment with security review F9 (send the socket end at the stop decision).
 
 ## Attended queue
 
@@ -45,12 +53,13 @@ Nothing.
 
 ## Health
 
-- First code review approved: 2 of 2 pull requests.
-- Code review rounds per reviewed pull request: 1.5.
-- Follow-ups filed: 1.
+- First code review approved: 3 of 4 pull requests.
+- Code review rounds per reviewed pull request: 1.8.
+- Follow-ups filed: 2.
 - Flaky tests filed: I797.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
 | Wave | Length | Cost | Issues | Pull requests | Session ended |
 |---|---|---|---|---|---|
 | 1 | 70 min | $30.08 | 2 | 2 | success |
+| 2 | 93 min | $42.67 | 2 | 2 | success |

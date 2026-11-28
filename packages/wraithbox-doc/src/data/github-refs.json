@@ -4482,7 +4482,7 @@
 	},
 	"736": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-netd: Pool.within misses a call that returns after the deadline before the timer fires",
 		"summary": "Pool.within (packages/wraithbox-go/internal/netd/synth/pool.go:390) decides whether an accounting write or a name report was late by reading ctx.Err() after the call returns."
 	},
@@ -4512,7 +4512,7 @@
 	},
 	"741": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Audit event holds: one VM's budget can hold the shared wb-proxyd channel for every VM",
 		"summary": "Follow-up from the reviews of #740 (#541): code review F3, security review F1."
 	},
@@ -4852,5 +4852,23 @@
 		"state": "open",
 		"title": "wb-netd: TestAnswerBlocked/report_blocked refused after 1 s instead of 100 ms on CI (flaky)",
 		"summary": "TestAnswerBlocked/report_blocked (packages/wraithbox-go/internal/netd/hostlink/order_darwin_test.go:236) failed once on train/792 at 4e66afcfa132e52e76b5277ff4cd000299d82fb7, job Go (xcode-27) of run 46187520268:"
+	},
+	"798": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(netd): decide a late write or send on the clock, not ctx.Err()",
+		"summary": "A record write to the host or a send to the proxy that takes longer than its 100 ms bound must count as failed, so the DNS answer it backs is refused."
+	},
+	"799": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(hostd): stop the VM whose event sender ignores its budget",
+		"summary": "Before this change, a guest's network daemon that kept sending audit records past its VM's budget could get the host to pause reading the shared proxy's records, and that froze the network of every VM."
+	},
+	"800": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Audit event margin: decide the per-window reset bound (SEC13)",
+		"summary": "Decide whether the event margin's per-window reset is an acceptable bound under SEC13-bounded-resources, or whether a sender that keeps ignoring budget notices should be stopped across windows."
 	}
 }
