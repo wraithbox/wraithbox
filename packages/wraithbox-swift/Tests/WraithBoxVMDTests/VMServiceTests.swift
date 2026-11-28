@@ -58,9 +58,9 @@ final class ServiceFixture {
     private nonisolated let hostClosed = Mutex(false)
 
     isolated deinit {
-        // Stops the read source before its descriptor is closed.
+        // The keeper closes wb-vmd's end once its read source has
+        // stopped.
         keeper.close()
-        close(handoff.vmd)
         if !hostClosed.withLock({ $0 }) {
             close(handoff.host)
         }

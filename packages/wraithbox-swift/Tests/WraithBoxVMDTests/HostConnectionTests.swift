@@ -211,12 +211,13 @@ final class ServerFixture: Sendable {
     deinit {
         task.cancel()
         // The keeper's read source runs on the main queue, so it is
-        // cancelled there before the channel's descriptors are closed.
+        // closed there. It closes wb-vmd's end of the channel itself, once
+        // its read source has stopped.
         let keeper = keeper
-        let pair = handoffPair
+        let host = handoffPair.1
         Task { @MainActor in
             keeper.close()
-            closeAll([pair.0, pair.1])
+            close(host)
         }
     }
 

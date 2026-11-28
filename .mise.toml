@@ -399,7 +399,12 @@ for p in packages/*-swift; do
 done
 """
 
+# LIBDISPATCH_STRICT makes libdispatch stop the process at a misuse it
+# otherwise only logs, such as a descriptor closed while its dispatch
+# source still watches it (I781). Without it that misuse crashed the
+# tests only now and then.
 [tasks."swift:test"]
+env = { LIBDISPATCH_STRICT = "1" }
 run = """
 set -e
 for p in packages/*-swift; do
