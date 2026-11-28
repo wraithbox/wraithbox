@@ -161,17 +161,17 @@ func (s *Sender) Replace(conn Conn, generation, number uint64) error {
 	old := s.sock
 	s.sock = sock
 	s.mu.Unlock()
-	verr := conn.Send(hostversion.Record(s.own), nil)
-	if verr != nil {
-		verr = fmt.Errorf("send the version record: %w", verr)
-		sock.end(verr)
+	recErr := conn.Send(hostversion.Record(s.own), nil)
+	if recErr != nil {
+		recErr = fmt.Errorf("send the version record: %w", recErr)
+		sock.end(recErr)
 	}
 	<-s.lock
 	if old != nil {
 		old.end(errors.New("replaced by a new hand-off socket"))
 	}
 	go sock.read()
-	return verr
+	return recErr
 }
 
 // End ends the hand-off socket, if there is one, and resets every
