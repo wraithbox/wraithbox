@@ -75,7 +75,8 @@ type Deps struct {
 	// HandOff takes accepted streams. Nil resets each stream on an
 	// allowed port with handoff-unavailable.
 	HandOff netd.StreamHandOff
-	// Now is the monotonic clock entries expire by. Nil means time.Now.
+	// Now is the monotonic clock entries expire by and writes and sends
+	// are timed on. Nil means time.Now.
 	Now func() time.Time
 	// Log gets failed writes and sends, releases and closed streams,
 	// rate-limited per rule. Nil means slog.Default.
@@ -387,14 +388,12 @@ func (p *Pool) flush(ctx context.Context) netd.Rule {
 }
 
 // within runs one write or send under SendTimeout. A call that returns
-// after the deadline failed, even without an error.
+// after the deadline on Deps.Now failed, even without an error
+// (netd.Within, S07-06-name-mapping).
 func (p *Pool) within(ctx context.Context, call func(context.Context) error) error {
 	ctx, cancel := context.WithTimeout(ctx, SendTimeout)
 	defer cancel()
-	if err := call(ctx); err != nil {
-		return err
-	}
-	return ctx.Err()
+	return netd.Within(ctx, p.deps.Now, call)
 }
 
 // failed logs a failed write or send with its rule.
