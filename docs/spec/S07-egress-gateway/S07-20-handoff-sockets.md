@@ -238,7 +238,8 @@ is queued before the bytes it allows are forwarded.
 `wb-hostd` writes its own decisions to the audit log itself. These go
 only to the daemon log, because they decide nothing about a guest's
 traffic: `handoff-notice-stale`, `stream-hold-expired`,
-`stream-reset-unknown`, `vm-fresh-start` and `active-period-start`.
+`stream-reset-unknown`, `vm-fresh-start`, `active-period-start` and
+`wildcard-name-rewritten`.
 `proxyd-descriptor-limit` is a start check of `wb-proxyd`. Its log
 line reaches `wb-hostd` on the log pipe, and the exit counts toward the
 restart limit (S04-07-supervision, "Restarting a daemon").
