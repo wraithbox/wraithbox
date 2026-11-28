@@ -110,7 +110,8 @@ const (
 	CheckAddressConflict egressmsg.Check = "address-conflict"
 	// CheckWildcardBudget: a new name under a wildcard past the budget,
 	// or whose ProxydWildcardName write failed or took over
-	// WildcardWriteTimeout.
+	// WildcardWriteTimeout, or a name a new active period crossed each of
+	// wildcardWrites writes of.
 	CheckWildcardBudget egressmsg.Check = "wildcard-budget"
 	// CheckVersion: the first record on a hand-off socket isn't
 	// wb-netd's version record of this build. It is reported to wb-hostd
