@@ -7,8 +7,9 @@ gates a release, and where each area's test cases are.
 
 ### Unit tests
 
-Go `go test -race`, table-driven, and Swift Testing. They run in `ci`
-on every host OS (S02-04-go).
+Go `go test -race`, table-driven, and Swift Testing. They run in `ci`:
+Go on every host OS (S02-04-go), and Swift on macOS
+(S02-05-swift-contracts-dotnet).
 
 ### Fuzzing
 
