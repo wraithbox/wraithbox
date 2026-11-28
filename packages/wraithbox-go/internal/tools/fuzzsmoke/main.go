@@ -102,8 +102,10 @@ const countDeadline = 15 * time.Minute
 // target to close. Killing `go` leaves its test binary running, and the
 // test binary holds the output pipe open until it exits. After waitDelay
 // fuzzsmoke closes the pipe and reports the target. The test binary then
-// dies on its next progress line, and a fuzz worker once the input it
-// runs returns. In CI the runner ends what is left with the job.
+// dies on its next progress line. A fuzz worker that hangs keeps running
+// after fuzzsmoke exits, until something kills it: in CI the runner at
+// the end of the job, and locally the developer. Killing the whole
+// process tree is #786.
 const waitDelay = 10 * time.Second
 
 // goTool is the program fuzzsmoke runs for `go test`. A test replaces it
@@ -422,7 +424,7 @@ func fuzz(ctx context.Context, dir string, p plan, r *result) {
 	cmd.WaitDelay = waitDelay
 	err := cmd.Run()
 	switch {
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+	case err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded):
 		r.err = fmt.Errorf("go test -fuzz still ran at its deadline of %s and was killed: %w", p.deadline, err)
 	case err != nil:
 		r.err = fmt.Errorf("go test -fuzz: %w", err)

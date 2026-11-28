@@ -28,8 +28,9 @@ The smoke run has a budget of 60 seconds of fuzzing, so `ci` doesn't
 grow with each new target. It fuzzes 4 targets at once. Each target
 gets an equal share of the budget, at most 5 seconds. With more
 targets, each one fuzzes for less time. Building the test
-binaries takes time on top. Plain `go test` already replays every
-target's seeds and the failing inputs kept in `testdata/fuzz`.
+binaries takes time on top. A target still running at its deadline
+is killed and fails the run by name. Plain `go test` already replays
+every target's seeds and the failing inputs kept in `testdata/fuzz`.
 
 `ci` runs the smoke run locally before each push. CI runs it on a push
 to `main` and on a train's pull request into `main`, and not on other

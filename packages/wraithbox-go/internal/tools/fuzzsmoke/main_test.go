@@ -16,20 +16,28 @@ import (
 )
 
 // helperEnv makes the test binary stand in for `go` in TestDeadline:
-// "hang" starts a child that sleeps with the same output, as `go test`
-// starts its test binary, and sleeps itself. "sleep" sleeps. Both sleep
-// for helperSleep, so a process the test leaves behind ends by itself.
+// "hang" starts a child with the same output, as `go test` starts its
+// test binary, and sleeps for helperSleep. "hold" holds that output open:
+// it writes a line every holdTick, and exits when a write fails or after
+// helperSleep. Killing "hang" leaves "hold" running, on Windows too, so
+// "hold" runs in os.TempDir and not in the test's own directory, which
+// Windows can't remove while a process runs in it. Once fuzzsmoke closes
+// the output after waitDelay, the next write fails and "hold" exits.
 const helperEnv = "FUZZSMOKE_TEST_HELPER"
 
-const helperSleep = 30 * time.Second
+const (
+	helperSleep = 30 * time.Second
+	holdTick    = 200 * time.Millisecond
+)
 
 func TestMain(m *testing.M) {
 	switch os.Getenv(helperEnv) {
 	case "":
 		os.Exit(m.Run())
 	case "hang":
-		child := exec.Command(os.Args[0]) //nolint:noctx // the child ends by itself after helperSleep
-		child.Env = append(os.Environ(), helperEnv+"=sleep")
+		child := exec.Command(os.Args[0]) //nolint:noctx // the child ends by itself, see helperEnv
+		child.Env = append(os.Environ(), helperEnv+"=hold")
+		child.Dir = os.TempDir()
 		child.Stdout = os.Stdout
 		child.Stderr = os.Stderr
 		if err := child.Start(); err != nil {
@@ -37,8 +45,12 @@ func TestMain(m *testing.M) {
 		}
 		fmt.Println("hanging")
 		time.Sleep(helperSleep)
-	case "sleep":
-		time.Sleep(helperSleep)
+	case "hold":
+		for end := time.Now().Add(helperSleep); time.Now().Before(end); time.Sleep(holdTick) {
+			if _, err := fmt.Println("holding"); err != nil {
+				break
+			}
+		}
 	}
 	os.Exit(0)
 }
