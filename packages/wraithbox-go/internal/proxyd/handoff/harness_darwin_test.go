@@ -39,18 +39,23 @@ type fakeHandler struct{ streams chan *Stream }
 func (h *fakeHandler) HandleStream(s *Stream) { h.streams <- s }
 
 // fakeWildcard records each name. A gate holds the write until it is
-// closed, and a delay makes it slow.
+// closed, and a delay makes it slow. started, when set, takes a value
+// as each write begins.
 type fakeWildcard struct {
-	mu    sync.Mutex
-	names []string
-	gate  chan struct{}
-	delay time.Duration
+	mu      sync.Mutex
+	names   []string
+	gate    chan struct{}
+	delay   time.Duration
+	started chan struct{}
 }
 
 func (w *fakeWildcard) RecordWildcardName(_ context.Context, vm string, name dnsname.Name) error {
 	w.mu.Lock()
-	gate, delay := w.gate, w.delay
+	gate, delay, started := w.gate, w.delay, w.started
 	w.mu.Unlock()
+	if started != nil {
+		started <- struct{}{}
+	}
 	if gate != nil {
 		<-gate
 	}
