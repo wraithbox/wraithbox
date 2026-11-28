@@ -31,6 +31,9 @@
     ]
   },
   "osvVulnerabilityAlerts": true,
+  "constraints": {
+    "golang": "1.27.4"
+  },
   "postUpdateOptions": [
     "gomodTidy",
     "gomodUpdateImportPaths"
@@ -99,6 +102,16 @@
       }
     },
     {
+      "description": "The go directive of go.mod is an exact pin like the others (S02-toolchain, \"Native pin files\"), but the gomod manager only updates it with rangeStrategy bump, so without this rule go.mod stayed behind go.work and the mise pin.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "golang"
+      ],
+      "rangeStrategy": "bump"
+    },
+    {
       "description": "Lock file maintenance has no release timestamp, and by default (timestamp-required) a minimumReleaseAge without a timestamp is pending forever, so it never automerges. The transitives it pulls in are aged by each ecosystem's own cooldown (packages/wraithbox-doc/bunfig.toml, mise minimum_release_age).",
       "matchUpdateTypes": [
         "lockFileMaintenance"
@@ -153,6 +166,18 @@
       ],
       "matchStrings": [
         "(?m)^go (?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "depNameTemplate": "go",
+      "datasourceTemplate": "golang-version"
+    },
+    {
+      "description": "The Go that Renovate installs to run its Go commands, the gomod manager's and the worksum post-upgrade task's (constraints.golang above). Without it Renovate installs the newest Go 1.x, whatever the pins say. It must equal the other Go pins, and as a non-major update of go it lands in their PR. That PR's own Go commands still run with the old value, which Renovate reads from the base branch. With GOTOOLCHAIN at its default, auto, the new go line of go.work makes the go command switch to the new toolchain, and worksum leaves GOTOOLCHAIN as it finds it.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^renovate\\.json$/"
+      ],
+      "matchStrings": [
+        "\"constraints\": \\{\\s*\"golang\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
       ],
       "depNameTemplate": "go",
       "datasourceTemplate": "golang-version"

@@ -419,6 +419,7 @@ GOEXE
 NOSYSTEM
 buildversion
 dropuse
+GOPRIVATE
 modernc
 mattn
 isatty

@@ -12,36 +12,34 @@
 // (golangci-lint, govulncheck) then adds lines to the working tree, and
 // the build-version check of swift:build refuses the changed tree (#759).
 //
-// So worksum makes the file from nothing: it copies go.work into a
-// temporary directory, with absolute `use` paths, points GOWORK at the
-// copy, and runs the go commands below. go.work.sum appears next to the
-// copy. The working tree's go.work.sum is never read or written while it
-// does that, so `check` doesn't race the Go tasks that `mise run ci` runs
-// at the same time. Renovate runs `write` after each Go update
-// (renovate.json, postUpgradeTasks), so its pull request carries the
-// fresh file.
+// So worksum makes the file from nothing, in a temporary copy of the
+// workspace (regenerate.go). The working tree's go.work.sum is never read
+// or written while it does that, so `check` doesn't race the Go tasks
+// that `mise run ci` runs at the same time. Renovate runs `write` after
+// each Go update (renovate.json, postUpgradeTasks), so its pull request
+// carries the fresh file.
 //
 // `check` compares the fresh file with the one in git's index, not the
 // one in the working tree: a Go task running beside it may already have
 // added the missing lines to the working tree, and the index is what the
-// next commit holds.
+// next commit holds. For the same reason it refuses to run while go.work,
+// a go.mod or a go.sum differs from the index: the fresh file follows the
+// working tree's module graph, and the comparison would mix the two.
 //
 // It is a Go program, not a shell script, so the tasks run under Windows
 // cmd.exe as S02-toolchain requires. It imports only the standard
 // library, so the Renovate run that holds the App token compiles no
-// dependency's code to run `write`.
+// dependency's code to run `write`. TestStandardLibraryOnly enforces that.
 package main
 
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -55,26 +53,12 @@ const rule = "S02-toolchain, Dependency updates"
 const fix = "Fix: run `mise run go:worksum` and commit the go.work.sum it writes. " +
 	"Never restore the old go.work.sum from git: that puts the stale file back, and the next run fails the same way."
 
-// goStep is one go command that adds checksums to go.work.sum.
-type goStep struct {
-	env  []string
-	args []string
-}
-
-// goSteps are the go commands whose checksums the Go tasks of `mise run
-// ci` need. `go list -m all` reads the go.mod of every module in the
-// graph, as golangci-lint and govulncheck do. Loading the packages, as
-// go vet, go build and go test do, adds the checksum of the module zip
-// that resolves an import, such as the monolithic genproto one. Each
-// host OS loads other files, and conformance:build loads the
-// conformance packages for darwin/arm64.
-var goSteps = []goStep{
-	{args: []string{"list", "-m", "all"}},
-	{env: []string{"GOOS=darwin"}, args: []string{"list", "-deps", "-test", "./..."}},
-	{env: []string{"GOOS=linux"}, args: []string{"list", "-deps", "-test", "./..."}},
-	{env: []string{"GOOS=windows"}, args: []string{"list", "-deps", "-test", "./..."}},
-	{env: []string{"GOOS=darwin", "GOARCH=arm64"}, args: []string{"list", "-deps", "-test", "-tags", "conformance", "./..."}},
-}
+// mismatchFix is what to do when a committed checksum differs from the
+// one the go command verified. That is not staleness: someone changed the
+// line, or the module behind it changed.
+const mismatchFix = "A committed line has another hash than the go command verified for the same module and version. " +
+	"That doesn't happen by a dependency update: the line was edited, or the module's content changed. " +
+	"Don't regenerate it away unread: find the commit that changed the line (`git log -p -- go.work.sum`) and ask the maintainer."
 
 func main() {
 	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
@@ -105,25 +89,45 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 // check fails when the go.work.sum in git's index differs from a fresh one.
 func check(ctx context.Context, dir string, stdout io.Writer) error {
-	workFile, err := findWorkFile(ctx, dir)
+	w, err := loadWorkspace(ctx, dir)
 	if err != nil {
 		return err
 	}
-	fresh, err := regenerate(ctx, workFile)
+	if err := inputsStaged(ctx, w); err != nil {
+		return err
+	}
+	fresh, err := regenerate(ctx, w)
 	if err != nil {
 		return err
 	}
-	sumFile := workFile + ".sum"
+	sumFile := w.sumFile()
 	staged, err := stagedFile(ctx, sumFile)
 	if err != nil {
 		return err
 	}
+	if err := compare(sumFile, fresh, staged); err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "worksum: ok: %s in git's index matches the workspace's module graph (%s)\n", sumFile, rule)
+	return nil
+}
+
+// compare returns nil when staged is fresh, and otherwise an error that
+// lists the lines that differ and says what to do.
+func compare(sumFile string, fresh, staged []byte) error {
 	if bytes.Equal(staged, fresh) {
-		fmt.Fprintf(stdout, "worksum: ok: %s in git's index matches the workspace's module graph (%s)\n", sumFile, rule)
 		return nil
 	}
-	missing, unneeded := diffLines(fresh, staged)
 	var b strings.Builder
+	if changed := hashMismatches(fresh, staged); len(changed) > 0 {
+		fmt.Fprintf(&b, "%s in git's index has a checksum mismatch for %d module versions", sumFile, len(changed))
+		for _, l := range changed {
+			fmt.Fprintf(&b, "\n  mismatch: %s", l)
+		}
+		b.WriteString("\n" + mismatchFix)
+		return errors.New(b.String())
+	}
+	missing, unneeded := diffLines(fresh, staged)
 	fmt.Fprintf(&b, "%s in git's index is stale: %d checksum lines missing, %d no longer needed", sumFile, len(missing), len(unneeded))
 	for _, l := range missing {
 		fmt.Fprintf(&b, "\n  missing:  %s", l)
@@ -138,142 +142,85 @@ func check(ctx context.Context, dir string, stdout io.Writer) error {
 	return errors.New(b.String())
 }
 
-// write replaces the go.work.sum next to go.work with a fresh one.
+// write replaces the go.work.sum next to go.work with a fresh one. It
+// writes a new file with a random name in the same directory and renames
+// it over go.work.sum, so it follows no symlink: neither one planted at a
+// fixed temporary name nor go.work.sum itself.
 func write(ctx context.Context, dir string, stdout io.Writer) error {
-	workFile, err := findWorkFile(ctx, dir)
+	w, err := loadWorkspace(ctx, dir)
 	if err != nil {
 		return err
 	}
-	fresh, err := regenerate(ctx, workFile)
+	fresh, err := regenerate(ctx, w)
 	if err != nil {
 		return err
 	}
-	sumFile := workFile + ".sum"
-	// Keep the mode of the file it replaces: git checks it out 0644.
-	perm := fs.FileMode(0o600)
-	if fi, err := os.Stat(sumFile); err == nil {
-		perm = fi.Mode().Perm()
-	}
-	tmp := sumFile + ".tmp"
-	if err := os.WriteFile(tmp, fresh, perm); err != nil {
+	sumFile := w.sumFile()
+	if err := replaceFile(sumFile, fresh); err != nil {
 		return err
-	}
-	if err := os.Rename(tmp, sumFile); err != nil {
-		return errors.Join(err, os.Remove(tmp))
 	}
 	fmt.Fprintf(stdout, "worksum: wrote %s, %d checksum lines (%s)\n", sumFile, len(lines(fresh)), rule)
 	return nil
 }
 
-// findWorkFile asks the go command for the go.work that dir is in.
-func findWorkFile(ctx context.Context, dir string) (string, error) {
-	out, err := goCmd(ctx, dir, nil, "env", "GOWORK")
+// replaceFile puts data at path through a new file in the same directory.
+// It keeps the mode of a regular file it replaces (git checks go.work.sum
+// out 0644), and gives a new file 0644 too.
+func replaceFile(path string, data []byte) error {
+	perm := fs.FileMode(0o644)
+	if fi, err := os.Lstat(path); err == nil && fi.Mode().IsRegular() {
+		perm = fi.Mode().Perm()
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
 	if err != nil {
-		return "", err
+		return err
 	}
-	path := strings.TrimSpace(out)
-	if path == "" || path == "off" {
-		return "", fmt.Errorf("%s is in no Go workspace (go env GOWORK is %q)", dir, path)
+	tmp := f.Name()
+	_, err = f.Write(data)
+	err = errors.Join(err, f.Chmod(perm), f.Close())
+	if err == nil {
+		err = os.Rename(tmp, path)
 	}
-	return path, nil
+	if err != nil {
+		return errors.Join(err, os.Remove(tmp))
+	}
+	return nil
 }
 
-// regenerate makes go.work.sum from nothing, for a copy of workFile in a
-// temporary directory, and returns its bytes. No go.work.sum at all is
-// returned as no bytes.
-func regenerate(ctx context.Context, workFile string) ([]byte, error) {
-	tmp, err := os.MkdirTemp("", "worksum-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(tmp)
-	copyFile := filepath.Join(tmp, "go.work")
-	modules, err := copyWorkFile(ctx, workFile, copyFile)
-	if err != nil {
-		return nil, err
-	}
-	for _, mod := range modules {
-		for _, s := range goSteps {
-			env := append([]string{"GOWORK=" + copyFile}, s.env...)
-			if _, err := goCmd(ctx, mod, env, s.args...); err != nil {
-				return nil, err
-			}
-		}
-	}
-	data, err := os.ReadFile(copyFile + ".sum")
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	return data, err
+// sumLine is one line of a go.sum file: module, version, hash.
+type sumLine struct {
+	key  string // module and version, the version with its /go.mod suffix
+	hash string
 }
 
-// workJSON is the part of `go work edit -json` that copyWorkFile reads.
-type workJSON struct {
-	Use []struct {
-		DiskPath string
+func parseSum(data []byte) []sumLine {
+	var out []sumLine
+	for _, l := range lines(data) {
+		f := strings.Fields(l)
+		if len(f) != 3 {
+			continue // not a checksum line: diffLines reports it
+		}
+		out = append(out, sumLine{key: f[0] + " " + f[1], hash: f[2]})
 	}
-	Replace []struct {
-		Old struct{ Path string }
-		New struct{ Path, Version string }
-	}
+	return out
 }
 
-// copyWorkFile copies workFile to dst with each `use` path made
-// absolute, and returns those paths. A `replace` with a local path would
-// need the same rewrite, and there is none yet, so it is refused rather
-// than copied with a path that points elsewhere.
-func copyWorkFile(ctx context.Context, workFile, dst string) ([]string, error) {
-	data, err := os.ReadFile(workFile)
-	if err != nil {
-		return nil, err
+// hashMismatches returns, sorted, each module version that want and have
+// both hold with different hashes, as
+// "<module> <version>: committed <have hash>, verified <want hash>".
+func hashMismatches(want, have []byte) []string {
+	wantHash := map[string]string{}
+	for _, s := range parseSum(want) {
+		wantHash[s.key] = s.hash
 	}
-	if err := os.WriteFile(dst, data, 0o600); err != nil { //nolint:gosec // G703: dst is in the directory regenerate just made with os.MkdirTemp
-		return nil, err
-	}
-	out, err := goCmd(ctx, ".", nil, "work", "edit", "-json", dst)
-	if err != nil {
-		return nil, err
-	}
-	var w workJSON
-	if err := json.Unmarshal([]byte(out), &w); err != nil {
-		return nil, fmt.Errorf("go work edit -json %s: %w", dst, err)
-	}
-	for _, r := range w.Replace {
-		if r.New.Version == "" {
-			return nil, fmt.Errorf("%s replaces %s with the local path %s, which worksum doesn't rewrite", workFile, r.Old.Path, r.New.Path)
+	var out []string
+	for _, s := range parseSum(have) {
+		if h, ok := wantHash[s.key]; ok && h != s.hash {
+			out = append(out, fmt.Sprintf("%s: committed %s, verified %s", s.key, s.hash, h))
 		}
 	}
-	root := filepath.Dir(workFile)
-	modules := make([]string, 0, len(w.Use))
-	for _, u := range w.Use {
-		path := filepath.FromSlash(u.DiskPath)
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(root, path)
-		}
-		if _, err := goCmd(ctx, ".", nil, "work", "edit", "-dropuse="+u.DiskPath, "-use="+path, dst); err != nil {
-			return nil, err
-		}
-		modules = append(modules, path)
-	}
-	if len(modules) == 0 {
-		return nil, fmt.Errorf("%s uses no module", workFile)
-	}
-	return modules, nil
-}
-
-// stagedFile returns the bytes of path in git's index. A path git doesn't
-// track is returned as no bytes, as regenerate returns a go.work.sum that
-// the go command didn't write.
-func stagedFile(ctx context.Context, path string) ([]byte, error) {
-	dir, name := filepath.Split(path)
-	tracked, err := gitCmd(ctx, dir, "ls-files", "--", name)
-	if err != nil {
-		return nil, err
-	}
-	if len(bytes.TrimSpace(tracked)) == 0 {
-		return nil, nil
-	}
-	return gitCmd(ctx, dir, "show", ":./"+name)
+	sort.Strings(out)
+	return out
 }
 
 // diffLines returns the lines of want that have lacks, and the lines of
@@ -313,32 +260,4 @@ func lines(data []byte) []string {
 		}
 	}
 	return out
-}
-
-// goCmd runs the go command in dir, with env added to worksum's own, and
-// returns its standard output.
-func goCmd(ctx context.Context, dir string, env []string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "go", args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), env...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("%s go %s in %s: %w: %s", strings.Join(env, " "), strings.Join(args, " "), dir, err, strings.TrimSpace(stderr.String()))
-	}
-	return stdout.String(), nil
-}
-
-// gitCmd runs git in dir and returns its standard output.
-func gitCmd(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
-	}
-	return out, nil
 }

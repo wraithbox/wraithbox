@@ -150,13 +150,122 @@ func TestWriteReplacesAStaleFile(t *testing.T) {
 	}
 }
 
-func TestCopyWorkFileRefusesALocalReplace(t *testing.T) {
-	root, _ := newWorkspace(t)
-	work := filepath.Join(root, "go.work")
-	writeFile(t, work, "go 1.21\n\nuse ./mod\n\nreplace example.com/x => ./x\n")
-	_, err := copyWorkFile(context.Background(), work, filepath.Join(t.TempDir(), "go.work"))
+// write renames a new file over go.work.sum, so neither a symlink at
+// go.work.sum nor one planted at the old fixed temporary name makes it
+// write outside the workspace.
+func TestWriteFollowsNoSymlink(t *testing.T) {
+	root, mod := newWorkspace(t)
+	outside := t.TempDir()
+	target := filepath.Join(outside, "target")
+	planted := filepath.Join(outside, "planted")
+	writeFile(t, target, staleLine)
+	writeFile(t, planted, staleLine)
+	sum := filepath.Join(root, "go.work.sum")
+	if err := os.Symlink(target, sum); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	if err := os.Symlink(planted, sum+".tmp"); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(context.Background(), mod, &bytes.Buffer{}); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	for _, f := range []string{target, planted} {
+		if data, err := os.ReadFile(f); err != nil || string(data) != staleLine {
+			t.Errorf("write changed %s outside the workspace to %q (%v)", f, data, err)
+		}
+	}
+	fi, err := os.Lstat(sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !fi.Mode().IsRegular() || fi.Size() != 0 {
+		t.Errorf("go.work.sum after write: mode %v, size %d; want an empty regular file", fi.Mode(), fi.Size())
+	}
+}
+
+// check refuses to compare while an input of the module graph differs
+// from git's index: the fresh file would follow the working tree.
+func TestCheckRefusesUnstagedInputs(t *testing.T) {
+	root, mod := newWorkspace(t)
+	for _, f := range []string{filepath.Join(root, "go.work"), filepath.Join(mod, "go.mod")} {
+		t.Run(filepath.Base(f), func(t *testing.T) {
+			data, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, f, string(data)+"// changed\n")
+			t.Cleanup(func() { writeFile(t, f, string(data)) })
+			err = check(context.Background(), mod, &bytes.Buffer{})
+			if err == nil || !strings.Contains(err.Error(), "differ from git's index") || !strings.Contains(err.Error(), filepath.Base(f)) {
+				t.Fatalf("check = %v, want a refusal that names %s", err, filepath.Base(f))
+			}
+		})
+	}
+}
+
+// A module version whose hash differs between the index and the fresh
+// file is a checksum mismatch, not staleness, and says so.
+func TestCompare(t *testing.T) {
+	const (
+		modA  = "example.com/a v1.0.0/go.mod h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+		modA2 = "example.com/a v1.0.0/go.mod h1:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=\n"
+		modB  = "example.com/b v1.0.0/go.mod h1:CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=\n"
+	)
+	sumFile := filepath.Join(t.TempDir(), "go.work.sum")
+	if err := compare(sumFile, []byte(modA+modB), []byte(modA+modB)); err != nil {
+		t.Fatalf("compare of equal files: %v", err)
+	}
+	tests := []struct {
+		name          string
+		fresh, staged string
+		want          []string // in the error
+		notWant       string
+	}{
+		{name: "stale", fresh: modA + modB, staged: modA, want: []string{"is stale", "missing:  example.com/b", "mise run go:worksum"}, notWant: "mismatch"},
+		{
+			name: "mismatch", fresh: modA + modB, staged: modA2 + modB,
+			want:    []string{"checksum mismatch for 1 module versions", "mismatch: example.com/a v1.0.0/go.mod: committed h1:BBB", "verified h1:AAA", "git log -p"},
+			notWant: "Fix: run",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := compare(sumFile, []byte(tt.fresh), []byte(tt.staged))
+			if err == nil {
+				t.Fatal("compare passed")
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("compare error %q lacks %q", err, w)
+				}
+			}
+			if strings.Contains(err.Error(), tt.notWant) {
+				t.Errorf("compare error %q has %q", err, tt.notWant)
+			}
+		})
+	}
+}
+
+// worksum runs with the Renovate App token in the environment, so it
+// compiles no code but its own and the standard library's
+// (renovate.json, postUpgradeTasks).
+func TestStandardLibraryOnly(t *testing.T) {
+	out, err := goCmd(context.Background(), ".", nil, "list", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}{{end}}", ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := lines([]byte(out)); len(got) != 1 || !strings.HasSuffix(got[0], "/internal/tools/worksum") {
+		t.Errorf("worksum imports packages outside the standard library: %q", got)
+	}
+}
+
+func TestLoadWorkspaceRefusesALocalReplace(t *testing.T) {
+	root, mod := newWorkspace(t)
+	writeFile(t, filepath.Join(root, "go.work"), "go 1.21\n\nuse ./mod\n\nreplace example.com/x => ./x\n")
+	_, err := loadWorkspace(context.Background(), mod)
 	if err == nil || !strings.Contains(err.Error(), "local path") {
-		t.Fatalf("copyWorkFile = %v, want a refusal of the local replace", err)
+		t.Fatalf("loadWorkspace = %v, want a refusal of the local replace", err)
 	}
 }
 
