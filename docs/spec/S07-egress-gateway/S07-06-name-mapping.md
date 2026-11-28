@@ -174,13 +174,21 @@ seeds a count lower than the one `wb-proxyd` held. A write may be in
 flight when a period starts: `wb-hostd` may count the name in the
 period that ended and clear it with that period.
 
-So `wb-proxyd` counts a name only when no `ActivePeriodStart` or fresh
-`HandoffSocket` for the VM applied during its write. Otherwise it
-writes the name again and decides the report once more, and logs the
-each write after the first with the rule `wildcard-name-rewritten`. After 3 writes
-that a period start crossed, it refuses the report with
-`name-report-refused` and the check `wildcard-budget`. Counting a name
-in `wb-hostd`'s set that `wb-proxyd` then refuses fails closed.
+So `wb-proxyd` counts a name only when no `ActivePeriodStart` for the
+VM applied during its write. Otherwise it writes the name again and
+decides the report once more, and logs each write after the first with
+the rule `wildcard-name-rewritten`. After 3 writes that a period start
+crossed, it refuses the report with `name-report-refused` and the check
+`wildcard-budget`. A fresh `HandoffSocket` during the write closes the
+socket the report came on, and the report is dropped: the name is
+neither counted nor mapped.
+
+A name in `wb-hostd`'s set that `wb-proxyd` then refuses fails closed
+for egress: the second layer only admits fewer names. It doesn't for
+availability when the budget is at its maximum, 65,535 names. One such
+name in a full set is then the 65,536th, which `wb-hostd` refuses as a
+malformed record with `wildcard-count` ("Kept by `wb-hostd`"), and that
+ends `wb-proxyd` for every VM.
 
 Refused lookups never reach `wb-proxyd`, so its count is at most
 `wb-netd`'s.

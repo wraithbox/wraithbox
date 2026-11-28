@@ -235,11 +235,12 @@ is queued before the bytes it allows are forwarded.
 | `wb-proxyd` | `handoff-socket-refused`, `name-report-refused`, `stream-handoff-refused`, `fdchan-fd-table-full`, `address-conflict`, `stream-write-timeout`, `stream-end-unrecorded`, and each rule of "Closing a socket" |
 | `wb-hostd` | `proxyd-setup-failed`, `handoff-netd-ended`, `handoff-proxyd-ended`, `handoff-end-timeout`, `handoff-end-read-timeout`, `proxyd-records-lost` |
 
-`wb-hostd` writes its own decisions to the audit log itself. These go
-only to the daemon log, because they decide nothing about a guest's
-traffic: `handoff-notice-stale`, `stream-hold-expired`,
-`stream-reset-unknown`, `vm-fresh-start`, `active-period-start` and
-`wildcard-name-rewritten`.
+`wb-hostd` writes its own decisions to the audit log itself. Some rules
+go only to the daemon log of the process that logs them, because they
+decide nothing about a guest's traffic. `wb-hostd` logs
+`handoff-notice-stale`. `wb-netd` logs `stream-hold-expired` and
+`stream-reset-unknown`. `wb-proxyd` logs `vm-fresh-start`,
+`active-period-start` and `wildcard-name-rewritten`.
 `proxyd-descriptor-limit` is a start check of `wb-proxyd`. Its log
 line reaches `wb-hostd` on the log pipe, and the exit counts toward the
 restart limit (S04-07-supervision, "Restarting a daemon").
