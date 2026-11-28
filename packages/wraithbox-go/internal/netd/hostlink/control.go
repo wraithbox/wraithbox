@@ -25,7 +25,7 @@ import (
 
 // HandoffTarget takes each new hand-off socket: the handoff.Sender.
 type HandoffTarget interface {
-	Replace(conn handoff.Conn, generation uint64)
+	Replace(conn handoff.Conn, generation, number uint64)
 }
 
 // PolicyTarget takes each new effective policy of the VM. wb-netd's
@@ -86,6 +86,7 @@ type Control struct {
 	order egressmsg.StartOrder
 	kept  Kept
 	seq   uint64 // the last policy change's sequence
+	held  uint64 // the number of the hand-off socket held, 0 for none
 }
 
 // NewControl returns a Control for cfg.
@@ -182,7 +183,7 @@ func (c *Control) Serve(ctx context.Context) error {
 		}
 		switch k := msg.GetKind().(type) {
 		case *egressv1.HostdToNetd_HandoffSocket:
-			c.handoffSocket(k.HandoffSocket, file)
+			err = c.handoffSocket(k.HandoffSocket, file)
 		case *egressv1.HostdToNetd_PolicyChange:
 			err = c.policyChange(ctx, k.PolicyChange, file)
 		}
@@ -216,14 +217,18 @@ func (c *Control) next(ctx context.Context) (*egressv1.HostdToNetd, *os.File, er
 	return msg, m.File, nil
 }
 
-// handoffSocket takes a new hand-off socket, or refuses it when its VM
-// or generation isn't wb-netd's own or its descriptor isn't an AF_UNIX
-// SOCK_DGRAM socket (S04-07-supervision, "New hand-off sockets"). A
-// refusal closes the descriptor and is recorded with
-// handoff-socket-refused, on the event channel too. The channel goes on.
-func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) {
+// handoffSocket takes a new hand-off socket and sends HandoffSocketHeld
+// for it (S07-20-handoff-sockets, "`wb-netd`'s end"), or refuses it
+// when its VM or generation isn't wb-netd's own, its number isn't above
+// the one held, or its descriptor isn't an AF_UNIX SOCK_DGRAM socket
+// (S04-07-supervision, "New hand-off sockets"). A refusal closes the
+// descriptor and is recorded with handoff-socket-refused, on the event
+// channel too, and the channel goes on. A HandoffSocketHeld that can't
+// be sent ends the channel.
+func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) error {
 	attrs := []slog.Attr{
 		slog.String("vm", m.GetVm()), slog.Uint64("generation", m.GetGeneration()),
+		slog.Uint64("number", m.GetNumber()),
 	}
 	refuse := func(check string, err error) {
 		// Recorded, and queued on the event channel, before the
@@ -235,10 +240,15 @@ func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) {
 	switch {
 	case m.GetVm() != c.kept.VM:
 		refuse("vm", fmt.Errorf("another VM than %s", c.kept.VM))
-		return
+		return nil
 	case m.GetGeneration() != c.kept.Generation:
 		refuse("generation", fmt.Errorf("another generation than %d", c.kept.Generation))
-		return
+		return nil
+	case m.GetNumber() <= c.held:
+		// A socket at or below the one held is an old one, or a repeat
+		// (S04-07-supervision, "New hand-off sockets").
+		refuse("number", fmt.Errorf("number %d isn't above %d, the one held", m.GetNumber(), c.held))
+		return nil
 	}
 	family, sockType, err := c.cfg.SocketType(file)
 	if err == nil && (family != syscall.AF_UNIX || sockType != syscall.SOCK_DGRAM) {
@@ -246,16 +256,27 @@ func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) {
 	}
 	if err != nil {
 		refuse("socket-type", err)
-		return
+		return nil
 	}
 	conn, err := c.cfg.NewHandoffConn(file)
 	if err != nil {
 		refuse("socket", err)
-		return
+		return nil
 	}
-	c.cfg.Handoff.Replace(conn, m.GetGeneration())
+	c.held = m.GetNumber()
+	c.cfg.Handoff.Replace(conn, m.GetGeneration(), m.GetNumber())
 	c.cfg.Log.LogAttrs(context.Background(), slog.LevelInfo, "netd hand-off socket accepted",
 		append(attrs, slog.String("decision", "accept"))...)
+	held, err := egressmsg.Marshal(&egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_HandoffSocketHeld{
+		HandoffSocketHeld: &egressv1.HandoffSocketHeld{Generation: m.GetGeneration(), Number: m.GetNumber()},
+	}})
+	if err == nil {
+		err = c.cfg.Conn.Send(held, nil)
+	}
+	if err != nil {
+		return c.fail("send-handoff-held", err)
+	}
+	return nil
 }
 
 // policyChange reads a new effective policy, applies it, and sends the

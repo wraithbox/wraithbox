@@ -93,7 +93,7 @@ type countTargets struct {
 	applied  int
 }
 
-func (c *countTargets) Replace(conn handoff.Conn, _ uint64) {
+func (c *countTargets) Replace(conn handoff.Conn, _, _ uint64) {
 	_ = conn.Close()
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -169,7 +169,7 @@ func FuzzNetdControl(f *testing.F) {
 		Entries: []*egressv1.MappingEntry{{Name: "a.example.com", Address: 0xc6120001}}, DebitCount: 1,
 	})
 	change := frame(policyChange(1), validPolicy())
-	sock := frame(handoffSocket(vm, gen), &policyv1.EffectivePolicy{})
+	sock := frame(handoffSocket(vm, gen, 1), &policyv1.EffectivePolicy{})
 	reset := frame(&egressv1.ProxydMessage{Kind: &egressv1.ProxydMessage_StreamReset{
 		StreamReset: &egressv1.StreamReset{StreamId: 1},
 	}}, nil)
@@ -198,7 +198,7 @@ func FuzzNetdControl(f *testing.F) {
 		hs := newFakeConn(frames(t, proxyd))
 		sev := &nt.Events{}
 		s := handoff.New(handoff.Config{Own: nt.Own, Log: log, Events: sev})
-		s.Replace(hs, 1)
+		s.Replace(hs, 1, 1)
 		<-hs.closed
 		onlyVersion(t, "hand-off socket", hs)
 		checkSocketEnded(t, sev)

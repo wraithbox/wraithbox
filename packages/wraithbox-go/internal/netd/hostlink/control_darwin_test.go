@@ -29,13 +29,16 @@ import (
 
 // targets takes what the control channel passes on.
 type targets struct {
-	replaced chan uint64
+	replaced chan socketID
 	policies chan *policy.Policy
 }
 
-func (tg *targets) Replace(conn handoff.Conn, generation uint64) {
+// socketID is a hand-off socket's generation and number.
+type socketID struct{ gen, num uint64 }
+
+func (tg *targets) Replace(conn handoff.Conn, generation, number uint64) {
 	_ = conn.Close()
-	tg.replaced <- generation
+	tg.replaced <- socketID{generation, number}
 }
 
 func (tg *targets) ApplyPolicy(p *policy.Policy) { tg.policies <- p }
@@ -101,7 +104,7 @@ func newControl(t *testing.T) *control { return newControlTimeout(t, 0) }
 func newControlTimeout(t *testing.T, d time.Duration) *control {
 	t.Helper()
 	hostd, ours, raw := rawPair(t)
-	tg := &targets{replaced: make(chan uint64, 8), policies: make(chan *policy.Policy, 8)}
+	tg := &targets{replaced: make(chan socketID, 8), policies: make(chan *policy.Policy, 8)}
 	ev := &nt.Events{}
 	c, err := hostlink.NewControl(hostlink.ControlConfig{
 		Conn: ours, Own: nt.Own, Log: slog.New(slog.DiscardHandler), Handoff: tg, Policy: tg,
@@ -242,10 +245,12 @@ func datagramEnd(t *testing.T) *os.File {
 }
 
 // TestHandoffSocketRefused checks that a hand-off socket with another
-// VM, another generation, or a descriptor that isn't an AF_UNIX
-// SOCK_DGRAM socket is refused, logged and sent on the event channel
-// (S07-20-handoff-sockets, "Audit"), and the channel goes on to take a
-// good one (S04-07-supervision, "New hand-off sockets").
+// VM, another generation, a number not above the one held, or a
+// descriptor that isn't an AF_UNIX SOCK_DGRAM socket is refused, logged
+// and sent on the event channel (S07-20-handoff-sockets, "Audit"), with
+// no HandoffSocketHeld. The channel goes on to take a good one, and
+// sends HandoffSocketHeld for it (S04-07-supervision, "New hand-off
+// sockets").
 func TestHandoffSocketRefused(t *testing.T) {
 	c, _ := started(t, nil)
 	done := c.serve(t)
@@ -254,26 +259,22 @@ func TestHandoffSocketRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close(); _ = other.Close() }()
-	c.hostd.Send(handoffSocket("isolated", gen), datagramEnd(t))
-	c.hostd.Send(handoffSocket(vm, gen+1), datagramEnd(t))
-	c.hostd.Send(handoffSocket(vm, gen), stream)
-	c.hostd.Send(handoffSocket(vm, gen), datagramEnd(t))
-	select {
-	case g := <-c.tg.replaced:
-		if g != gen {
-			t.Fatalf("replaced with generation %d", g)
-		}
-	case err := <-done:
-		t.Fatalf("the channel ended: %v", err)
-	case <-time.After(2 * time.Second):
-		t.Fatal("the good socket wasn't taken")
-	}
-	if n := c.c.Recorder().Count(netd.RuleHandoffSocketRefused); n != 3 {
-		t.Errorf("handoff-socket-refused counted %d, want 3", n)
+	c.hostd.Send(handoffSocket(vm, gen, 3), datagramEnd(t))
+	c.expectHeld(t, done, socketID{gen, 3})
+	c.hostd.Send(handoffSocket("isolated", gen, 4), datagramEnd(t))
+	c.hostd.Send(handoffSocket(vm, gen+1, 4), datagramEnd(t))
+	c.hostd.Send(handoffSocket(vm, gen, 4), stream)
+	c.hostd.Send(handoffSocket(vm, gen, 3), datagramEnd(t))
+	c.hostd.Send(handoffSocket(vm, gen, 2), datagramEnd(t))
+	c.hostd.Send(handoffSocket(vm, gen, 5), datagramEnd(t))
+	c.expectHeld(t, done, socketID{gen, 5})
+	const refused = 5
+	if n := c.c.Recorder().Count(netd.RuleHandoffSocketRefused); n != refused {
+		t.Errorf("handoff-socket-refused counted %d, want %d", n, refused)
 	}
 	got := c.ev.List()
-	if len(got) != 3 {
-		t.Fatalf("events %+v, want three", got)
+	if len(got) != refused {
+		t.Fatalf("events %+v, want %d", got, refused)
 	}
 	for i, e := range got {
 		if want := (nt.Event{Decision: netd.Refuse, Rule: netd.RuleHandoffSocketRefused, Count: uint64(i + 1)}); e != want {
@@ -285,6 +286,31 @@ func TestHandoffSocketRefused(t *testing.T) {
 	}
 }
 
+// expectHeld waits for the socket want to be taken, and for the
+// HandoffSocketHeld that names it on the control channel.
+func (c *control) expectHeld(t *testing.T, done chan error, want socketID) {
+	t.Helper()
+	select {
+	case got := <-c.tg.replaced:
+		if got != want {
+			t.Fatalf("took socket %+v, want %+v", got, want)
+		}
+	case err := <-done:
+		t.Fatalf("the channel ended: %v", err)
+	case <-time.After(2 * time.Second):
+		t.Fatalf("socket %+v wasn't taken", want)
+	}
+	m := c.hostd.Next(2 * time.Second)
+	msg, ref := egressmsg.DecodeNetdToHostd(m.Record, m.File != nil)
+	if ref != nil {
+		t.Fatal(ref)
+	}
+	h := msg.GetHandoffSocketHeld()
+	if h == nil || h.GetGeneration() != want.gen || h.GetNumber() != want.num {
+		t.Fatalf("sent %v, want HandoffSocketHeld %+v", msg, want)
+	}
+}
+
 // TestControlEnds checks that a control message of the wrong form or
 // order ends the channel, logged with control-message-refused: one with
 // two descriptors, a second NetdStart, and a policy change whose
@@ -293,7 +319,7 @@ func TestHandoffSocketRefused(t *testing.T) {
 func TestControlEnds(t *testing.T) {
 	for name, send := range map[string]func(t *testing.T, c *control){
 		"two descriptors": func(t *testing.T, c *control) {
-			rec, err := egressmsg.Marshal(handoffSocket(vm, gen))
+			rec, err := egressmsg.Marshal(handoffSocket(vm, gen, 1))
 			if err != nil {
 				t.Fatal(err)
 			}

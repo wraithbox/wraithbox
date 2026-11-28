@@ -42,7 +42,7 @@ func setupWith(t *testing.T, cfg handoff.Config) (*handoff.Sender, *nt.Peer) {
 	ours, theirs := nt.ChanPair(t)
 	cfg.Own, cfg.Log = nt.Own, quiet
 	s := handoff.New(cfg)
-	s.Replace(ours, generation)
+	s.Replace(ours, generation, 1)
 	t.Cleanup(s.Close)
 	return s, nt.NewPeer(t, theirs)
 }
@@ -435,7 +435,7 @@ func TestSocketEnds(t *testing.T) {
 		}, netd.RuleProxydMessageRefused},
 		{"replaced", func(t *testing.T, s *handoff.Sender, _ *nt.Peer) {
 			ours, _ := nt.ChanPair(t)
-			s.Replace(ours, generation+1)
+			s.Replace(ours, generation+1, 2)
 		}, netd.RuleHandoffSocketEnded},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -561,7 +561,7 @@ func TestCloseOrder(t *testing.T) {
 	ch, theirs := nt.ChanPair(t)
 	ours := &slowClose{Channel: ch, entered: make(chan struct{}), release: make(chan struct{})}
 	s := handoff.New(handoff.Config{Own: nt.Own, Log: quiet, StreamHold: 100 * time.Millisecond})
-	s.Replace(ours, generation)
+	s.Replace(ours, generation, 1)
 	t.Cleanup(s.Close)
 	proxyd := nt.NewPeer(t, theirs)
 	proxyd.Hello()
@@ -592,7 +592,7 @@ func TestNoVersionRecord(t *testing.T) {
 	ours, theirs := nt.ChanPair(t)
 	ev := &nt.Events{}
 	s := handoff.New(handoff.Config{Own: nt.Own, Log: quiet, VersionTimeout: 50 * time.Millisecond, Events: ev})
-	s.Replace(ours, generation)
+	s.Replace(ours, generation, 1)
 	t.Cleanup(s.Close)
 	nt.NewPeer(t, theirs).ReadVersion()
 	if n := ev.WaitCount(netd.RuleProxydMessageRefused); n != 1 {

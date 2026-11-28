@@ -22,6 +22,7 @@ type socket struct {
 	s          *Sender
 	conn       Conn
 	generation uint64
+	number     uint64
 
 	ready     chan struct{} // closed when wb-proxyd's version record passed
 	readyOnce sync.Once
@@ -35,9 +36,9 @@ type socket struct {
 	ended   bool
 }
 
-func newSocket(s *Sender, conn Conn, generation uint64) *socket {
+func newSocket(s *Sender, conn Conn, generation, number uint64) *socket {
 	return &socket{
-		s: s, conn: conn, generation: generation,
+		s: s, conn: conn, generation: generation, number: number,
 		ready: make(chan struct{}), done: make(chan struct{}),
 		streams: map[uint64]*stream{},
 	}
@@ -63,10 +64,19 @@ func (k *socket) cause() error {
 }
 
 // end closes the socket and resets every stream of it
-// (S07-05-stream-hand-off, "Resets"). It resets the streams before it
-// answers the drain requests, so a stream whose drain returns sees its
-// reset. Only the first call does anything.
+// (S07-05-stream-hand-off, "Resets"), as finish does, and then closes
+// its descriptor.
 func (k *socket) end(why error) {
+	k.finish(why)
+	_ = k.conn.Close()
+}
+
+// finish ends the socket and resets every stream of it, but keeps its
+// descriptor open, so wb-proxyd doesn't see its peer close yet. It
+// resets the streams before it answers the drain requests, so a stream
+// whose drain returns sees its reset. Only the first call does
+// anything.
+func (k *socket) finish(why error) {
 	k.endOnce.Do(func() {
 		k.mu.Lock()
 		k.err = why
@@ -81,10 +91,9 @@ func (k *socket) end(why error) {
 		// it, and a stream that asks isEnded waits for done, closed
 		// after it (S07-20-handoff-sockets, "Audit", SEC10-audit).
 		k.s.rec.Record(netd.CloseSocket, netd.RuleHandoffSocketEnded,
-			slog.Uint64("generation", k.generation), slog.Int("streams_reset", len(streams)),
-			slog.String("reason", why.Error()))
+			slog.Uint64("generation", k.generation), slog.Uint64("number", k.number),
+			slog.Int("streams_reset", len(streams)), slog.String("reason", why.Error()))
 		close(k.done)
-		_ = k.conn.Close()
 		for _, st := range streams {
 			st.reset()
 		}

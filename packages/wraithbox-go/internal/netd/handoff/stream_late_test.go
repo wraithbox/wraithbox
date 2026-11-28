@@ -37,7 +37,7 @@ func TestStreamLate(t *testing.T) {
 	})
 	t.Cleanup(s.Close)
 	conn := nt.NewConn()
-	s.Replace(conn, 1)
+	s.Replace(conn, 1, 1)
 	conn.DuringSend(func() {
 		mu.Lock()
 		defer mu.Unlock()

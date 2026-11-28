@@ -30,7 +30,7 @@ func TestSendLate(t *testing.T) {
 	s := handoff.New(handoff.Config{Own: nt.Own, Log: slog.New(slog.DiscardHandler), Now: now})
 	t.Cleanup(s.Close)
 	conn := nt.NewConn()
-	s.Replace(conn, 1)
+	s.Replace(conn, 1, 1)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
 	defer cancel()
 	name, addr := nt.Name("api.example.com"), netip.MustParseAddr("198.18.0.1")

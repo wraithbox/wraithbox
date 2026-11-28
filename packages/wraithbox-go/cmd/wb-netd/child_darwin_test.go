@@ -63,6 +63,7 @@ type child struct {
 	accounting *nt.Peer
 	events     *nt.Peer
 	guest      *net.UnixConn
+	number     uint64 // the last hand-off socket's number
 }
 
 // spawn starts the test binary as wb-netd with files as descriptors 3
@@ -227,18 +228,27 @@ func (c *child) start() {
 	}
 }
 
-// handoff gives the child a hand-off socket, and returns wb-proxyd's end.
-// Like wb-hostd, it keeps its copy of the child's end until the child
-// shows it holds it (S04-12-descriptor-passing, "Why a sender keeps its
-// copy"): on macOS 27 a socket in flight with no other holder can
-// arrive dead. The child's version record on the socket is the proof.
+// handoff gives the child a hand-off socket with the next number, and
+// returns wb-proxyd's end. Like wb-hostd, it keeps its copy of the
+// child's end until the child shows it holds it with HandoffSocketHeld
+// (S04-12-descriptor-passing, "Why a sender keeps its copy"): on macOS
+// 27 a socket in flight with no other holder can arrive dead.
 func (c *child) handoff() *nt.Peer {
 	c.t.Helper()
 	proxyd, theirs := channel(c.t)
 	defer func() { _ = theirs.Close() }()
+	c.number++
 	c.control.Send(&egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{
-		HandoffSocket: &egressv1.HandoffSocket{Vm: testVM, Generation: testGen},
+		HandoffSocket: &egressv1.HandoffSocket{Vm: testVM, Generation: testGen, Number: c.number},
 	}}, theirs)
+	m, err := c.control.Recv(10 * time.Second)
+	if err != nil {
+		c.t.Fatalf("no HandoffSocketHeld: %v\n%s", err, c.stderr.String())
+	}
+	held, ref := egressmsg.DecodeNetdToHostd(m.Record, m.File != nil)
+	if ref != nil || held.GetHandoffSocketHeld().GetNumber() != c.number {
+		c.t.Fatalf("HandoffSocketHeld %v, %v, want number %d\n%s", held, ref, c.number, c.stderr.String())
+	}
 	proxyd.Hello()
 	return proxyd
 }
@@ -372,7 +382,7 @@ func TestChildHandoffAudit(t *testing.T) {
 	for range 2 {
 		_, theirs := channel(t)
 		c.control.Send(&egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{
-			HandoffSocket: &egressv1.HandoffSocket{Vm: testVM, Generation: testGen + 1},
+			HandoffSocket: &egressv1.HandoffSocket{Vm: testVM, Generation: testGen + 1, Number: 1},
 		}}, theirs)
 		_ = theirs.Close()
 	}

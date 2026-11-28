@@ -85,7 +85,7 @@ func newWire(t *testing.T, prefix netip.Prefix, kept []synth.Entry) *wire {
 	log := slog.New(slog.NewTextHandler(w.log, nil))
 	ours, theirs := nt.ChanPair(t)
 	w.sender = handoff.New(handoff.Config{Own: nt.Own, Log: log})
-	w.sender.Replace(ours, 1)
+	w.sender.Replace(ours, 1, 1)
 	t.Cleanup(w.sender.Close)
 	w.proxyd = nt.NewPeer(t, theirs)
 	w.proxyd.ReadVersion()
@@ -288,7 +288,7 @@ func TestReleaseRetried(t *testing.T) {
 	// A new hand-off socket whose wb-proxyd hasn't sent its version
 	// record: the release can't go out.
 	ours, theirs := nt.ChanPair(t)
-	w.sender.Replace(ours, 2)
+	w.sender.Replace(ours, 2, 2)
 	proxyd := nt.NewPeer(t, theirs)
 	proxyd.ReadVersion()
 	w.clock.add(synth.TTL + synth.Guard + time.Second)

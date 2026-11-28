@@ -100,6 +100,8 @@ type Sender struct {
 
 	mu   sync.Mutex
 	sock *socket // the current socket, or nil
+	// ended is the socket End ended, whose descriptor Close closes.
+	ended *socket
 }
 
 // New returns a Sender that holds no hand-off socket yet. Until Replace
@@ -140,17 +142,17 @@ func New(cfg Config) *Sender {
 // Recorder returns the Sender's recorder, for its counts.
 func (s *Sender) Recorder() *netd.Recorder { return s.rec }
 
-// Replace makes conn the hand-off socket for generation, the VM
-// generation it was made for. It sends the version record on it first,
-// and reads wb-proxyd's messages from it until it ends. The old socket
-// is closed and every stream of it reset (S04-07-supervision, "New
-// hand-off sockets"). The caller checked the socket's type and
-// generation.
+// Replace makes conn the hand-off socket with the generation and number
+// wb-hostd gave it (S07-20-handoff-sockets, "Identity"). It sends the
+// version record on it first, and reads wb-proxyd's messages from it
+// until it ends. The old socket is closed and every stream of it reset
+// (S04-07-supervision, "New hand-off sockets"). The caller checked the
+// socket's type, generation and number.
 //
 // Replay of the live mapping on a new socket (S07-06-name-mapping,
 // "Replay") isn't built here.
-func (s *Sender) Replace(conn Conn, generation uint64) {
-	sock := newSocket(s, conn, generation)
+func (s *Sender) Replace(conn Conn, generation, number uint64) {
+	sock := newSocket(s, conn, generation, number)
 	s.lock <- struct{}{}
 	s.mu.Lock()
 	old := s.sock
@@ -166,12 +168,32 @@ func (s *Sender) Replace(conn Conn, generation uint64) {
 	go sock.read()
 }
 
-// Close closes the hand-off socket, if there is one, and resets every
-// stream of it. Later sends fail with ErrNoSocket.
-func (s *Sender) Close() {
+// End ends the hand-off socket, if there is one, and resets every
+// stream of it, but keeps its descriptor open until Close. So wb-proxyd
+// sees no peer close while wb-netd still flushes its last records, and
+// the HandoffSocketClosed for peer-closed that the close causes comes
+// after that flush (S07-21-vm-end, "Order at a VM stop"). Later sends
+// fail with ErrNoSocket.
+func (s *Sender) End() {
 	s.mu.Lock()
 	sock := s.sock
 	s.sock = nil
+	if sock != nil {
+		s.ended = sock
+	}
+	s.mu.Unlock()
+	if sock != nil {
+		sock.finish(errors.New("closed"))
+	}
+}
+
+// Close ends the hand-off socket as End does, and closes its
+// descriptor and that of a socket End ended.
+func (s *Sender) Close() {
+	s.End()
+	s.mu.Lock()
+	sock := s.ended
+	s.ended = nil
 	s.mu.Unlock()
 	if sock != nil {
 		sock.end(errors.New("closed"))

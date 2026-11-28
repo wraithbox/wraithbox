@@ -17,6 +17,8 @@ import (
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/eventchan"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/handoff"
+	nt "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/netdtest"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
 )
 
@@ -144,5 +146,51 @@ func TestCloseEndsLateEvents(t *testing.T) {
 	runs := conn.runs(t)
 	if runs[string(netd.RuleHandoffSocketEnded)] != 1 || runs[string(netd.RuleHandoffSendFailed)] != 0 {
 		t.Fatalf("runs %v, want 1 of handoff-socket-ended and none of handoff-send-failed", runs)
+	}
+}
+
+// flushCheckConn is a hand-off socket that notes, when it closes,
+// whether the event channel had closed before it.
+type flushCheckConn struct {
+	*nt.Conn
+	events      *recordConn
+	afterEvents chan bool
+}
+
+func (c *flushCheckConn) Close() error {
+	select {
+	case <-c.events.closed:
+		c.afterEvents <- true
+	default:
+		c.afterEvents <- false
+	}
+	return c.Conn.Close()
+}
+
+// TestCloseKeepsHandoffUntilFlush checks that daemon.close ends the
+// hand-off socket before the VM's runs end, so its handoff-socket-ended
+// is in the flushed runs, but closes the socket's descriptor only after
+// the event channel's flush. wb-proxyd reports a peer close, and
+// wb-hostd ends the wb-netd it is charged to, which would cut the flush
+// short (S07-20-handoff-sockets, "Who a failure is charged to").
+func TestCloseKeepsHandoffUntilFlush(t *testing.T) {
+	log := slog.New(slog.DiscardHandler)
+	conn := &recordConn{closed: make(chan struct{})}
+	vm := eventchan.VM{Slot: eventchan.SlotOf("work"), Generation: 4}
+	s, err := eventchan.New(eventchan.Config{Conn: conn, Logger: log, Own: &vm})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &daemon{log: log, ch: &channels{}, late: newLateEvents(log), events: s, vm: vm, link: &gate{t: newFakeLink()}}
+	d.late.set(runEvents{s: s, vm: vm})
+	d.sender = handoff.New(handoff.Config{Own: nt.Own, Log: log, Events: d.late})
+	hs := &flushCheckConn{Conn: nt.NewConn(), events: conn, afterEvents: make(chan bool, 4)}
+	d.sender.Replace(hs, 4, 1)
+	d.close()
+	if after := <-hs.afterEvents; !after {
+		t.Fatal("the hand-off socket closed before the event channel's flush")
+	}
+	if runs := conn.runs(t); runs[string(netd.RuleHandoffSocketEnded)] != 1 {
+		t.Fatalf("runs %v, want 1 of handoff-socket-ended", runs)
 	}
 }
