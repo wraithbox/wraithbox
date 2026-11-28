@@ -156,6 +156,9 @@ func (p *proc) wait(ctx context.Context) {
 		attrs = append(attrs, slog.String("error", err.Error()))
 	}
 	p.log.LogAttrs(ctx, slog.LevelInfo, "wb-netd exited", attrs...)
+	// A hand-off socket given to this wb-netd that isn't final gets a
+	// socket end (S07-21-vm-end, "The end exchange").
+	p.s.cfg.Accounting.NetdEnded(string(p.slot), p)
 	close(p.exited)
 }
 
@@ -272,16 +275,38 @@ func (p *proc) serveControl() {
 				}
 				return
 			}
-			hasFD := m.File != nil
-			_ = m.Close()
-			if _, ref := egressmsg.DecodeNetdToHostd(m.Record, hasFD); ref != nil {
-				p.log.LogAttrs(context.Background(), slog.LevelWarn, "wb-netd record refused",
-					append(ref.LogAttrs(), slog.String("slot", string(p.slot)))...)
+			if !p.controlRecord(m) {
 				p.End(RuleEnded)
 				return
 			}
 		}
 	}()
+}
+
+// controlRecord acts on one record of the control channel after the start,
+// and reports whether wb-netd may go on. A HandoffSocketHeld goes to
+// the hand-off socket's state, which refuses one for a socket wb-netd
+// wasn't given (S07-20-handoff-sockets, "Notices for another socket").
+func (p *proc) controlRecord(m *fdchan.Message) bool {
+	hasFD := m.File != nil
+	_ = m.Close()
+	rec, ref := egressmsg.DecodeNetdToHostd(m.Record, hasFD)
+	if ref != nil {
+		p.log.LogAttrs(context.Background(), slog.LevelWarn, "wb-netd record refused",
+			append(ref.LogAttrs(), slog.String("slot", string(p.slot)))...)
+		return false
+	}
+	held := rec.GetHandoffSocketHeld()
+	if held == nil {
+		return true
+	}
+	if err := p.s.cfg.Accounting.Held(string(p.slot), p, held); err != nil {
+		p.log.LogAttrs(context.Background(), slog.LevelWarn, "wb-netd HandoffSocketHeld refused",
+			slog.String("rule", egress.RuleControlRefused), slog.String("slot", string(p.slot)),
+			slog.String("reason", err.Error()))
+		return false
+	}
+	return true
 }
 
 // End ends wb-netd at once: a reader refused what it sent
