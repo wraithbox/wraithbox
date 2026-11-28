@@ -173,8 +173,9 @@ run = "go vet ./..."
 # so after a dependency update it goes stale, and each later Go task
 # changes the working tree (#759). go:worksum writes the file from
 # nothing, and go:worksum-check fails when the file in git's index isn't
-# that one. Neither touches the working tree's file while they run, so
-# the check doesn't race the other Go tasks of `ci`. Renovate runs
+# that one. Both make the file in a temporary copy of the workspace,
+# and the check compares it with the index, not the working tree, so it
+# doesn't race the other Go tasks of `ci`. Renovate runs
 # go:worksum's program after each Go update (renovate.json,
 # postUpgradeTasks). See internal/tools/worksum.
 [tasks."go:worksum"]
