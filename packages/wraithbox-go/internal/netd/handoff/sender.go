@@ -70,6 +70,9 @@ type Config struct {
 	// StreamHold bounds how long wb-netd keeps its copy of each
 	// stream's end it sent. Zero is StreamHoldTimeout.
 	StreamHold time.Duration
+	// Now is the clock sends are timed on (netd.Within). Nil is
+	// time.Now.
+	Now func() time.Time
 }
 
 // Sender is wb-netd's end of the hand-off socket. It is safe for
@@ -79,6 +82,7 @@ type Sender struct {
 	log        *slog.Logger
 	rec        *netd.Recorder
 	streamPair func() (ours, theirs *os.File, err error)
+	now        func() time.Time
 	// versionTimeout bounds the wait for the peer's version record
 	// (S04-architecture, "The version record").
 	versionTimeout time.Duration
@@ -112,6 +116,10 @@ func New(cfg Config) *Sender {
 	if timeout == 0 {
 		timeout = hostversion.Timeout
 	}
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
 	hold := cfg.StreamHold
 	if hold == 0 {
 		hold = StreamHoldTimeout
@@ -121,6 +129,7 @@ func New(cfg Config) *Sender {
 		log:            log,
 		rec:            netd.NewRecorder(log, cfg.Events),
 		streamPair:     pair,
+		now:            now,
 		versionTimeout: timeout,
 		streamHold:     hold,
 		lock:           make(chan struct{}, 1),

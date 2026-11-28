@@ -32,10 +32,14 @@ type Call struct {
 }
 
 // Fault is how a fake answers a kind of call: after Delay, which it
-// waits out whatever the deadline, with Err.
+// waits out whatever the deadline, and after During, with Err. The fakes
+// never read their context.
 type Fault struct {
 	Err   error
 	Delay time.Duration
+	// During runs inside the call, after Delay. A test moves its clock
+	// in it, so the call returns late without waiting for a timer.
+	During func()
 }
 
 // Calls is the ordered list of the calls to the fakes that share it.
@@ -78,6 +82,9 @@ func (c *Calls) call(kind CallKind, name dnsname.Name, addr netip.Addr) error {
 	c.mu.Unlock()
 	if f.Delay > 0 {
 		time.Sleep(f.Delay)
+	}
+	if f.During != nil {
+		f.During()
 	}
 	return f.Err
 }

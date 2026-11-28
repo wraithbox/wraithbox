@@ -79,6 +79,7 @@ type Accounting struct {
 	own  string
 	rec  *netd.Recorder
 	log  *slog.Logger
+	now  func() time.Time
 
 	lock  chan struct{} // held across each write, so records keep their order
 	ready chan struct{} // closed when wb-hostd's version record passed
@@ -100,6 +101,9 @@ type AccountingConfig struct {
 	// VersionTimeout bounds the wait for wb-hostd's version record.
 	// Zero is hostversion.Timeout.
 	VersionTimeout time.Duration
+	// Now is the clock writes are timed on (netd.Within). Nil is
+	// time.Now.
+	Now func() time.Time
 }
 
 // NewAccounting sends the version record on the channel and starts
@@ -114,8 +118,12 @@ func NewAccounting(cfg AccountingConfig) (*Accounting, error) {
 	if timeout == 0 {
 		timeout = hostversion.Timeout
 	}
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
 	a := &Accounting{
-		conn: cfg.Conn, own: cfg.Own, log: log, rec: netd.NewRecorder(log, nil),
+		conn: cfg.Conn, own: cfg.Own, log: log, rec: netd.NewRecorder(log, nil), now: now,
 		lock: make(chan struct{}, 1), ready: make(chan struct{}), done: make(chan struct{}),
 	}
 	if err := cfg.Conn.Send(hostversion.Record(cfg.Own), nil); err != nil {
@@ -192,11 +200,10 @@ func (a *Accounting) write(ctx context.Context, m proto.Message) error {
 	case <-ctx.Done():
 		return fmt.Errorf("hostlink: wait for wb-hostd's version record: %w", context.Cause(ctx))
 	}
-	if err := a.conn.Send(rec, nil); err != nil {
+	// fdchan's Send ignores ctx, so netd.Within decides whether it
+	// returned in time (S04-08-records-and-bounds, "Accounting records").
+	if err := netd.Within(ctx, a.now, func(context.Context) error { return a.conn.Send(rec, nil) }); err != nil {
 		return fmt.Errorf("hostlink: write: %w", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("hostlink: write: %w", context.Cause(ctx))
 	}
 	return nil
 }

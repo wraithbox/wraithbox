@@ -47,11 +47,10 @@ func newSocket(s *Sender, conn Conn, generation uint64) *socket {
 // Sender's lock. A send that returns after ctx's deadline failed, even
 // when the socket took it (S07-05-stream-hand-off, "Transport").
 func (k *socket) send(ctx context.Context, rec []byte, fd syscall.Conn) error {
-	if err := k.conn.Send(rec, fd); err != nil {
+	// fdchan's Send ignores ctx, so netd.Within decides whether it
+	// returned in time.
+	if err := netd.Within(ctx, k.s.now, func(context.Context) error { return k.conn.Send(rec, fd) }); err != nil {
 		return fmt.Errorf("handoff: send: %w", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("handoff: send: %w", context.Cause(ctx))
 	}
 	return nil
 }
