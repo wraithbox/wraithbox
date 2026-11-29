@@ -130,6 +130,10 @@ isn't in place, every request is refused with a `500` and the rule
 with the guest's credentials or without HTTP policy. The other steps
 only add checks or credentials.
 
+Before step 1, the method-override check of S07-16-tls-and-tunnels,
+"Method overrides", runs again, so a request from any reader of the
+head is refused with `http-method-override`.
+
 ### Credential replacement
 
 This section serves SEC04-no-guest-secrets.
