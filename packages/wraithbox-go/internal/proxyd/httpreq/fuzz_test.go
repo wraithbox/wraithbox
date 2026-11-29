@@ -39,8 +39,9 @@ func (c *chunks) Read(p []byte) (int, error) {
 
 // FuzzHTTP1RequestHead feeds the head reader arbitrary bytes in
 // arbitrary chunks. It takes no byte past HeadCap, and a head it
-// accepts has one Host bound to the stream, a token method, and a
-// transfer coding that the step accepts or refuses with its rule
+// accepts has one Host bound to the stream, a token method other than
+// CONNECT, TRACE and TRACK, no `_` in a field name, and a transfer
+// coding that the step accepts or refuses with its rule
 // (S07-08-requests-and-credentials, "Request form", "Header cap",
 // "Transfer coding").
 func FuzzHTTP1RequestHead(f *testing.F) {
@@ -48,6 +49,8 @@ func FuzzHTTP1RequestHead(f *testing.F) {
 	f.Add([]byte("POST https://u@example.com:443/x HTTP/1.1\r\nHost: example.com:443\r\nTransfer-Encoding: chunked\r\n\r\n"), []byte{0})
 	f.Add([]byte("GET / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\nUpgrade: websocket\r\n\r\nabc"), []byte{})
 	f.Add([]byte("CONNECT example.com:443 HTTP/1.1\r\n\r\n"), []byte{1})
+	f.Add([]byte("TRACE / HTTP/1.1\r\nHost: example.com\r\n\r\n"), []byte{2})
+	f.Add([]byte("GET / HTTP/1.1\r\nHost: example.com\r\nX_Api_Key: k\r\n\r\n"), []byte{5})
 	f.Fuzz(func(t *testing.T, data, sizes []byte) {
 		src := &chunks{data: data, sizes: sizes}
 		r := bufio.NewReader(src)
@@ -76,8 +79,14 @@ func checkAcceptedHead(t *testing.T, req *Request) {
 			t.Fatalf("an accepted head's Header holds %s", name)
 		}
 	}
-	if !isToken(req.Method) || strings.EqualFold(req.Method, http.MethodConnect) {
+	if !isToken(req.Method) || strings.EqualFold(req.Method, http.MethodConnect) ||
+		req.Method == "TRACE" || req.Method == "TRACK" {
 		t.Fatalf("an accepted head has method %q", req.Method)
+	}
+	for name := range req.Header {
+		if strings.IndexByte(name, '_') >= 0 {
+			t.Fatalf("an accepted head has the field name %q", name)
+		}
 	}
 	ref := TransferCoding(req)
 	if ref != nil && ref.Rule != RuleTransferCoding {
