@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -267,6 +268,46 @@ func TestHangupKills(t *testing.T) {
 	l := log.String()
 	if strings.Count(l, guestroot.RuleFrameInvalid) != 4 || !strings.Contains(l, guestroot.RuleHangupKill) {
 		t.Fatalf("log: %s", l)
+	}
+}
+
+// TestRootShell: the shell of the default Config is a login zsh as root.
+// It runs only as root, as in a guest (the VM run of I614), since it
+// starts the shell wb-guestroot ships with.
+func TestRootShell(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("runs as root only, in a guest")
+	}
+	log := &syncBuffer{}
+	srv := guestroot.NewServer(guestroot.Config{Own: "1.0.0+b1", Log: slog.New(slog.NewJSONHandler(log, nil))})
+	lis := bufconn.Listen(1 << 20)
+	go func() { _ = srv.Serve(lis) }()
+	t.Cleanup(srv.Stop)
+	cc, err := grpc.NewClient("passthrough:///guestroot",
+		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return lis.Dial() }),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cc.Close() })
+	call, err := guestrootv1.NewGuestRootServiceClient(cc).Shell(ctx(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := call.Send(start(setup())); err != nil {
+		t.Fatal(err)
+	}
+	input := []byte("echo uid=$(id -u) login=$([[ -o login ]] && echo yes) home=$HOME; exit 7\n")
+	if err := call.Send(frame(&terminalv1.ClientFrame{Frame: &terminalv1.ClientFrame_Input{Input: input}})); err != nil {
+		t.Fatal(err)
+	}
+	out, exit, err := collect(t, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("output: %q", out)
+	if !strings.Contains(out, "uid=0 login=yes home=/var/root") || exit.GetCode() != 7 {
+		t.Fatalf("output %q, exit %v; want uid=0 login=yes home=/var/root and code 7", out, exit)
 	}
 }
 

@@ -5,10 +5,10 @@ description: Yes, with conditions. It answered in every state of wb-guestd and n
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-08: yes, with conditions. Awaiting decision: Full Disk Access for wb-guestroot.** Source: X31-admin-channel (I448). Changes S15-05-admin-path and S06-12-guest-agent. Follow-ups: I614 builds the admin path, I615 tracks the kernel panic.
+**Answered 2026-11-08: yes, with conditions. Decided 2026-11-10 (I614): A.** Source: X31-admin-channel (I448). Changes S15-05-admin-path and S06-12-guest-agent. Follow-ups: I614 builds the admin path, I615 tracks the kernel panic.
 
 <Aside type="tip" title="What we learned">
-**Yes, with conditions.** A second root daemon on its own vsock port gave the host a root shell while `wb-guestd` was booted out, stopped, or killed in a loop, and a standard user never bound its port. Its shell can't do what macOS's privacy controls (TCC) guard, such as deleting a user record. One decision is open: whether to give `wb-guestroot` Full Disk Access. The spec now says it has none.
+**Yes, with conditions.** A second root daemon on its own vsock port gave the host a root shell while `wb-guestd` was booted out, stopped, or killed in a loop, and a standard user never bound its port. Its shell can't do what macOS's privacy controls (TCC) guard, such as deleting a user record. The maintainer decided not to give `wb-guestroot` Full Disk Access (option A).
 </Aside>
 
 <figure class="wb-figure">

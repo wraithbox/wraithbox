@@ -656,7 +656,8 @@ S06-06-devices-and-warm-start ("Step or slew").
   link or a file, has another owner, or is writable by its group or by
   others is refused with `guestd-install-dir-unsafe`. So is a path with
   such a parent, before anything is made under it. One that can't be
-  looked at fails with `guestd-install-dir-failed`.
+  looked at fails with `guestd-install-dir-failed`. Installers that
+  make a missing directory at once all pass and check it (`TestMakeDirRace`).
 - **Clock** (`internal/guestd`, with a fake clock over a socketpair).
   `SetTime` steps the clock for a boot, a restore and a wake, and for a
   periodic update more than 1 s off either way, and slews it by the
