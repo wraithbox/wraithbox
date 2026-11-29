@@ -76,9 +76,11 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
   `ProvisioningInputTests`). A printable ASCII password of up to 256
   bytes is read to end of file. An empty, a 257-byte, and a non-ASCII
   password, one with a control byte, one whose writer doesn't close the
-  pipe within the deadline, and a second read are each refused with
+  pipe within the deadline, a second read, and a read after the pipe
+  was closed unread are each refused with
   `vmd-provisioning-password-invalid`, and no refusal holds the
-  password's bytes. The pipe is closed after the read.
+  password's bytes. The pipe is closed after the read, and a wiped
+  password is empty.
 - **Install** (S04-10-vmd-install, "The install call";
   `InstallTests`, with a fake engine). In the `work`, `isolated` and
   `layer` slots `Install` is refused with `vmd-install-refused`, with
@@ -95,9 +97,18 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
   and one while the VM runs, are refused with `vmd-install-refused`. A
   framework failure ends the stream with a message that holds its
   `VMError`, and the call is refused with `vm-install-failed`. `Start`
-  in the build slot boots the build slot's fixed set. A `Start` with
-  `provisioning` set is refused in every slot with
-  `vmd-provisioning-refused`, before the engine gets a request.
+  in the build slot boots the build slot's fixed set.
+- **Provisioning start** (S04-10-vmd-install, "The build password
+  pipe"; `ProvisioningStartTests`, with a fake engine). A `Start` with
+  `provisioning` set in the `work`, `isolated` and `layer` slots is
+  refused with `vmd-provisioning-refused`, before the engine gets a
+  request. In the build slot it hands the engine the password from the
+  pipe, which is wiped after the start and is in no log line. A build
+  slot `Start` without `provisioning` sets no options and closes the
+  pipe unread. A second provisioning start, one after the pipe was
+  closed, and one with an empty or non-printable password are refused
+  with `vmd-provisioning-password-invalid` before the engine gets a
+  request.
 - **Peer check and version record** (S04-architecture, "The version
   record"). A peer of another user ID is closed with
   `ipc-peer-uid` and doesn't get a byte, and the next connection is

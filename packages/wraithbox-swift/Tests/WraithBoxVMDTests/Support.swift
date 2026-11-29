@@ -136,6 +136,18 @@ final class FakeVM: EngineVM {
     private var hold: Bool
     private var held: CheckedContinuation<Void, Never>?
     private(set) var stops: [String] = []
+    /// The password of each start, nil for a start without provisioning
+    /// options, read as the real engine reads it.
+    private(set) var provisionings: [String?] = []
+    /// The password object of the last start with provisioning options,
+    /// kept to see that the supervisor wiped it.
+    private var lastPassword: ProvisioningPassword?
+
+    /// How many bytes the last provisioning start's password has now: 0
+    /// once the supervisor wiped it.
+    var lastPasswordCount: Int? {
+        lastPassword?.count
+    }
 
     init(onState: @escaping VMStateHandler, startFailure: VMFailure?, hold: Bool) {
         self.onState = onState
@@ -143,7 +155,11 @@ final class FakeVM: EngineVM {
         self.hold = hold
     }
 
-    func start() async throws(VMFailure) {
+    func start(provisioning: ProvisioningPassword?) async throws(VMFailure) {
+        provisionings.append(provisioning?.withString { $0 })
+        if let provisioning {
+            lastPassword = provisioning
+        }
         if let startFailure {
             throw startFailure
         }

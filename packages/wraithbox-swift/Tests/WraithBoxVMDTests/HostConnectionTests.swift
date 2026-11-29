@@ -198,7 +198,7 @@ final class ServerFixture: Sendable {
         keeper = handoff
         let supervisor = VMSupervisor(
             engine: FakeEngine(), slot: .work, bundlePath: "/nonexistent",
-            restoreImagePath: nil, handoff: handoff, log: log)
+            build: nil, handoff: handoff, log: log)
         let connector = GuestConnector(supervisor: supervisor, handoff: handoff, log: log)
         let service = VMServiceHandler(supervisor: supervisor, connector: connector, log: log)
         task = Task {
