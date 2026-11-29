@@ -57,7 +57,8 @@ for an answer per kind of issue.
 
 **No for the spec issue. No by a small margin for the Swift feature.
 Yes with conditions for the `wb-netd` fix and the test fix. Each kind
-rests on one rebuild, so only I194 is a clear answer.** Sonnet's
+rests on one rebuild, I194 included, so none of these answers moves a
+builder alone.** Sonnet's
 rebuilds cost 9% to 34% of the originals' first builds, and all four
 passed the gate. The grade follows the question: the rounds a rebuild
 would need against the original's, and the money.
@@ -143,10 +144,12 @@ branch.
   Every original body was posted within ten minutes of the round 1
   head's commit and before any fix round, so it describes the code the
   judge read (`results/bodies.json`). The bodies were not masked. Two
-  originals cite numbers that the rebuild's body doesn't: PR626's cites
-  I624, filed after its base, and PR810's cites I661 and PR745. That is
-  a hint to which side is which. The campaign issues, I720 and I792,
-  come from the spawn prompt and are in both bodies.
+  originals cite numbers that the rebuild's body doesn't. PR626's cites
+  I624, which was filed after its base and isn't in the issue the judge
+  read, so it hints at which side is the original. PR810's cites I661
+  and PR745, but both are in the I629 issue comments, which the judge
+  and the rebuild's builder read, so they don't. The campaign issues,
+  I720 and I792, come from the spawn prompt and are in both bodies.
 - **Cost of the original.** The builder's API calls at list price, up
   to the first message from the coordinator, with its subagents. Its
   minutes run from the first to the last of those calls.
@@ -177,7 +180,12 @@ against the base. Review counts are `must-fix`, `fold` and `drop`.
   original, 21.1 against 14.4, with one failed `swift:test` and a
   wait on a `mise run ci` it had sent to the background.
 - **The original's rounds.** PR626 (I194) had three code and three
-  security rounds. PR722, PR733 and PR810 had one each.
+  security rounds. PR722 (I569) had two code rounds and one security
+  round: its round 1 code `must-fix` was fixed, and round 2 had no
+  findings. PR733 and PR810 had one each. The `rounds` field in
+  `results/originals.json` counts up to the highest round with a
+  finding, so it reads one for PR722 and undercounts a round with no
+  findings. The counts here are from the reviews on GitHub.
 - **Judges.** "meets the issue": original yes on all four. Rebuild yes
   on I589, "partly" on the other three. The judge isn't a reviewer: on
   I569 it rated both sides "met" on the `TestSocketEnds` point, where
@@ -492,7 +500,8 @@ compared each with the original without being told which was which.
 The judge preferred the original every time. For the spec issue, the
 Sonnet builder put work into a process that the architecture forbids
 from doing it, which the security reviewer rated as blocking, and left
-out a spec page the triage named. That is the one clear no. For the
+out a spec page the triage named. That gap is real and large, and a
+fix round can't cheaply repair it. For the
 network fix, it left a second place in the network code with the same
 ordering bug, but both reviewers caught it as a smaller finding, and
 otherwise the reviews can't tell the two changes apart, so it likely
@@ -501,20 +510,24 @@ the rebuild did what the issue asked but left a test document out of
 date and wrote fewer tests, so it likely needs one more review round
 than the original, and would still cost less with it. For the test
 fix, both versions are fine, and Sonnet's cost a third as much. Each
-kind of issue rests on one rebuild, which isn't enough to move a kind
-of builder. The spike didn't run fix rounds, so the rounds are
+kind of issue rests on one rebuild, the spec issue too, which isn't
+enough to move a kind of builder. The spike didn't run fix rounds, so the rounds are
 inferred from the first review, not measured.
 
 ## Recommendation
 
 This section is a recommendation, not a rule.
 
-- **Keep builders on Opus, with medium confidence.** One rebuild per
-  kind settles one kind: the spec issue. The other three point the
-  other way or are close, but none passes the rule R12-model-fit-by-role
-  wrote before the run.
+- **This spike moves no builder.** None of the moves in
+  R12-model-fit-by-role passes the rule it wrote before the run, so
+  builders stay on Opus, with medium confidence. The one spec rebuild
+  points against spec builders on Sonnet. The other kinds stay
+  undecided until more rebuilds run.
 - **Spec builders: keep on Opus.** The I194 rebuild put host work into
-  the wrong process, and a fix round would have to redesign it. The
+  the process S04-architecture forbids it, with two security findings
+  rated high, and a fix round would have to redesign it. That gap is
+  real and large, but it is one rebuild: a second might put the work
+  in the right process. The
   case rests on that design, not on cost: the Opus original of I194
   needed two extra rounds too.
 - **Security-sensitive builders: keep on Opus until more rebuilds
