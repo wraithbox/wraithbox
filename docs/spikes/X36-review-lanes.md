@@ -15,8 +15,8 @@ Box, not the product.
 
 - **Decided 2026-11-29 (I825):** not an improvement. Today's two
   reviewers and the built-in `code-review` skill stay, no setup of this
-  spike is adopted, and I841 is closed as not planned. `lanes-opus` stays only as possible input
-  for a later experiment's design.
+  spike is adopted, and I841 is closed as not planned. `lanes-opus`
+  stays only as possible input for a later experiment's design.
 - **You are approving:** the answer per setup, and these findings:
   - our own first pass on Opus 5.5 (`fp-opus`) found 22 of 57 reference
     defects as the code reviewer, where today's code reviewer found 25

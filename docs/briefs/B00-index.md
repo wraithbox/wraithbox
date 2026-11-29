@@ -71,6 +71,6 @@ issue, the spike result, or the spec). A brief explains it.
 | B618-restore-downgrade | Can a compromised wb-download install an older macOS build? | Answered 2026-11-29: no. Decided 2026-11-29: B, pin the known builds (I658) |
 | B754-handoff-contract | What happens to one VM's hand-off socket, from its creation to its end? | Decided 2026-11-11: A |
 | B823-review-replay | Can a replay of past reviews tell two reviewer setups apart? | Answered 2026-11-29: yes. The replay works and was useful, within the noise of measuring a harness and a model together |
-| B824-security-review-model | Can the security reviewer run on a cheaper model and find the same defects? | Answered 2026-11-29: no. Decided 2026-11-29: not an improvement, the security reviewer stays on Fable 5.2 at high |
+| B824-security-review-model | Can the security reviewer run on a cheaper model and find the same defects? | Answered 2026-11-29: no. Decided 2026-11-29: A, not an improvement, the security reviewer stays on Fable 5.2 at high |
 | B825-review-lanes | Can a review recipe of our own, or a set of review lanes, find what today's two reviewers find? | Answered 2026-11-29: no. Decided 2026-11-29: not an improvement. B, today's two reviewers and the built-in skill stay, and no setup of the spike is adopted |
 | B826-sonnet-builder | Can builders run on Sonnet and hand back the same work for less? | Answered 2026-11-29: no. Decided 2026-11-29: not an improvement, builders stay on Opus 5.5 |
