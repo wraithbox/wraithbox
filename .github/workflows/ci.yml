@@ -22,7 +22,7 @@ permissions:
 # changes would be skipped by the next push's diff and never tested
 # (#827). Every change is tested at least once, and two runs at once are
 # fine: the cache saves below tolerate a key that exists, which only logs
-# a warning.
+# a message.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

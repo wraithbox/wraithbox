@@ -1,9 +1,10 @@
 // @ts-check
 // Run with `bun test scripts/ci-changes.test.mjs`.
 import { describe, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { changedFiles, classify, decide, detect, full, GATED, globToRegExp, pushFiles, RULES, symlinks, verdict, withLinkPaths } from './ci-changes.mjs';
+import { ALLOWED_SYMLINKS, changedFiles, checkSymlinks, classify, decide, detect, detectWithGit, RunAll, full, GATED, globToRegExp, pushFiles, RULES, verdict } from './ci-changes.mjs';
 
 /** @param {string[]} files */
 const jobsFor = (files) => [...decide(files).jobs].sort();
@@ -124,51 +125,120 @@ describe('the vuln rules and vuln:osv', () => {
 	});
 });
 
-describe('symlinks', () => {
-	/** @param {Record<string, string>} blobs link path to target */
-	const gitWith = (blobs) => {
-		const ids = Object.keys(blobs).map((link, i) => [link, String(i + 1).padStart(40, '0')]);
-		return (/** @type {string[]} */ ...args) => {
+describe('symbolic links', () => {
+	const zero = (/** @type {number} */ n) => String(n).padStart(40, '0');
+
+	/**
+	 * A stand-in for git. `links` are the tracked links at HEAD, and `raw`
+	 * the entries of `git diff --raw -z`.
+	 * @param {{links?: Record<string, string>, raw?: string[], fail?: boolean}} state
+	 */
+	const stubGit =
+		({ links = {}, raw = [], fail = false } = {}) =>
+		(/** @type {string[]} */ ...args) => {
+			if (fail) throw new Error('git failed');
+			const ids = Object.keys(links);
 			if (args[0] === 'ls-files') {
-				const lines = ids.map(([link, id]) => `120000 ${id} 0\t${link}`);
-				return [...lines, '100644 ' + 'f'.repeat(40) + ' 0\tREADME.md'].join('\0') + '\0';
+				return `${[...ids.map((link, i) => `120000 ${zero(i + 1)} 0\t${link}`), `100644 ${'f'.repeat(40)} 0\tREADME.md`].join('\0')}\0`;
 			}
-			const link = ids.find(([, id]) => id === args[2])?.[0];
-			return blobs[/** @type {string} */ (link)];
+			if (args[0] === 'cat-file') return links[ids[Number(args[2]) - 1]];
+			if (args[0] === 'diff') return raw.length ? `${raw.join('\0')}\0` : '';
+			throw new Error(`unexpected ${args.join(' ')}`);
 		};
-	};
 
-	test('lists the link and its target, relative to the root', () => {
-		const links = symlinks(gitWith({ 'CLAUDE.md': 'AGENTS.md', 'packages/wraithbox-go/doc/x.md': '../../../docs/x.md' }));
-		expect([...links]).toEqual([
-			['CLAUDE.md', 'AGENTS.md'],
-			['packages/wraithbox-go/doc/x.md', 'docs/x.md'],
-		]);
+	const base = 'a'.repeat(40);
+
+	test('the allowed links are the ones the repository tracks, and nothing changed passes', () => {
+		const git = (/** @type {string[]} */ ...args) => execFileSync('git', args, { encoding: 'utf8' });
+		expect(() => checkSymlinks(git, 'HEAD')).not.toThrow();
 	});
 
-	test('a link to an absolute path or outside the repository has no entry', () => {
-		expect(symlinks(gitWith({ a: '/etc/passwd', 'b/c': '../../outside' })).size).toBe(0);
+	test.each(Object.entries(ALLOWED_SYMLINKS))('the rules for %s give no job beyond those of %s', (link, target) => {
+		const own = jobsFor([link]);
+		const targets = jobsFor([target]);
+		expect(own.filter((job) => !targets.includes(job))).toEqual([]);
 	});
 
-	test('a change to the target adds the link, and a change to the link or an unrelated file does not', () => {
-		const links = new Map([['packages/wraithbox-go/internal/x/data.go', 'docs/data.go']]);
-		expect(withLinkPaths(['docs/data.go'], links)).toEqual(['docs/data.go', 'packages/wraithbox-go/internal/x/data.go']);
-		expect(withLinkPaths(['docs/other.md'], links)).toEqual(['docs/other.md']);
-		expect(withLinkPaths(['packages/wraithbox-go/internal/x/data.go'], links)).toEqual(['packages/wraithbox-go/internal/x/data.go']);
+	test('an allowed link with its target and no change passes', () => {
+		expect(() => checkSymlinks(stubGit({ links: ALLOWED_SYMLINKS }), base)).not.toThrow();
 	});
 
-	test('a change below a linked directory adds the link', () => {
-		const links = new Map([['packages/wraithbox-go/internal/shared', 'docs/shared']]);
-		expect(withLinkPaths(['docs/shared/a.go'], links)).toContain('packages/wraithbox-go/internal/shared');
+	test.each([
+		['a link that is not allowed', { 'CLAUDE.md': 'AGENTS.md', 'packages/wraithbox-go/x.go': '../../docs/x.go' }],
+		['an allowed link with another target', { 'CLAUDE.md': 'docs/other.md' }],
+		['a link to a directory', { 'packages/wraithbox-go/internal/d': '../../../docs/d/' }],
+		['an absolute target', { a: '/etc/passwd' }],
+		['a chain', { 'CLAUDE.md': 'AGENTS.md', b: 'CLAUDE.md' }],
+	])('%s throws RunAll', (_name, links) => {
+		expect(() => checkSymlinks(stubGit({ links }), base)).toThrow(RunAll);
 	});
 
-	test('a docs-only change that a Go link points at runs the Go jobs', () => {
-		const links = new Map([['packages/wraithbox-go/internal/x/data.go', 'docs/data.go']]);
-		expect(jobsFor(withLinkPaths(['docs/data.go'], links))).toEqual(['bundle', 'docs', 'go', 'vuln']);
+	test.each([
+		['added', `:000000 120000 ${zero(0)} ${zero(1)} A`],
+		['deleted', `:120000 000000 ${zero(1)} ${zero(0)} D`],
+		['retargeted', `:120000 120000 ${zero(1)} ${zero(2)} M`],
+		['turned from a file', `:100644 120000 ${zero(1)} ${zero(2)} T`],
+	])('a link %s throws RunAll', (_name, entry) => {
+		expect(() => checkSymlinks(stubGit({ raw: [entry, 'CLAUDE.md'] }), base)).toThrow('CLAUDE.md changed');
 	});
 
-	test('AGENTS.md also changes CLAUDE.md', () => {
-		expect(withLinkPaths(['AGENTS.md'], new Map([['CLAUDE.md', 'AGENTS.md']]))).toEqual(['AGENTS.md', 'CLAUDE.md']);
+	test('a changed regular file passes', () => {
+		expect(() => checkSymlinks(stubGit({ raw: [`:100644 100644 ${zero(1)} ${zero(2)} M`, 'AGENTS.md'] }), base)).not.toThrow();
+	});
+
+	test('a failure to list the links throws RunAll', () => {
+		expect(() => checkSymlinks(stubGit({ fail: true }), base)).toThrow('cannot check the symbolic links');
+	});
+
+	describe('detectWithGit', () => {
+		const sha = 'b'.repeat(40);
+		/**
+		 * @param {{links?: Record<string, string>, raw?: string[], fail?: boolean}} state
+		 */
+		const gitFor = (state) => {
+			const links = stubGit(state);
+			return (/** @type {string[]} */ ...args) => {
+				if (args[0] === 'rev-list') return 'm p1 p2\n';
+				if (args[0] === 'diff' && args.includes('--name-only')) return 'docs/a.md\0';
+				if (args[0] === 'rev-parse') return `${sha}\n`;
+				if (args[0] === 'cat-file' && args[1] === '-e') return '';
+				return links(...args);
+			};
+		};
+		const pr = { GITHUB_EVENT_NAME: 'pull_request' };
+		const push = { GITHUB_EVENT_NAME: 'push', PUSH_BEFORE: base, GITHUB_SHA: sha };
+		const all = ['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true'];
+
+		test.each([
+			['a pull request', pr],
+			['a push', push],
+		])('%s with only allowed links turns on only what its files need', (_name, env) => {
+			const { outputs } = detectWithGit(env, gitFor({ links: ALLOWED_SYMLINKS }));
+			expect(outputs.slice(0, 7)).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false']);
+		});
+
+		test.each([
+			['a pull request', pr],
+			['a push', push],
+		])('%s with a link that is not allowed runs every job', (_name, env) => {
+			const { log, outputs } = detectWithGit(env, gitFor({ links: { ...ALLOWED_SYMLINKS, x: 'docs/x' } }));
+			expect(outputs.slice(0, 7)).toEqual(all);
+			expect(log[0]).toContain('is not allowed: every job');
+		});
+
+		test.each([
+			['a pull request', pr],
+			['a push', push],
+		])('%s that changes a link runs every job', (_name, env) => {
+			const { outputs } = detectWithGit(env, gitFor({ links: ALLOWED_SYMLINKS, raw: [`:120000 000000 ${zero(1)} ${zero(0)} D`, 'CLAUDE.md'] }));
+			expect(outputs.slice(0, 7)).toEqual(all);
+		});
+
+		test('a pull request whose links can not be listed runs every job and does not fail', () => {
+			const { log, outputs } = detectWithGit(pr, gitFor({ fail: true }));
+			expect(outputs.slice(0, 7)).toEqual(all);
+			expect(log[0]).toContain('cannot check the symbolic links');
+		});
 	});
 });
 
