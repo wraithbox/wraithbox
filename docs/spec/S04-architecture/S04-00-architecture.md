@@ -75,11 +75,12 @@ layout is the same everywhere:
   policy.yaml                         global network policy (S09-policy-credentials-audit)
   projects/<project-id>.toml          per-project settings but placement and config_trust, toolchain manifest reference
   projects/<project-id>.policy.yaml   per-project network policy
+  images/<name>.toml                  the recipe of a named image (S06-vm-lifecycle)
 <data>/
   images/                             base images (copy-on-write clones)
   images/macos-restore.ipsw           the restore image a macOS image build installs from, fetched by wb-download (S17-install-and-upgrade)
   images/macos-restore.ipsw.partial   the restore image while it downloads
-  downloads/                          a Claude Code release during an image build (S14-claude-in-guest)
+  downloads/                          a Claude Code release, or the Command Line Tools, during an image build (S14-claude-in-guest, S17-install-and-upgrade)
   images/macos-build.noindex/         the build VM's bundle, new for each image build, never listed as an image (S06-vm-lifecycle)
   vms/<guest-os>-{work,isolated}.noindex/  VM bundles: disks, machine identity, saved state
   projects/<project-id>/export.git    bare repo the guest fetches from: selected refs only, written only by wb (S08-workspace-and-git)

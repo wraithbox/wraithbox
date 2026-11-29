@@ -18,7 +18,7 @@ base").
 ### Entries
 
 `wb-download` is Go. Each download is one run, started through
-`wb-launcher` from one of two fixed entries. Each entry has:
+`wb-launcher` from one of three fixed entries. Each entry has:
 
 - an instance cap of one;
 - its hosts, compiled into the program;
@@ -31,13 +31,15 @@ base").
 |---|---|---|---|
 | `wb-download-restore` | `mesu.apple.com`, `updates.cdn-apple.com` | Apple's restore image catalog and one restore image | 40 GiB |
 | `wb-download-claude` | `downloads.claude.ai` | the stable channel file, or one Claude Code release (S14-01-install) | 1 GiB |
+| `wb-download-clt` | `swscan.apple.com`, `swdist.apple.com`, `swcdn.apple.com` | Apple's software update catalog and the distribution files of its Command Line Tools, or the packages of one product | 2 GiB |
 
-S17-04-restore-and-release has the steps of each entry.
+S17-04-restore-and-release has the steps of the first two entries, and
+S17-06-command-line-tools those of `wb-download-clt`.
 
 ### Start interface
 
 `wb-download` takes no argument. Its entry's fixed environment names
-the entry in `WB_DOWNLOAD_ENTRY`, `restore` or `claude`. It never comes
+the entry in `WB_DOWNLOAD_ENTRY`, `restore`, `claude` or `clt`. It never comes
 from `wb-hostd`. Its descriptors are:
 
 | Descriptor | Use |
@@ -45,13 +47,13 @@ from `wb-hostd`. Its descriptors are:
 | 2 | the log pipe |
 | 3 | the request pipe, open for reading |
 | 4 | the result pipe, open for writing |
-| 5 on | the output files, regular files open for writing: one for `restore`, one for a channel run of `claude`, or three for a release, in the order `manifest.json`, `manifest.json.sig`, `claude` |
+| 5 on | the output files, regular files open for writing: one for `restore`, one for a channel run of `claude`, or three for a release, in the order `manifest.json`, `manifest.json.sig`, `claude`; none for a catalog run of `clt`, or one for each package of a package run, in the product's order |
 
 No descriptor above the outputs is open. `wb-download` starts in this
 order, and refuses with the rule named:
 
 1. an argument, with `download-arguments`, or an entry other than the
-   two, with `download-entry-unknown`;
+   three, with `download-entry-unknown`;
 2. it sets the file size limit, or fails with `download-file-limit`;
 3. it works out `BUNDLE` from the real path of its program, which must
    be `<bundle>.app/Contents/MacOS/wb-download`, or fails with
@@ -61,7 +63,7 @@ order, and refuses with the rule named:
    beyond the outputs, with `download-descriptor-invalid`. So does a
    count of outputs that doesn't fit the entry, or a `claude` run whose
    kind doesn't fit the count. The log must be a pipe open for writing.
-   A `claude` output must be empty, since `wb-download` writes it from
+   A `claude` or `clt` output must be empty, since `wb-download` writes it from
    the start. One that holds bytes ends the run, when its request
    arrives, with the same rule.
 
@@ -78,7 +80,9 @@ refused, `wb-download` writes nothing more and exits 1.
 
 `wb-hostd` sends the requests of S17-04-restore-and-release: the host's
 macOS version and then the offset for `restore`, or for `claude` one
-request naming a channel run or a release and its version.
+request naming a channel run or a release and its version. For `clt`
+it sends the guest's macOS version, or the product to fetch
+(S17-06-command-line-tools).
 `wb-download` sends the results: the restore image's entry, a report
 for each request, and last an end record with the run's rule,
 `download-done` after a run that succeeded. A request outside its form
@@ -153,8 +157,8 @@ settings don't apply.
 |---|---|---|
 | A connection that isn't up | 30 s | `download-connect-timeout` |
 | A response with no byte | 60 s | `download-idle-timeout` |
-| A whole request for the catalog, a `HEAD`, the channel file, the manifest or the signature | 2 minutes | `download-deadline` |
-| A whole request for the Claude Code binary | 30 minutes | `download-deadline` |
+| A whole request for a catalog, a distribution file, a `HEAD`, the channel file, the manifest or the signature | 2 minutes | `download-deadline` |
+| A whole request for the Claude Code binary or a Command Line Tools package | 30 minutes | `download-deadline` |
 | A whole request for the restore image | 12 hours | `download-deadline` |
 
 `wb-hostd` cancels a run by closing its request pipe. `wb-download`
@@ -169,11 +173,12 @@ checks the form of each field:
 |---|---|
 | macOS version | `^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$` |
 | macOS build | `^[0-9]{2}[A-Z][0-9]{1,5}[a-z]?$` |
-| URL | `https://updates.cdn-apple.com/` and a path of 1 to 512 characters of `A-Z a-z 0-9 . _ / -` ending in `.ipsw`, with no empty segment, no `.` or `..` segment, and no port, user, query or fragment |
-| SHA-1 | 40 lowercase hexadecimal digits |
+| product, package | `^[0-9]{3}-[0-9]{5}$`, and a package name of 1 to 64 characters of `A-Z a-z 0-9 _` ending in `.pkg` |
+| URL | `https://updates.cdn-apple.com/` and a path of 1 to 512 characters of `A-Z a-z 0-9 . _ / -` ending in `.ipsw`, or `https://swcdn.apple.com/` and a path like it ending in `.pkg`, with no empty segment, no `.` or `..` segment, and no port, user, query or fragment |
+| SHA-1, digest | 40 lowercase hexadecimal digits |
 | size | a decimal number from 1 to 42,949,672,960 (40 GiB) |
 | host, rule, status, bytes | one of the entry's hosts, a rule name of this page or S17-04-restore-and-release, a three-digit status, a decimal count |
-| path | the catalog's path, the path of the URL above, `/claude-code-releases/stable`, or `/claude-code-releases/<version>/` followed by `manifest.json`, `manifest.json.sig` or `darwin-arm64/claude`, with the version's form of S17-04-restore-and-release |
+| path | a catalog's path, a distribution file's path of `swdist.apple.com` with the product ID in it, the path of a URL above, `/claude-code-releases/stable`, or `/claude-code-releases/<version>/` followed by `manifest.json`, `manifest.json.sig` or `darwin-arm64/claude`, with the version's form of S17-04-restore-and-release |
 | address | an IPv4 address in dotted decimal, or an IPv6 address in the form Go's `netip.Addr.String` writes, without a zone |
 
 A field outside its form ends the run with `download-record-form`. So
@@ -207,7 +212,7 @@ can't be written applies.
 
 ### Space
 
-Before it starts either entry, `wb-hostd` checks the free space on
+Before it starts any entry, `wb-hostd` checks the free space on
 the volume of `<data>`. It refuses with `download-no-space` when that
 is less than:
 
@@ -216,7 +221,8 @@ is less than:
 - plus `audit_free_space_floor` (S09-11-audit).
 
 For a Claude Code release, the limit counts once for each of its three
-files, and once for the channel file of its own run. The check uses only numbers the host knows before the run. The
+files, and once for the channel file of its own run. For a package
+run of `clt`, the sizes of its packages count instead of the limit. The check uses only numbers the host knows before the run. The
 file size limit holds what a run writes to them.
 
 ### Failures

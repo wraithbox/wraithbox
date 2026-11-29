@@ -22,6 +22,7 @@ wbadmin
 guestadmin
 wbprov
 wbtest
+wbtool
 vmdv
 guestv
 contracttest

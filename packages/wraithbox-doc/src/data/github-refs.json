@@ -948,7 +948,8 @@
 		"kind": "issue",
 		"state": "open",
 		"title": "S06-vm-lifecycle: minimal base image and named derived images built from recipes",
-		"summary": "S06-vm-lifecycle \"Images\" puts Homebrew, the Xcode command line tools and wb-guestd in the base image."
+		"summary": "S06-vm-lifecycle \"Images\" puts Homebrew, the Xcode command line tools and wb-guestd in the base image.",
+		"brief": "B150-named-images"
 	},
 	"151": {
 		"kind": "issue",
@@ -5233,5 +5234,29 @@
 		"state": "open",
 		"title": "wb-hostd sessions: a hangup frame behind a send to a guest that stopped reading is never read (decision)",
 		"summary": "A guest that stops reading its Session stream holds wb-hostd's readClient in a send, so it never reads wb's hangup frame."
+	},
+	"860": {
+		"kind": "pr",
+		"state": "open",
+		"title": "docs(spec): run wb-guestadmin-cleanup when each build ends",
+		"summary": "The password Wraith Box generates for a build's admin account now has a stated deletion point: the end of that build."
+	},
+	"861": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Measure the paths macOS writes on a recipe VM's boot, for the seal comparison",
+		"summary": "S06-17-named-images, \"The comparison\" (from #150): before a recipe VM is sealed, wb-guestd compares the image with its parent's seal manifest, and fails on any entry added, removed or changed outside the toolchain…"
+	},
+	"862": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Egress contract: the recipe VM's wb-netd and wb-proxyd path with the build policy",
+		"summary": "S06-17-named-images (from #150) gives a recipe build its own VM, wb-vmd-recipe in the recipe slot (S04-04-vm-processes), with its own wb-netd and wb-proxyd path under the VM name recipe and a compiled-in build policy."
+	},
+	"863": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb image shell: an unsealable shell in the recipe VM for working out a recipe",
+		"summary": "- wb image shell [<name] in wb and wb-hostd, on top of #674 (IMG.6c)."
 	}
 }

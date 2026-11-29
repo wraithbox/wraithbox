@@ -1,0 +1,163 @@
+---
+title: Which VM runs a recipe, and how does a recipe build get through the proxy?
+description: A new recipe VM, `wb-vmd-recipe`, with a network of its own and the build CA installed at runtime and removed before sealing. The base gets Apple's Command Line Tools from the host, with no guest network at all.
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components';
+
+**Awaiting decision.** Source: I150. Adds S06-16-base-layer, S06-17-named-images and S17-06-command-line-tools. Changes S06-01-image-layers ("Layers", "Only the layer", "Derivation"), S06-02-image-build ("Sealing"), S06-07-slot-admission, S06-14-xcode-image, S04-04-vm-processes (`wb-vmd-recipe`), S05-03-management-commands ("`wb image`"), S09-03-project-settings (`image`), and S17-03-downloads (`wb-download-clt`). Follow-ups: I861, I862, I863.
+
+<Aside type="tip" title="You are deciding">
+**Which VM process runs a recipe's steps, and how its downloads pass the proxy.** The recommendation is option A, a fifth `wb-launcher` entry, `wb-vmd-recipe`, in a `recipe` slot of its own, whose VM gets the build CA at runtime and loses it before sealing. Approving it settles the spec for the image build packages I672 to I675 and unblocks I862 (the egress contract) and I863 (`wb image shell`).
+</Aside>
+
+## The picture
+
+<figure class="wb-figure">
+<svg viewBox="0 0 760 330" role="img" aria-label="Option A. wb-hostd clones the sealed base and starts wb-vmd-recipe, which boots the clone with one network device. wb-hostd sends the recipe's steps to wb-guestd over the host-guest socket, and wb-guestd runs them as the toolchain user. The fetches go through the recipe VM's own wb-netd and wb-proxyd, under the compiled-in build policy, to Homebrew's hosts. wb-vmd-layer, which installs Claude Code, keeps no network device.">
+  <defs>
+    <marker id="b150-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z" /></marker>
+  </defs>
+
+  <rect class="box host" x="20" y="20" width="190" height="66" rx="10" />
+  <text class="label" x="115" y="46" text-anchor="middle">wb-hostd</text>
+  <text class="note" x="115" y="66" text-anchor="middle">recipe, steps, audit</text>
+
+  <rect class="box host" x="20" y="130" width="190" height="66" rx="10" />
+  <text class="label" x="115" y="156" text-anchor="middle">wb-vmd-recipe</text>
+  <text class="note" x="115" y="176" text-anchor="middle">one network device</text>
+  <line class="edge" x1="115" y1="86" x2="115" y2="128" marker-end="url(#b150-arrow)" />
+
+  <rect class="box host" x="270" y="20" width="190" height="66" rx="10" />
+  <text class="label" x="365" y="46" text-anchor="middle">wb-proxyd</text>
+  <text class="note" x="365" y="66" text-anchor="middle">build policy, gate, CA</text>
+  <line class="edge" x1="268" y1="53" x2="212" y2="53" marker-end="url(#b150-arrow)" />
+
+  <rect class="box host" x="270" y="130" width="190" height="66" rx="10" />
+  <text class="label" x="365" y="156" text-anchor="middle">wb-netd</text>
+  <text class="note" x="365" y="176" text-anchor="middle">the recipe VM's own</text>
+  <line class="edge" x1="365" y1="128" x2="365" y2="88" marker-end="url(#b150-arrow)" />
+
+  <rect class="box host" x="530" y="20" width="210" height="66" rx="10" />
+  <text class="label" x="635" y="46" text-anchor="middle">Homebrew's hosts</text>
+  <text class="note" x="635" y="66" text-anchor="middle">allowed by the build policy</text>
+  <line class="edge" x1="460" y1="53" x2="528" y2="53" marker-end="url(#b150-arrow)" />
+
+  <rect class="box host" x="530" y="130" width="210" height="66" rx="10" />
+  <text class="label" x="635" y="156" text-anchor="middle">wb-vmd-layer</text>
+  <text class="note" x="635" y="176" text-anchor="middle">Claude Code, no network</text>
+
+  <rect class="boundary" x="20" y="226" width="720" height="90" rx="12" />
+  <text class="boundary-label" x="32" y="244">recipe VM: a clone of the sealed base</text>
+  <rect class="box guest" x="40" y="252" width="300" height="54" rx="10" />
+  <text class="label" x="190" y="275" text-anchor="middle">wb-guestd</text>
+  <text class="note" x="190" y="294" text-anchor="middle">named operations only</text>
+  <rect class="box guest" x="420" y="252" width="300" height="54" rx="10" />
+  <text class="label" x="570" y="275" text-anchor="middle">_wbtool</text>
+  <text class="note" x="570" y="294" text-anchor="middle">bottles into /opt/homebrew</text>
+  <line class="edge" x1="340" y1="279" x2="418" y2="279" marker-end="url(#b150-arrow)" />
+  <line class="edge" x1="115" y1="196" x2="115" y2="250" marker-end="url(#b150-arrow)" />
+  <line class="edge" x1="520" y1="250" x2="420" y2="198" marker-end="url(#b150-arrow)" />
+</svg>
+<figcaption>
+Figure 1. A recipe build under option A. The recipe VM has the network path a session VM has, with a compiled-in policy. The Claude Code layer's VM stays without one. The base build itself has no guest network: the host fetches the Command Line Tools and sends them over the host-guest socket.
+</figcaption>
+</figure>
+
+## Options
+
+<div class="wb-options">
+<div class="wb-option" data-recommended>
+
+### A. A recipe VM of its own
+
+A fifth `wb-launcher` entry, `wb-vmd-recipe`, serves a `recipe` slot. Its profile is the session `wb-vmd` profile without install rules, as `wb-vmd-layer`'s is. Its VM gets one network device and never the Xcode disk.
+
+- **Cost:** one more launcher entry, slot and profile parameter set, and one more slot name in the egress contract (I862).
+- **Gives:** `wb-vmd-layer`'s VM has no network device by its slot alone, whatever a start call says.
+- **Keeps:** <Badge text="SEC05-default-deny" variant="success" /> <Badge text="SEC12-least-privilege" variant="success" />
+
+</div>
+<div class="wb-option">
+
+### B. A network flag on `wb-vmd-layer`
+
+`wb-vmd-layer` attaches a network device when its start call sets a new flag, as it attaches the Xcode disk today.
+
+- **Cost:** a flag and its tests, and no new entry.
+- **Gives:** one fewer process to sign and launch.
+- **Keeps:** <Badge text="SEC05-default-deny" variant="caution" /> the layer slot's "no network device" rests on a flag in each start call
+
+</div>
+</div>
+
+**The case for B.** The Xcode step already works this way: one entry, a flag, and `wb-vmd` refuses the flag in any other slot. B adds nothing to sign, launch or document, and the guest side is the same in both. If `wb-hostd` is trusted to set the Xcode flag right, it can be trusted to set a network flag.
+
+Confidence in A is high. The cost difference is a table row and a profile. A finding that `wb-launcher` entries are scarce, or that the Swift slot code can't share a profile between two entries, would favor B.
+
+### Other points the spec settles
+
+Each is in the spec as recommended. Say so in the review if you want another.
+
+- **TLS during a recipe build.** The recipe VM gets its own CA at first contact, as every VM does, and the named operation `remove-trust` deletes it before the seal. The sealing scan refuses an image that still holds `/etc/wraithbox/` or the CA's certificate in a changed file. The alternative, pass mode for Homebrew's hosts, would skip the dependency gate (SEC07-dep-gate) and leave the audit with host names only.
+- **Formulae only.** A recipe lists `homebrew/core` formulae, installed from bottles, and an Xcode flag. It has no step that runs a command, so a tool outside `homebrew/core` bottles can't go in an image. A command step would run any code as the toolchain user, whose prefix every project in the VM shares (T15-shared-toolchain).
+- **The newest Command Line Tools, with a floor.** The host takes the newest product Apple's catalog offers for the guest's macOS, refuses one below a compiled-in minimum (27.2) or older than the last sealed base, and doesn't pin a product. An exact pin bumped by Renovate was rejected: Renovate has no data source for Apple's catalog, and a pin would lag each new restore image.
+- **`_wbtool`, UID 440.** I144's decision wrote `_wbtools`, and X20-shared-homebrew measured `_wbtool`. Your comment of 2026-11-10 on I150 left the pick to this change. The spec takes the measured name.
+
+<table class="wb-impact">
+<thead>
+<tr><th>Requirement</th><th>A. Recipe VM</th><th>B. Network flag</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>SEC05-default-deny</strong> only allowlisted destinations are reachable</td><td class="yes">build policy only</td><td class="yes">build policy only</td></tr>
+<tr><td><strong>SEC07-dep-gate</strong> new package versions wait out a quiet period</td><td class="yes">inspected by the proxy</td><td class="yes">inspected by the proxy</td></tr>
+<tr><td><strong>SEC12-least-privilege</strong> each process gets only what it needs</td><td class="yes">layer VM never networked</td><td class="partial">layer VM networked on a flag</td></tr>
+<tr><td><strong>SEC10-audit</strong> every egress decision recorded</td><td class="yes">build audit records</td><td class="yes">build audit records</td></tr>
+<tr><td><strong>SEC04-no-guest-secrets</strong> no secrets in the guest</td><td class="yes">CA removed, scan checks</td><td class="yes">CA removed, scan checks</td></tr>
+</tbody>
+</table>
+
+## What approving commits to
+
+- The base holds macOS, `wb-guestd`, `wb-guestroot`, Apple's Command Line Tools and the empty prefix, and nothing from a third party. Its build has no guest network (S06-16-base-layer).
+- A third `wb-download` entry, `wb-download-clt`, fetches the tools from `swscan.apple.com`, `swdist.apple.com` and `swcdn.apple.com`. The host checks each package against the catalog, and the guest checks Apple's signature against a compiled-in root before it installs anything (S17-06-command-line-tools).
+- Homebrew comes from a built-in `homebrew` recipe, pinned by tag and commit, and a new VM runs the `homebrew` image (S06-17-named-images).
+- A seal manifest and a comparison with the parent: a named image's seal fails when anything changed outside the prefix, the toolchain user's home, `/Users`, and a measured list of paths macOS writes on boot (I861).
+- A project's `image` setting, which repository configuration can't set, and the `image-mismatch` refusal in the work VM that names `--isolated` (S09-03-project-settings).
+- The org layer goes from S06-01-image-layers. Recipes come only from user settings.
+
+## Evidence
+
+- <Badge text="verified" variant="success" /> Apple's catalog for macOS 27 (`swscan.apple.com`, 508 KB gzip, 7 MB plain) listed 14 Command Line Tools products on 2026-11-29. The newest, `142-50405`, "Command Line Tools for Xcode 27.2", has a distribution file of 31 KB with `os-version` 26.6 to 28.0, `arm64`, and one choice of nine packages. Probe in the builder's scratch directory, read with Python's `plistlib`.
+- <Badge text="verified" variant="success" /> The catalog's `Digest` is the SHA-1 of a package's compressed XAR table of contents, the bytes after its 28-byte header, not of the file. Checked for `CLTools_macOS_SDK.pkg` of `142-50405`.
+- <Badge text="verified" variant="success" /> `pkgutil --check-signature` on that package reports `signed Apple Software` and the chain `Software Update`, `Apple Software Update Certification Authority`, `Apple Root CA` (SHA-256 `B0 B1 73 0E … 10 01 F0 24`).
+- <Badge text="verified" variant="success" /> UID and GID 440 are free on a macOS 27.2.1 host. `_oahd` is 441.
+- <Badge text="inferred" variant="note" /> A changed package fails the guest's check: the table of contents holds each file's checksum, and Apple's signature covers the table of contents (XAR format). The probe didn't install a changed package.
+- <Badge text="assumed" variant="caution" /> The paths macOS writes on every boot are few and stable enough to list in code. I861 measures them on a recipe VM before the comparison is built.
+- <Badge text="assumed" variant="caution" /> Homebrew doesn't write outside its prefix and its user's home when it installs bottles. I861 measures that too. A finding against it fails the seal, and doesn't weaken it.
+
+## What this unblocks
+
+- I672, I673, I674 and I675, the IMG.6 packages of V1-M7-image-build.
+- I653, the Command Line Tools entry in `wb-download`.
+- I861 (boot paths), I862 (the recipe VM's egress contract), I863 (`wb image shell`).
+
+<details>
+<summary>Details and glossary</summary>
+
+**Why the base has no network.** The maintainer's addition of 2026-10-07 on I150. Anything the base build fetched from the guest would need a policy and a proxy for the build VM, and would run downloaded code before the seal. With the host fetching the tools through `wb-download`, which is confined and audited, the build VM's network stays the one SSH connection of S07-18-build-network.
+
+**Why one level.** A named image derives from the base only. A recipe can include other recipes, but images don't chain, so a rebuild of the base rebuilds every image from its recipe, and no image holds state from an image the user no longer has.
+
+**What the comparison can't catch.** A local privilege escalation from the toolchain user to root in the recipe VM defeats every check in the guest, as it would any seal. Formulae only, from bottles, narrows the code that runs to `homebrew/core` and Homebrew itself.
+
+**Glossary**
+
+- **Command Line Tools (CLT):** Apple's compilers, `git`, `make` and SDK headers, without the Xcode app.
+- **Software update catalog:** Apple's unsigned property list of products, with each package's URL, size and digest.
+- **XAR:** the archive format of a macOS `.pkg`. Its table of contents lists every file with a checksum, and Apple signs the table of contents.
+- **Recipe:** a TOML file in the user's settings that names formulae, included recipes and an Xcode flag.
+- **Seal:** the scan that makes an image usable, run as root in the guest before any project code.
+- **Toolchain user:** the one account that may write the tool prefix. Project users only read it.
+
+</details>

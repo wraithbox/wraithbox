@@ -20,11 +20,8 @@ bundle, or in a path from a request.
 Its `wb-vmd` is started through the fixed `wb-launcher` entry
 `wb-vmd-install`. That entry is confined to the build bundle, and is
 the only `wb-vmd` with the install rules (S04-architecture). The same
-instance:
-
-1. installs macOS;
-2. runs the provisioning boot and the boots of the second stage;
-3. exits when its part of the build ends.
+instance installs macOS, runs the provisioning boot and the boots of
+the second stage, and exits when its part of the build ends.
 
 The install reads only the restore image at the fixed path
 `<data>/images/macos-restore.ipsw`.
@@ -41,8 +38,7 @@ A build that seals its image deletes the restore image.
 Each build starts with a new, empty build bundle. Before it starts
 `wb-vmd-install`, `wb-hostd`:
 
-1. deletes what an earlier build left there, without following
-   symbolic links;
+1. deletes what an earlier build left there, without following links;
 2. creates the bundle directory.
 
 When `wb-vmd-install` exits during a build, the build fails.
@@ -99,12 +95,13 @@ The second stage goes over the host-guest socket to `wb-guestd`:
 2. The build turns Remote Login and automatic login off.
 3. The build takes `wbadmin` out of every group, disables it, and
    deletes its keychains.
-4. The base layer is installed through `wb-guestd`.
+4. The base layer is installed through `wb-guestd` (S06-16-base-layer).
 5. `wb-guestd` installs `wb-guestroot` and its LaunchDaemon from the
    guest tools disk (S15-05-admin-path, "In the image").
 6. The image is sealed ("Sealing" below).
 
-That sealed image is the parent of the Claude Code layer. The build
+That sealed image is the base, the parent of each named image
+(S06-17-named-images) and of its own Claude Code layer. The build
 clones it into a new build bundle, boots the clone in `wb-vmd-layer`
 in its `layer` slot (S04-04-vm-processes), makes the layer, and
 seals it again (S06-01-image-layers, "The Claude Code layer"). A build
@@ -241,6 +238,8 @@ project code has run. The host parses no guest filesystem
   doesn't ship, and SSH host keys left in `/etc/ssh`;
 - files outside `/Users` owned by a non-system user ID, other than the
   temporary folders of `wbadmin`;
+- a toolchain user or prefix outside S06-16-base-layer, "At sealing",
+  and a Wraith Box CA (S06-17-named-images, "TLS during a recipe build");
 - launchd jobs outside an allowlist: what macOS ships (`com.apple.*` and
   `amsdstat.plist` in `/Library/LaunchDaemons`), `wb-guestd`'s and
   `wb-guestroot`'s (S15-05-admin-path), and, in an image with the Xcode
@@ -266,9 +265,9 @@ The sealing scan accepts `wbadmin` only if all of these hold:
 
 ### Storage and distribution
 
-Images are stored locally. They are cloned copy-on-write into VM
-bundles: APFS clones on macOS (S12-platforms). Sharing images between
-machines as OCI artifacts in a registry is a later addition.
+Images are stored locally, and cloned copy-on-write into VM bundles:
+APFS clones on macOS (S12-platforms). Sharing them between machines as
+OCI artifacts in a registry is a later addition.
 
 ## Decisions
 
