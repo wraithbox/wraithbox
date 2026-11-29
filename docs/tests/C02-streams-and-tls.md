@@ -271,6 +271,10 @@ stream's control and the HTTP handler. Each refusal is checked in
   `handshake_failure`, `bad_certificate` and `certificate_required`
   count as a refused certificate on the first read
   (`TestUpstreamRule`).
+- A stream that ends while the upstream handshake waits on the server
+  gives `handoff.ErrEnded`, and no `upstream-tls-failed` is logged,
+  though the end closed the connection before `Done` closed
+  (`TestC02UpstreamEndDuringHandshake`).
 - `New` refuses a configuration without leaves, a dialer or an HTTP
   handler (`TestNew`), and a leaf interface that returns neither a
   leaf nor a refusal resets the stream with `ca-leaf-refused`
@@ -737,7 +741,7 @@ the host, and its log record names the rule:
   (`TestC02HTTP1HeadOverCap`).
 - A method that isn't a token, a `Host` other than the stream's name
   (the name its SNI gave), a field name with an `_`, `%2e%2e`,
-  `CONNECT` and `Upgrade: h2c` are refused with their rules before
+  `TRACE`, `TRACK`, `CONNECT` and `Upgrade: h2c` are refused with their rules before
   the HTTP policy step. No upstream connection opens for them
   (`TestC02HTTP1Refusals`).
 - The request upstream is in origin form with the canonical path,
@@ -756,24 +760,40 @@ the host, and its log record names the rule:
 - A head past its deadline resets with `http-header-timeout`, on the
   first request and on a later one (`TestC02HTTP1HeaderTimeout`).
 - A refused upstream connection gets a `502` that names its rule, and
-  the answer and the log leave out the certificate names in the error
-  (`TestC02HTTP1UpstreamRefused`). When the upstream closes without a
+  the answer leaves out the certificate names in the error
+  (`TestC02HTTP1UpstreamRefused`). A refusal on the response's first
+  read gets the refusal's own rule (`TestC02HTTP1UpstreamReadRefusal`). When the upstream closes without a
   response, the guest gets a `502` with `upstream-request-failed`
   (`TestC02HTTP1UpstreamBroken`). A kept upstream connection that the
   server closed between requests closes the guest's stream with no
-  answer (`TestC02HTTP1UpstreamIdleClose`). A response head past its
+  answer (`TestC02HTTP1UpstreamIdleClose`). Bytes the server sent
+  after a response, whether they then close the connection or parse as
+  a whole response, get the next request a `502` with
+  `upstream-request-failed` (`TestC02HTTP1UpstreamJunkAfterResponse`,
+  `TestC02HTTP1UnsolicitedResponse`). A response head past its
   bound gets a `502`, and a response body that pauses past its bound
-  resets (`TestC02HTTP1ResponseTimeouts`).
+  resets (`TestC02HTTP1ResponseTimeouts`). A stream reset while it
+  waits for a response head ends with the reset alone, with no `502`
+  (`TestC02HTTP1ResetWaitingForHead`).
 - An HTTP/1.0 guest that asked to keep the stream gets a body of
   unknown length unframed, and the stream closes after it
   (`TestC02HTTP1HTTP10Unframed`). A body that the body step made
   longer than its length resets with `http-transfer-coding` before the
-  upstream has a whole request (`TestC02HTTP1BodyLength`).
+  upstream has a whole request (`TestC02HTTP1BodyLength`). A body
+  step's read that returns bytes with a refusal sends none of them
+  (`TestC02HTTP1BodyRefusalSendsNothing`).
 - Each stream registers one recompute check. A recompute that no
   longer allows the request in flight resets the stream inside its
   response, and one between requests doesn't (`TestC02HTTP1Recompute`).
   A check that fails at its registration resets with nothing sent
-  upstream (`TestC02HTTP1OpenCheckRefuses`).
+  upstream (`TestC02HTTP1OpenCheckRefuses`). That covers a recompute
+  between the steps and the registration on a first request
+  (`TestC02HTTP1RecomputeBeforeAddCheck`) and a nil check from the
+  policy step (`TestC02HTTP1NilOpenCheck`).
+- A recompute that lands between the steps of a later request and
+  its going in flight resets the stream with the failed check in its log
+  record. The origin gets the earlier request only
+  (`TestC02HTTP1RecomputeBeforeWatch`).
 - An allowed WebSocket upgrade relays (`TestC02HTTP1WebSocket`). An
   upstream `101` to another request, or one answered with another
   `Upgrade`, resets with `http-tunnel` (`TestC02HTTP1Unexpected101`).

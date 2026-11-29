@@ -145,14 +145,18 @@ These bounds are fixed in code (SEC13-bounded-resources):
 Each recompute checks the request whose response is in flight, a
 WebSocket relay or a server-sent event stream included, and resets the
 stream when the new policy no longer allows it (S07-01-per-vm-policy,
-"Open streams"). The check also fails when the request's binding is
-gone or changed. The
-policy step gives this check, and without one every request gets
-`http-step-missing` and none goes upstream. Between requests there is
-nothing to check, because the next request passes the steps under the
-policy in effect when it arrives. Once a later request passed the
-steps, the check runs on it once more under the policy in effect, so a
-recompute that landed while the steps ran still resets the stream.
+"Open streams"). Between requests there is nothing to check, because
+the next request passes the steps under the policy in effect when it
+arrives. Once a later request passed the steps, the check runs on it
+once more under the policy in effect, so a recompute that landed while
+the steps ran still resets the stream.
+
+The policy step gives this check, and without one every request gets
+`http-step-missing` and none goes upstream. A nil check fails as
+`http-open-check-missing`, and the stream is reset with
+`policy-recomputed`. The step that holds a request's binding, the
+injection step, must also fail the check when that binding is gone or
+changed. This page only states that contract.
 
 A body has no total cap: it streams through with constant memory. A
 response head, with the interim answers before it, is capped at 1 MiB,
@@ -166,11 +170,16 @@ An upstream connection that fails to open gets a `502` that names its
 rule (S07-07-hosts-and-modes). The answer never holds the error's
 text, which can hold names from the server's certificate. When the
 upstream fails before its response began, the guest gets a `502` with the
-rule `upstream-request-failed`. The exception is a kept connection that
-the server closed before any byte of the response: `wb-proxyd` closes
-the stream to the guest without an answer, as a server's idle close would. The
-client then retries on a new stream. A response body that breaks off resets
+rule `upstream-request-failed`. A response body that breaks off resets
 the stream, so the guest can't take it for whole.
+
+The exception to that `502` is a kept connection that the server closed before any
+byte of the response: `wb-proxyd` closes the stream to the guest
+without an answer, as a server's idle close would. The client then
+retries on a new stream. Bytes the server sent after its last response
+aren't an idle close. The next request gets a `502` with
+`upstream-request-failed` and doesn't go upstream, so they never
+become its answer.
 
 The response goes to the guest with HTTP/1.1, the reason phrase of its
 status code, the server's fields without the hop-by-hop ones, through
