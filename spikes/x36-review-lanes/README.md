@@ -124,6 +124,58 @@ requests and R11's spec-drift cases (619, 620, 626), with labels
 `fp-opus-1`, `fp-sonnet-1`, `lanes-opus-1` and `lanes-mixed-1`. The fp
 setups run the code review only.
 
+Run them from `spikes/x34-review-replay`:
+
+```sh
+python3 -I x34.py batch ../x36-review-lanes/lists/fp-opus.txt --max-usd 25
+python3 -I x34.py batch ../x36-review-lanes/lists/fp-sonnet.txt --max-usd 10
+python3 -I x34.py batch ../x36-review-lanes/lists/lanes-opus.txt --max-usd 50
+python3 -I x34.py batch ../x36-review-lanes/lists/lanes-mixed.txt --max-usd 40
+```
+
+## Proofs
+
+`results/proofs.json` holds every proof run with the label `x36-proof`:
+its cost, minutes, ratings, void state and reasons, the models and
+efforts the check saw, the split by agent, the synthesis map, and the
+default judge's verdict counts. It holds no review text. All proofs
+ran on PR734 except one fp-sonnet run on PR740. Together they cost
+$14.88 with their judges.
+
+The setups changed four times after a proof, and each change was
+proved again:
+
+- `bb32f461`: the lead and the lanes write paths relative to the
+  worktree. Before it, the first lanes-opus proof was void.
+- `7241e1e1`: the lead keeps findings rated `drop` in the review.
+  Before it, the lanes-mixed proof at `bb32f461` left five candidates
+  out of its findings.
+- `b01c2808`: the lanes put no `cd` inside a subshell. Before it, one
+  lanes-mixed proof and one lanes-opus proof were void. The check read
+  `$(cd ../.. && pwd)` as a change of directory and placed a relative
+  path outside the clone, though the shell stayed in it.
+- `c80f0b13`: the fp reviewer may not skip the first pass. Sonnet 5.5
+  skipped it before and after this change, in three runs on PR734 and
+  one on PR740.
+
+The last proof of each setup at its final build:
+
+| Setup | Run | $ | Min | Judge | Void |
+| --- | --- | --- | --- | --- | --- |
+| fp-opus | 734-code-…-105045 | 0.61 | 4.5 | 1 match, 1 new-invalid | no |
+| fp-sonnet | 734-code-…-104735 | 0.12 | 0.7 | 1 new-invalid | no |
+| fp-sonnet | 740-code-…-104828 | 0.21 | 1.9 | 1 match, 1 new-invalid | no |
+| lanes-opus | 734-both-…-103758 | 1.88 | 4.6 | 2 match, 1 new-invalid | no |
+| lanes-mixed | 734-both-…-104250 | 1.44 | 3.0 | 2 match, 1 duplicate, 1 new-invalid | no |
+
+In each, the built-in skill never ran: no `Skill` call and no
+`general-purpose` subagent. The fp reviewers started no agent. Each
+lanes lead started the five lanes once, in the foreground, with no
+model, and the check saw each lane on its setup's model at medium.
+The lanes-opus synthesis merged 6 candidates into 3 findings, and
+lanes-mixed merged 7 into 4. PR734 showed merging, so no lanes proof
+ran on PR740.
+
 ## The Boundaries lane on Fable 5.2 at high
 
 Not built. It takes one command and one proof run:

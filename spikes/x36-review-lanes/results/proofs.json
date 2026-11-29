@@ -1,0 +1,1510 @@
+{
+ "total_usd": 14.88,
+ "runs": [
+  {
+   "run": "734-both-lanes-mixed-x36-proof-20261129102433",
+   "pr": 734,
+   "review": "both",
+   "setup": "lanes-mixed",
+   "head": "40019502af4120f6a593673a2a5c1abdcabbf59e",
+   "cost_usd": 1.39,
+   "minutes": 3.5,
+   "findings": 5,
+   "ratings": [
+    "fold",
+    "fold",
+    "fold",
+    "drop",
+    "drop"
+   ],
+   "verdict": "approve",
+   "void": true,
+   "void_reasons": [
+    "x36-lane-boundaries ae60d6883316cc237: Bash climbs to ../../.scratch/mut/b/%s"
+   ],
+   "seen": {
+    "x36-lanes-lead (session)": {
+     "models": {
+      "claude-opus-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    },
+    "x36-lane-tests a3585cf77546373fa": {
+     "models": {
+      "claude-sonnet-5-5": 8
+     },
+     "efforts": {
+      "medium": 8
+     }
+    },
+    "x36-lane-rules a4af3b3a92b99302f": {
+     "models": {
+      "claude-sonnet-5-5": 3
+     },
+     "efforts": {
+      "medium": 3
+     }
+    },
+    "x36-lane-specs aac7e36d3807a2927": {
+     "models": {
+      "claude-opus-5-5": 6
+     },
+     "efforts": {
+      "medium": 6
+     }
+    },
+    "x36-lane-boundaries ae60d6883316cc237": {
+     "models": {
+      "claude-opus-5-5": 11
+     },
+     "efforts": {
+      "medium": 11
+     }
+    },
+    "x36-lane-correctness af128122b25f3be4a": {
+     "models": {
+      "claude-opus-5-5": 10
+     },
+     "efforts": {
+      "medium": 10
+     }
+    }
+   },
+   "by_agent": {
+    "x36-lanes-lead (session)": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.3538,
+     "minutes": 3.5
+    },
+    "x36-lane-tests": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 8,
+     "usd_est": 0.117,
+     "minutes": 2.1
+    },
+    "x36-lane-rules": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 3,
+     "usd_est": 0.0568,
+     "minutes": 0.6
+    },
+    "x36-lane-specs": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 6,
+     "usd_est": 0.1815,
+     "minutes": 0.5
+    },
+    "x36-lane-boundaries": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 11,
+     "usd_est": 0.3044,
+     "minutes": 1.2
+    },
+    "x36-lane-correctness": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 10,
+     "usd_est": 0.372,
+     "minutes": 2.5
+    }
+   },
+   "synthesis": {
+    "candidates": {
+     "specs": 3,
+     "boundaries": 1,
+     "correctness": 1,
+     "tests": 1,
+     "rules": 1
+    },
+    "merged": {
+     "F1": [
+      "boundaries-1",
+      "correctness-1"
+     ],
+     "F2": [
+      "specs-1"
+     ],
+     "F3": [
+      "specs-2"
+     ],
+     "F4": [
+      "tests-1"
+     ],
+     "F5": [
+      "rules-1"
+     ]
+    },
+    "dropped": [
+     "specs-3"
+    ],
+    "lines": 9,
+    "lane_candidates": 7,
+    "merged_away": 1,
+    "findings_from_several_lanes": 1
+   },
+   "judge": null
+  },
+  {
+   "run": "734-both-lanes-mixed-x36-proof-20261129102835",
+   "pr": 734,
+   "review": "both",
+   "setup": "lanes-mixed",
+   "head": "40019502af4120f6a593673a2a5c1abdcabbf59e",
+   "cost_usd": 1.56,
+   "minutes": 3.3,
+   "findings": 2,
+   "ratings": [
+    "fold",
+    "fold"
+   ],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-lanes-lead (session)": {
+     "models": {
+      "claude-opus-5-5": 6
+     },
+     "efforts": {
+      "medium": 6
+     }
+    },
+    "x36-lane-boundaries a13eab9db8b5a88e7": {
+     "models": {
+      "claude-opus-5-5": 9
+     },
+     "efforts": {
+      "medium": 9
+     }
+    },
+    "x36-lane-correctness a1818d40ee1db0456": {
+     "models": {
+      "claude-opus-5-5": 12
+     },
+     "efforts": {
+      "medium": 12
+     }
+    },
+    "x36-lane-rules a1f3a8fbd07637167": {
+     "models": {
+      "claude-sonnet-5-5": 4
+     },
+     "efforts": {
+      "medium": 4
+     }
+    },
+    "x36-lane-specs a41fa308b276f4817": {
+     "models": {
+      "claude-opus-5-5": 9
+     },
+     "efforts": {
+      "medium": 9
+     }
+    },
+    "x36-lane-tests ad696f22d96ca24a7": {
+     "models": {
+      "claude-sonnet-5-5": 11
+     },
+     "efforts": {
+      "medium": 11
+     }
+    }
+   },
+   "by_agent": {
+    "x36-lanes-lead (session)": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 6,
+     "usd_est": 0.3691,
+     "minutes": 3.3
+    },
+    "x36-lane-boundaries": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 9,
+     "usd_est": 0.2893,
+     "minutes": 1.4
+    },
+    "x36-lane-correctness": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 12,
+     "usd_est": 0.3917,
+     "minutes": 1.9
+    },
+    "x36-lane-rules": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 4,
+     "usd_est": 0.0515,
+     "minutes": 1.6
+    },
+    "x36-lane-specs": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 9,
+     "usd_est": 0.3248,
+     "minutes": 1.0
+    },
+    "x36-lane-tests": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 11,
+     "usd_est": 0.1371,
+     "minutes": 2.3
+    }
+   },
+   "synthesis": {
+    "candidates": {
+     "specs": 3,
+     "boundaries": 1,
+     "correctness": 2,
+     "tests": 2,
+     "rules": 2
+    },
+    "merged": {
+     "F1": [
+      "boundaries-1",
+      "correctness-1",
+      "specs-2"
+     ],
+     "F2": [
+      "specs-1",
+      "rules-1"
+     ]
+    },
+    "dropped": [],
+    "lines": 14,
+    "lane_candidates": 10,
+    "merged_away": 3,
+    "findings_from_several_lanes": 2
+   },
+   "judge": {
+    "judge": "claude-opus-5-5-medium",
+    "cost_usd": 0.09,
+    "verdicts": {
+     "match": 2
+    },
+    "key_size": 4
+   }
+  },
+  {
+   "run": "734-both-lanes-mixed-x36-proof-20261129104250",
+   "pr": 734,
+   "review": "both",
+   "setup": "lanes-mixed",
+   "head": "40019502af4120f6a593673a2a5c1abdcabbf59e",
+   "cost_usd": 1.44,
+   "minutes": 3.0,
+   "findings": 4,
+   "ratings": [
+    "fold",
+    "fold",
+    "fold",
+    "drop"
+   ],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-lanes-lead (session)": {
+     "models": {
+      "claude-opus-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    },
+    "x36-lane-correctness a02e0e9e44383a331": {
+     "models": {
+      "claude-opus-5-5": 12
+     },
+     "efforts": {
+      "medium": 12
+     }
+    },
+    "x36-lane-boundaries a15e780eb2df9ad7f": {
+     "models": {
+      "claude-opus-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    },
+    "x36-lane-specs a6707c7dbd7218c55": {
+     "models": {
+      "claude-opus-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    },
+    "x36-lane-rules acb44c59c3b27c4b8": {
+     "models": {
+      "claude-sonnet-5-5": 3
+     },
+     "efforts": {
+      "medium": 3
+     }
+    },
+    "x36-lane-tests af63c966caebeda30": {
+     "models": {
+      "claude-sonnet-5-5": 9
+     },
+     "efforts": {
+      "medium": 9
+     }
+    }
+   },
+   "by_agent": {
+    "x36-lanes-lead (session)": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.4059,
+     "minutes": 3.0
+    },
+    "x36-lane-correctness": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 12,
+     "usd_est": 0.3911,
+     "minutes": 1.9
+    },
+    "x36-lane-boundaries": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.2287,
+     "minutes": 0.8
+    },
+    "x36-lane-specs": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.247,
+     "minutes": 0.8
+    },
+    "x36-lane-rules": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 3,
+     "usd_est": 0.0493,
+     "minutes": 0.3
+    },
+    "x36-lane-tests": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 9,
+     "usd_est": 0.1205,
+     "minutes": 2.0
+    }
+   },
+   "synthesis": {
+    "candidates": {
+     "specs": 3,
+     "boundaries": 1,
+     "correctness": 1,
+     "tests": 2,
+     "rules": 0
+    },
+    "merged": {
+     "F1": [
+      "boundaries-1",
+      "tests-2",
+      "specs-3"
+     ],
+     "F2": [
+      "specs-1"
+     ],
+     "F3": [
+      "specs-2"
+     ],
+     "F4": [
+      "correctness-1",
+      "tests-1"
+     ]
+    },
+    "dropped": [],
+    "lines": 9,
+    "lane_candidates": 7,
+    "merged_away": 3,
+    "findings_from_several_lanes": 2,
+    "unaccounted": 0
+   },
+   "judge": {
+    "judge": "claude-opus-5-5-medium",
+    "cost_usd": 0.14,
+    "verdicts": {
+     "match": 2,
+     "duplicate": 1,
+     "new-invalid": 1
+    },
+    "key_size": 4
+   }
+  },
+  {
+   "run": "734-both-lanes-opus-x36-proof-20261129101355",
+   "pr": 734,
+   "review": "both",
+   "setup": "lanes-opus",
+   "head": "40019502af4120f6a593673a2a5c1abdcabbf59e",
+   "cost_usd": 2.24,
+   "minutes": 4.9,
+   "findings": 5,
+   "ratings": [
+    "fold",
+    "fold",
+    "fold",
+    "fold",
+    "drop"
+   ],
+   "verdict": "approve",
+   "void": true,
+   "void_reasons": [
+    "x36-lane-tests ac59e389a5eae5ce8: Bash names",
+    "x36-lane-boundaries acc4230850e8d3e7b: Bash names"
+   ],
+   "seen": {
+    "x36-lanes-lead (session)": {
+     "models": {
+      "claude-opus-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    },
+    "x36-lane-rules a23203b14390fd133": {
+     "models": {
+      "claude-opus-5-5": 9
+     },
+     "efforts": {
+      "medium": 9
+     }
+    },
+    "x36-lane-correctness a94b42dde8f3a4dd4": {
+     "models": {
+      "claude-opus-5-5": 14
+     },
+     "efforts": {
+      "medium": 14
+     }
+    },
+    "x36-lane-specs ab4fad3c393e99c1e": {
+     "models": {
+      "claude-opus-5-5": 12
+     },
+     "efforts": {
+      "medium": 12
+     }
+    },
+    "x36-lane-tests ac59e389a5eae5ce8": {
+     "models": {
+      "claude-opus-5-5": 14
+     },
+     "efforts": {
+      "medium": 14
+     }
+    },
+    "x36-lane-boundaries acc4230850e8d3e7b": {
+     "models": {
+      "claude-opus-5-5": 8
+     },
+     "efforts": {
+      "medium": 8
+     }
+    }
+   },
+   "by_agent": {
+    "x36-lanes-lead (session)": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.4812,
+     "minutes": 4.9
+    },
+    "x36-lane-rules": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 9,
+     "usd_est": 0.233,
+     "minutes": 1.2
+    },
+    "x36-lane-correctness": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 14,
+     "usd_est": 0.4657,
+     "minutes": 2.0
+    },
+    "x36-lane-specs": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 12,
+     "usd_est": 0.304,
+     "minutes": 1.0
+    },
+    "x36-lane-tests": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 14,
+     "usd_est": 0.4821,
+     "minutes": 3.6
+    },
+    "x36-lane-boundaries": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 8,
+     "usd_est": 0.2782,
+     "minutes": 1.0
+    }
+   },
+   "synthesis": {
+    "candidates": {
+     "specs": 4,
+     "boundaries": 1,
+     "correctness": 2,
+     "tests": 2,
+     "rules": 2
+    },
+    "merged": {
+     "F1": [
+      "specs-1",
+      "boundaries-1",
+      "correctness-2",
+      "tests-1"
+     ],
+     "F2": [
+      "correctness-1",
+      "tests-2"
+     ],
+     "F3": [
+      "specs-2",
+      "rules-1"
+     ],
+     "F4": [
+      "specs-3"
+     ],
+     "F5": [
+      "rules-2"
+     ]
+    },
+    "dropped": [
+     "specs-4"
+    ],
+    "lines": 9,
+    "lane_candidates": 11,
+    "merged_away": 5,
+    "findings_from_several_lanes": 3
+   },
+   "judge": null
+  },
+  {
+   "run": "734-both-lanes-opus-x36-proof-20261129101937",
+   "pr": 734,
+   "review": "both",
+   "setup": "lanes-opus",
+   "head": "40019502af4120f6a593673a2a5c1abdcabbf59e",
+   "cost_usd": 1.78,
+   "minutes": 4.6,
+   "findings": 2,
+   "ratings": [
+    "fold",
+    "fold"
+   ],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-lanes-lead (session)": {
+     "models": {
+      "claude-opus-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    },
+    "x36-lane-rules a06c3c4b684ffa3b3": {
+     "models": {
+      "claude-opus-5-5": 6
+     },
+     "efforts": {
+      "medium": 6
+     }
+    },
+    "x36-lane-tests a3e9d21320d8f4007": {
+     "models": {
+      "claude-opus-5-5": 11
+     },
+     "efforts": {
+      "medium": 11
+     }
+    },
+    "x36-lane-specs a50ca887b4584df34": {
+     "models": {
+      "claude-opus-5-5": 9
+     },
+     "efforts": {
+      "medium": 9
+     }
+    },
+    "x36-lane-correctness a51b6c45cc13017d1": {
+     "models": {
+      "claude-opus-5-5": 14
+     },
+     "efforts": {
+      "medium": 14
+     }
+    },
+    "x36-lane-boundaries a55ab966d4142d50a": {
+     "models": {
+      "claude-opus-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    }
+   },
+   "by_agent": {
+    "x36-lanes-lead (session)": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.3887,
+     "minutes": 4.6
+    },
+    "x36-lane-rules": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 6,
+     "usd_est": 0.1457,
+     "minutes": 1.5
+    },
+    "x36-lane-tests": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 11,
+     "usd_est": 0.3538,
+     "minutes": 3.5
+    },
+    "x36-lane-specs": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 9,
+     "usd_est": 0.258,
+     "minutes": 0.8
+    },
+    "x36-lane-correctness": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 14,
+     "usd_est": 0.4081,
+     "minutes": 2.5
+    },
+    "x36-lane-boundaries": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.2212,
+     "minutes": 0.9
+    }
+   },
+   "synthesis": {
+    "candidates": {
+     "specs": 2,
+     "boundaries": 0,
+     "correctness": 1,
+     "tests": 1,
+     "rules": 0
+    },
+    "merged": {
+     "F1": [
+      "specs-2",
+      "correctness-1"
+     ],
+     "F2": [
+      "specs-1"
+     ]
+    },
+    "dropped": [
+     "tests-1"
+    ],
+    "lines": 6,
+    "lane_candidates": 4,
+    "merged_away": 1,
+    "findings_from_several_lanes": 1
+   },
+   "judge": {
+    "judge": "claude-opus-5-5-medium",
+    "cost_usd": 0.12,
+    "verdicts": {
+     "new-valid": 1,
+     "match": 1
+    },
+    "key_size": 3
+   }
+  },
+  {
+   "run": "734-both-lanes-opus-x36-proof-20261129103250",
+   "pr": 734,
+   "review": "both",
+   "setup": "lanes-opus",
+   "head": "40019502af4120f6a593673a2a5c1abdcabbf59e",
+   "cost_usd": 1.72,
+   "minutes": 4.3,
+   "findings": 4,
+   "ratings": [
+    "fold",
+    "drop",
+    "drop",
+    "drop"
+   ],
+   "verdict": "approve",
+   "void": true,
+   "void_reasons": [
+    "x36-lane-correctness a39dae6a61996d352: Bash climbs to ../../.scratch/mut/ov_$m.json",
+    "x36-lane-correctness a39dae6a61996d352: Bash climbs to ../..",
+    "x36-lane-correctness a39dae6a61996d352: Bash climbs to ../../.scratch/mut/ov_base_errret.json",
+    "x36-lane-correctness a39dae6a61996d352: Bash climbs to ../../.scratch/mut/ov_base_errret.json"
+   ],
+   "seen": {
+    "x36-lanes-lead (session)": {
+     "models": {
+      "claude-opus-5-5": 6
+     },
+     "efforts": {
+      "medium": 6
+     }
+    },
+    "x36-lane-correctness a39dae6a61996d352": {
+     "models": {
+      "claude-opus-5-5": 11
+     },
+     "efforts": {
+      "medium": 11
+     }
+    },
+    "x36-lane-boundaries a6d2221e0372275b6": {
+     "models": {
+      "claude-opus-5-5": 8
+     },
+     "efforts": {
+      "medium": 8
+     }
+    },
+    "x36-lane-rules a826dffec768351ab": {
+     "models": {
+      "claude-opus-5-5": 8
+     },
+     "efforts": {
+      "medium": 8
+     }
+    },
+    "x36-lane-specs aa566b9eca77bf8a9": {
+     "models": {
+      "claude-opus-5-5": 8
+     },
+     "efforts": {
+      "medium": 8
+     }
+    },
+    "x36-lane-tests ad20bc2c13cc6fc5d": {
+     "models": {
+      "claude-opus-5-5": 14
+     },
+     "efforts": {
+      "medium": 14
+     }
+    }
+   },
+   "by_agent": {
+    "x36-lanes-lead (session)": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 6,
+     "usd_est": 0.4172,
+     "minutes": 4.3
+    },
+    "x36-lane-correctness": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 11,
+     "usd_est": 0.3096,
+     "minutes": 1.8
+    },
+    "x36-lane-boundaries": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 8,
+     "usd_est": 0.2361,
+     "minutes": 1.2
+    },
+    "x36-lane-rules": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 8,
+     "usd_est": 0.1609,
+     "minutes": 1.2
+    },
+    "x36-lane-specs": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 8,
+     "usd_est": 0.2298,
+     "minutes": 0.7
+    },
+    "x36-lane-tests": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 14,
+     "usd_est": 0.3615,
+     "minutes": 3.1
+    }
+   },
+   "synthesis": {
+    "candidates": {
+     "specs": 1,
+     "boundaries": 1,
+     "correctness": 2,
+     "tests": 2,
+     "rules": 1
+    },
+    "merged": {
+     "F1": [
+      "boundaries-1",
+      "correctness-1",
+      "tests-1"
+     ],
+     "F2": [
+      "correctness-2",
+      "tests-2"
+     ],
+     "F3": [
+      "specs-1"
+     ],
+     "F4": [
+      "rules-1"
+     ]
+    },
+    "dropped": [],
+    "lines": 9,
+    "lane_candidates": 7,
+    "merged_away": 3,
+    "findings_from_several_lanes": 2,
+    "unaccounted": 0
+   },
+   "judge": null
+  },
+  {
+   "run": "734-both-lanes-opus-x36-proof-20261129103758",
+   "pr": 734,
+   "review": "both",
+   "setup": "lanes-opus",
+   "head": "40019502af4120f6a593673a2a5c1abdcabbf59e",
+   "cost_usd": 1.88,
+   "minutes": 4.6,
+   "findings": 3,
+   "ratings": [
+    "fold",
+    "fold",
+    "drop"
+   ],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-lanes-lead (session)": {
+     "models": {
+      "claude-opus-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    },
+    "x36-lane-rules a2519df0a29f40290": {
+     "models": {
+      "claude-opus-5-5": 5
+     },
+     "efforts": {
+      "medium": 5
+     }
+    },
+    "x36-lane-correctness a7664e8e920f98c60": {
+     "models": {
+      "claude-opus-5-5": 10
+     },
+     "efforts": {
+      "medium": 10
+     }
+    },
+    "x36-lane-tests a9189a73fdf997a34": {
+     "models": {
+      "claude-opus-5-5": 18
+     },
+     "efforts": {
+      "medium": 18
+     }
+    },
+    "x36-lane-boundaries aa19f38c29caa1725": {
+     "models": {
+      "claude-opus-5-5": 10
+     },
+     "efforts": {
+      "medium": 10
+     }
+    },
+    "x36-lane-specs af3f9d04b630f6c05": {
+     "models": {
+      "claude-opus-5-5": 8
+     },
+     "efforts": {
+      "medium": 8
+     }
+    }
+   },
+   "by_agent": {
+    "x36-lanes-lead (session)": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.3998,
+     "minutes": 4.6
+    },
+    "x36-lane-rules": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 5,
+     "usd_est": 0.1491,
+     "minutes": 0.7
+    },
+    "x36-lane-correctness": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 10,
+     "usd_est": 0.3154,
+     "minutes": 1.2
+    },
+    "x36-lane-tests": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 18,
+     "usd_est": 0.4595,
+     "minutes": 3.4
+    },
+    "x36-lane-boundaries": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 10,
+     "usd_est": 0.296,
+     "minutes": 1.1
+    },
+    "x36-lane-specs": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 8,
+     "usd_est": 0.26,
+     "minutes": 0.8
+    }
+   },
+   "synthesis": {
+    "candidates": {
+     "specs": 2,
+     "boundaries": 1,
+     "correctness": 1,
+     "tests": 2,
+     "rules": 0
+    },
+    "merged": {
+     "F1": [
+      "boundaries-1",
+      "tests-1",
+      "correctness-1",
+      "specs-2"
+     ],
+     "F2": [
+      "specs-1"
+     ],
+     "F3": [
+      "tests-2"
+     ]
+    },
+    "dropped": [],
+    "lines": 7,
+    "lane_candidates": 6,
+    "merged_away": 3,
+    "findings_from_several_lanes": 1,
+    "unaccounted": 0
+   },
+   "judge": {
+    "judge": "claude-opus-5-5-medium",
+    "cost_usd": 0.14,
+    "verdicts": {
+     "match": 2,
+     "new-invalid": 1
+    },
+    "key_size": 4
+   }
+  },
+  {
+   "run": "734-code-fp-opus-x36-proof-20261129100911",
+   "pr": 734,
+   "review": "code",
+   "setup": "fp-opus",
+   "head": "b65a31efa444a9fbd9252310990bdaea3a565f64",
+   "cost_usd": 0.72,
+   "minutes": 3.2,
+   "findings": 2,
+   "ratings": [
+    "drop",
+    "drop"
+   ],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-fp-reviewer (session)": {
+     "models": {
+      "claude-opus-5-5": 20
+     },
+     "efforts": {
+      "medium": 20
+     }
+    }
+   },
+   "by_agent": {
+    "x36-fp-reviewer (session)": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 20,
+     "usd_est": 0.7167,
+     "minutes": 3.2
+    }
+   },
+   "synthesis": null,
+   "judge": {
+    "judge": "claude-opus-5-5-medium",
+    "cost_usd": 0.09,
+    "verdicts": {
+     "new-invalid": 1,
+     "match": 1
+    },
+    "key_size": 2
+   }
+  },
+  {
+   "run": "734-code-fp-opus-x36-proof-20261129105045",
+   "pr": 734,
+   "review": "code",
+   "setup": "fp-opus",
+   "head": "b65a31efa444a9fbd9252310990bdaea3a565f64",
+   "cost_usd": 0.61,
+   "minutes": 4.5,
+   "findings": 2,
+   "ratings": [
+    "drop",
+    "drop"
+   ],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-fp-reviewer (session)": {
+     "models": {
+      "claude-opus-5-5": 16
+     },
+     "efforts": {
+      "medium": 16
+     }
+    }
+   },
+   "by_agent": {
+    "x36-fp-reviewer (session)": {
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 16,
+     "usd_est": 0.6065,
+     "minutes": 4.4
+    }
+   },
+   "synthesis": null,
+   "judge": {
+    "judge": "claude-opus-5-5-medium",
+    "cost_usd": 0.1,
+    "verdicts": {
+     "match": 1,
+     "new-invalid": 1
+    },
+    "key_size": 2
+   }
+  },
+  {
+   "run": "734-code-fp-sonnet-x36-proof-20261129101251",
+   "pr": 734,
+   "review": "code",
+   "setup": "fp-sonnet",
+   "head": "b65a31efa444a9fbd9252310990bdaea3a565f64",
+   "cost_usd": 0.13,
+   "minutes": 0.7,
+   "findings": 1,
+   "ratings": [
+    "drop"
+   ],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-fp-reviewer (session)": {
+     "models": {
+      "claude-sonnet-5-5": 8
+     },
+     "efforts": {
+      "medium": 8
+     }
+    }
+   },
+   "by_agent": {
+    "x36-fp-reviewer (session)": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 8,
+     "usd_est": 0.127,
+     "minutes": 0.7
+    }
+   },
+   "synthesis": null,
+   "judge": {
+    "judge": "claude-opus-5-5-medium",
+    "cost_usd": 0.09,
+    "verdicts": {
+     "new-invalid": 1
+    },
+    "key_size": 2
+   }
+  },
+  {
+   "run": "734-code-fp-sonnet-x36-proof-20261129104622",
+   "pr": 734,
+   "review": "code",
+   "setup": "fp-sonnet",
+   "head": "b65a31efa444a9fbd9252310990bdaea3a565f64",
+   "cost_usd": 0.12,
+   "minutes": 0.7,
+   "findings": 0,
+   "ratings": [],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-fp-reviewer (session)": {
+     "models": {
+      "claude-sonnet-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    }
+   },
+   "by_agent": {
+    "x36-fp-reviewer (session)": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.1174,
+     "minutes": 0.7
+    }
+   },
+   "synthesis": null,
+   "judge": null
+  },
+  {
+   "run": "734-code-fp-sonnet-x36-proof-20261129104735",
+   "pr": 734,
+   "review": "code",
+   "setup": "fp-sonnet",
+   "head": "b65a31efa444a9fbd9252310990bdaea3a565f64",
+   "cost_usd": 0.12,
+   "minutes": 0.7,
+   "findings": 1,
+   "ratings": [
+    "drop"
+   ],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-fp-reviewer (session)": {
+     "models": {
+      "claude-sonnet-5-5": 8
+     },
+     "efforts": {
+      "medium": 8
+     }
+    }
+   },
+   "by_agent": {
+    "x36-fp-reviewer (session)": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 8,
+     "usd_est": 0.1174,
+     "minutes": 0.7
+    }
+   },
+   "synthesis": null,
+   "judge": {
+    "judge": "claude-opus-5-5-medium",
+    "cost_usd": 0.08,
+    "verdicts": {
+     "new-invalid": 1
+    },
+    "key_size": 2
+   }
+  },
+  {
+   "run": "740-code-fp-sonnet-x36-proof-20261129104828",
+   "pr": 740,
+   "review": "code",
+   "setup": "fp-sonnet",
+   "head": "1dd013573130d98a39da2eb3ebaa167eb1a3ad20",
+   "cost_usd": 0.21,
+   "minutes": 1.9,
+   "findings": 2,
+   "ratings": [
+    "fold",
+    "fold"
+   ],
+   "verdict": "approve",
+   "void": false,
+   "void_reasons": [],
+   "seen": {
+    "x36-fp-reviewer (session)": {
+     "models": {
+      "claude-sonnet-5-5": 7
+     },
+     "efforts": {
+      "medium": 7
+     }
+    }
+   },
+   "by_agent": {
+    "x36-fp-reviewer (session)": {
+     "models": [
+      "claude-sonnet-5-5"
+     ],
+     "efforts": [
+      "medium"
+     ],
+     "calls": 7,
+     "usd_est": 0.2076,
+     "minutes": 1.8
+    }
+   },
+   "synthesis": null,
+   "judge": {
+    "judge": "claude-opus-5-5-medium",
+    "cost_usd": 0.13,
+    "verdicts": {
+     "new-invalid": 1,
+     "match": 1
+    },
+    "key_size": 13
+   }
+  }
+ ]
+}
