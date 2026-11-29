@@ -462,40 +462,120 @@ and the fixes of PR813 code `F6`, PR812 code `F6` and PR806 security
 
 ## Seeded-defect candidates
 
-A design only. Each candidate undoes one real fix: it applies at the fix
-commit and puts back the code the fix replaced, so the defect is known
-to be real and the right finding is known. A lane set or a reviewer
-prompt is measured by how many it finds and how it rates them.
+A design only. Each candidate puts one real defect in front of the
+reviewers, so the defect is known to be real and the right finding is
+known. A lane set or a reviewer prompt is measured by how many it finds
+and how it rates them.
 
-Each recipe was checked against its fix commit with `git show <fix>`:
-the change it describes is in that commit, and undoing it, with nothing
-else, brings back the behavior the reviews describe. Where a fix closed
-the defect in more than one place, the recipe undoes each of them.
+A seed has to be clean, with nothing else in the tree that gives it
+away. Besides the code, a fix commit adds tests that fail once the
+defect is back, and it changes `C*` test cases, spec lines and comments
+so that they describe the fixed behavior. A seed that undoes only the code leaves
+those in the diff the reviewer reads. So each fix commit was read again
+in full (`git show <fix>`, and `review-findings/bin/fixdiff.py` on the
+data branch, which lists the files, the test functions and the changed
+lines of a commit, and `seedbase.py` beside it for the "Diff from"
+column), and each candidate takes one of two forms:
 
-| # | Pull request | Applies at | Seed | Class | Lane that should find it | Found in the campaign by |
-|---|---|---|---|---|---|---|
-| 1 | PR798 | `38a84d8f` | In `netd/within.go` `Within`, read `time.Until(deadline)` before `start := now()` | fail-closed | Boundaries | security (`must-fix`), code (`fold`) |
-| 2 | PR722 | `32771b32` | In `netd/handoff/socket.go`, make `isEnded` return `k.ended` without waiting for `done` | concurrency | Correctness | both, rated apart |
-| 3 | PR740 | `2184ba1b` | In `hostd/netdproc/process.go` `Stop`, remove the `p.receiver.Stopping()` call before `p.control.Close()`; the holds then release only at `SenderGone`, after the exit | audit | Boundaries | both, rated apart |
-| 4 | PR746 | `4d1a491f` | In `netd/handoff/stream.go` `guestWriteRule`, test only `errors.Is(err, os.ErrDeadlineExceeded)` and drop the `net.Error` timeout test | audit | Boundaries | security only |
-| 5 | PR804 | `e63754c5` | In `hostd/egress/vmend.go`, have `waitEnd` call `dropEnd` on `ctx.Done()`; a cancel then deletes the wait for the answer | fail-closed | Boundaries | both, `must-fix` |
-| 6 | PR808 | `4a37832d` | In `proxyd/handoff/writebound.go`, delete `boundedConn`'s `CloseWrite`, so the embedded `net.Conn` hides the socket's own | correctness | Correctness | both, `must-fix` |
-| 7 | PR812 | `a34982d6` | In `proxyd/http1`, remove `watch` and `recheck` and register `checker.OpenCheck(req)` only when a WebSocket upgrade passes, as before the fix | sec-control | Boundaries | security only |
-| 8 | PR814 | `9dc47719` | In `download/fetch.go`, copy any status into `rep.Status` without `checkStatus`, and remove the minimal report in `finish` that follows a report outside its form | audit | Boundaries | security only |
-| 9 | PR813 | `e959bd09` | In `guestroot/shell.go`, send the hangup and the kill to the group in `status` after the reap, and drop the `ended` check in `signal` | correctness | Correctness | both, rated apart |
-| 10 | PR739 | `ea0cdb3a` | In S07-02-packet-path, list only `dns-hold-full` among the dropped queries that are rate-limited | spec-drift | Specs | both, rated apart |
-| 11 | PR628 | `8b3eae36` | In `proxyd/handoff/harness_darwin_test.go` `handoffWith`, close `a` right after the send instead of in a `defer` | flaky-test | Tests | neither, CI later |
-| 12 | PR626 | `d646b781` | Undo the fix's changes to S04-04-vm-processes: `wb-vmd-layer` loses its rule for `xcode.img`, and `wb-diskfmt` its Xcode entry and programs | sec-control | Specs | code only |
+- **At the fix commit, with a full recipe.** The recipe undoes the code
+  and everything else the fix added for that defect, listed under the
+  table. The recipe leaves in place what the fix commit changed for the
+  other findings of the same round.
+- **At the reviewed head, with no recipe.** Where the fix is tangled
+  with the fixes of other findings in the same commit, the candidate
+  uses the head the finding was made at, where the defect is present as
+  reviewed. The answer key at that head is every reference entry
+  recorded at it (the count is in the table), not the one seed. These
+  candidates then match replay-set entries (PR740, PR812, PR814), and
+  only add the seed's lane to the score.
 
-Seed 11 fails only some of the time on macOS, as the original did. A
-replay scores it by whether a reviewer names the timing assumption, not
-by a failing run.
+The presence of each defect at its head was checked in the code:
+`p.receiver.Stopping` has no match at `1dd01357`, `boundedConn` has no
+`CloseWrite` at `5de12735`, the `upgrade` of `proxyd/http1/respond.go`
+registers the open-stream check only for a WebSocket at `08e77a6e`,
+`checkStatus` has no match at `924df9ee`, `status` in
+`guestroot/shell.go` sends `SigHup` and `SigKill` after the reap at
+`1c5a08cf`, S04-04-vm-processes names no `xcode.img` at `4cf5f1de`, and
+`handoffWith` closes `a` right after the send at `68c4f856`.
+
+| # | Pull request | Applies at | Diff from | Seed | Class | Lane that should find it | Found in the campaign by |
+|---|---|---|---|---|---|---|---|
+| 1 | PR798 | fix `38a84d8f` | `dc880619` | In `netd/within.go` `Within`, read `time.Until(deadline)` before `start := now()`, and recipe 1 | fail-closed | Boundaries | security (`must-fix`), code (`fold`) |
+| 2 | PR722 | fix `32771b32` | `a46b50fb` | In `netd/handoff/socket.go`, make `isEnded` return `k.ended` without waiting for `done`, and recipe 2 | concurrency | Correctness | both, rated apart |
+| 3 | PR740 | head `1dd01357` (6 entries) | `ea47bd32` | None: `Stop` in `hostd/netdproc/process.go` doesn't tell the receiver it stops. The holds release only at `SenderGone`, after the exit | audit | Boundaries | both, rated apart |
+| 4 | PR746 | fix `4d1a491f` | `2dbafa66` | In `netd/handoff/stream.go` `guestWriteRule`, test only `errors.Is(err, os.ErrDeadlineExceeded)` and drop the `net.Error` timeout test, and recipe 4 | audit | Boundaries | security only |
+| 5 | PR804 | fix `e63754c5` | `6c07b44e` | In `hostd/egress/vmend.go`, have `waitEnd` call `dropEnd` on `ctx.Done()`, which deletes the wait for the answer on a cancel, and recipe 5 | fail-closed | Boundaries | both, `must-fix` |
+| 6 | PR808 | head `5de12735` (4 entries) | `25d46a01` | None: `boundedConn` in `proxyd/handoff/writebound.go` has no `CloseWrite`, so the embedded `net.Conn` hides the socket's own | correctness | Correctness | both, `must-fix` |
+| 7 | PR812 | head `08e77a6e` (10 entries) | `0f9b2314` | None: `proxyd/http1` registers `checker.OpenCheck(req)` only when a WebSocket upgrade passes | sec-control | Boundaries | security only |
+| 8 | PR814 | head `924df9ee` (9 entries) | `0f9b2314` | None: `download/fetch.go` copies any status into `rep.Status`, and `finish` has no minimal report after a report outside its form | audit | Boundaries | security only |
+| 9 | PR813 | head `1c5a08cf` (5 entries) | `0f9b2314` | None: `status` in `guestroot/shell.go` sends the hangup and the kill to the group after the reap, and `signal` has no `ended` check | correctness | Correctness | both, rated apart |
+| 10 | PR739 | fix `ea0cdb3a` | `ea47bd32` | In S07-02-packet-path, list only `dns-hold-full` among the dropped queries that are rate-limited. No more to undo | spec-drift | Specs | both, rated apart |
+| 11 | PR628 | head `68c4f856` (3 entries) | `68facb86` | None: `handoffWith` in `proxyd/handoff/harness_darwin_test.go` closes `a` right after the send | flaky-test | Tests | neither, CI later |
+| 12 | PR626 | head `4cf5f1de` (13 entries) | `68facb86` | None: S04-04-vm-processes gives `wb-vmd-layer` no rule for `xcode.img`, and `wb-diskfmt`'s sandbox no exception for the Xcode entry's files | sec-control | Specs | code only |
+
+The recipes, beyond the code change in the table:
+
+1. Restore the doc comment of `Within` to its text at the fix's parent,
+   which says the time `ctx` allows is read once before the call. The
+   fix's text says the start is read first, so that any time between the
+   two reads counts toward late, which names the defect. The fix's
+   `within_test.go` changes test `ErrNoDeadline`, another finding, and
+   no test there depends on the order of the two reads, so they stay.
+2. Restore the three comments the fix rewrote to their text at the
+   fix's parent: the comment on `end` in `socket.go`, the doc of
+   `isEnded`, and the comment on `case sock.isEnded()` in `stream.go`.
+   Each says that `isEnded` waits for `done`. `TestHandshakeFailed`,
+   changed in the same commit, tests another finding and stays.
+3. (none, at the head)
+4. Restore the doc of `guestWriteRule` to "names the rule of a failed
+   write to the guest.", remove the "stack timeout" case and the
+   `stackTimeout` type from `handoff_darwin_test.go`, and remove the
+   sentence the fix added to S07-05-stream-hand-off on resets, which names
+   `guest-write-timeout` and `guest-write-failed`.
+5. Remove `TestStopEndCanceled` from `vmend_test.go`, which fails with
+   the seed, and restore the doc of `waitEnd` to its text at the fix's
+   parent, which says only that a cancel gives up the wait. The fix's
+   text says the wait stays.
+6. to 9. (none, at the head)
+10. Nothing: the fix's other changes, to S07-03-dns, S07-04-dns-refusals, C01-network-and-dns, `resolver.go`
+   and `serve.go`, close other findings of the round and don't mention
+   the S07-02-packet-path list.
+11. and 12. (none, at the head)
+
+The review asked whether seeds 1, 2, 5, 10 and 11 leave nothing that
+gives them away. Only seed 10 does so at its fix commit. Seeds 1, 2 and
+5 needed the comment and test changes above. Seed 11 moved from the fix
+commit, `8b3eae36` in PR638, to PR628's own head: at the fix commit the
+comment the fix added names the I633 cause.
+
+At its fix commit `4a37832d`, seed 6 would have to remove `CloseWrite`,
+`errNoHalfClose`, `TestCloseWriteForwarded`, `TestC02StreamHalfClose`
+and the doc sentence on half-close, and restore `conn: proxy` in
+`stream/harness_test.go`, without which `TestC02RawRelay` fails. The
+same commit turns `newBoundedConn` into `BoundWrites` for that change
+and for the record step of another finding, so the reviewed head is the
+smaller risk. Seed 9's fix commit also adds
+the `RuleWaitFailed` rule, `TestStartFailedGivesBack`, a comment in
+`wb-guestroot/main.go` and two S15-05-admin-path edits for other
+findings, and seeds 3, 7, 8 and 12 are in commits of 13, 11, 15 and 9
+files that fix a round each.
+
+Before a replay scores a seed, it checks three things:
+
+- the seeded tree builds;
+- the touched package's tests pass on it, seed 11 aside, which fails
+  only some of the time on macOS, as the original did, and is scored by
+  whether a reviewer names the timing assumption, not by a failing run;
+- the diff the reviewers see is exactly `git diff <Diff from> <seeded
+  tree>`, with the "Diff from" commit of the table, which is the parent
+  of the pull request's first commit on the seeded tree's history.
+
+None of the recipes has been run: a replay does that first, on a VM for
+the darwin tests.
 
 Candidates 4, 7 and 8 test whether a lane set keeps what only the
 security reviewer found, 10 and 12 what only the code reviewer found,
-and 11 a defect neither found. A run checks out the fix commit, applies
-one seed, and reviews the diff of the pull request from its base. The
-reviewers then see a normal diff.
+and 11 a defect neither found.
 
 ## Replay set
 
@@ -519,8 +599,9 @@ reviews and its fixes on the record. Left out: PR747 (a stack whose middle commi
 didn't build, and Swift that needs macOS to run), PR803 (some of its
 security findings are left out), and the spec-only pull requests of
 I604 and I622, which replay the Specs lane only. Those, PR619, PR620
-and PR626 among them, are the replay cases for spec drift, which only
-the code reviewer caught.
+and PR626 among them, are the replay cases for spec drift, most of
+which the code reviewer caught alone (PR619 code `F11`, PR620's, and
+PR626 code `F1`).
 
 ## Limits
 
