@@ -252,13 +252,27 @@ func TestAnswerBlocked(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := newWire(t, netd.DefaultSynthetic, nil)
-			tc.ready(w)
-			q, o, took := w.ask(t, "api.example.com")
-			w.refused(t, q, o, took, tc.rule, tc.cause)
-			if a, r := len(fromNetd(t, w.hostd)), len(fromProxyd(t, w.proxyd)); a != tc.acct || r != tc.rep {
-				t.Errorf("wb-hostd got %d records and wb-proxyd %d messages, want %d and %d", a, r, tc.acct, tc.rep)
+			// The fastest of up to three attempts, each on a new wire,
+			// must refuse within ten times SendTimeout. A passing run
+			// stops at the first attempt that does. A CI runner that
+			// stalls one attempt for most of a second doesn't fail the
+			// test, and a refusal that always waits longer still does
+			// (#797).
+			fastest := hostversion.Timeout
+			for range 3 {
+				w := newWire(t, netd.DefaultSynthetic, nil)
+				tc.ready(w)
+				q, o, took := w.ask(t, "api.example.com")
+				w.refused(t, q, o, took, tc.rule, tc.cause)
+				if a, r := len(fromNetd(t, w.hostd)), len(fromProxyd(t, w.proxyd)); a != tc.acct || r != tc.rep {
+					t.Errorf("wb-hostd got %d records and wb-proxyd %d messages, want %d and %d", a, r, tc.acct, tc.rep)
+				}
+				fastest = min(fastest, took)
+				if fastest <= 10*synth.SendTimeout {
+					return
+				}
 			}
+			t.Errorf("fastest of three refusals after %v, want at most %v", fastest, 10*synth.SendTimeout)
 		})
 	}
 }
@@ -268,13 +282,13 @@ func TestAnswerBlocked(t *testing.T) {
 // blocked write or send passed, and that a log record names the rule
 // and cause, the error of the wait that SendTimeout's deadline ended.
 //
-// The cause, not the wall clock, shows that SendTimeout refused the
-// name: a refusal for another reason, such as the socket or channel
-// ending, logs another error. A wall-clock bound of ten times
-// SendTimeout failed on a CI runner that didn't run the test for most
-// of a second (#797). So the upper bound only catches a hang: by
-// hostversion.Timeout, the peer's version timeout would have ended the
-// socket or channel.
+// The cause shows that the wait for the peer's version record ended at
+// its deadline: a refusal for another reason, such as the socket or
+// channel ending, logs another error. It doesn't show that the deadline
+// is SendTimeout. synth.TestAnswerFails holds the 100 ms, and
+// TestAnswerBlocked bounds the fastest of its attempts. The bound here
+// only catches a hang in one attempt: by hostversion.Timeout, the
+// peer's version timeout would have ended the socket or channel.
 func (w *wire) refused(t *testing.T, q dns.Query, o dns.Outcome, took time.Duration, rule netd.Rule, cause string) {
 	t.Helper()
 	if o.Rule != rule || !bytes.Equal(o.Response, q.Refusal()) || o.Approve {
