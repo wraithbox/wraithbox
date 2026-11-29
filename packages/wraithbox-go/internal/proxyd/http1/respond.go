@@ -34,6 +34,7 @@ func (c *conn) respond(req *httpreq.Request) bool {
 		c.upstreamFailed(err, "the upstream response could not be read")
 		return false
 	}
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusSwitchingProtocols {
 		c.upgrade(req, resp)
 		return false
@@ -177,7 +178,6 @@ func (e *guestWriteError) Unwrap() error { return e.err }
 // toGuest writes the head and the body to the guest, chunked again when
 // guestChunked says so.
 func (c *conn) toGuest(head []byte, req *httpreq.Request, resp *http.Response) error {
-	defer func() { _ = resp.Body.Close() }()
 	if _, err := c.s.Conn.Write(head); err != nil {
 		return &guestWriteError{err: err}
 	}

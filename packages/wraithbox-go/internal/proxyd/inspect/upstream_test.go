@@ -197,23 +197,8 @@ func TestC02UpstreamEndBeforeHandshake(t *testing.T) {
 	for _, how := range []string{"reset", "cancel"} {
 		t.Run(how, func(t *testing.T) {
 			e := newEnv(t)
-			ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer ln.Close()
-			got := make(chan int, 1)
-			go func() {
-				c, err := ln.Accept()
-				if err != nil {
-					return
-				}
-				defer c.Close()
-				_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
-				b, _ := io.ReadAll(c)
-				got <- len(b)
-			}()
-			e.dialer.addr = ln.Addr().String()
+			var got <-chan int
+			e.dialer.addr, got = countingServer(t)
 			s := e.tlsStream(stream.ModeInspect)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -232,6 +217,29 @@ func TestC02UpstreamEndBeforeHandshake(t *testing.T) {
 			}
 		})
 	}
+}
+
+// countingServer listens on loopback, and sends on the channel how many
+// bytes its first connection got before it closed.
+func countingServer(t *testing.T) (string, <-chan int) {
+	t.Helper()
+	ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	got := make(chan int, 1)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+		b, _ := io.ReadAll(c)
+		got <- len(b)
+	}()
+	return ln.Addr().String(), got
 }
 
 // TestC02UpstreamFirstSendEnded: the first write of a plain upstream
