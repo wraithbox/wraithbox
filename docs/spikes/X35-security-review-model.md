@@ -170,6 +170,13 @@ Findings by the rating the reviewer gave them:
 | `opus-high-1` | 7 | 18 | 10 | 2 |
 | `fable-medium-1` | 7 | 19 | 7 | 1 |
 
+Opus's PR812 F2, a valid new finding, counts among its two unrated
+findings. Its header gave no file and line, and its rating field was a
+sentence that starts with `fold`, which the parser didn't read as a
+rating, so the spike branch's table shows that sentence in place of a
+location. The judge placed the finding in `respond.go` and `send.go`
+under `packages/wraithbox-go/internal/proxyd/http1/`.
+
 Per pull request, reference entries found, with the key's size:
 
 | PR | Key | `today-1` | `today-2` | `opus-high-1` | `fable-medium-1` |
@@ -657,7 +664,7 @@ today found 11 and 12. No difference is seen, but 13 defects can't
 show a loss smaller than about 4. Opus found 8. What the cheaper
 settings drop is mostly `fold` findings and test gaps. They also write
 fewer findings that aren't valid, and find as many valid defects
-outside the key as today's runs do. Opus costs $1.76 a pull request
+outside the key as today's runs do, though those counts are rough. Opus costs $1.76 a pull request
 and Fable at medium $2.49, where today's security reviewer costs about
 $5.68.
 
@@ -685,7 +692,9 @@ This section is a recommendation, not a rule.
   `fold` findings and test gaps fall by about half. Opus at high is the
   cheaper choice, and its gap outside the key's own entries is
   smaller, but its pairings with today's code reviewer find 3 fewer
-  `must-fix` defects, past the noise. Either would be a choice to spend
+  `must-fix` defects. That is past a cutoff of 2.4 that rests on 2
+  disagreements over 13 entries, so the reading is rough. Either would
+  be a choice to spend
   less, not a finding that it reviews as well.
 
 ## What it means for the specs
