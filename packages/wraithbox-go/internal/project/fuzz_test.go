@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -221,6 +222,41 @@ func FuzzNameFrom(f *testing.F) {
 	f.Fuzz(func(t *testing.T, s string) {
 		if name := nameFrom(s); ValidName(name) != nil {
 			t.Fatalf("nameFrom(%q) = %q, which ValidName refuses: %v", s, name, ValidName(name))
+		}
+	})
+}
+
+// includeHeader is the oracle of FuzzFindInclude: the text every
+// include or includeIf section header holds, written as a regular
+// expression rather than a loop.
+var includeHeader = regexp.MustCompile(`\[[iI][nN][cC][lL][uU][dD][eE]([iI][fF])?([^a-zA-Z0-9-]|$)`)
+
+// FuzzFindInclude feeds arbitrary bytes, as a git config file in the
+// repository, to the include check (S05-04-naming, "Which directory").
+// It finds an include or includeIf header exactly when the oracle does,
+// on the line of the oracle's first match.
+func FuzzFindInclude(f *testing.F) {
+	for _, seed := range []string{
+		"[core]\n\tbare = false\n",
+		"[include]\n\tpath = /a/.git/config\n",
+		"[includeIf \"gitdir:/\"]\n\tpath = x\n",
+		"[core][INCLUDE.x]path=y\n",
+		"[include-x]\n[includes]\n[includeiff]\n",
+		"\xef\xbb\xbf[alias]\n\tx = !echo [include\\\n]\n",
+		"[include",
+		"[includeK]",
+		"",
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, content []byte) {
+		line, found := findInclude(content)
+		loc := includeHeader.FindIndex(content)
+		if found != (loc != nil) {
+			t.Fatalf("findInclude(%q) found = %v, oracle match at %v", content, found, loc)
+		}
+		if found && line != 1+bytes.Count(content[:loc[0]], []byte("\n")) {
+			t.Fatalf("findInclude(%q) line = %d, oracle match at %v", content, line, loc)
 		}
 	})
 }
