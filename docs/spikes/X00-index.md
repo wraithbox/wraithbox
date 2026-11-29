@@ -50,7 +50,7 @@ filed, and `mise run doc:index` adds its row. The workflow is in `docs/agents/sp
 | X33-restore-downgrade | Restore image downgrade | Answered 2026-11-29: no. Apple's signing server signs VM builds back to 13.0, and the version `VZMacOSRestoreImage` reports comes from the unsigned build manifest |
 | X34-review-replay | Replaying a campaign's reviews | Answered 2026-11-29: yes, with conditions. Setups run once each must differ by 7 or more of 58 reference defects to be more than chance, or by 5 or more in the mean of two runs. |
 | X35-security-review-model | The security reviewer on a cheaper model or at lower effort | Answered 2026-11-29: no. Neither Opus 5.5 at high nor Fable 5.2 at medium finds the same defects: 26 and 24 of 57 against today's 34 and 40. |
-| X36-review-lanes | A review skill of our own, in lanes | Answered 2026-11-29: yes with conditions for our own first pass on Opus, no for the first pass on Sonnet and for both sets of lanes. The lanes report no defect twice and cost about half to two thirds as much, but find fewer known defects. |
+| X36-review-lanes | A review skill of our own, in lanes | Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, and no for the first pass on Sonnet and for both sets of lanes. Decided 2026-11-29 (I825): today's two reviewers and the built-in skill stay, no setup of this spike is adopted, and I841 is closed as not planned |
 | X37-sonnet-builder | A builder on Sonnet | Answered 2026-11-29: no for the spec issue, no by a small margin for the feature, yes with conditions for the `wb-netd` fix and the test fix, one rebuild each. All four Sonnet rebuilds passed the gate for 18% of the cost, and the blind judge preferred the original on all four. |
 
 ## Spikes
@@ -436,15 +436,16 @@ pass or fail rule decides (I816).
   reviewers reported 54 findings twice on 25 pull requests
   (R11-review-overlap).
   Tracked in I825.
-  Answered yes with conditions for our own first pass on Opus, and no
-  for the first pass on Sonnet and for both sets of lanes, in the
-  result page X36-review-lanes. As the code reviewer, the first pass
-  on Opus found 22 of 57 reference defects where the built-in skill
-  found 25 and 21, within the noise. The lanes report no defect twice
-  and cost 48% to 63% of today's two reviewers, but find fewer: the
-  mixed lanes 36 of 58 against 41 and 44 in one run, and the Opus
-  lanes 5 of 45 fewer in the mean of two runs on seven pull requests.
-  I841 holds the switch to the first pass, after the seeded trees.
+  Answered yes with conditions, not met, for our own first pass on
+  Opus, and no for the first pass on Sonnet and for both sets of lanes,
+  in the result page X36-review-lanes. As the code reviewer, the first
+  pass on Opus found 22 of 57 reference defects where the built-in
+  skill found 25 and 21: no difference seen, but one run can't rule
+  out a loss of a third. The lanes report no defect twice and cost 48%
+  to 63% of today's two reviewers, but the Opus lanes found 5 of 45
+  fewer in the mean of two runs on seven pull requests, past the noise
+  there. Decided 2026-11-29 (I825): today's two reviewers and the
+  built-in skill stay, and no setup of the spike is adopted.
 - **X37-sonnet-builder: A builder on Sonnet.**
   Does a builder on Sonnet at medium effort hand back a pull request
   for a closed issue that the unchanged reviewers accept in as many

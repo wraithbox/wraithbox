@@ -1,14 +1,14 @@
 ---
 title: Can a review recipe of our own, or a set of review lanes, find what today's two reviewers find?
-description: Our own first pass on Opus finds what the built-in code-review skill finds, within the noise. The lanes report no defect twice and cost about half to two thirds as much, but find fewer known defects.
+description: For our own first pass on Opus no difference from the built-in code-review skill is seen, but one run can't rule out a loss of a third of its finds. The lanes report no defect twice and cost about half to two thirds as much, but find fewer known defects. Decided - keep today's two reviewers and the built-in skill.
 ---
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-29: yes with conditions for our own first pass on Opus, no for the rest.** Source: I825, X36-review-lanes. Uses the replay of X34-review-replay, part of I816.
+**Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, no for the rest. Decided 2026-11-29: B, today's two reviewers and the built-in skill stay, and no setup of the spike is adopted.** I841, which held option A, is closed as not planned. The Opus lanes are named only as possible input for a later experiment's design. Source: I825, X36-review-lanes. Uses the replay of X34-review-replay, part of I816.
 
 <Aside type="tip" title="What we learned">
-**Yes with conditions for our own first pass on Opus 5.5, no for the first pass on Sonnet 5.5 and for both sets of lanes.** The first pass found 22 of 57 known defects as the code reviewer, where the built-in skill found 25 and 21. The lanes report no defect twice and cost 48% to 63% of today's pair, but find fewer known defects. The recommendation is to keep both reviewers and switch the code reviewer to our own first pass once the seeded trees agree (I841).
+**Yes with conditions for our own first pass on Opus 5.5, and the conditions aren't met. No for the first pass on Sonnet 5.5 and for both sets of lanes.** The first pass found 22 of 57 known defects as the code reviewer, where the built-in skill found 25 and 21: no difference seen, but one run can't rule out a loss of 8.5, over a third of the skill's finds. It saves about $0.10 a pull request. The lanes report no defect twice and cost 48% to 63% of today's pair, but the Opus lanes find fewer known defects where they ran twice. The recommendation, and the decision, is B: keep today's two reviewers with the built-in skill.
 </Aside>
 
 ## The picture
@@ -47,32 +47,34 @@ import { Aside, Badge } from '@astrojs/starlight/components';
   <text class="note" x="20" y="300">Two lanes runs on seven pull requests: Opus lanes 33 and 29 of 45, today 35 and 37.</text>
 </svg>
 <figcaption>
-Figure 1. Both reviewers together on the nine pull requests of X34-review-replay, by the same judge and answer key. The first pass row is the mean of its two pairings with today's security runs. A setup run once has to differ from today's mean by about 5 to be more than chance. The Opus lanes are 2.5 short in their first run, but 5 short in the mean of two runs on the seven pull requests where they ran twice, past that pair's cutoff of 3.2.
+Figure 1. Both reviewers together on the nine pull requests of X34-review-replay, by the same judge and answer key. The first pass row is the mean of its two pairings with today's security runs. A setup run once has to differ from today's mean by about 5 to be more than chance. The Opus lanes are 2.5 short in their first run, but 5 short in the mean of two runs on the seven pull requests where they ran twice, past that pair's cutoff of 3.2 and past the top of its range, 4.6.
 </figcaption>
 </figure>
 
 ## Options
 
 <div class="wb-options">
-<div class="wb-option" data-recommended>
+<div class="wb-option">
 
 ### A. Both reviewers, with our own first pass
 
-Today's two reviewers stay. The code reviewer's built-in `code-review` step becomes our own first pass on Opus 5.5, after the seeded trees of X34-review-replay agree (I841).
+Today's two reviewers stay. The code reviewer's built-in `code-review` step becomes our own first pass on Opus 5.5.
 
 - **Cost:** $1.28 a pull request for the code reviewer, against $1.42 and $1.33, in about 5 minutes against 6.
 - **Gains:** a recipe in our words, which a Claude Code update can't change.
-- **Risk:** one run can't rule out a loss of up to about 8 of 57.
+- **Loses:** the skill's improvements that come with each Claude Code update. We keep the prompt up ourselves.
+- **Risk:** no difference is seen, but one run can't rule out a loss of 8.5 of 57, over a third of the 23 the skill finds on average.
 
 </div>
-<div class="wb-option">
+<div class="wb-option" data-recommended>
 
 ### B. Keep today's setup
 
 Both reviewers as they are, with the built-in skill.
 
 - **Cost:** about $7.05 a pull request for the pair, about 11 minutes.
-- **Keeps:** the recall the key was built from, and the skill's recipe changing with Claude Code versions.
+- **Keeps:** the recall the key was built from, and the skill's improvements with each Claude Code version, at no upkeep to us.
+- **Risk:** the skill's recipe changes with Claude Code versions without our say.
 
 </div>
 <div class="wb-option">
@@ -82,17 +84,19 @@ Both reviewers as they are, with the built-in skill.
 A lead and five lanes, all on Opus 5.5 at medium, with no Fable.
 
 - **Cost:** $4.44 a pull request, 63% of today's, in 65% of the wall-clock time.
-- **Gains:** no defect reported twice, and the most valid findings outside the key.
-- **Loses:** 5 of 45 known defects in the mean of two runs on seven pull requests, and two `must-fix` defects today's security reviewer found. About 45% more findings to read.
+- **Gains:** no defect reported twice.
+- **Loses:** 5 of 45 known defects in the mean of two runs on seven pull requests, past the noise there. About 45% more findings to read. Like A, a prompt we keep up ourselves, which misses the skill's improvements.
 
 </div>
 </div>
 
-The `fp-sonnet` and `lanes-mixed` setups aren't options: each lost more than the noise in its one run.
+The `fp-sonnet` and `lanes-mixed` setups aren't options. The Sonnet first pass lost 12 of 57, past the noise. The mixed lanes were 6.5 short in their first run, but 4.5 short, under the cutoff, with the retries counted as their first runs.
 
-**The case for C.** The lanes answer most of the question: no duplicate findings, a third less money, a third less time, and on their first run no difference seen from today's pair, even with the key built from today's reviewers. They found 63 valid defects the key lacks, where today's runs found 13 and 16. If the key undercounts what matters, the lanes look better than these numbers say. Against that, their second runs found fewer, and the two `must-fix` defects they missed are the same two that Opus at high missed in X35-security-review-model, which kept the security reviewer on Fable 5.2.
+**The case for C.** The lanes answer most of the question: no duplicate findings, a third less money, a third less time, and on their first run no difference seen from today's pair, even with the key built from today's reviewers. Their `must-fix` misses show no difference from today's: today's first run missed two as well, and on the spec-drift cases the lanes found all five where today found four. Against that, on the seven pull requests where they ran twice they found 5 fewer, past even the top of that cutoff's range. That comparison wasn't planned, and it is the whole case against C. The judge rated more of the lanes' findings outside the key valid, but nobody else checked those.
 
-Confidence in A over B is moderate: no loss is seen, but the first pass ran once and the seeded trees haven't run, which is why A waits for them. Confidence in A over C is higher, though the evidence against C rests on second runs that weren't planned. C stays input for a later experiment's design.
+**What changed in review.** The first draft recommended A, after the seeded trees, and this one recommends B. The measured gain of A is about $0.10 and under a minute a pull request, against a possible loss of a third of the finds that one run can't rule out. And A's "recipe in our words" is also a recipe that misses each update's improvements to the skill and that we have to keep up. The scorecard can't measure that cost, but it outweighs $0.10.
+
+Confidence in B over A is moderate: no difference is seen either way, and B costs nothing to keep. Confidence in B over C is lower than the first draft said, because the evidence against C rests on second runs that weren't planned. C stays input for a later experiment's design.
 
 ## Impact
 
@@ -105,6 +109,7 @@ Confidence in A over B is moderate: no loss is seen, but the first pass ran once
 | Defects reported twice | 18 and 19 | 18 and 17 | 0 |
 | $ a pull request | 6.88 to 7.04 | 7.02 and 7.09 | 4.44 |
 | Wall minutes a pull request | 10.8 to 11.9 | 10.8 to 11.9 | 7.4 |
+| Who keeps the recipe up | us | Claude Code updates | us |
 
 </div>
 
@@ -112,29 +117,32 @@ No `SEC*` control or spec describes the review harness, so no control is touched
 
 ## Evidence
 
-- <Badge text="verified" variant="success" /> As the code reviewer, our own first pass on Opus found 22 of 57 known defects and 8 of 13 `must-fix`, where today's found 25 and 21, and 8 and 8. The cutoff for one run against the mean of two is 6.0 (X36-review-lanes, "The scorecard").
+- <Badge text="verified" variant="success" /> As the code reviewer, our own first pass on Opus found 22 of 57 known defects and 8 of 13 `must-fix`, where today's found 25 and 21, and 8 and 8. The cutoff for one run against the mean of two is 6.0, and a loss shows reliably only past 8.5 (X36-review-lanes, "The noise, and which cutoff applies where").
 - <Badge text="verified" variant="success" /> On Sonnet 5.5 the same first pass found 11 of 57 and 2 of 13 `must-fix`.
-- <Badge text="verified" variant="success" /> The Opus lanes found 40 of 58 in their first run, against today's 41 and 44, and the mixed lanes 36, past the cutoff of 4.6.
-- <Badge text="verified" variant="success" /> On the seven pull requests where the Opus lanes ran twice, their mean is 31 of 45 against today's 36, past a cutoff of 3.2 from both setups' noise. These second runs came from retries after a fault in the replay tool's check, not from a plan.
+- <Badge text="verified" variant="success" /> The Opus lanes found 40 of 58 in their first run, against today's 41 and 44. The mixed lanes found 36, past the cutoff of 4.6, a reading that depends on which of their runs on PR799 and PR812 counts as the first.
+- <Badge text="verified" variant="success" /> On the seven pull requests where the Opus lanes ran twice, their mean is 31 of 45 against today's 36, past a cutoff of 3.2 (range 1.8 to 4.6) from both setups' noise. These second runs came from retries after a fault in the replay tool's check, not from a plan.
+- <Badge text="verified" variant="success" /> `must-fix`: today's first run, our own first pass and the Opus lanes' first run each found 11 of 13. No difference is seen.
 - <Badge text="verified" variant="success" /> Today's two reviewers report 17 or 18 of the 58 known defects twice. A lanes review reports none twice.
-- <Badge text="inferred" variant="note" /> The first pass's recipe doesn't change with Claude Code versions, because it is a prompt in the repository and the reviewer can't call the built-in skill.
-- <Badge text="assumed" variant="caution" /> The first pass varies from run to run as much as today's code reviewer. It ran once. The seeded trees in I841 check it before the switch.
+- <Badge text="inferred" variant="note" /> The first pass's recipe doesn't change with Claude Code versions, because it is a prompt in the repository and the reviewer can't call the built-in skill. For the same reason it gets none of the skill's improvements.
+- <Badge text="assumed" variant="caution" /> Each setup varies from run to run about as much as today's. Most items ran once. The seeded trees wouldn't test this, because they measure planted defects, not run-to-run noise.
+- <Badge text="assumed" variant="caution" /> The judge's calls on findings outside the key, and on findings rated `drop` that match a known defect, are right. The maintainer chose not to judge a sample, so they rest on the Opus judge alone.
 
 ## What this unblocks
 
-- I841, the code reviewer's switch to our own first pass, once the seeded trees agree.
 - I816 can plan its next campaign's review with today's two reviewers.
 
 <details>
 <summary>Details and glossary</summary>
 
-**Why the key favors today's pair.** The answer key was built from the original reviews of the campaign. Of its 58 entries, 23 were found only by the original security reviewer, Fable 5.2 at high, the same setup as today's. Outside those 23, the Opus lanes' first run is level with today's mean, and the mixed lanes are 3.5 short, at the edge of the noise.
+**Why the key favors today's pair.** The answer key was built from the original reviews of the campaign. Of its 58 entries, 23 were found only by the original security reviewer, Fable 5.2 at high, the same setup as today's. Outside those 23, the Opus lanes' first run is level with today's mean, and the mixed lanes are 3.5 short, past the cutoff of 3.0 and inside its range.
+
+**What was left out.** I825's approach also ran the seeded trees of X34-review-replay for the first pass and listed about ten findings for the maintainer to judge. The maintainer agreed to skip both. No review of today's on the seeds exists to compare with, and the replay tool has no mode for them. The result page gives the estimate, about $40.
 
 **What the spike cost.** $191.20 recorded, plus about $3 to $4 for a stopped batch, against an estimate of about $95. A lanes review costs about five single reviews, because each lane reads the whole change, and the estimate had scaled a proof on the smallest change. A fault in the replay tool's check voided runs by mistake, and the retries spent the lanes' budget. They became the second runs.
 
 **Glossary**
 
-- **Known defects (answer key):** the reference list of R11-review-overlap for each pull request head, plus findings deferred to issues.
+- **Known defects (answer key):** the reference list of R11-review-overlap for each pull request head, plus findings deferred to issues. Both reviewers together are scored against 58, the union over both reviewers' heads. The code reviewer alone is scored against 57, because one entry of PR734 is at the security reviewer's head only.
 - **First pass:** the code reviewer's first sweep over the change, before it probes the risks in its prompt. Today it is the built-in `code-review` skill.
 - **Lanes:** five reviewers with one focus each (specs, boundaries, correctness, tests, rules), and a lead that merges what they find into one review.
 - **`must-fix`, `fold`, `drop`:** the reviewer's rating of a finding: block the merge, fix in the same pull request, or leave.

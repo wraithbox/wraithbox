@@ -13,14 +13,15 @@ Box, not the product.
 
 ## For review
 
-- **Decides:** whether the code reviewer keeps the built-in
-  `code-review` skill or runs a first pass of our own, and whether a
-  set of review lanes replaces today's code and security reviewers.
+- **Decided 2026-11-29 (I825):** today's two reviewers and the built-in
+  `code-review` skill stay, no setup of this spike is adopted, and I841
+  is closed as not planned. `lanes-opus` stays only as possible input
+  for a later experiment's design.
 - **You are approving:** the answer per setup, and these findings:
   - our own first pass on Opus 5.5 (`fp-opus`) found 22 of 57 reference
     defects as the code reviewer, where today's code reviewer found 25
     and 21. No difference is seen, but one run can't rule out a loss of
-    up to about 8;
+    8.5, over a third of the 23 today's code reviewer finds on average;
   - the same first pass on Sonnet 5.5 (`fp-sonnet`) found 11, a loss
     past the noise;
   - the lanes on Opus (`lanes-opus`) found 40 of 58 in their first run,
@@ -28,7 +29,8 @@ Box, not the product.
     pull requests where the lanes ran twice, the mean of their two runs
     is 5 of 45 short of today's mean, past the noise of both setups;
   - the lanes with the rules and tests lanes on Sonnet (`lanes-mixed`)
-    found 36 of 58, a loss past the noise;
+    found 36 of 58 in their first run, past the cutoff, but the reading
+    depends on which run counts as the first;
   - the lanes report no reference defect twice, where today's two
     reviewers report 17 or 18 of them twice on nine pull requests. They
     cost 63% (`lanes-opus`) and 48% (`lanes-mixed`) of today's two
@@ -40,10 +42,9 @@ Box, not the product.
     Most items ran once;
   - that reference defects are found or missed independently of each
     other, as X34-review-replay assumes.
-- **Open decision:** whether to switch the code reviewer to our own
-  first pass on Opus. The recommendation is yes, after the seeded trees
-  of X34-review-replay run for it, as I825's staged plan asks. I841
-  holds that change.
+- **Left out of I825's approach, with the maintainer's agreement:** the
+  seeded trees, and the list of about ten findings for the maintainer
+  to judge ("Departures from the approach").
 
 ## Question
 
@@ -57,17 +58,19 @@ reviewers reported 54 findings twice on 25 pull requests
 
 ## Answer
 
-**Yes, with conditions, for our own first pass on Opus. No for the
-first pass on Sonnet and for both sets of lanes.**
+**Yes with conditions for our own first pass on Opus, and the
+conditions aren't met. No for the first pass on Sonnet and for the
+lanes on Opus. For the lanes with two lanes on Sonnet, no on weaker
+evidence.**
 
 - **`fp-opus`:** as the code reviewer it found 22 of 57 reference
   defects against today's 25 and 21, and 8 of the 13 `must-fix`
   defects as both of today's runs did. It cost $1.28 a pull request
   against $1.42 and $1.33, in 4.9 minutes against 6.0 and 5.4. No
-  difference is seen, but one run can show only a loss larger than
-  about 6, and reliably only one larger than about 8. The condition is
-  the seeded trees, which didn't run. It changes nothing about
-  duplicates: the security reviewer still reports the same defects.
+  difference is seen. One run shows only a loss larger than 6.0, and
+  reliably only one larger than 8.5, which is over a third of the 23
+  that today's code reviewer finds on average. The conditions for a
+  yes are a second run or the seeded trees, and neither ran.
 - **`fp-sonnet`:** 11 of 57 and 2 of 13 `must-fix`, 12 short of
   today's mean, past the cutoff of 6.0.
 - **`lanes-opus`:** fewer duplicates, less money and less time, as the
@@ -75,19 +78,26 @@ first pass on Sonnet and for both sets of lanes.**
   today's mean of 42.5, within the cutoff of 4.6. Its second runs,
   which exist on seven pull requests because of a fault in the replay
   tool's check, found fewer. On those seven its mean of two runs is 31
-  of 45 against today's 36, 5 short, past a cutoff of 3.2. That second
-  sample wasn't planned, so the "no" is firm only on those seven pull
-  requests. It also missed two `must-fix` defects that the security
-  reviewer found, the same two that Opus at high missed in
-  X35-security-review-model.
-- **`lanes-mixed`:** 36 of 58, 6.5 short of today's mean, past the
-  cutoff of 4.6 and past the top of its 95% range, 6.4.
+  of 45 against today's 36, 5.0 short. The cutoff is 3.2, with a range
+  of 1.8 to 4.6 and an 80% value of 4.5, so the 5.0 is past even the
+  top of the range. That second sample wasn't planned, and the "no"
+  rests on it alone: past the noise on those seven pull requests.
+- **`lanes-mixed`:** 36 of 58 in its first run, 6.5 short of today's
+  mean, past the cutoff of 4.6. The reading depends on which run of
+  PR799 and PR812 counts as the first. With the mean of both runs there
+  it is 37 of 58, 5.5 short, past the cutoff and inside its range of 2.9
+  to 6.4. With the retries as the first runs it is 38, 4.5 short, under
+  the cutoff.
+
+The `must-fix` defects the lanes missed don't count toward the "no".
+Today's first run missed as many ("The `must-fix` entries each review
+missed").
 
 ## How it was measured
 
 The tables come from `x36.py` on the spike branch, which reads the runs
 and their judging verdicts from the X34-review-replay tool:
-[`spikes/x36-review-lanes/` at 87c3031](https://github.com/wraithbox/wraithbox/tree/87c303109de9e5c2243e7b4ed6757460107f566e/spikes/x36-review-lanes).
+[`spikes/x36-review-lanes/` at 1d42ce9](https://github.com/wraithbox/wraithbox/tree/1d42ce94ef51ac9f98c8a76144a6a89e1a28100a/spikes/x36-review-lanes).
 `results/tables.md` there holds every table of this page.
 
 - **Today's setup:** the code reviewer on Opus 5.5 at medium with the
@@ -114,12 +124,37 @@ and their judging verdicts from the X34-review-replay tool:
   medium. No agent runs on Fable.
 - **Replay set and key:** the nine replay-set pull requests with the 58
   reference entries of both reviewers (13 `must-fix`), and the three
-  spec-drift cases with 30.
+  spec-drift cases with 30. The 58 are the union over both reviewers'
+  heads. The code reviewer alone is scored against the 57 entries at the
+  code review heads: PR734's security entry is at the security review's
+  head 40019502, not at the code review's head b65a31ef, so the
+  code-alone key has 22 security-origin entries, not 23.
 - **Judge:** the Opus 5.5 judge at medium, with its prompt unchanged
   from X34-review-replay.
 - **Runs:** each setup once on all twelve pull requests. `lanes-opus`
   has a second run on seven of them and `lanes-mixed` on PR799 and
-  PR812, from retries ("The void runs" below).
+  PR812, from retries ("The void runs" below). A setup's first run is
+  its first valid run by start time, the same rule for every setup.
+
+### Departures from the approach
+
+I825's approach asks for two steps this spike didn't take. The
+maintainer agreed to leave both out.
+
+- **The seeded trees.** The approach runs the twelve seeded trees of
+  X34-review-replay for a setup that lost nothing large, which is
+  `fp-opus`. They didn't run. X34-review-replay built and checked the
+  twelve seeds but reviewed none, so no run of today's reviewers on
+  them exists to compare with, and `x34.py` has no mode that replays a
+  review on a seed's ref. The step would need that mode and a scorer
+  for planted defects, a few hours of agent work, and then a run of
+  today's code reviewer on the twelve seeds (about $17), the same for
+  `fp-opus` (about $15), and judging (about $5): about $40, or about
+  $55 with a second run of today's. Seeded trees measure how a setup
+  does on planted defects, not how much it varies from run to run, so
+  they wouldn't have tested the first assumption above either.
+- **About ten findings for the maintainer to judge.** "Calls that rest
+  on the judge alone" below says what that leaves unchecked.
 
 ## Evidence
 
@@ -172,8 +207,8 @@ Today ran once on the spec-drift cases, so they have no noise of their
 own. On 30 entries, the replay set's rate of disagreement gives a
 cutoff of about 4 for one run against one. Only `fp-sonnet`'s 5 short
 passes it. The lanes found 1 and 2 of the 6 security-origin entries
-where `spec-1` found 5. That group is too small to read alone, but it
-points the same way as the `must-fix` misses below.
+where `spec-1` found 5, and 5 of the 5 `must-fix` entries where
+`spec-1` found 4. Both groups are too small to read alone.
 
 The code reviewer alone, the comparison the first pass is for:
 
@@ -222,7 +257,9 @@ entries (cutoff 2.4, range 0.9 to 4.2), 4 of the 23 security-origin
 entries (3.5, range 1.8 to 5.2), and 3 of the 35 others (3.0, range
 1.4 to 4.9). A difference under the cutoff reads "no difference seen".
 It doesn't read "keeps": at 80%, those groups show only a loss larger
-than about 3.5, 4.9 and 4.3.
+than about 3.5, 4.9 and 4.3. A difference past the cutoff reads
+"differs", and "inside the range" when it doesn't pass the top of the
+cutoff's range, whichever way it goes.
 
 Each setup's first run against the mean of today's two runs:
 
@@ -230,7 +267,12 @@ Each setup's first run against the mean of today's two runs:
 |---|---|---|---|---|---|---|---|---|
 | Today's mean | 42.5 | | 12 | | 15 | | 27.5 | |
 | `lanes-opus` | -2.5 | none seen | -1 | none seen | -3 | none seen | +0.5 | none seen |
-| `lanes-mixed` | -6.5 | differs | -2 | none seen | -3 | none seen | -3.5 | at the edge |
+| `lanes-mixed` | -6.5 | differs | -2 | none seen | -3 | none seen | -3.5 | differs, inside the range |
+
+`lanes-mixed`'s -6.5 depends on which run is its first on PR799 and
+PR812: -5.5 with the mean of both runs there, past the cutoff and
+inside the range, and -4.5 with the retries as the first runs, under
+the cutoff.
 
 ### Run to run: the second lanes runs
 
@@ -241,16 +283,21 @@ counted once the check was fixed. They cover 7 of the 12 items for
 what a run found, so the sample isn't chosen by outcome, but it is
 small and wasn't designed.
 
-| Setup | Pull requests | Entries | Today's runs | Setup's runs | D today | D setup | Mean difference | Two against two cutoff |
-|---|---|---|---|---|---|---|---|---|
-| `lanes-opus` | PR722, PR740, PR746, PR798, PR799, PR804, PR808 | 45 | 35, 37 | 33, 29 | 4 | 6 | -5.0 | 3.2 |
-| `lanes-mixed` | PR799, PR812 | 19 | 11, 13 | 13, 15 | 4 | 6 | +2.0 | 3.2 |
+The cutoff is 2√((D today + D setup)/4). Its range takes both D at the
+low or the high end of their exact 95% ranges, and the 80% value uses
+2.84 in place of 2.
 
-On `must-fix` entries, `lanes-opus` found 9 and 8 of 10 on those
-seven, where today found 9 and 10. Both lanes setups disagree with
-themselves more than today does on the same pull requests (D of 6
-against 4). So their own noise is at least as large as today's, and
-the cutoffs that use today's noise alone are a little low for them.
+| Setup | Pull requests | Entries | Today's runs | Setup's runs | D today | D setup | Mean difference | Cutoff | Range | 80% |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `lanes-opus` | PR722, PR740, PR746, PR798, PR799, PR804, PR808 | 45 | 35, 37 | 33, 29 | 4 | 6 | -5.0 | 3.2 | 1.8 to 4.6 | 4.5 |
+| `lanes-mixed` | PR799, PR812 | 19 | 11, 13 | 13, 15 | 4 | 6 | +2.0 | 3.2 | 1.9 to 4.4 | 4.5 |
+
+`lanes-opus`'s -5.0 is past the cutoff, the top of its range and the
+80% value. `lanes-mixed`'s +2.0 on two pull requests is under the
+cutoff. Both lanes setups disagree with themselves more than today does
+on the same pull requests (D of 6 against 4). So their own noise is at
+least as large as today's, and the cutoffs that use today's noise alone
+are a little low for them.
 
 ### Duplicates
 
@@ -265,26 +312,39 @@ lanes runs wrote a map the parser couldn't read, and the spike branch
 leaves them out of these counts.
 
 The lanes write more, though. `lanes-opus` wrote 143 findings on the
-nine pull requests against today's 99 and 97: 63 valid ones outside the
-key against 13 and 16, and 38 that the judge calls not valid against 27
-and 19. A campaign's builder would read about 45% more findings.
+nine pull requests against today's 99 and 97: 63 that the judge calls
+valid outside the key against 13 and 16, and 38 that it calls not
+valid against 27 and 19. A campaign's builder would read about 45% more
+findings.
 
-### The `must-fix` entries the lanes missed
+### The `must-fix` entries each review missed
 
-- **PR746 security r1 F1**, missed by both lanes setups, found by both
-  of today's runs
-  ([`stream.go:261`](https://github.com/wraithbox/wraithbox/blob/f51e347453039c93e5a7e4e87d47ae4081f8f6a8/packages/wraithbox-go/internal/netd/handoff/stream.go#L261)).
-- **PR812 security r1 F1**, missed by both lanes setups, found by
-  `today-2`
-  ([`respond.go:230`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/respond.go#L230)).
-- **PR799 security r1 F1**, missed by `lanes-mixed`, found by
-  `today-2`
-  ([`margin.go:57`](https://github.com/wraithbox/wraithbox/blob/7d42ae523ccf2929bcc207ec1717185dba3209d7/packages/wraithbox-go/internal/hostd/events/margin.go#L57)).
+Both reviewers together, on the nine replay-set pull requests unless
+the row says otherwise:
 
-All three came from the original security reviewer, Fable 5.2 at high.
-Opus 5.5 at high missed the first two in X35-security-review-model
-too. In return the lanes found reference entries that both of today's
-runs missed: 4 for `lanes-opus` and 7 for `lanes-mixed`, none of them
+| Review | Found | Missed |
+|---|---|---|
+| `today-1` | 11 of 13 | PR799 security r1 F1, PR812 security r1 F1 |
+| `today-2` | 13 of 13 | none |
+| `fp-opus` + security `today-1` | 11 of 13 | PR799 security r1 F1, PR812 security r1 F1 |
+| `lanes-opus` run 1 | 11 of 13 | PR746 security r1 F1, PR812 security r1 F1 |
+| `lanes-opus` run 2, seven pull requests | 8 of 10 | PR746 security r1 F1, PR799 security r1 F1 |
+| `lanes-mixed` run 1 | 10 of 13 | PR746 security r1 F1, PR799 security r1 F1, PR812 security r1 F1 |
+| `lanes-mixed` run 2, PR799 and PR812 | 4 of 5 | PR799 code r1 F1 |
+| `spec-1`, spec-drift cases | 4 of 5 | PR626 code r1 F1 |
+| `lanes-opus` and `lanes-mixed`, spec-drift cases | 5 of 5 each | none |
+
+These are observations, and no difference is seen. Today's own two runs
+disagree on 2 of the 13, and the cutoff is 2.4. `today-1` missed two,
+as `lanes-opus` did in its first run. `lanes-opus` found PR799 security
+r1 F1, which `today-1` missed, and `lanes-mixed`'s second runs found
+both PR799 and PR812 security r1 F1. PR746 security r1 F1, which both
+lanes setups missed in every run and both of today's runs found, is at
+[`stream.go:261`](https://github.com/wraithbox/wraithbox/blob/f51e347453039c93e5a7e4e87d47ae4081f8f6a8/packages/wraithbox-go/internal/netd/handoff/stream.go#L261).
+Opus 5.5 at high missed it too in X35-security-review-model.
+
+The lanes also found reference entries that both of today's runs
+missed: 4 for `lanes-opus` and 7 for `lanes-mixed`, none of them
 `must-fix`.
 
 ### Cost against the size of the change
@@ -328,13 +388,16 @@ outside its clone. Twice in this spike it voided runs by mistake.
 - In the first `lanes-opus` batch, 15 of 16 runs were void. Every
   reason was a `..` path in a `go -overlay` file, which `go` resolves
   from its own directory inside the clone, or a `git ls-remote` with no
-  remote. The batch retried each, and spent $71.43 before its cap
-  stopped it. After the check was fixed, both runs counted, which is
-  where the second runs come from.
+  remote. The batch retried each, and spent $71.43 before its cap of
+  $50 stopped it: the batch starts no session once the cap is reached,
+  and the sessions already running finish. After the check was fixed, both runs counted, which
+  is where the second runs come from.
 - In the second batches, four more runs were void by mistake: an
   `echo "..."` read as a path, a `printf` overlay, a JavaScript import
   resolved from the wrong directory, and a `git fetch` with no remote.
-  The second fix to the check covers these, and `selfcheck` has 39
+  The second fix to the check covers these. In review the `printf`
+  rule was narrowed: it now needs the overlay's `"Replace":` key and
+  ignores a `..` inside a command substitution, and `selfcheck` has 41
   cases. The `lanes-mixed` retries of PR799 and PR812 became second
   runs.
 - Three voids were real, and stay void: PR746's first `lanes-mixed`
@@ -349,7 +412,8 @@ The tool's `spend fp- lanes-` sums Claude Code's cost of every replay
 and judging of the X36 setups, void ones included: $173.57 for the
 replays and $17.63 for the judge runs, $191.20 in all. Four sessions of
 a first `lanes-mixed` batch, stopped after 3 minutes, wrote no record,
-which adds about $3 to $4. The issue expected about $95.
+which adds about $3 to $4. The issue expected about $95. Review round 1
+ran nothing new.
 
 | Setup | Replays | Judge runs |
 |---|---|---|
@@ -364,16 +428,28 @@ $4.50, where the estimate scaled the $1.88 proof on the smallest
 change. And the void episode spent `lanes-opus`'s budget on retries,
 which became the unplanned second runs.
 
-### For the maintainer to judge
+### Calls that rest on the judge alone
 
-One call only, and it isn't specific to this spike. The judge's prompt
-still lacks the sentence that would refuse credit to a finding that
-names a defect and concludes there is nothing to fix, the open decision
-of X34-review-replay. Among the key matches, findings rated `drop`
-number 6 for `lanes-opus`, 4 for `lanes-mixed` and 3 for `fp-opus`,
-where today's runs had 4 and 6. Not every one is a dismissal, and they
-weren't read one by one. The counts are of the same size, so the
-decision wouldn't change the comparisons here.
+I825's approach asked for about ten findings for the maintainer to
+judge. The maintainer chose on 2026-11-29 not to judge them, as with
+X35-security-review-model. So two kinds of count on this page rest on
+the Opus judge alone, and nobody else checked them:
+
+- the valid findings outside the key: 63 and 46 for the lanes, 13 and
+  16 for today. These are the only measure of defects the key lacks;
+- the reference matches by findings rated `drop`, which may be
+  dismissals: a finding that names a defect and concludes there is
+  nothing to fix. The judge's prompt still credits those, the open
+  decision of X34-review-replay. Both reviewers together, `today-1`
+  has 4 such matches and `today-2` 6, `lanes-opus` 6, `lanes-mixed` 4,
+  and `fp-opus` as the code reviewer 3. They weren't read one by one.
+
+### What the scorecard can't measure
+
+The built-in `code-review` skill improves with each Claude Code update,
+at no cost to us. A prompt of our own, the first pass or the lanes, has
+to be kept up by us, and misses those improvements. The spike puts no
+number on this. It counts against every setup but today's.
 
 ### What this spike can't show
 
@@ -382,23 +458,23 @@ decision wouldn't change the comparisons here.
   Fable 5.2 at high, the same setup as today's. So recall favors
   today's pairs over the lanes. Outside those entries `lanes-opus`'s
   first run is level with today's mean (28 against 27.5) and
-  `lanes-mixed` is 3.5 short, at the edge. The valid findings outside
-  the key are the only measure of defects the key lacks, and there the
-  lanes are well ahead (63 and 46 against 13 and 16), but pool order
-  makes those counts rough.
+  `lanes-mixed` is 3.5 short, past the cutoff and inside its range. The
+  valid findings outside the key would show defects the key lacks, but
+  they rest on the judge alone and on pool order.
 - **One run per setup for most items.** Each first pass ran once on
-  twelve pull requests. A null result for `fp-opus` can't show a loss
-  under about 8 of 57.
+  twelve pull requests. A null result for `fp-opus` can't reliably show
+  a loss under 8.5 of 57, over a third of today's code reviewer's finds.
 - **The second runs aren't a designed sample.** They cover 7 of 12
   items for `lanes-opus` and 2 of 12 for `lanes-mixed`, chosen by the
   check's fault.
 - **Dismissals.** As above, the judge still credits a finding that
   concludes there is nothing to fix.
-- **The false voids.** The check was fixed twice during the spike. Each
-  fix came with `selfcheck` cases in both directions, and a re-check over
-  every run in the cache changed no verdict outside the runs named
-  above and one superseded proof. A check that is still wrong in some way no run hit can't be
-  ruled out.
+- **The false voids.** The check was fixed twice during the spike, and
+  once more in review. Each fix came with `selfcheck` cases in both
+  directions, and a re-check over every run whose setup is on the
+  spike branch changed no verdict outside the runs named above and one
+  superseded proof. A check that is still wrong in some way no run hit
+  can't be ruled out.
 - **The seeds.** No seeded tree ran, so nothing here shows how the
   first pass does on a planted defect.
 - **Drift.** All runs used one Claude Code version within one day.
@@ -408,49 +484,64 @@ decision wouldn't change the comparisons here.
 The spike replayed four new reviewer setups on the twelve pull requests
 of X34-review-replay and R11-review-overlap and scored them with the
 same judge and key as X35-security-review-model. Our own first pass,
-written as a prompt in place of the built-in `code-review` skill, finds
-as many known defects on Opus 5.5 as the skill does, within the noise,
-and costs a little less. On Sonnet 5.5 it finds half as many. The lanes
-cut duplicate findings to none, cost about half to two thirds of
-today's two reviewers and take about half to two thirds of the time.
-They find more valid defects that aren't in the key. But they find
-fewer of the known ones: the Opus lanes in the mean of two runs on
-seven pull requests, the mixed lanes in one run on nine. Both lanes
-setups missed `must-fix` defects that today's security reviewer found,
-and they write about 45% more findings to read. The spike cost $191.20
+written as a prompt in place of the built-in `code-review` skill, shows
+no difference from the skill on Opus 5.5 and costs about $0.10 a pull
+request less. One run can't rule out a loss of a third of what the
+skill finds. On Sonnet 5.5 it finds half as many. The lanes cut
+duplicate findings to none, cost about half to two thirds of today's
+two reviewers and take about half to two thirds of the time. They find
+fewer of the known defects: the Opus lanes in the mean of two runs on
+seven pull requests, past the noise there, and the mixed lanes in one
+run on nine, a reading that depends on which run counts. They write
+about 45% more findings to read, and the judge calls more of them valid
+outside the key, which nobody else checked. The spike cost $191.20
 recorded, twice the estimate, because a lanes review costs more than
 its proof did and a fault in the tool's check voided runs by mistake.
 
 ## Recommendation
 
-This section is a recommendation, not a rule.
+This section is a recommendation, not a rule. It changed in review,
+after the maintainer's decision below, and now agrees with it.
 
-- **Keep today's two reviewers.** Neither lanes setup finds the same
-  known defects, and X35-security-review-model keeps the security
+- **Keep today's two reviewers.** The lanes on Opus find fewer known
+  defects on the seven pull requests where they ran twice, past the
+  noise there, and the lanes with two lanes on Sonnet are no better
+  placed. That rests on one unplanned comparison, so it is weaker than
+  the first draft said. X35-security-review-model keeps the security
   reviewer on Fable 5.2 at high.
-- **Switch the code reviewer's step 2 to our own first pass, on Opus,
-  after the seeded trees.** The recipe is fixed in our words, so a
-  Claude Code update no longer changes it, and no loss is seen. One run
-  can't rule out a loss up to about 8 of 57, so the seeded trees of
-  X34-review-replay run first, as I825's approach planned for a setup
-  that lost nothing large. I841 holds the change.
+- **Keep the built-in `code-review` skill.** The first draft
+  recommended our own first pass on Opus after the seeded trees. Two
+  things changed my mind. The measured gain is small: $1.28 against
+  $1.42 and $1.33 a pull request, about $0.10, and under a minute faster,
+  while one run can't rule out a loss of over a third of the finds.
+  And the first draft counted a recipe in our own words as a gain,
+  because a Claude Code update can't change it. A recipe we keep is
+  also a recipe that misses each update's improvements to the skill,
+  and has to be kept up by us. Neither weighs enough to move off the
+  skill for $0.10.
 - **Don't move the first pass to Sonnet.**
 - **Read `lanes-opus` as input for a later experiment's design.** With
   no agent on Fable it came within the noise in its first run, wrote no
-  duplicates, and found the most valid defects outside the key. Its
-  second runs and its two missed `must-fix` defects say it isn't a
-  replacement as it stands.
+  duplicates, and the judge rated more of its findings outside the key
+  valid. Its second runs say it isn't a replacement as it stands.
+
+## Decision
+
+Decided 2026-11-29 (I825): today's two reviewers and the built-in
+`code-review` skill stay, no setup of this spike is adopted, and I841,
+which held the switch to our own first pass, is closed as not planned.
+`lanes-opus` stays named only as possible input for a later
+experiment's design.
 
 ## What it means for the specs
 
-Nothing. No `S*` page or `SEC*` control describes the review harness.
-The recommended change is to `.claude/agents/code-reviewer.md` and goes
-to `main` as its own pull request (I841).
+Nothing. No `S*` page or `SEC*` control describes the review harness,
+and the decision changes no agent file.
 
 ## Spike branch
 
-[`spike/x36-review-lanes` at 87c3031](https://github.com/wraithbox/wraithbox/tree/87c303109de9e5c2243e7b4ed6757460107f566e/spikes/x36-review-lanes).
+[`spike/x36-review-lanes` at 1d42ce9](https://github.com/wraithbox/wraithbox/tree/1d42ce94ef51ac9f98c8a76144a6a89e1a28100a/spikes/x36-review-lanes).
 The `results/` directory holds the tables and the proofs. Raw
 transcripts and review texts stay on the maintainer's disk.
 
-**Status:** Answered 2026-11-29: yes with conditions for our own first pass on Opus, no for the first pass on Sonnet and for both sets of lanes. The lanes report no defect twice and cost about half to two thirds as much, but find fewer known defects.
+**Status:** Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, and no for the first pass on Sonnet and for both sets of lanes. Decided 2026-11-29 (I825): today's two reviewers and the built-in skill stay, no setup of this spike is adopted, and I841 is closed as not planned
