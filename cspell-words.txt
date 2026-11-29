@@ -658,3 +658,4 @@ ECSEC
 dedup
 marwan
 modverify
+ziphash
