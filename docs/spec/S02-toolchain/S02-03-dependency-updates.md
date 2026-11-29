@@ -97,10 +97,55 @@ build-version check of `swift:build` then refuses the tree (I759).
   matches it. That holds one regular expression, anchored at both ends,
   for the one command (`docs/github-settings.md`, "Renovate").
 - Renovate installs Go for its own Go commands. Without a constraint it
-  installs the newest Go 1.x, so `constraints.golang` in `renovate.json`
-  pins it to the other Go pins. A regex manager moves that pin in the
-  same pull request as the mise pin, `go.work` and the `go.mod` go
-  directive, which moves only with `rangeStrategy: "bump"`.
+  installs the newest Go 1.x, so `constraints.go` and `constraints.golang`
+  in `renovate.json` pin it to the other Go pins. A regex manager moves
+  both in the same pull request as the mise pin, `go.work` and the
+  `go.mod` go directive, which moves only with `rangeStrategy: "bump"`.
+
+### What the Renovate run may execute
+
+The Renovate step holds the GitHub App token, which can write contents,
+workflows and pull requests, and merge once CI is green. It runs these
+programs, and nothing else (`docs/github-settings.md`, "Renovate"):
+
+- `go mod tidy` and `go get`, from the gomod manager, with `go` at the
+  version of `constraints.go`.
+- `mod upgrade`, from `gomodUpdateImportPaths`, after a Go module major
+  update. Renovate installs it with `go install
+  github.com/marwan-at-work/mod/cmd/mod@<version>`, and
+  `constraints.gomodMod` sets the version. The checksum database
+  authenticates the download.
+- `mise trust` and `mise lock`, with the App token in `GITHUB_TOKEN`.
+  `RENOVATE_ALLOWED_UNSAFE_EXECUTIONS` names `mise`, so `mise lock` runs
+  the branch's own `.mise.toml`. Renovate installs mise, node, npm, Go
+  and ruby for it (`constraints.mise`, `node`, `npm`, `go` and `ruby`).
+  node, npm and ruby are only for the backends that resolve versions
+  through them.
+- `bun install --ignore-scripts`, from the bun manager, after a change to
+  `packages/wraithbox-doc`, with bun at `constraints.bun`.
+- The one post-upgrade command, `worksum write`, with `golang` at
+  `constraints.golang`.
+
+Every tool that Renovate's installer (Containerbase) fetches for these
+has an exact version in `constraints`, with a regex manager in
+`renovate.json` that keeps it current. A new release waits the same 7
+days as any other update, so no tool runs at a floating version next to
+the token, as the supply-chain rule of `AGENTS.md` requires. A tool that
+a new Renovate release starts to install on its own, or a new manager
+that runs one, needs a pin before it ships. Renovate's debug log lists
+each tool it installs. The GitHub Actions lockfile step
+(`gh-actions-lock`) is inactive, because the repository has no
+`.github/workflows/actions.lock`.
+
+`gomodMod` is pinned and `gomodUpdateImportPaths` stays on. Renovate
+supports the pin, and a Go major update with a new import path, such as
+`go.yaml.in/yaml`, still needs it (I770).
+
+Renovate 44 can run `mise lock` in safe mode (`MISE_SAFE=1`) when
+`mise` isn't in `RENOVATE_ALLOWED_UNSAFE_EXECUTIONS`. Then it installs
+only mise, and the branch's `.mise.toml` can't run code. Not adopted: it
+is untested with the `go:` backend of `.mise.toml`, and the pins above
+already close the finding that asked for them (I788).
 
 ## Decisions
 
@@ -113,6 +158,16 @@ build-version check of `swift:build` then refuses the tree (I759).
   request, and merges them once CI passes. The policy follows the
   maintainer's other repositories, but the configuration, the App, and
   the workflow are this repository's own.
+
+### The tools of the Renovate run are pinned
+
+- **Decided:** I788, from the security review of PR784.
+- **Why:** Containerbase installs mise, node, npm, Go, ruby, bun, and the
+  marwan-at-work/mod tool at their newest versions unless
+  `renovate.json` constrains them. They run beside the App token, so a
+  compromised release would run there before any review. Pinning each,
+  and letting Renovate move the pin after 7 days, applies the same rule
+  as the `.mise.toml` tools.
 
 ### go.work.sum is written from nothing
 
