@@ -107,8 +107,9 @@ The window size crosses as resize messages.
 
 ### Terminfo
 
-`TERM` crosses unchanged. `wb` and `wb-guestd` never map it to another
-name, so what Claude Code prints is the same as on the host.
+`TERM` crosses unchanged when the guest has a terminfo entry for it.
+`wb` never maps it to another name, so what Claude Code prints is the
+same as on the host.
 
 Claude Code doesn't read terminfo. Programs in the session such as
 `less`, `vim` and `top` look `TERM` up in it. `TERMINFO` names a path
@@ -120,8 +121,16 @@ and the names Ghostty and kitty set: `xterm-ghostty` and `xterm-kitty`.
 The `less`, `vim` and `top` that macOS ships can't read the kitty
 entries (S06-02-image-build, "macOS's ncurses").
 
-When the guest has no entry for `TERM`, those programs report an
-unknown terminal. `TERM` still isn't changed (I83).
+`wb-guestd` checks `TERM` before it starts a session. When neither the
+image's database nor the one macOS ships has an entry of that exact
+name, the session gets `TERM=xterm-256color` instead (I474). So does a
+`TERM` that isn't a terminfo name: one with a byte other than a letter, a digit,
+`.`, `_`, `+` and `-`, one that doesn't start with a letter or a digit,
+or one over a length bound. `wb-guestd` never looks a value of that kind
+up, and a `TERM` can't name a path. Each replacement is logged with its
+rule, `shell-term-unknown` or `shell-term-malformed`, and the value the
+host sent. It doesn't refuse the session. A session without `TERM`
+gets none.
 
 ### Guest text elsewhere
 
@@ -171,5 +180,19 @@ terminal, and the drain also standard input.
   own. That resets everything, but doesn't leave the session's output
   in the scroll-back, unlike `claude` (FR01-drop-in).
 - **Decided:** I37, 2026-10-06.
+
+### Replace a `TERM` the guest has no entry for
+
+`wb-guestd` gives a session `xterm-256color` for a `TERM` the guest
+lacks. Without it, `clear` reports an unknown terminal, and zsh's line
+editor draws a typed line twice.
+
+- **Why:** the check runs in the guest, next to the database. The
+  host doesn't keep a list of the image's entries. The fallback only
+  narrows the value.
+- **Rejected:** keeping `TERM` unchanged (I83), which leaves those
+  programs impaired.
+- **Decided:** I474, 2026-10-31. I669 adds entries for more terminals
+  to the image.
 
 **Status:** Draft

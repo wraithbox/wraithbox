@@ -453,11 +453,18 @@ place of `zsh`:
   refused with its rule and nothing started.
 - See the program's exact environment, and the replica owned by the
   user with mode 0600.
+- Send a host `TERM` the guest's terminfo database has, one it lacks,
+  and malformed ones such as `../x`, and see the first kept and the
+  others replaced by `xterm-256color`, logged with `shell-term-unknown`
+  or `shell-term-malformed` (`TestGuestTerm`,
+  `TestEnvironmentTermFallback`).
 - End the stream on a live connection and see a hangup. End it with the
   link and see the shell left to the stop loop.
 - `FuzzHelperReport`: arbitrary report bytes never give an exit code
   outside 0 to 255, a signal outside 1 to 64, or a report after the
   exit.
+- `FuzzGuestTerm`: an arbitrary `TERM` is kept only as a well-formed
+  name with an entry, and becomes `xterm-256color` otherwise.
 
 Debug shells in V1-M2 (S06-08-projects-and-sessions, "Debug shells in
 V1-M2"), unit tests of `wb-hostd` in `internal/hostd/shells`,
@@ -543,12 +550,12 @@ it adds. It checks:
 - `wb vm stop` is refused, naming the shell, while a shell is open.
 
 The checks that need a terminal are attended, run by hand with
-`wb shell --project P` in the work VM. When the host's `TERM` has no
-terminfo entry in the guest, such as Ghostty's `xterm-ghostty`, run
-`export TERM=xterm-256color` in the guest shell first (I474). They
-check:
+`wb shell --project P` in the work VM. They check:
 
 - the terminal's title and the label line;
+- in a terminal whose `TERM` the guest has no entry for, such as
+  Ghostty's `xterm-ghostty`, `echo $TERM` shows `xterm-256color` and
+  `clear` clears the screen (I474);
 - `tty` names a PTY, and `ps -o sess,pgid,uid -p $$` shows the shell
   as its session's leader, as the project user;
 - after a window resize, `stty size` shows the new size;
