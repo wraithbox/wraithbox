@@ -474,10 +474,11 @@ Spec: S04-architecture.
   `event-stop-allowance`. `TestHoldLogLimited` sees a repeated hold
   logged at most once a second. `TestStopReadsPastAFullQueue` in
   `internal/hostd/netdproc` starts a `wb-netd` stand-in that fills its
-  event channel while the audit writer holds its cap, and sees the stop
-  return its open run before `StopTimeout`, with no record dropped at
-  its close. `TestQueueCapRoom` and `TestRoomOnClose` in
-  `internal/hostd/audit` check the writer's cap.
+  event channel while the audit writer holds its cap, and sees the
+  stand-in exit on its own before the kill at `StopTimeout`, and the
+  stop return its open run, with no record dropped at its close.
+  `TestQueueCapRoom` and `TestRoomOnClose` in `internal/hostd/audit`
+  check the writer's cap.
 - A `wb-netd` that ignores its stop gets no more than the stop
   allowance read (S09-13-event-senders, "At a VM's stop").
   `TestStopBoundsASenderThatIgnoresIt` in `internal/hostd/netdproc`

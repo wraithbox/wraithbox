@@ -436,26 +436,37 @@ func (fullLog) Room() <-chan struct{} { return make(chan struct{}) }
 // the guest can cause": a wb-netd whose event channel is full while the
 // audit writer holds its cap still hands its open runs to the stop. The
 // stop lets the receiver read past its hold, so wb-netd's close drops no
-// record, and the stop doesn't wait for StopTimeout.
+// record, and wb-netd exits on its own, with status 0, before the stop
+// would kill it at StopTimeout.
+//
+// The test checks what the stop leaves, not how long it takes. Without
+// the read past the hold, flood-netd's close waits out its own
+// closeTimeout, drops what it queued with the open run among it, logs
+// the drop, and exits with status 1, so the checks below fail. The
+// stop's wall-clock time is left unchecked (#853): on darwin each end
+// of a channel sees the other's close only at fdchan's next peer check,
+// up to 500 ms later, and a stop waits for two of them in a row,
+// flood-netd's read of the control channel and wb-hostd's of the
+// accounting channel. With the race detector on a loaded machine, that
+// took a stop past the 2 s StopTimeout this test once set, and the kill
+// lost the open run. The test now runs with DefaultStopTimeout, which
+// outlasts flood-netd's closeTimeout as it does wb-netd's.
 func TestStopReadsPastAFullQueue(t *testing.T) {
-	const stopTimeout = 2 * time.Second
 	flood, err := buildFlood()
 	if err != nil {
 		t.Fatalf("build flood-netd: %v", err)
 	}
 	s := newSetup(t, flood, func(c *netdproc.Config) {
 		c.Events = events.NewHub(fullLog{&audittest.Recorder{}}, c.Log)
-		c.StopTimeout = stopTimeout
 	})
 	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
 	if err != nil {
 		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
 	}
 	waitFor(t, s.netdLog, "flood-netd blocked")
-	began := time.Now()
 	runs := run.Stop()
-	if took := time.Since(began); took >= stopTimeout || strings.Contains(s.log.String(), "netd-stop-timeout") {
-		t.Errorf("the stop took %s\n%s", took, s.log)
+	if log := s.log.String(); strings.Contains(log, "netd-stop-timeout") || !strings.Contains(log, `"state":"exit status 0"`) {
+		t.Errorf("flood-netd didn't exit on its own with status 0\n%s", log)
 	}
 	if !slices.ContainsFunc(runs, func(r audit.OpenRun) bool { return r.Rule == "frame-ethertype" }) {
 		t.Errorf("open runs %+v, want frame-ethertype", runs)
