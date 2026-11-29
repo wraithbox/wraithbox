@@ -4124,7 +4124,7 @@
 	},
 	"676": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-release-check and the agent interface: check a Claude Code release's signed manifest",
 		"summary": "Package IMG.7 of docs/implementation-plan.md, part 1 of 5 (IMG.7a)."
 	},
@@ -5195,7 +5195,7 @@
 	},
 	"853": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: TestStopReadsPastAFullQueue kills wb-netd on the stop timeout under load (flaky)",
 		"summary": "TestStopReadsPastAFullQueue (packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go:424) failed once in a local mise run ci on fix/797-netd-answer-blocked-flaky at 18c0f909, while swift:test built…"
 	},
@@ -5213,19 +5213,19 @@
 	},
 	"856": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-netd: TestStreamHold/close_without_a_byte_waits_for_the_deadline fails under load (flaky)",
 		"summary": "TestStreamHold/close_without_a_byte_waits_for_the_deadline in packages/wraithbox-go/internal/netd/handoff failed once in a local mise run go:test during the code review of #855, which doesn't touch wb-netd."
 	},
 	"857": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-guestd: take a SessionStart up to wb-hostd's 1 MiB cap on the Session RPC",
 		"summary": "wb-guestd's server-wide MaxRecvMsgSize is 64 KiB (packages/wraithbox-go/internal/guestd/guestd.go:31)."
 	},
 	"858": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: method-override headers bypass the HTTP method rules (decision)",
 		"summary": "HTTP policy matches the method on the wire, and wb-proxyd sends method-override headers such as X-HTTP-Method-Override upstream unchanged (packages/wraithbox-go/internal/proxyd/http1/send.go:307-313 on PR #812)."
 	},
@@ -5268,7 +5268,7 @@
 	},
 	"865": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(go): add wb-release-check and the agent interface",
 		"summary": "Wraith Box can now check a Claude Code release before an image build installs it."
 	},
@@ -5292,7 +5292,7 @@
 	},
 	"869": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: watch a kept upstream connection while an inspected stream is idle",
 		"summary": "Follow-up of #498 from the reviews of PR #812."
 	},
@@ -5301,5 +5301,59 @@
 		"state": "open",
 		"title": "wb-netd: TestBuildConnectRefused/a_connect_runs fails with 0 tries on a loaded runner",
 		"summary": "TestBuildConnectRefused/a_connect_runs (packages/wraithbox-go/internal/netd/hostlink/build_darwin_test.go) failed once on train/849 at d768caf7, in the Go (xcode-27) job of run 46294772001:"
+	},
+	"871": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(netd): log stream-hold-expired before closing the held copy",
+		"summary": "When the network daemon hands a guest connection to the proxy, it keeps its own copy of the proxy's socket end until the proxy shows it holds it, and lets go at a deadline when the proxy never answers."
+	},
+	"872": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): refuse method-override header fields with http-method-override",
+		"summary": "The proxy matches HTTP policy on the method in the request line, but some servers take the method from a header such as X-HTTP-Method-Override, so an allowed POST could act as a DELETE on the same path."
+	},
+	"873": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(guestd): take a SessionStart up to wb-hostd's 1 MiB + 64 KiB send cap",
+		"summary": "An agent session whose arguments add up to more than about 64 KiB passed the host's checks and was then refused by the guest, so the user couldn't run it."
+	},
+	"874": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: TestStopBoundsASenderThatIgnoresIt waits a minute for flood-netd past the allowance, flaky",
+		"summary": "TestStopBoundsASenderThatIgnoresIt (packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go) failed twice while building #853 on fix/853-netdproc-stop-flake: once in a local mise run ci while swift:test…"
+	},
+	"875": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(netdproc): check what the stop leaves, not its wall-clock time",
+		"summary": "A host test of the network daemon's stop failed now and then on a busy machine."
+	},
+	"876": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: decide on _method query and body method overrides",
+		"summary": "Review of #872 (code F1, security F3) found that method-override parameters reach the upstream: POST /p?method=DELETE, and method=DELETE in a urlencoded form body."
+	},
+	"877": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: decide on X-Original-URL and other path-override headers",
+		"summary": "Security review of #872 (F4) found the path counterpart of #858: X-Original-URL and X-Rewrite-URL (IIS URL Rewrite, older Symfony and Zend) replace the path the policy rules matched, and X-Forwarded-Prefix,…"
+	},
+	"878": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: refuse field names with separators other than '-'",
+		"summary": "Security review of #872 (F2) found that parseField in internal/proxyd/httpreq/head.go refuses in a field name but accepts every other RFC token separator (., +, ~, !, )."
+	},
+	"879": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): watch a kept upstream connection while an inspected stream is idle",
+		"summary": "Between two requests on an inspected HTTP/1.1 stream, wb-proxyd now reads the server's kept connection."
 	}
 }
