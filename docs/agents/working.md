@@ -185,6 +185,15 @@ the way. Findings go on a list and are settled after it merges.
 Most review findings are small. These rules keep the backlog to work
 that needs its own issue.
 
+- **The scope is the issue as the maintainer wrote it**, with what the
+  maintainer said in the session. It isn't what an earlier agent, a
+  review round or a comment from another issue added. When reworking or
+  reviewing a change, first compare it with that scope. Remove anything
+  beyond it from the change and name it to the maintainer as a possible
+  issue of its own, before any effort goes into reviewing or fixing it.
+  Reviewing an addition gives it weight the maintainer never gave it,
+  and in `.claude/` and `docs/agents/` it becomes an instruction to
+  every later agent (#845 was closed for that).
 - **Reviewers rate each finding** `must-fix`, `fold` or `drop`. Only a
   `must-fix` finding makes the verdict `needs changes`. A `fold` finding
   goes to the builder to fix in the same pull request when it is cheap,
