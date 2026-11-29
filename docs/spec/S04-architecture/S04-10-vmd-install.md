@@ -71,9 +71,9 @@ provisioning set, after the provisioning check and the start's other
 checks have passed. The password is read to end of file within a
 deadline, and must be 1 to 256 bytes of printable ASCII. Anything else
 refuses the start with `vmd-provisioning-password-invalid`. `wb-vmd`
-reads the pipe once, and closes it once the first start call returns,
-whether it read the password or not. A later start with provisioning
-set is refused with `vmd-provisioning-password-invalid`.
+reads the pipe once. It closes the pipe when the first start call
+returns, also when that call didn't read it. A later start with provisioning set is refused
+with `vmd-provisioning-password-invalid`.
 
 `wb-vmd` keeps the password as bytes until the framework call that sets
 the provisioning options, and wipes them once the call returns. The
