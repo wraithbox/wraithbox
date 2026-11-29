@@ -9,12 +9,15 @@
 // `detect` reads GITHUB_EVENT_NAME. A pull request runs a job only when a
 // file it reads changed: the diff is the pull request's merge commit
 // against its first parent, the base branch. A push to main does the same
-// with the diff of the commit before the push (PUSH_BEFORE, the event's
-// `before`) against the pushed commit (#827). It runs every job instead
-// when `before` is not a commit ID (a new branch has all zeros), when
-// that commit is not in the checkout (a force push dropped it), when HEAD
-// is not GITHUB_SHA, when a tracked symbolic link is not on the allowlist
-// or a changed path is a symbolic link (ALLOWED_SYMLINKS), and on any other error. workflow_dispatch and every
+// with the diff of the last commit whose ci.yml run on main passed
+// against the pushed commit (#827). So a change whose own run was
+// cancelled, never started or failed is tested again by the next push,
+// and a failed run is not hidden by a later push that skips its jobs. It
+// runs every job instead when the API lists no such run or can't be
+// read, when that commit is not in the checkout or not an ancestor of
+// HEAD, when HEAD is not GITHUB_SHA, when a tracked symbolic link is not
+// on the allowlist or a changed path is a symbolic link
+// (ALLOWED_SYMLINKS), and on any other error. workflow_dispatch and every
 // other event run everything. It prints one line per file with the rule
 // that matched it, and writes `go`, `swift`, `bundle`, `docs`, `actions`,
 // `vuln` and `scripts` (`true` or `false`) to GITHUB_OUTPUT. The Swift job runs when
@@ -61,8 +64,13 @@ const ALL = [...OUTPUTS];
  * turns on all of them. Match liberally: when a path might matter to a
  * job, it runs the job.
  *
+ * A rule with `adds` only adds its outputs to a path that another rule
+ * matches. A path that only such rules match still turns on every
+ * output, so a rule written to run one more job never narrows a path
+ * that matched nothing before.
+ *
  * `**` matches any number of directories, `*` anything but a `/`.
- * @type {{glob: string, jobs: readonly Output[]}[]}
+ * @type {{glob: string, jobs: readonly Output[], adds?: true}[]}
  */
 export const RULES = [
 	// The toolchain, the CI definition and the scripts it runs.
@@ -104,14 +112,15 @@ export const RULES = [
 	// The vulnerability scan reads every lockfile and its ignore list
 	// (`mise run vuln:osv`). The Go lockfiles and go.mod have rules above,
 	// and mise.lock runs everything.
-	{ glob: '**/Package.resolved', jobs: ['swift', 'bundle', 'vuln'] },
-	{ glob: '**/bun.lock', jobs: ['docs', 'vuln'] },
+	{ glob: '**/Package.resolved', jobs: ['swift', 'bundle', 'vuln'], adds: true },
+	{ glob: '**/bun.lock', jobs: ['docs', 'vuln'], adds: true },
 	// `vuln:osv` scans every tracked file that matches `*bun.lock`,
 	// `*go.mod` and `*Package.resolved`, wherever it is. A test ties these
-	// globs to the task's patterns.
-	{ glob: '**/*bun.lock', jobs: ['vuln'] },
-	{ glob: '**/*go.mod', jobs: ['vuln'] },
-	{ glob: '**/*Package.resolved', jobs: ['vuln'] },
+	// globs to the task's patterns. These rules and the two above only add
+	// their jobs: a lockfile in a new place still runs every job.
+	{ glob: '**/*bun.lock', jobs: ['vuln'], adds: true },
+	{ glob: '**/*go.mod', jobs: ['vuln'], adds: true },
+	{ glob: '**/*Package.resolved', jobs: ['vuln'], adds: true },
 	{ glob: 'osv-scanner.toml', jobs: ['vuln'] },
 	{ glob: '.swiftlint.yml', jobs: ['swift', 'bundle'] },
 	{ glob: '.swift-format', jobs: ['swift', 'bundle'] },
@@ -167,6 +176,9 @@ const MATCHERS = RULES.map((rule) => ({ ...rule, re: globToRegExp(rule.glob) }))
 export function classify(file) {
 	const hits = MATCHERS.filter((rule) => rule.re.test(file));
 	if (hits.length === 0) return { jobs: new Set(ALL), rules: ['no rule matches: every job'] };
+	if (hits.every((rule) => rule.adds)) {
+		return { jobs: new Set(ALL), rules: [...hits.map((rule) => rule.glob), 'only rules that add a job match: every job'] };
+	}
 	return { jobs: new Set(hits.flatMap((rule) => rule.jobs)), rules: hits.map((rule) => rule.glob) };
 }
 
@@ -294,27 +306,86 @@ export function changedFiles(git) {
 
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 
+/** The workflow whose passed runs on main a push diffs against (#827). */
+export const WORKFLOW = 'ci.yml';
+
+/** The events of a ci.yml run on main that count as a passed run. */
+const PASSING_EVENTS = ['push', 'workflow_dispatch'];
+
 /**
- * The paths a push changes: the commit before the push against HEAD, both
- * sides of a rename. Throws, so that `detect` runs every job, when
- * `before` is not a commit ID (all zeros for a new branch), when HEAD is
- * not the pushed commit, or when `before` is not in the checkout (a force
- * push dropped it, or the checkout is too shallow).
- * @param {Git} git
- * @param {Record<string, string | undefined>} env PUSH_BEFORE and GITHUB_SHA
- * @returns {string[]}
+ * One workflow run as the GitHub API lists it, with the fields read here.
+ * @typedef {{head_sha?: unknown, head_branch?: unknown, event?: unknown, conclusion?: unknown}} Run
  */
-export function pushFiles(git, env) {
-	const before = env.PUSH_BEFORE ?? '';
-	if (!COMMIT_ID.test(before) || /^0+$/.test(before)) throw new Error(`before ${JSON.stringify(before)} is not a commit ID`);
+
+/**
+ * The passed runs of ci.yml on main, newest first, from the GitHub API.
+ * Reads GH_TOKEN (a token with `actions: read`), GITHUB_REPOSITORY and
+ * GITHUB_API_URL. Throws on any failure.
+ * @param {Record<string, string | undefined>} env
+ * @param {(url: string, init: RequestInit) => Promise<Response>} fetchRuns
+ * @returns {Promise<Run[]>}
+ */
+export async function fetchPassedRuns(env, fetchRuns = fetch) {
+	const repo = env.GITHUB_REPOSITORY ?? '';
+	if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`GITHUB_REPOSITORY ${JSON.stringify(repo)} is not owner/name`);
+	if (!env.GH_TOKEN) throw new Error('GH_TOKEN is not set');
+	const api = env.GITHUB_API_URL ?? 'https://api.github.com';
+	const url = `${api}/repos/${repo}/actions/workflows/${WORKFLOW}/runs?branch=main&status=success&per_page=100`;
+	const response = await fetchRuns(url, {
+		headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${env.GH_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28' },
+	});
+	if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+	const body = await response.json();
+	if (!Array.isArray(body?.workflow_runs)) throw new Error(`${url} listed no workflow_runs`);
+	return body.workflow_runs;
+}
+
+/**
+ * The commit a push to main diffs against: the head commit of the newest
+ * passed run of ci.yml on main, from a push or workflow_dispatch (#827).
+ * That run tested each job whose inputs changed since the passed run it
+ * diffed against, and skipped the others, whose inputs were the same as
+ * at that commit. So every job has passed on that commit's inputs, and
+ * the diff from it to HEAD is what is still untested. Throws, so that
+ * `detect` runs every job, when the runs couldn't be listed, when no such
+ * run is listed, when HEAD is not the pushed commit, and when the run's
+ * commit is not in the checkout (too shallow) or not an ancestor of HEAD
+ * (a force push).
+ * @param {Git} git
+ * @param {Record<string, string | undefined>} env GITHUB_SHA
+ * @param {Run[] | Error} runs what `fetchPassedRuns` returned or threw
+ * @returns {string}
+ */
+export function lastPassed(git, env, runs) {
+	if (runs instanceof Error) throw new Error(`cannot list the passed runs of ${WORKFLOW} on main (${runs.message})`);
 	const head = git('rev-parse', 'HEAD').trim();
 	if (head !== (env.GITHUB_SHA ?? '')) throw new Error(`HEAD ${head} is not GITHUB_SHA ${JSON.stringify(env.GITHUB_SHA ?? '')}`);
+	const run = runs.find((r) => r?.conclusion === 'success' && r.head_branch === 'main' && PASSING_EVENTS.includes(String(r.event)));
+	if (!run) throw new Error(`no passed run of ${WORKFLOW} on main is listed`);
+	const sha = String(run.head_sha);
+	if (!COMMIT_ID.test(sha)) throw new Error(`the last passed run's commit ${JSON.stringify(sha)} is not a commit ID`);
 	try {
-		git('cat-file', '-e', `${before}^{commit}`);
+		git('cat-file', '-e', `${sha}^{commit}`);
 	} catch {
-		throw new Error(`commit ${before} is not in the checkout`);
+		throw new Error(`the last passed commit ${sha} is not in the checkout`);
 	}
-	return git('diff', '--name-only', '--no-renames', '-z', before, 'HEAD').split('\0').filter(Boolean);
+	try {
+		git('merge-base', '--is-ancestor', sha, 'HEAD');
+	} catch {
+		throw new Error(`the last passed commit ${sha} is not an ancestor of HEAD`);
+	}
+	return sha;
+}
+
+/**
+ * The paths a push changes since `base`, the last passed commit, both
+ * sides of a rename.
+ * @param {Git} git
+ * @param {string} base
+ * @returns {string[]}
+ */
+export function pushFiles(git, base) {
+	return git('diff', '--name-only', '--no-renames', '-z', base, 'HEAD').split('\0').filter(Boolean);
 }
 
 /**
@@ -366,23 +437,45 @@ export function detect(env, listFiles) {
 
 /**
  * `detect` as the workflow runs it: the files come from git, and every
- * job runs when `checkSymlinks` throws.
+ * job runs when `checkSymlinks` throws. A push diffs from the commit
+ * `lastPassed` finds in `runs`.
  * @param {Record<string, string | undefined>} env
  * @param {Git} git
+ * @param {Run[] | Error} runs the passed runs of ci.yml on main, read
+ *   only for a push
  * @returns {{log: string[], outputs: string[]}}
  */
-export function detectWithGit(env, git) {
+export function detectWithGit(env, git, runs) {
 	const push = env.GITHUB_EVENT_NAME === 'push';
+	/** @type {string[]} */
+	const pushLog = [];
 	const files = () => {
-		const changed = push ? pushFiles(git, env) : changedFiles(git);
-		checkSymlinks(git, push ? (env.PUSH_BEFORE ?? '') : 'HEAD^1');
+		if (!push) {
+			const changed = changedFiles(git);
+			checkSymlinks(git, 'HEAD^1');
+			return changed;
+		}
+		const base = lastPassed(git, env, runs);
+		pushLog.push(`diffing from ${base}, the last commit whose ${WORKFLOW} run on main passed`);
+		const changed = pushFiles(git, base);
+		checkSymlinks(git, base);
 		return changed;
 	};
-	return detect(env, files);
+	const found = detect(env, files);
+	return { log: [...pushLog, ...found.log], outputs: found.outputs };
 }
 
-function runDetect() {
-	const { log, outputs } = detectWithGit(process.env, runGit);
+async function runDetect() {
+	/** @type {Run[] | Error} */
+	let runs = [];
+	if (process.env.GITHUB_EVENT_NAME === 'push') {
+		try {
+			runs = await fetchPassedRuns(process.env);
+		} catch (error) {
+			runs = error instanceof Error ? error : new Error(String(error));
+		}
+	}
+	const { log, outputs } = detectWithGit(process.env, runGit, runs);
 	for (const line of [...log, ...outputs]) console.log(line);
 	if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${outputs.join('\n')}\n`);
 }
@@ -396,7 +489,7 @@ function check() {
 
 if (import.meta.main) {
 	const mode = process.argv[2];
-	if (mode === 'detect') runDetect();
+	if (mode === 'detect') await runDetect();
 	else if (mode === 'verdict') check();
 	else {
 		console.error('usage: bun scripts/ci-changes.mjs detect|verdict');

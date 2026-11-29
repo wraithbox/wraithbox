@@ -18,11 +18,11 @@ permissions:
 # to main has its own group, the commit, and is never cancelled. A group
 # holds one running and one pending run, and a newer run cancels the
 # pending one, even with cancel-in-progress false. A push to main diffs
-# only its own commits (scripts/ci-changes.mjs), so a cancelled push's
-# changes would be skipped by the next push's diff and never tested
-# (#827). Every change is tested at least once, and two runs at once are
-# fine: the cache saves below tolerate a key that exists, which only logs
-# a message.
+# from the last commit whose run on main passed (scripts/ci-changes.mjs,
+# #827), so a run cancelled by hand, never started or failed has its
+# changes tested again by the next push. Two runs at once then test each
+# other's changes, which is fine: the cache saves below tolerate a key
+# that exists, which only logs a message.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -36,9 +36,10 @@ jobs:
   # Decides which of the go, swift, actions and vuln jobs, the Swift bundle
   # steps and the docs site steps a pull request or a push to main needs,
   # from the files it changes (scripts/ci-changes.mjs, #827). A push diffs
-  # the commit before it (`github.event.before`) against the pushed one.
-  # A push whose `before` is missing, all zeros or not in the checkout, and
-  # workflow_dispatch, run everything. Its `full` output
+  # the head commit of the newest passed ci.yml run on main against the
+  # pushed one. A push runs everything when that run can't be listed or
+  # its commit isn't an ancestor in the checkout, and so does
+  # workflow_dispatch. Its `full` output
   # decides the fuzz smoke and the Windows Go leg, which a pull request
   # skips unless it is a train's pull request into main (#753). When this
   # job fails, the others run as if every file changed and `full` were
@@ -48,6 +49,10 @@ jobs:
     runs-on: ubuntu-26.04
     # Longest run 0.3 minutes.
     timeout-minutes: 5
+    # actions: read lists the passed runs of this workflow on main.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       go: ${{ steps.detect.outputs.go }}
       swift: ${{ steps.detect.outputs.swift }}
@@ -60,11 +65,9 @@ jobs:
     steps:
       # Depth 2: a pull request checks out its merge commit, and the diff
       # is against the merge commit's first parent, the base branch. A push
-      # fetches the whole history, so the commit before the push is there
-      # however many commits it brought (a rebase merge brings the whole
-      # pull request). Without credentials, a fetch of that one commit
-      # could not reach a private repository. This job only reads files, so
-      # the longer checkout costs seconds.
+      # fetches the whole history, so the last passed commit is there
+      # however far back it is. This job only reads files, so the longer
+      # checkout costs seconds.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,11 +83,12 @@ jobs:
 
       - name: Detect changed inputs
         id: detect
-        # Reads GITHUB_EVENT_NAME, GITHUB_SHA, and GITHUB_HEAD_REF and
-        # GITHUB_BASE_REF on a pull request, from the runner's default
-        # environment. The event's `before` is not in it, so it is passed.
+        # Reads GITHUB_EVENT_NAME, GITHUB_SHA, GITHUB_REPOSITORY,
+        # GITHUB_API_URL, and GITHUB_HEAD_REF and GITHUB_BASE_REF on a pull
+        # request, from the runner's default environment. Only a push gets
+        # the token, to list the passed runs on main.
         env:
-          PUSH_BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: bun scripts/ci-changes.mjs detect
 
   go:
