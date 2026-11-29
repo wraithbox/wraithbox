@@ -48,6 +48,10 @@ filed, and `mise run doc:index` adds its row. The workflow is in `docs/agents/sp
 | X31-admin-channel | A root shell from a second guest daemon | Answered 2026-11-08: yes, with conditions. Decided 2026-11-10 (I614): A |
 | X32-project-metrics | Measuring V1 progress, effort and quality | Answered 2026-11-02: yes, with conditions. Repeat it at each milestone close through I544, using `cost-state` for cost and a time log to calibrate the human model |
 | X33-restore-downgrade | Restore image downgrade | Answered 2026-11-29: no. Apple's signing server signs VM builds back to 13.0, and the version `VZMacOSRestoreImage` reports comes from the unsigned build manifest |
+| X34-review-replay | Replaying a campaign's reviews | Open |
+| X35-security-review-model | The security reviewer on a cheaper model or at lower effort | Open |
+| X36-review-lanes | A review skill of our own, in lanes | Open |
+| X37-sonnet-builder | A builder on Sonnet | Open |
 
 ## Spikes
 
@@ -383,3 +387,46 @@ assumption that v1 work would otherwise build on. They block v1.
   signing server signs VM builds back to 13.0, and the version
   `VZMacOSRestoreImage` reports comes from the image's unsigned build
   manifest, so a rewritten one installs.
+
+### Agent harness (I816)
+
+These ask about the agents that build and review Wraith Box, not about
+the product. The maintainer asked for them after campaign I792, to get
+the same quality for less money or time. Each result is a scorecard
+with its evidence, a short summary, and a separate recommendation. No
+pass or fail rule decides (I816).
+
+- **X34-review-replay: Replaying a campaign's reviews.**
+  Can a replay of the first-round reviews of a finished campaign, at
+  fixed pull request heads and scored against the reference defects of
+  R11-review-overlap, tell two reviewer setups apart? That holds only
+  when two runs of the same setup differ by less than the differences
+  the maintainer would act on. The spike builds the replay tool, the blind judge
+  and the seeded trees, and measures that difference for today's
+  setup. X35-security-review-model and X36-review-lanes score against
+  it.
+  Tracked in I823.
+- **X35-security-review-model: The security reviewer on a cheaper
+  model or at lower effort.**
+  Does the security reviewer, with its prompt unchanged, find the same
+  reference defects on Opus at high effort, or on Fable at medium, as
+  it does on Fable at high? The security reviewer is 30% of a
+  campaign's spend (R12-model-fit-by-role), and no security review has
+  run on another model.
+  Tracked in I824.
+- **X36-review-lanes: A review skill of our own, in lanes.**
+  Does a first pass with a fixed recipe of our own, in place of the
+  built-in `code-review` skill, or a set of review lanes with a
+  synthesis step, find what today's two reviewers find, with fewer
+  duplicates and in fewer minutes or for less money? The built-in
+  skill's recipe changed between Claude Code versions, and the two
+  reviewers reported 54 findings twice on 25 pull requests
+  (R11-review-overlap).
+  Tracked in I825.
+- **X37-sonnet-builder: A builder on Sonnet.**
+  Does a builder on Sonnet at medium effort hand back a pull request
+  for a closed issue that the unchanged reviewers accept in as many
+  rounds as the original from Opus, for less money? Builders are 36%
+  of a campaign's spend, and R12-model-fit-by-role names the issues to
+  rebuild.
+  Tracked in I826.

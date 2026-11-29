@@ -4887,7 +4887,7 @@
 	},
 	"803": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "fix(guestd): hold back two guestsock conformance checks and record T22",
 		"summary": "A guest-side operation on one guest macOS version stopped the guest's kernel, and two in-guest conformance checks are held back until the cause is narrowed down."
 	},
@@ -4977,7 +4977,7 @@
 	},
 	"818": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "R11: overlap of code and security reviews, review lanes, and a reference defect list",
 		"summary": "A research note for the researcher agent: R11, docs/research/R11-review-overlap.md."
 	},
@@ -5001,7 +5001,7 @@
 	},
 	"822": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "docs(research): R11-review-overlap how much the code and security reviews overlap",
 		"summary": "This adds a research note that measures how much the code review and the security review overlap, over the reviewed pull requests of the last four campaigns."
 	},
@@ -5034,5 +5034,11 @@
 		"state": "open",
 		"title": "CI: skip actions, vuln and CodeQL when their inputs didn't change, and apply change detection to pushes to main",
 		"summary": "scripts/ci-changes.mjs (#58, #753) skips the Go, Swift and docs site work on a pull request whose inputs did not change."
+	},
+	"828": {
+		"kind": "pr",
+		"state": "open",
+		"title": "docs(campaigns): W792 drops the Apple report and records PR803's merge",
+		"summary": "Follow-up to #803."
 	}
 }
