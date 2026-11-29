@@ -317,6 +317,11 @@ func (a *attempt) dialTLS(ctx context.Context, _, address string) (net.Conn, err
 	defer cancel()
 	raw, err := a.f.dial(cctx, host, httpsPort)
 	if err != nil {
+		if r, ok := errors.AsType[*upstream.Refusal](err); ok && r.Addr.IsValid() {
+			// The report names the address the rule refused.
+			addr := r.Addr.Unmap().WithZone("")
+			a.addr.Store(&addr)
+		}
 		if fl := dialFailure(ctx, cctx, err, a.f.limits.connect); fl != nil {
 			a.failure.Store(fl)
 		}

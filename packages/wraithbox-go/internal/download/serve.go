@@ -36,9 +36,10 @@ type Config struct {
 	// image for the restore entry, the channel file for a channel run,
 	// and the manifest, the signature and the binary for a release run.
 	Files []File
-	// Fetcher sends the requests. Serve makes the entry's when it is
-	// nil, and only tests set it.
-	Fetcher *Fetcher
+
+	// tune changes the run's Fetcher after NewFetcher made it. Only
+	// tests in this package set it.
+	tune func(*Fetcher)
 }
 
 // requestsOf is how many requests each entry takes after the version
@@ -70,9 +71,9 @@ func Serve(ctx context.Context, cfg Config) *Failure {
 		// The peer is of another build, or none: no End record.
 		return s.logEnd(fl)
 	}
-	s.f = cfg.Fetcher
-	if s.f == nil {
-		s.f = NewFetcher(cfg.Entry, cfg.Log, s.rw.report)
+	s.f = NewFetcher(cfg.Entry, cfg.Log, s.rw.report)
+	if cfg.tune != nil {
+		cfg.tune(s.f)
 	}
 	var fl *Failure
 	switch cfg.Entry {
