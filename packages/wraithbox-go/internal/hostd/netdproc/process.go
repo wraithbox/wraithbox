@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -46,6 +47,10 @@ type proc struct {
 	// stopping is set once Stop closed the control channel, so its
 	// reader takes the error that follows as the stop.
 	stopping atomic.Bool
+	// periodMu orders NewActivePeriod's check of stopping and its clear
+	// against Stop setting stopping, so no clear of this run's wb-netd
+	// reaches the set of the slot's next run.
+	periodMu sync.Mutex
 }
 
 // channel returns wb-hostd's end of a new channel, and adds the child's
@@ -324,13 +329,17 @@ func (p *proc) End(rule string) {
 // the VM's wildcard debits, then sends wb-netd an ActivePeriodStart, so
 // a name wb-netd debits in the new period is never cleared from
 // wb-hostd's set after it (S07-03-dns, "Wildcard budget"). A debit
-// written before wb-netd reads the message lands in the new set, which
-// then holds more than wb-netd counts, never less. A send that fails
-// ends wb-netd, as a refused record on its control channel does, unless
-// Stop closed the channel.
+// written before wb-netd reads the message is added to the new set,
+// which then holds more than wb-netd counts, never less. A send that
+// fails ends wb-netd, as a refused record on its control channel does.
+//
+// Once Stop began or wb-netd exited, it clears and sends nothing: the
+// set is kept for the slot's next run, which this wb-netd doesn't serve.
 func (p *proc) NewActivePeriod() error {
 	vmName := string(p.slot)
-	p.s.cfg.Accounting.NewNetdPeriod(vmName)
+	if err := p.clearDebits(vmName); err != nil {
+		return err
+	}
 	rec, err := egressmsg.Marshal(&egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_ActivePeriodStart{
 		ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: vmName},
 	}})
@@ -352,6 +361,27 @@ func (p *proc) NewActivePeriod() error {
 	return nil
 }
 
+// clearDebits clears wb-hostd's set of vmName's wildcard debits, unless
+// this run's wb-netd is stopping or exited.
+func (p *proc) clearDebits(vmName string) error {
+	p.periodMu.Lock()
+	defer p.periodMu.Unlock()
+	ended := p.stopping.Load()
+	select {
+	case <-p.exited:
+		ended = true
+	default:
+	}
+	if ended {
+		p.log.LogAttrs(context.Background(), slog.LevelInfo, "new active period for a wb-netd that ended",
+			slog.String("rule", RuleActivePeriodStart), slog.String("decision", "none"),
+			slog.String("slot", vmName), slog.Uint64("generation", p.generation))
+		return fmt.Errorf("netdproc: ActivePeriodStart for %s: wb-netd of generation %d ended", vmName, p.generation)
+	}
+	p.s.cfg.Accounting.NewNetdPeriod(vmName)
+	return nil
+}
+
 // Exited implements vm.NetworkRun.
 func (p *proc) Exited() <-chan struct{} { return p.exited }
 
@@ -361,7 +391,9 @@ func (p *proc) Exited() <-chan struct{} { return p.exited }
 // readers end once they read what it left. Only then are the VM's runs
 // ended (events.Hub.End) and its accounting stopped.
 func (p *proc) Stop() []audit.OpenRun {
+	p.periodMu.Lock()
 	p.stopping.Store(true)
+	p.periodMu.Unlock()
 	// wb-netd flushes its open runs at close and waits for them to be
 	// read, so a receiver held by a full audit queue reads a bounded
 	// allowance past its hold from here on

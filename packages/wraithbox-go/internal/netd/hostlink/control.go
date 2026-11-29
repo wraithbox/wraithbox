@@ -84,9 +84,10 @@ type Kept struct {
 }
 
 // Control serves wb-netd's control channel. Start reads the start
-// message, then Serve takes the hand-off sockets, the policy changes and
-// the starts of new active periods until the channel ends. A message of the wrong form or order, or a
-// policy change wb-netd can't apply, ends the channel (control.proto).
+// message, then Serve takes the hand-off sockets, the policy changes
+// and the starts of new active periods until the channel ends. A
+// message of the wrong form or order, or a policy change wb-netd can't
+// apply, ends the channel (control.proto).
 // A hand-off socket that isn't wb-netd's is refused, and the channel
 // goes on (S04-07-supervision, "New hand-off sockets").
 type Control struct {
@@ -209,8 +210,9 @@ func (c *Control) Serve(ctx context.Context) error {
 }
 
 // next reads and checks the next control message. The caller closes
-// its descriptor, nil for an ActivePeriodStart, which takes none. A read that fails because
-// wb-hostd closed the channel, or ctx ended, isn't a refusal.
+// its descriptor, nil for an ActivePeriodStart, which takes none. A
+// read that fails because wb-hostd closed the channel, or ctx ended,
+// isn't a refusal.
 func (c *Control) next(ctx context.Context) (*egressv1.HostdToNetd, *os.File, error) {
 	m, err := c.cfg.Conn.Recv()
 	if refusal, ok := errors.AsType[*fdchan.Refusal](err); ok {

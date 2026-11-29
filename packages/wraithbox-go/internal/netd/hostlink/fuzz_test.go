@@ -191,7 +191,9 @@ func FuzzNetdControl(f *testing.F) {
 	f.Fuzz(func(t *testing.T, control, proxyd []byte) {
 		log := slog.New(slog.DiscardHandler)
 
-		conn := newFakeConn(frames(t, control))
+		msgs := frames(t, control)
+		periods := periodFrames(msgs)
+		conn := newFakeConn(msgs)
 		tg := &countTargets{}
 		cev := &nt.Events{}
 		c, err := hostlink.NewControl(hostlink.ControlConfig{
@@ -200,10 +202,14 @@ func FuzzNetdControl(f *testing.F) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Start(); err == nil {
+		_, startErr := c.Start()
+		if startErr == nil {
 			_ = c.Serve(context.Background())
+		} else {
+			periods = 0
 		}
 		checkControlSends(t, conn, tg)
+		checkPeriods(t, tg, periods)
 		checkControlEvents(t, c, cev)
 
 		hs := newFakeConn(frames(t, proxyd))
@@ -223,6 +229,35 @@ func FuzzNetdControl(f *testing.F) {
 		_ = a.Close()
 		onlyVersion(t, "accounting channel", ac)
 	})
+}
+
+// periodFrames counts the frames without a descriptor that decode to an
+// ActivePeriodStart naming vm: the most new active periods the control
+// channel may pass on.
+func periodFrames(msgs []*fdchan.Message) int {
+	n := 0
+	for _, m := range msgs {
+		if m.File != nil {
+			continue
+		}
+		k, ref := egressmsg.DecodeHostdToNetd(m.Record, false)
+		if ref == nil && k.GetActivePeriodStart().GetVm() == vm {
+			n++
+		}
+	}
+	return n
+}
+
+// checkPeriods checks that the control channel passed on at most maxPeriods
+// new active periods: none when the start failed, and none for a frame
+// with a descriptor or for another VM (S07-03-dns, "Wildcard budget").
+func checkPeriods(t *testing.T, tg *countTargets, maxPeriods int) {
+	t.Helper()
+	tg.mu.Lock()
+	defer tg.mu.Unlock()
+	if tg.periods > maxPeriods {
+		t.Fatalf("control: %d new active periods passed on, at most %d allowed", tg.periods, maxPeriods)
+	}
 }
 
 // onlyVersion checks that the version record is all that was sent on c.

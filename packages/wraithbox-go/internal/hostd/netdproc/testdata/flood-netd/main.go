@@ -8,7 +8,10 @@
 // until it is killed, and logs once it has written past the stop
 // allowance. Built with -X main.mode=stray-held, it sends a
 // HandoffSocketHeld for a socket it was never given, after it
-// acknowledged its first policy.
+// acknowledged its first policy. Built with -X main.mode=close-control,
+// it closes its control channel after it acknowledged its first policy,
+// and runs until it is killed, so wb-hostd's next send on the channel
+// fails.
 package main
 
 import (
@@ -41,7 +44,8 @@ const network = auditv1.EventClass_EVENT_CLASS_NETWORK_ACTIVITY
 // hold, which TestStopBoundsASenderThatIgnoresIt checks, and one.
 const pastAllowance = 2*eventchan.DefaultQueueCap + 2 + 1
 
-// mode is set by the linker: "ignore-stop", "stray-held", or empty.
+// mode is set by the linker: "ignore-stop", "stray-held",
+// "close-control", or empty.
 var mode string
 
 // strayDelay is how long after the first policy a stray-held flood-netd
@@ -56,14 +60,20 @@ func event() *auditv1.Event {
 }
 
 // policies takes the policies. In the stray-held mode, the first one
-// starts the send of a HandoffSocketHeld for socket 7 on control.
+// starts the send of a HandoffSocketHeld for socket 7 on control. In
+// the close-control mode, it starts the close of control.
 type policies struct {
 	control *fdchan.Channel
+	log     *slog.Logger
 	gen     *uint64
 	once    sync.Once
 }
 
 func (p *policies) ApplyPolicy(*policy.Policy) {
+	if mode == "close-control" {
+		p.once.Do(func() { time.AfterFunc(strayDelay, p.closeControl) })
+		return
+	}
 	if mode != "stray-held" {
 		return
 	}
@@ -77,6 +87,11 @@ func (p *policies) ApplyPolicy(*policy.Policy) {
 			}
 		})
 	})
+}
+
+func (p *policies) closeControl() {
+	_ = p.control.Close()
+	p.log.Info("flood-netd closed its control channel")
 }
 
 // periods takes the starts of new active periods. flood-netd keeps no
@@ -105,7 +120,7 @@ func run(log *slog.Logger) error {
 	var gen uint64
 	ctl, err := hostlink.NewControl(hostlink.ControlConfig{
 		Conn: control, Own: nt.Own, Log: log,
-		Handoff: handoff.New(handoff.Config{Own: nt.Own, Log: log}), Policy: &policies{control: control, gen: &gen},
+		Handoff: handoff.New(handoff.Config{Own: nt.Own, Log: log}), Policy: &policies{control: control, log: log, gen: &gen},
 		Period: periods{},
 	})
 	if err != nil {
@@ -134,6 +149,9 @@ func run(log *slog.Logger) error {
 	log.Info("flood-netd stopping", "reason", err.Error(), "mode", mode)
 	if mode == "ignore-stop" {
 		ignoreStop(log, sender, vm, sent)
+	}
+	for mode == "close-control" {
+		time.Sleep(time.Hour)
 	}
 	sender.EndVM(vm)
 	ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
