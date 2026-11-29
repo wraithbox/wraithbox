@@ -104,8 +104,8 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
   refused with `vmd-provisioning-refused`, before the engine gets a
   request. In the build slot it hands the engine the password from the
   pipe, which is wiped after the start and is in no log line. A build
-  slot `Start` without `provisioning` sets no options and closes the
-  pipe unread. A second provisioning start, one after the pipe was
+  slot `Start` without `provisioning` doesn't set the options, and
+  closes the pipe unread. A second provisioning start, one after the pipe was
   closed, and one with an empty or non-printable password are refused
   with `vmd-provisioning-password-invalid` before the engine gets a
   request.

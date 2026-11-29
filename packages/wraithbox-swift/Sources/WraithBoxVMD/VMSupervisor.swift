@@ -250,33 +250,6 @@ public final class VMSupervisor {
         }
     }
 
-    /// Reads the build password, which ProvisioningCheck allowed. A build
-    /// slot without the pipe, or whose pipe was read or closed already,
-    /// refuses with `vmd-provisioning-password-invalid`, as a bad password
-    /// does. The read blocks for at most ProvisioningInput.deadline:
-    /// wb-guestadmin-build writes the password before the start
-    /// (S15-04-guest-admin, "Build").
-    private func readPassword() throws(VMRefusal) -> ProvisioningPassword {
-        guard let passwordInput, passwordInput.isOpen else {
-            throw VMRefusal(
-                .provisioningPasswordInvalid, .failedPrecondition,
-                "the build password pipe is closed")
-        }
-        let password = try passwordInput.read()
-        log.info("provisioning-password-read", [:])
-        return password
-    }
-
-    /// Closes the build password pipe unread once a start call returned
-    /// without reading it, and logs that.
-    private func closePassword() {
-        guard let passwordInput, passwordInput.isOpen else {
-            return
-        }
-        passwordInput.close()
-        log.info("provisioning-pipe-closed-unread", [:])
-    }
-
     /// Builds the VM of `generation`. A configuration the framework
     /// refuses publishes the error state and is refused with `vm-config`.
     private func makeMachine(_ request: BootRequest, generation: UInt64) throws(VMRefusal)
@@ -542,6 +515,37 @@ public final class VMSupervisor {
         for continuation in watchers.values {
             continuation.yield(next)
         }
+    }
+}
+
+// The build password's steps of a start (S04-10-vmd-install, "The build
+// password pipe").
+extension VMSupervisor {
+    /// Reads the build password, which ProvisioningCheck allowed. A build
+    /// slot without the pipe, or whose pipe was read or closed already,
+    /// refuses with `vmd-provisioning-password-invalid`, as a bad password
+    /// does. The read blocks for at most ProvisioningInput.deadline:
+    /// wb-guestadmin-build writes the password before the start
+    /// (S15-04-guest-admin, "Build").
+    private func readPassword() throws(VMRefusal) -> ProvisioningPassword {
+        guard let passwordInput, passwordInput.isOpen else {
+            throw VMRefusal(
+                .provisioningPasswordInvalid, .failedPrecondition,
+                "the build password pipe is closed")
+        }
+        let password = try passwordInput.read()
+        log.info("provisioning-password-read", [:])
+        return password
+    }
+
+    /// Closes the build password pipe unread once a start call returned
+    /// without reading it, and logs that.
+    private func closePassword() {
+        guard let passwordInput, passwordInput.isOpen else {
+            return
+        }
+        passwordInput.close()
+        log.info("provisioning-pipe-closed-unread", [:])
     }
 }
 

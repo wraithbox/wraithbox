@@ -14,7 +14,9 @@ import WraithBoxVM
 
 /// Calls Start with `provisioning` set, and returns the refusal's code and
 /// rule, both nil when the start succeeded.
-private func provisioningStart(_ fixture: ServiceFixture, generation: UInt64 = 1, cpuCount: UInt32 = 4)
+private func provisioningStart(
+    _ fixture: ServiceFixture, generation: UInt64 = 1, cpuCount: UInt32 = 4
+)
     async -> (RPCError.Code?, String?)
 {
     var request = startRequest(generation: generation, cpuCount: cpuCount)
@@ -50,7 +52,8 @@ struct ProvisioningStartTests {
         #expect(code == nil)
         #expect(reason == nil)
         #expect(fixture.recorded.rules.isEmpty)
-        #expect(fixture.recorded.events("provisioning-accepted").first?["slot"] as? String == "build")
+        #expect(
+            fixture.recorded.events("provisioning-accepted").first?["slot"] as? String == "build")
         #expect(fixture.recorded.events("provisioning-password-read").count == 1)
         let machine = try #require(await fixture.engine.machines.first)
         #expect(await machine.provisionings == [ServiceFixture.password])
