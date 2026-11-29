@@ -113,7 +113,7 @@ func TestResolveRefusesConfigIncludes(t *testing.T) {
 			file := filepath.Join(dir, ".git", tt.file)
 			appendFile(t, file, tt.content)
 			err := refuseBeforeGit(t, dir, RuleGitConfigInclude)
-			if !strings.Contains(err.Error(), file) || !strings.Contains(err.Error(), "remove the section") {
+			if !strings.Contains(err.Error(), file) || !strings.Contains(err.Error(), "remove the header text") {
 				t.Errorf("err = %v, want the file %s and the fix named", err, file)
 			}
 		})
