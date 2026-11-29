@@ -112,8 +112,8 @@ The spec takes each as recommended, and its Decisions entries wait on your answe
 
 **3. Should the build take the newest Command Line Tools Apple offers, with a floor, and pin no product?** Recommended: yes.
 
-- **Yes:** the host takes the newest product Apple's catalog offers for the guest's macOS, and refuses one below a compiled-in minimum or older than the last sealed base. `--allow-older-macos` overrides the second, and says so. Apple ties each release of the tools to a range of macOS versions, and the restore image follows the host.
-- **No:** an exact product is pinned in code, as your addition of 2026-10-07 asked ("how its version is pinned"). It needs a bump by hand for each release, because Renovate has no data source for Apple's catalog, and it lags each new restore image.
+- **Yes:** the host takes the newest product Apple's catalog offers for the guest's macOS, and refuses one below a compiled-in minimum or older than the last sealed base. `--allow-older-macos` overrides the second, and says so. Apple ties each release of the tools to a range of macOS versions, and the restore image follows the host. It costs two things. Every build, a layer-only one included, runs a catalog run against Apple first, and fails when Apple's hosts can't be reached. And a new release of the tools turns the next Claude Code update into a full rebuild, which downloads the restore image again.
+- **No:** an exact product is pinned in code, as your addition of 2026-10-07 asked ("how its version is pinned"). It needs a bump by hand for each release, because Renovate has no data source for Apple's catalog, and it lags each new restore image. In return, a layer-only build never contacts Apple.
 
 **4. Should the toolchain user be `_wbtool`, UID 440?** Recommended: yes.
 
