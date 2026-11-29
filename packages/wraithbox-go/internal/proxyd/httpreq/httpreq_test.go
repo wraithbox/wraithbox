@@ -305,6 +305,21 @@ func TestC02Tunnels(t *testing.T) {
 	}
 }
 
+// TestC02Trace sees `TRACE` and `TRACK` refused with a 403 and
+// http-trace by the reader, before any step (S07-16-tls-and-tunnels,
+// "`TRACE` and `TRACK`").
+func TestC02Trace(t *testing.T) {
+	for _, method := range []string{"TRACE", "TRACK"} {
+		_, err := read(t, method+" / HTTP/1.1\r\n"+host+"\r\n")
+		wantRefusal(t, err, http.StatusForbidden, RuleTrace)
+	}
+	// Another spelling is a method of its own, which the policy step's
+	// http-method-form check refuses.
+	if _, err := read(t, "trace / HTTP/1.1\r\n"+host+"\r\n"); err != nil {
+		t.Errorf("trace: %v, want the head read for the policy step", err)
+	}
+}
+
 // TestC02StepMissing sees every request refused with http-step-missing
 // when the credential removal step or the HTTP policy step is missing,
 // before any step runs (S07-08-requests-and-credentials, "Order of the

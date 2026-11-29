@@ -128,6 +128,15 @@ A proxy that runs inside the guest doesn't need an exception. The
 connections it opens are ordinary streams to synthetic addresses,
 checked as above. No tool needs proxy settings (FR08-no-proxy-config).
 
+### `TRACE` and `TRACK`
+
+A request with the method `TRACE` or `TRACK` is refused with a `403`
+and the rule `http-trace`, whatever policy allows. A server that
+answers it echoes the request it got, with the credential the
+injection step added (SEC04-no-guest-secrets). Any other spelling of
+them fails the policy step's `http-method-form`
+(S07-19-request-decisions).
+
 ### Not relaxed by audit mode or approvals
 
 A host and port in `audit` relaxes exactly two refusals:
@@ -154,7 +163,7 @@ the rule `audit-allowed` and the rule it broke
 - `anonymous-binding-read-only`;
 - the dependency gate's refusals (S07-12-dependency-gate);
 - `port-not-allowed`;
-- the `http-tunnel` refusal;
+- the `http-tunnel` and `http-trace` refusals;
 - the `tls-*` refusals;
 - the `stream-*` resets;
 - `http-header-timeout`, `http-header-size`, `http-transfer-coding`,

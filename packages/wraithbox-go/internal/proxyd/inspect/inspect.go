@@ -100,7 +100,7 @@ var _ Leaves = (*ca.Authority)(nil)
 //     the first-byte deadline is cleared once the request line arrived,
 //     by Inspect on TLS and by the stream package on plain HTTP
 //     (S07-15-non-http-streams, "Inside TLS on an inspected host").
-//   - It calls Terminator.Upstream only after a request passed its
+//   - It calls s.Upstream only after a request passed its
 //     checks, so no byte of a refused request leaves the host.
 type HTTPHandler interface {
 	Serve(s *Stream)
