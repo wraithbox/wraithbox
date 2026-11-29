@@ -136,6 +136,7 @@ These bounds are fixed in code (SEC13-bounded-resources):
 | ----- | ----- | --------- |
 | A request's head, from its first byte | 10 s | reset, `http-header-timeout` |
 | From a response's end to the next request | 2 min | close, `http-idle-timeout` |
+| The read of the kept connection before a later request goes upstream | 1 ms | the request goes upstream |
 | Each pause inside a request body | 30 s | reset, `http-body-timeout` |
 | The first write upstream on plain HTTP, the first request head | 5 s | `502`, `upstream-request-failed` |
 | Each later write upstream | 30 s | `502`, `upstream-request-failed` |
@@ -166,6 +167,8 @@ A refusal answers with a short `text/plain` body that names the rule
 and the host, never the guest's bytes, and `Connection: close`. The
 stream ends after it, and the refusal is logged with its rule.
 
+#### Upstream failures
+
 An upstream connection that fails to open gets a `502` that names its
 rule (S07-07-hosts-and-modes). The answer never holds the error's
 text, which can hold names from the server's certificate. When the
@@ -173,26 +176,26 @@ upstream fails before its response began, the guest gets a `502` with the
 rule `upstream-request-failed`. A response body that breaks off resets
 the stream, so the guest can't take it for whole.
 
-The exception to that `502` is a kept connection that the server closed before any
-byte of the response: `wb-proxyd` closes the stream to the guest
-without an answer, as a server's idle close would, and logs it with
-`upstream-idle-close`. The client then retries on a new stream.
+A kept connection that the server closed before any byte of the
+response is the exception: `wb-proxyd` closes the stream to the guest
+with no answer, as a server's idle close would, and logs it with
+`upstream-idle-close`. The client retries on a new stream.
 
-While the stream waits for the next request, `wb-proxyd` reads the kept
-connection. The server's close then closes the stream to the guest at
-once, unless the next request's first byte has arrived. From that byte
-only the request's own handling ends the stream, and a refusal keeps
-its answer and its record.
+`wb-proxyd` reads the kept connection while the stream waits for the
+next request. The server's close then closes the stream at once,
+unless the next request's first byte has arrived. From that byte the
+server's close no longer ends the stream at once: the request's
+handling does, and a refusal keeps its answer and its record.
 
-Before a later request goes upstream,
-`wb-proxyd` reads the connection once more, briefly, which also covers
-a request the guest sent before the last answer. Bytes the server sent
-after its last response that are in the socket by then aren't an idle
-close. The next request gets a `502` with `upstream-request-failed` and
-doesn't go upstream. Bytes that reach the socket only as the request
-goes, or the rest of a TLS record that hasn't arrived by then, are read
-as the start of its response, as nothing on the connection tells them
-apart.
+Before a later request goes upstream, pipelined or not, `wb-proxyd`
+reads the connection once more for at most 1 ms. Each later request
+waits that 1 ms when the server didn't send a byte. Bytes the server
+sent after its last response that are in the socket by then aren't an
+idle close. The next request gets a `502` with `upstream-request-failed`
+and doesn't go upstream. Bytes that reach the socket only as the
+request goes, or the rest of a TLS record that hasn't arrived by then,
+are read as the start of its response: nothing on the connection tells
+them apart.
 
 The response goes to the guest with HTTP/1.1, the reason phrase of its
 status code, the server's fields without the hop-by-hop ones, through
