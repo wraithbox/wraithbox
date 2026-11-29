@@ -7,16 +7,16 @@ description: "A campaign of waves on the V1-M3-network-floor milestone, lane mac
 
 ## Summary
 
-Two waves merged four pull requests into the train, at 73 dollars. `wb-netd` sends its hand-off refusals to the audit log (I730), `wb-proxyd` writes a wildcard report again when a period starts during its write (I630), the fix of I736 landed in PR798, and `wb-hostd` counts an audit margin per event sender and stops the VM whose sender overruns it, in a new spec page S09-13-event-senders (I741). The train's CI failed twice: once in a test on the path PR794 changed, which passed on a rerun (I797), and once on a word the manager's own report commit added, which PR798 and PR799 fixed.
+Three waves merged seven pull requests into the train, at 146 dollars. `wb-netd` sends its hand-off refusals to the audit log (I730), `wb-proxyd` writes a wildcard report again when a period starts during its write (I630), `wb-hostd` counts an audit margin per event sender (I741, S09-13-event-senders), and the hand-off takes a request record (I728). The X33-restore-downgrade result is on the train with brief B618, waiting for your choice. PR803 for I615 stays open beside the train, and the train's CI is green.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 2.8 | 12 |
-| Dollars | $72.76 | $300.00 |
-| Issues | 4 | 40 |
-| Pull requests | 4 | 40 |
+| Hours | 4.9 | 12 |
+| Dollars | $146.47 | $300.00 |
+| Issues | 8 | 40 |
+| Pull requests | 8 | 40 |
 
 ## Pull requests
 
@@ -26,6 +26,10 @@ Two waves merged four pull requests into the train, at 73 dollars. `wb-netd` sen
 | PR795 | I630 | fix(proxyd): write a wildcard name again when a period starts during its write | on the train | 1 | S07-06, S07-20 | 8 |
 | PR798 | I736 | fix(netd): decide a late write or send on the clock, not ctx.Err() | on the train | 1 | none | 15 |
 | PR799 | I741 | feat(hostd): stop the VM whose event sender ignores its budget | on the train | 3 | S00, S04-07, S04-08, S07-21, S09, S09-11, S09-13 | 27 |
+| PR801 | I611 | docs: list the V1 limits on a user docs page | on the train | 1 | S06-04 | 5 |
+| PR802 | I618 | docs(spikes): X33-restore-downgrade result, no | on the train | 1 | S17-04 | 6 |
+| PR803 | none | fix(guestd): hold back two guestsock conformance checks and record T22 | open | 1 | S04-02 | 7 |
+| PR804 | I728 | feat(egress): number hand-off sockets, acknowledge both ends, run the end exchange | on the train | 2 | S07-20, S07-21, `control.proto` | 43 |
 
 ## Choices to veto
 
@@ -38,6 +42,8 @@ To veto a pull request on the train, comment `veto #<pr>` on PR793.
 - PR799: the margin count per sender is kept per run of the VM, not per slot. The restart limit bounds the number of runs.
 - PR799: late records from `wb-proxyd` after another sender of the VM overran share the plain allowance of 8192.
 - PR799: adds a new spec page, S09-13-event-senders.
+- PR804: code review F4 and security review F9 disagreed on which daemon a send error is charged to. The strict side was taken: `wb-netd` by default.
+- PR804: `Handoff` now takes a `HandoffRequest`, and `Confirm` was removed, with no spec or SEC change.
 
 ## Waiting for you
 
@@ -46,16 +52,21 @@ To veto a pull request on the train, comment `veto #<pr>` on PR793.
 - Both security reviewers in wave 1 had their scratch probe writes refused by the worktree isolation check, and covered those cases by reading the code.
 - I800 needs a decision: is 8192 records a minute per sender and 32 MiB of lines a day, per run of the VM, an acceptable SEC13-bounded-resources bound? Before I741 it was the budget plus 4096 a minute for all senders together.
 - PR799: the event paths of `wb-proxyd` are tested only with fakes until I512 attaches the channel. I512 has a comment with security review F9 (send the socket end at the stop decision).
+- PR803 (refs I615) is open beside the train. It fails the train merge check: it closes no issue, I615 is `needs-vm`, and PR803 has no VM run. It records T22 as a proposed accepted risk, which needs you.
+- PR803: security review F7 is a high-severity finding withheld from public text. Ask for it from the wave 3 session transcript (8778f361). It needs your decision before V1-M6.
+- I615: the API cyber safeguards stopped the first builder before it changed anything, so the narrowing and the VM checks weren't built. A narrower builder built only the docs and gating in PR803.
+- B618 (PR802, X33-restore-downgrade): pick option A, B or C, and close I658 or change its scope. Tag the spike commit 0d2d9f59 as `spike-x33-restore-downgrade` when the train lands.
+- I611: S14-04 still says the image installs the guest `CLAUDE.md`, but I607 was closed as not planned.
 
 ## Attended queue
 
-Nothing.
+- I615: narrow the guest panic and the bind check on a VM host, starting with `mise run vm:provision i615/guest`.
 
 ## Health
 
-- First code review approved: 3 of 4 pull requests.
-- Code review rounds per reviewed pull request: 1.8.
-- Follow-ups filed: 2.
+- First code review approved: 6 of 8 pull requests.
+- Code review rounds per reviewed pull request: 1.5.
+- Follow-ups filed: 3.
 - Flaky tests filed: I797.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
@@ -63,3 +74,4 @@ Nothing.
 |---|---|---|---|---|---|
 | 1 | 70 min | $30.08 | 2 | 2 | success |
 | 2 | 93 min | $42.67 | 2 | 2 | success |
+| 3 | 127 min | $73.71 | 4 | 4 | success |

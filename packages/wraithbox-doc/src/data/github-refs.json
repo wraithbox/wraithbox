@@ -3729,7 +3729,7 @@
 	},
 	"611": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "User docs: list the V1 limits, starting with the GUI-session limit of S06-04",
 		"summary": "Found in the code review of #608 (#224)."
 	},
@@ -3771,7 +3771,7 @@
 	},
 	"618": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "X33-restore-downgrade: Restore image downgrade by a compromised wb-download",
 		"summary": "Follow-up from #262 (X30-installer-trust).",
 		"brief": "B618-restore-downgrade"
@@ -4435,7 +4435,7 @@
 	},
 	"728": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Hand-off socket contract of S07-20: socket number, HandoffSocketHeld, states, close reports, and a VM's end",
 		"summary": "Builds the hand-off socket contract of S07-20-handoff-sockets and the end exchange of S07-21-vm-end (#754, PR #758) in one change, before #480."
 	},
@@ -4874,8 +4874,33 @@
 	},
 	"801": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "docs: list the V1 limits on a user docs page",
 		"summary": "The user documentation gets a page of V1 limits, linked from the front page and the sidebar."
+	},
+	"802": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spikes): X33-restore-downgrade result, no",
+		"summary": "The spike installed old macOS restore images in a VM to see whether a compromised download helper could put an outdated guest OS under the image floor.",
+		"brief": "B618-restore-downgrade"
+	},
+	"803": {
+		"kind": "pr",
+		"state": "open",
+		"title": "fix(guestd): hold back two guestsock conformance checks and record T22",
+		"summary": "A guest-side operation on one guest macOS version stopped the guest's kernel, and two in-guest conformance checks are held back until the cause is narrowed down."
+	},
+	"804": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(egress): number hand-off sockets, acknowledge both ends, run the end exchange",
+		"summary": "Each VM's hand-off socket now has a number that rises and is never reused, and every acknowledgment and close notice names it."
+	},
+	"805": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: write the hand-off decisions of S07-20 to the audit log",
+		"summary": "S07-20-handoff-sockets, \"Audit\", says wb-hostd writes its own hand-off decisions to the audit log."
 	}
 }
