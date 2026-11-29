@@ -26,7 +26,8 @@ import (
 func (c *conn) open() bool {
 	up, err := c.s.Upstream(c.ctx)
 	if err == nil {
-		c.up, c.ur = up, bufio.NewReader(up)
+		c.up, c.ul = up, &headLimit{r: up, left: -1}
+		c.ur = bufio.NewReader(c.ul)
 		return true
 	}
 	if errors.Is(err, handoff.ErrEnded) {

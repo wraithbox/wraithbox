@@ -157,8 +157,9 @@ the rule `audit-allowed` and the rule it broke
 - the `http-tunnel` refusal;
 - the `tls-*` refusals;
 - the `stream-*` resets;
-- `http-header-timeout`, `http-header-size` and
-  `http-transfer-coding`;
+- `http-header-timeout`, `http-header-size`, `http-transfer-coding`,
+  `http-body-timeout` and `http-idle-timeout`;
+- `upstream-request-failed`;
 - `upstream-address-refused`, `upstream-tls-verify` and
   `upstream-tls-failed`.
 

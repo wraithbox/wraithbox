@@ -485,3 +485,31 @@ func TestC02HTTP1OpenCheckRefuses(t *testing.T) {
 	g.send(wsRequest)
 	g.wantEnd("reset")
 }
+
+// TestHTTP1ResponseHeadCap: a response head over ResponseHeadCap gets
+// the guest a 502 with upstream-request-failed.
+func TestHTTP1ResponseHeadCap(t *testing.T) {
+	o := newOrigin(t, func(w http.ResponseWriter, _ *http.Request) {
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			return
+		}
+		c, rw, err := hj.Hijack()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = rw.WriteString("HTTP/1.1 200 OK\r\n")
+		line := "X-Big: " + strings.Repeat("b", 1000) + "\r\n"
+		for range ResponseHeadCap/len(line) + 8 {
+			if _, err := rw.WriteString(line); err != nil {
+				return
+			}
+		}
+		_ = rw.Flush()
+	})
+	e := newEnv(t, o)
+	g := e.start(stream.ModeInspect)
+	g.send(get("/"))
+	e.wantRefusal(g, stream.ModeInspect, http.StatusBadGateway, RuleUpstreamRequestFailed)
+}

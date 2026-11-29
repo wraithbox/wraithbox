@@ -60,6 +60,8 @@ func (c *conn) respond(req *httpreq.Request) bool {
 // than 101, which it drops. net/http's reader checks the response's
 // form and framing.
 func (c *conn) readResponse(req *httpreq.Request) (*http.Response, error) {
+	c.ul.left = ResponseHeadCap
+	defer func() { c.ul.left = -1 }()
 	for range maxInterim + 1 {
 		resp, err := http.ReadResponse(c.ur, &http.Request{Method: req.Method})
 		if err != nil {
@@ -275,4 +277,28 @@ func isWebSocket(values []string) bool {
 		}
 	}
 	return true
+}
+
+// errResponseHead is a response head over ResponseHeadCap.
+var errResponseHead = errors.New("http1: the response head is over " + strconv.Itoa(ResponseHeadCap) + " bytes")
+
+// headLimit reads from r, at most left bytes while left isn't negative
+// (SEC13-bounded-resources). The bufio.Reader over it may hold up to
+// its buffer's size past the head, so the cap is ResponseHeadCap plus
+// that buffer.
+type headLimit struct {
+	r    io.Reader
+	left int
+}
+
+func (l *headLimit) Read(p []byte) (int, error) {
+	if l.left < 0 {
+		return l.r.Read(p)
+	}
+	if l.left == 0 {
+		return 0, errResponseHead
+	}
+	n, err := l.r.Read(p[:min(len(p), l.left)])
+	l.left -= n
+	return n, err
 }
