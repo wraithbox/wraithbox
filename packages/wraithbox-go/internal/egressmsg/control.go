@@ -1,6 +1,8 @@
 package egressmsg
 
 import (
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guesttext"
+
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 )
 
@@ -37,6 +39,23 @@ const (
 	// ENOTSOCK or EFAULT, a fault of wb-proxyd or the host. Any other
 	// send error is charged to wb-netd as CheckPeerClosed.
 	CheckSendFailed Check = "send-failed"
+)
+
+// BuildVM is the VM of the build VM's wb-netd in a NetdStart, a
+// BuildConnect, a BuildSocket and a BuildConnectFailed
+// (S07-18-build-network). It isn't a slot: every other message refuses
+// it with CheckVMSlot, so the build VM has no hand-off socket, policy or
+// active period.
+const BuildVM = "build"
+
+// The rules of a BuildConnectFailed (S07-18-build-network, "The
+// connection").
+const (
+	// RuleBuildConnectTimeout: the connect deadline passed before the
+	// connection was established.
+	RuleBuildConnectTimeout = "build-connect-timeout"
+	// RuleBuildConnectRefused: wb-netd refused the BuildConnect.
+	RuleBuildConnectRefused = "build-connect-refused"
 )
 
 // Charge names the daemon a closed socket is charged to
@@ -122,7 +141,9 @@ func DecodeHostdToProxyd(record []byte, hasFD bool) (*egressv1.HostdToProxyd, *R
 // DecodeHostdToNetd checks one record that a wb-netd read from its
 // control channel, and whether a descriptor came with it. The start, a
 // hand-off socket and a policy change each take exactly one descriptor,
-// and ActivePeriodStart none. A HandoffSocket that sets fresh is
+// and ActivePeriodStart and BuildConnect none. The start's VM is `build`
+// exactly when its mode is MODE_BUILD (BuildVM), and a BuildConnect may
+// name the build VM or a slot. A HandoffSocket that sets fresh is
 // refused: only wb-proxyd takes it, as a new wb-netd's fresh state comes
 // with NetdStart (control.proto). Whether the VM and generation are the
 // wb-netd's own is its check.
@@ -144,6 +165,8 @@ func DecodeHostdToNetd(record []byte, hasFD bool) (*egressv1.HostdToNetd, *Refus
 		r = policyChange(k.PolicyChange, hasFD)
 	case *egressv1.HostdToNetd_ActivePeriodStart:
 		r = activePeriodStart(k.ActivePeriodStart, hasFD)
+	case *egressv1.HostdToNetd_BuildConnect:
+		r = buildVMGeneration("build_connect", k.BuildConnect.GetVm(), k.BuildConnect.GetGeneration(), false, hasFD)
 	default:
 		r = refuse(CheckMessageForm, "kind", "no kind set")
 	}
@@ -205,6 +228,10 @@ func DecodeNetdToHostd(record []byte, hasFD bool) (*egressv1.NetdToHostd, *Refus
 		r = policyAck(k.PolicyAck, hasFD)
 	case *egressv1.NetdToHostd_HandoffSocketHeld:
 		r = handoffSocketHeld(k.HandoffSocketHeld, hasFD)
+	case *egressv1.NetdToHostd_BuildSocket:
+		r = buildSocket(k.BuildSocket, hasFD)
+	case *egressv1.NetdToHostd_BuildConnectFailed:
+		r = buildConnectFailed(k.BuildConnectFailed, hasFD)
 	default:
 		r = refuse(CheckMessageForm, "kind", "no kind set")
 	}
@@ -275,12 +302,75 @@ func activePeriodStart(m *egressv1.ActivePeriodStart, hasFD bool) *Refusal {
 	return r
 }
 
+// netdStart checks a NetdStart: its descriptor, its VM and mode, its
+// generation and its addressing. The VM is `build` exactly when the
+// mode is MODE_BUILD (S07-18-build-network, "Build mode"). A mode this
+// build doesn't know names a session VM's wb-netd, so its VM must be a
+// slot.
 func netdStart(m *egressv1.NetdStart, hasFD bool) *Refusal {
-	if r := vmGeneration("netd_start", m.GetVm(), m.GetGeneration(), true, hasFD); r != nil {
+	if r := descriptors("netd_start", true, hasFD); r != nil {
+		return r
+	}
+	build := m.GetMode() == egressv1.Mode_MODE_BUILD
+	switch {
+	case build && m.GetVm() != BuildVM:
+		return refuse(CheckVMSlot, "netd_start.vm", "VM "+guesttext.LogField(m.GetVm(), maxVMLog)+" with mode build, which only the build VM takes")
+	case !build && m.GetVm() == BuildVM:
+		return refuse(CheckVMSlot, "netd_start.vm", "the build VM without mode build")
+	case !build:
+		if _, r := VM("netd_start.vm", m.GetVm()); r != nil {
+			return r
+		}
+	}
+	if r := atLeastOne("netd_start.generation", m.GetGeneration()); r != nil {
 		return r
 	}
 	_, r := LinkOf(m)
 	return r
+}
+
+// Build reports whether a NetdStart that DecodeHostdToNetd accepted
+// starts the build VM's wb-netd. A mode this build doesn't know isn't
+// build (S07-18-build-network, "Build mode").
+func Build(m *egressv1.NetdStart) bool {
+	return m.GetMode() == egressv1.Mode_MODE_BUILD && m.GetVm() == BuildVM
+}
+
+// buildSocket checks a BuildSocket: the build VM, a generation, and one
+// descriptor. Only the build VM's wb-netd sends one.
+func buildSocket(m *egressv1.BuildSocket, hasFD bool) *Refusal {
+	if r := descriptors("build_socket", true, hasFD); r != nil {
+		return r
+	}
+	if m.GetVm() != BuildVM {
+		return refuse(CheckVMSlot, "build_socket.vm", "VM "+guesttext.LogField(m.GetVm(), maxVMLog)+" isn't the build VM")
+	}
+	return atLeastOne("build_socket.generation", m.GetGeneration())
+}
+
+// buildConnectFailed checks a BuildConnectFailed: a VM as in a
+// BuildConnect, a generation, one of the two rules, and no descriptor.
+func buildConnectFailed(m *egressv1.BuildConnectFailed, hasFD bool) *Refusal {
+	if r := buildVMGeneration("build_connect_failed", m.GetVm(), m.GetGeneration(), false, hasFD); r != nil {
+		return r
+	}
+	switch m.GetRule() {
+	case RuleBuildConnectTimeout, RuleBuildConnectRefused:
+		return nil
+	}
+	return refuse(CheckMessageForm, "build_connect_failed.rule", "isn't a rule of a failed build connect")
+}
+
+// buildVMGeneration is vmGeneration for a message that may also name
+// the build VM.
+func buildVMGeneration(kind, vm string, generation uint64, wantFD, hasFD bool) *Refusal {
+	if vm == BuildVM {
+		if r := descriptors(kind, wantFD, hasFD); r != nil {
+			return r
+		}
+		return atLeastOne(kind+".generation", generation)
+	}
+	return vmGeneration(kind, vm, generation, wantFD, hasFD)
 }
 
 func policyChange(m *egressv1.PolicyChange, hasFD bool) *Refusal {
