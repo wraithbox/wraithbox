@@ -422,8 +422,11 @@ pass or fail rule decides (I816).
   nine pull requests of X34-review-replay, Opus at high found 26 and
   Fable at medium 24 of 57 reference defects, where today's setup
   found 34 and 40. Both gaps are more than twice the noise of today's
-  two runs. Fable at medium keeps the `must-fix` defects within the
-  noise, at 44% of the cost.
+  two runs. For Fable at medium the gap holds outside the entries the
+  original security reviewer alone found. For Opus it rests mainly on
+  those entries. On the 13 `must-fix` entries no difference is seen
+  for Fable at medium, but 13 entries can't show a loss smaller than
+  about 4.
 - **X36-review-lanes: A review skill of our own, in lanes.**
   Does a first pass with a fixed recipe of our own, in place of the
   built-in `code-review` skill, or a set of review lanes with a

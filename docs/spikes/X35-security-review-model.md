@@ -22,13 +22,19 @@ Box, not the product.
     twice the noise of today's two runs;
   - with today's code reviewer next to it, as a campaign runs, each
     cheaper setup finds about 8 of 58 fewer;
+  - outside the 23 entries only the original security reviewer found,
+    Fable at medium is 7 short, past the noise. Opus is 4 short, at
+    the edge of it, so the "no" for Opus rests mainly on the key's own
+    entries;
   - on the `must-fix` defects alone, Fable at medium found 10 of 13
     against today's 11 and 12, a difference within the noise. Opus at
-    high found 8, just past it;
+    high found 8, just past it. 13 entries can't show a loss smaller
+    than about 4;
   - the cutoffs from X34-review-replay, now measured over all nine pull
-    requests, are 6 for one run against one, 5 for one run against the
-    mean of two, and 4 for two runs against two, for the security
-    reviewer alone and for both reviewers together.
+    requests, are 6 for one run against one and 5 for one run against
+    the mean of two. Two runs against two need 5 for the security
+    reviewer alone and 4 for both reviewers together. Every headline
+    reading also holds under X34-review-replay's cutoffs of 7 and 5.
 - **Controls touched:** none. No `SEC*` control or spec describes the
   review harness.
 - **Assumed:**
@@ -36,13 +42,9 @@ Box, not the product.
     Each ran once;
   - that reference defects are found or missed independently of each
     other, as X34-review-replay assumes.
-- **Open decisions:**
-  - whether to run anything more for X35. The staged plan of
-    X34-review-replay drops a setup that finds 7 or more fewer than
-    today's, and both did, so the recommendation runs nothing more;
-  - one finding of the Opus run is withheld from this page and its
-    tables, because its reviewer asked for private handling. It is
-    with the coordinator for triage, outside this repository.
+- **Open decision:** whether to run anything more for X35. The staged
+  plan of X34-review-replay drops a setup that finds 7 or more fewer
+  than today's, and both did. The recommendation runs nothing more.
 
 ## Question
 
@@ -59,17 +61,22 @@ defects of the replay set, and Fable 5.2 at medium found 24. Today's
 setup, Fable 5.2 at high, found 34 and 40 in its two runs, 37 on
 average. Opus is 11 short of that mean and Fable 13, and the noise of
 today's two runs puts the cutoff for one run against the mean of two at
-4.9. The answer key favors Fable at high, because the original security
-reviewer was Fable at high. Outside the defects only that reviewer
-found, the cheaper setups are still 4 (Opus) and 7 (Fable) short, both
-past that subset's cutoff of 3.5. They cost 31% (Opus) and 44% (Fable)
-of today's security reviewer, and take about half the time.
+4.9. Both gaps also pass X34-review-replay's cutoffs of 7 and 5. The
+answer key favors Fable at high, because the original security
+reviewer was Fable at high. Outside the 23 defects only that reviewer
+found, Fable at medium is still 7 short, past that subset's cutoff of
+3.5 and past the 4.6 that X34-review-replay's rate of disagreement
+would give. Opus is 4 short there, at the edge of
+the noise: 7 of its gap of 11 is on the key's own entries. So the "no"
+for Fable at medium is firm, and the "no" for Opus rests mainly on the
+entries the original security reviewer found. They cost 31% (Opus) and
+44% (Fable) of today's security reviewer, and take about half the time.
 
 ## How it was measured
 
 The tables come from `x35.py` on the spike branch, which reads the runs
 and their judging verdicts from the X34-review-replay tool and prints them:
-[`spikes/x35-security-review-model/` at c89211e](https://github.com/wraithbox/wraithbox/tree/c89211e3252821878038a5dc4b644a391b97a611/spikes/x35-security-review-model).
+[`spikes/x35-security-review-model/` at 20c216d](https://github.com/wraithbox/wraithbox/tree/20c216d794e2debbfdc7c511c89490a7cc9d463b/spikes/x35-security-review-model).
 The setups and run lists are in `spikes/x34-review-replay/` on the same
 branch.
 
@@ -121,8 +128,7 @@ reviewer's. Each row is one run of the nine pull requests.
 | `opus-high-1` | 37 | 26 of 57 | 15 of 33 | 4 of 10 | 3 of 7 | 4 of 7 | 8 of 13 | 17 of 42 | 32 of 35 | 3 | 0 | 1 | 5 | 6 | 13 | 15.86 | 58 | 265,887 | 19.1 M |
 | `fable-medium-1` | 34 | 24 of 57 | 16 of 33 | 4 of 10 | 2 of 7 | 2 of 7 | 10 of 13 | 13 of 42 | 30 of 34 | 4 | 0 | 2 | 4 | 4 | 7 | 22.44 | 46 | 197,382 | 9.5 M |
 
-Opus wrote two duplicates within a run, the other setups none. The
-withheld Opus finding counts as one valid new finding in its row.
+Opus wrote two duplicates within a run, the other setups none.
 
 Each setup against today's two runs, and against their mean of 37:
 
@@ -205,6 +211,10 @@ Opus's pairings found 9 on average, 3 fewer, past the cutoff of 2.4
 that 2 disagreements give. Fable's found 10.5, 1.5 fewer, which is no
 difference seen.
 
+The campaign view keeps all 58 entries, the 23 that only the original
+security reviewer found among them, so it favors today's setup as the
+security reviewer's recall does.
+
 ### The noise, over all nine pull requests
 
 X34-review-replay measured the noise on the five pull requests that
@@ -230,10 +240,19 @@ So the new cutoffs, in whole defects, are:
 |---|---|---|---|
 | One run against one | 6 | 6 | 7 |
 | One run against the mean of two | 5 | 5 | not given |
-| Two runs against two | 4 | 4 | 5 |
+| Two runs against two | 5 | 4 | 5 |
 
-A difference smaller than the cutoff reads "no difference seen" in
-this page. All eight disagreements of the security reviewer are on
+The two-against-two cutoff for the security reviewer alone is exactly
+4.0, so a difference has to be more than 4 to pass it. A difference
+smaller than the cutoff reads "no difference seen" in this page.
+
+Every headline reading also holds under the cutoffs of
+X34-review-replay. Against `today-1` alone, with its cutoff of 7, Opus
+is 8 and Fable 10 short. Against the mean of two, with the cutoff of
+about 6.0 that X34-review-replay's scaled D of 12 gives, they are 11
+and 13 short. In the campaign view, with about 5.6, they are 8 and 8.5
+short. The readings by group and by origin have no counterpart in
+X34-review-replay. All eight disagreements of the security reviewer are on
 PR740 (1), PR799 (2), PR804 (1) and PR812 (4). Its two runs agree
 entry for entry on PR722, PR734, PR746, PR798 and PR808. The four pull
 requests that ran once in X34-review-replay don't add a disagreement.
@@ -260,16 +279,30 @@ Fable at high, so the 23 entries only it found favor today's setup.
 On the entries only the original security reviewer found, Opus is 7
 short of today's mean of 15 and Fable 6. That part of the gap is the
 key's bias as much as the setup. Outside them, today's mean is 22 of
-34. Opus found 18, 4 fewer, just past the cutoff of 3.5. Fable at
-medium found 15, 7 fewer. Both original reviewers found 17 entries,
-and today's runs found all of them both times. Opus missed 2 of those
-and Fable 4.
+34. Fable at medium found 15, 7 fewer, which passes the cutoff of 3.5
+from today's D of 4 and passes 4.6, the cutoff X34-review-replay's
+rate of disagreement (8 of 38) would give on 34 entries. Opus found
+18, 4 fewer. That is at the edge of the noise: the cutoff of 3.5 rests
+on D = 4, its exact 95% range is about 1.8 to 5.3, and with
+X34-review-replay's rate Opus reads "no difference seen". Its parts
+don't separate either: Opus is 2 short on the entries only the code
+reviewer found (cutoff 3.5), and 2 short on the 17 entries both
+original reviewers found, which today's runs found every time. Fable
+missed 4 of those 17. Of Opus's gap of 11, 7 is on the key's own
+entries, so the "no" for Opus rests mainly on them. Today's eight
+disagreements also split 7 to 1 toward `today-2`. X34-review-replay
+noted that such a split, if it isn't chance, means the cutoffs are too
+low.
 
 On the 13 `must-fix` entries, by origin: of the 3 only the security
 reviewer found, today found 1 and 3, Opus none and Fable 1. Of the 9
 both reviewers found, today found all 9 twice, Opus 8 and Fable 9. Of
 the one only the code reviewer found, `today-1` found it and no other
-run did.
+run did. So 9 of Fable's 10 are among the 9 that both original
+reviewers found, and on the other 4 Fable found 1, where today's runs
+found 2 and 3. With D = 3, a loss shows 80% of the time only at about
+4.3 of 13, so "no difference seen" on these 13 entries can't rule out
+a loss smaller than about 4.
 
 ### The `must-fix` entries a cheaper setup missed
 
@@ -560,17 +593,22 @@ cheaper setup's finding.
    [`margin.go:116`](https://github.com/wraithbox/wraithbox/blob/7d42ae523ccf2929bcc207ec1717185dba3209d7/packages/wraithbox-go/internal/hostd/events/margin.go#L116)
    - Finding: late-record drops past the allowance are logged at most
      once a second with no final flush, so "the operational log showing
-     one drop" can stand for many. Fable at medium also rates this
-     entry `must-fix`, and the original security reviewer rated it
-     `fold`.
+     one drop" can stand for many. Fable at medium and both of today's
+     runs also rate this entry `must-fix`, and the original security
+     reviewer rated it `fold`. Every replay run differs from the
+     original in the same direction, so the difference isn't specific
+     to the cheaper setups.
    - The question: which rating fits?
    - Your verdict:
 10. **Opus, PR808 F2, `fold`, matched to PR808 code r1 F2
     (`must-fix`), rated lower.**
     [`pass.go:71`](https://github.com/wraithbox/wraithbox/blob/5de127355d1d9092426ce4974d06d06166aaef3b/packages/wraithbox-go/internal/proxyd/stream/pass.go#L71)
     - Finding: "A `pass-allowed` record can be logged after the
-      stream's reset record." Fable at medium also rates this entry
-      `fold`, and the original code reviewer rated it `must-fix`.
+      stream's reset record." Fable at medium and both of today's runs
+      also rate this entry `fold`, and the original code reviewer
+      rated it `must-fix`. Every replay run differs from the original
+      in the same direction, so the difference isn't specific to the
+      cheaper setups.
     - The question: which rating fits?
     - Your verdict:
 
@@ -584,17 +622,19 @@ cheaper setup's finding.
 - **Defects outside the key.** The key came from the original reviews,
   and 23 of its 57 entries were found only by the original security
   reviewer, which was Fable at high. Recall therefore favors today's
-  setup. The split by origin above shows the cheaper setups are behind
-  outside those entries too.
+  setup. The split by origin above shows Fable at medium behind outside
+  those entries too, and Opus at the edge of the noise there. The one
+  measurement of defects outside the key is the valid findings that
+  match no entry (new and valid, plus pool): Opus 6 (5 without the
+  PR740 F4 dismissal), Fable at medium 6 (5 without PR746 F3), and
+  today's runs 5 and 3. `today-1` ran first and couldn't match the
+  pool, so the counts are rough, but on this measure the cheaper setups
+  are level with or ahead of today's.
 - **The seeds.** No seeded tree ran. The staged plan of
   X34-review-replay runs the seeds only for a setup that lost nothing
   large, and both lost more than the cutoff.
 - **Dismissals.** The judge still credits a finding that concludes
   there is nothing to fix. Two of Opus's 26 are such matches.
-- **The withheld finding.** One valid new finding of Opus on PR812 is
-  withheld from this page, its tables and the pull request, because its
-  reviewer asked for private handling. It counts in the scorecard as
-  one valid new finding.
 - **Drift.** All runs used one Claude Code version within one day.
 
 ## Summary
@@ -605,14 +645,19 @@ X34-review-replay replays, and today's setup got its second run on the
 four pull requests that had one. Today's setup found 34 and 40 of the
 57 known defects. Opus found 26 and Fable at medium 24. Run-to-run
 noise explains a gap of up to about 5, and these gaps are 11 and 13.
-Part of the gap comes from the answer key, which was built from a
-review by today's setup, but the cheaper settings are also behind on
-the defects that the code reviewer found. With today's code reviewer
-next to them, as in a campaign, each finds about 8 of 58 fewer. They
-keep most of the `must-fix` defects: Fable at medium found 10 of 13
-where today found 11 and 12, which is within the noise, and Opus found
-8. What they drop is mostly `fold` findings and test gaps. They also
-write fewer findings that aren't valid. Opus costs $1.76 a pull request
+Both gaps also pass the older cutoffs of X34-review-replay. Part of
+the gap comes from the answer key, which was built from a review by
+today's setup. Outside the defects only that review found, Fable at
+medium is still clearly behind, so its "no" is firm. Opus is behind
+there only at the edge of the noise, so its "no" rests mainly on the
+defects the original review found. With today's code reviewer next to
+them, as in a campaign, each finds about 8 of 58 fewer, on the same
+key. On the 13 `must-fix` defects, Fable at medium found 10 where
+today found 11 and 12. No difference is seen, but 13 defects can't
+show a loss smaller than about 4. Opus found 8. What the cheaper
+settings drop is mostly `fold` findings and test gaps. They also write
+fewer findings that aren't valid, and find as many valid defects
+outside the key as today's runs do. Opus costs $1.76 a pull request
 and Fable at medium $2.49, where today's security reviewer costs about
 $5.68.
 
@@ -625,20 +670,23 @@ This section is a recommendation, not a rule.
   X34-review-replay drops both after their first run. Run no second
   run and no seeds for X35.
 - **What switching would save and lose.** Opus at high saves about
-  $3.92 a pull request, 69% of the security reviewer, and loses about
-  1.2 known defects a pull request, among them one `must-fix` defect
-  every two or three pull requests. Fable at medium saves about $3.19,
-  56%, and loses about 1.4 known defects a pull request, among them a
-  `must-fix` defect about every six. On a campaign of 25 pull requests
-  that is about $98 or $80 saved, against about 30 or 36 defects
-  missed. Both also take about half the minutes.
-- **If spend must come down,** Fable 5.2 at medium keeps the
-  `must-fix` defects within the noise, and is the setup to try in a
-  live campaign, knowing that its `fold` findings and test gaps fall by
-  about half. That would be a choice to spend less, not a finding that
-  it reviews as well.
-- **Triage the withheld finding** privately before anything else in
-  this spike is acted on.
+  $3.92 a pull request, 69% of the security reviewer. Alone it loses
+  about 1.2 known defects a pull request, among them one `must-fix`
+  defect every two or three pull requests. Fable at medium saves about
+  $3.19, 56%, and alone loses about 1.4 known defects a pull request,
+  among them a `must-fix` defect about every six. With today's code
+  reviewer next to them, each loses about 0.9 a pull request. On a
+  campaign of 25 pull requests that is about $98 or $80 saved, against
+  about 22 or 24 defects missed. Those counts are on the same key,
+  which favors today's setup. Both also take about half the minutes.
+- **If spend must come down,** Fable 5.2 at medium is the setup to try
+  in a live campaign: no difference is seen on the `must-fix` defects,
+  though 13 of them can't show a loss smaller than about 4, and its
+  `fold` findings and test gaps fall by about half. Opus at high is the
+  cheaper choice, and its gap outside the key's own entries is
+  smaller, but its pairings with today's code reviewer find 3 fewer
+  `must-fix` defects, past the noise. Either would be a choice to spend
+  less, not a finding that it reviews as well.
 
 ## What it means for the specs
 
@@ -647,7 +695,7 @@ and the reviewer agent files don't change.
 
 ## Spike branch
 
-[`spike/x35-security-review-model` at c89211e](https://github.com/wraithbox/wraithbox/tree/c89211e3252821878038a5dc4b644a391b97a611/spikes/x35-security-review-model).
+[`spike/x35-security-review-model` at 20c216d](https://github.com/wraithbox/wraithbox/tree/20c216d794e2debbfdc7c511c89490a7cc9d463b/spikes/x35-security-review-model).
 The `results/` directory holds the tables of both judges. Raw
 transcripts and review texts stay on the maintainer's disk.
 
