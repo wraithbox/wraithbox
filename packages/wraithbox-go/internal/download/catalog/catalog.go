@@ -236,32 +236,14 @@ func parseVersion(s string) ([3]int, bool) {
 	return v, true
 }
 
-func compareVersions(a, b [3]int) int {
-	for i := range a {
-		if a[i] != b[i] {
-			if a[i] < b[i] {
-				return -1
-			}
-			return 1
-		}
-	}
-	return 0
-}
+func compareVersions(a, b [3]int) int { return slices.Compare(a[:], b[:]) }
 
 // CompareBuilds compares two builds in their form: by the leading
 // number, the letter, the number after it, and then the trailing
 // letter, a build without one first.
 func CompareBuilds(a, b string) int {
 	pa, pb := buildParts(a), buildParts(b)
-	for i := range pa {
-		if pa[i] != pb[i] {
-			if pa[i] < pb[i] {
-				return -1
-			}
-			return 1
-		}
-	}
-	return 0
+	return slices.Compare(pa[:], pb[:])
 }
 
 // buildParts splits a build such as 26B131a into 26, 'B', 131 and 'a'.
