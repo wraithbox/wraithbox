@@ -14,17 +14,18 @@ product. Every `SEC*` control stays as it is under each recommendation.
 
 ## In short
 
-- **One pull request costs about 9.60 dollars plus 5.70 per 1,000
-  lines of code** (I720 and I792, 26 pull requests, r = 0.81). The fixed
-  part is mostly the security review (4.00), the build (1.90), the
+- **One pull request costs about 8.80 dollars plus 5.25 per 1,000
+  lines of code** (I720 and I792, 26 pull requests, r = 0.82). The fixed
+  part is mostly the security review (3.20), the build (1.90), the
   wave's lead and dispatcher (1.50) and the code review (1.20).
 - **I792 cost more per pull request because its pull requests were
   bigger.** Its median pull request changed 678 lines of code against
   155 in I720, and 21,410 in total against 4,694. Per 100 lines I792
-  was cheaper, 1.19 dollars against 2.53. Bigger builds explain half of
-  the difference, and more security review rounds most of the rest.
-- **The security review is the largest role, 41% of the cost** of the
-  pull requests, with a floor of about 4 dollars even on a 10-line
+  was cheaper, 1.12 dollars against 2.70. Bigger builds explain half of
+  the difference, and more fix rounds and security review rounds the
+  rest.
+- **The security review is the largest role, 36% of the cost** of the
+  pull requests, with a floor of about 3 dollars even on a 10-line
   change.
 - **Short waves come from the pick rule.** The rule skips an issue that
   shares a `comp:` label with one already picked, and it fills from the
@@ -48,17 +49,17 @@ with the range in brackets where it matters.
 
 | Code lines | Pull requests | First build | Fix rounds, per pull request | Code review, round 1 | Security review, round 1 | Total per pull request |
 |---|---|---|---|---|---|---|
-| under 100 | 8 | 1.08 | 0.27 | 0.71 | 3.98 [3.00 to 5.35] | 6.60 |
-| 100 to 499 | 5 | 2.21 | 1.10 | 1.04 | 5.33 | 11.13 |
-| 500 to 1,499 | 7 | 3.59 | 1.73 | 1.30 | 5.45 | 13.47 |
-| 1,500 and up | 6 | 7.92 | 4.12 | 1.80 | 6.57 | 26.39 [18.74 to 49.66] |
-| all | 26 | 3.16 | | 1.06 | 5.37 | 12.46 |
+| under 100 | 8 | 1.08 | 0.27 | 0.71 | 3.18 [2.40 to 4.28] | 5.93 |
+| 100 to 499 | 5 | 2.21 | 1.10 | 1.04 | 4.27 | 10.30 |
+| 500 to 1,499 | 7 | 3.59 | 1.73 | 1.30 | 4.36 | 12.48 |
+| 1,500 and up | 6 | 7.92 | 4.12 | 1.80 | 5.26 | 24.32 [17.61 to 45.24] |
+| all | 26 | 3.16 | | 1.06 | 4.29 | 11.22 |
 
 - The code review includes the forked `code-review` skill run.
 - One fix round costs 1.15 dollars at the median, a later code review
-  round 0.61, and a later security review round 3.71.
-- The security review of a pull request that got one cost 6.74 dollars
-  at the median over all its rounds [3.00 to 22.09].
+  round 0.61, and a later security review round 2.97.
+- The security review of a pull request that got one cost 5.40 dollars
+  at the median over all its rounds [2.40 to 17.67].
 - The total includes the pull request's share of its wave's lead and
   dispatcher, split evenly over the wave's pull requests.
 
@@ -67,12 +68,12 @@ requests (`fit.py`):
 
 | Part | Fixed, dollars | Per 1,000 lines | Sum, dollars |
 |---|---|---|---|
-| Security review | 3.99 | 2.26 | 162.92 |
+| Security review | 3.19 | 1.81 | 130.34 |
 | First build | 1.88 | 1.97 | 100.40 |
 | Lead and dispatcher | 1.48 | 0.00 | 37.70 |
 | Code review | 1.20 | 0.39 | 41.42 |
 | Fix rounds | 1.01 | 1.12 | 55.56 |
-| **Total** | **9.58** | **5.71** | **398.01** |
+| **Total** | **8.78** | **5.25** | **365.43** |
 
 ## Method
 
@@ -90,15 +91,19 @@ requests (`fit.py`):
   `general-purpose` agent whose parent is a `code-reviewer`. The note
   quotes no transcript text except the harness's own refusal messages
   and agent descriptions.
-- **Prices.** USD per million tokens, from R09-v1-progress-and-quality's
-  scripts: Opus 5.5 at 4 input, 5 for a 5-minute cache write, 8 for a
-  1-hour write, 0.20 read and 20 output. Fable 5.1 and 5.2 at 10,
-  12.50, 20, 0.25 and 50. The security reviewers ran on Fable 5.2 and
-  every other agent on Opus 5.5.
+- **Prices.** USD per million tokens, from the pricing page
+  (https://platform.claude.com/docs/en/about-claude/pricing, read
+  2026-11-29), each call priced by the model it names: Opus 5.5 at 4
+  input, 5 for a 5-minute cache write, 8 for a 1-hour write, 0.20 read
+  and 20 output, Fable 5.2 at 8, 10, 16, 0.20 and 40, and Fable 5.1 at
+  10, 12.50, 20, 0.25 and 50. The security reviewers ran on Fable 5.1
+  in I604 and I622 (78 calls) and on Fable 5.2 in I720 and I792 (858
+  calls), and every other agent on Opus 5.5. The first version of this
+  note priced Fable 5.2 at Fable 5.1's rates, and this one corrects it.
 - **Check against the ledger.** Transcript cost over ledger cost, per
-  wave: 1.00 for I604, 0.99 for I622, 1.08 to 1.11 for I720's four
-  waves and 0.96 to 1.04 for I792's five. The figures below are
-  transcript dollars, so I720's are about 9% above its ledger.
+  wave (`calib.py`): 1.00 for I604, 0.99 for I622, 0.99 to 1.00 for
+  I720's four waves and 0.87 to 0.96 for I792's five. The figures below
+  are transcript dollars, so I792's are 4 to 13% below its ledger.
 - **Pull requests.** `gh pr view --json` for the 35 pull requests whose
   body names one of the campaigns, with reviews and comments, and
   `gh run list` and `gh run view --json jobs` for their 180 CI runs and
@@ -129,18 +134,18 @@ requests (`fit.py`):
 |---|---|---|---|---|---|---|
 | I604 | 1 | 11.89 | 50.96 | 5 | | the headless session stopped background tasks after 10 minutes (I609), and the manager finished the wave by hand |
 | I622 | 1 | 32.11 | 29.94 | 4 | | the headless session exited on the lead's interim result (I631), and the manager merged by hand |
-| I720 | 4 | 118.61 | 28.60 | 12 | 9.88 | the maintainer, after wave 4, with half the budget left |
+| I720 | 4 | 118.61 | 27.63 | 12 | 9.88 | the maintainer, after wave 4, with half the budget left |
 | I792 | 5 | 254.02 | 11.42 | 14 | 18.14 | a Windows failure on the train after wave 4 (I815), and the manager stopped wave 5 early on budget |
 
 - The manager column is transcript dollars for the manager's session
   and the agents it spawned itself. It holds the train reporter (8.85,
   7.26 and 7.04 dollars in I622, I720 and I792) and hand work outside
   the waves: 34.15 dollars in I604 to finish the wave, 13.78 in I622,
-  10.35 in I720 for a test fix on PR740 and a rebase and re-review of
+  9.39 in I720 for a test fix on PR740 and a rebase and re-review of
   PR747, and none in I792.
-- I720 and I792 ran unattended, and their managers cost 11.42 to 28.60
+- I720 and I792 ran unattended, and their managers cost 11.42 to 27.63
   dollars. The report's 5% reserve is 12 to 15 dollars. I720's manager
-  spent more than that on hand work.
+  spent about twice that, a third of it on hand work.
 
 ### Cost by role
 
@@ -149,7 +154,7 @@ agents is in brackets.
 
 | Role | I604 | I622 | I720 | I792 | All |
 |---|---|---|---|---|---|
-| Security reviewer | | 8.47 (2) | 57.12 (10) | 101.01 (11) | 166.60 |
+| Security reviewer | | 8.47 (2) | 45.69 (10) | 80.81 (11) | 134.97 |
 | Builder, first build | 6.04 (3) | 10.45 (3) | 24.61 (13) | 71.30 (14) | 112.40 |
 | Builder, fix rounds | | 4.11 (3) | 15.62 (10) | 37.20 (13) | 56.92 |
 | Code reviewer | | 3.16 (3) | 9.29 (12) | 15.62 (14) | 28.07 |
@@ -168,7 +173,7 @@ agents is in brackets.
   tokens each.
 - **Cold starts** (`cold.py`, I720 and I792). A security reviewer
   resumed for round 2 or 3 after 5 to 25 minutes rewrites its whole
-  context: 10 calls, 1.86M tokens, 23.47 dollars, about 2.35 dollars a
+  context: 10 calls, 1.86M tokens, 18.78 dollars, about 1.88 dollars a
   round. Code reviewer resumes: 11 calls, 4.24 dollars. Builders: 22 cold
   calls after a compaction, 5.51 dollars. The builders' one-hour cache
   (R03-fix-rounds-compaction) keeps their resumes warm.
@@ -186,15 +191,15 @@ agents is in brackets.
 | First build | 1.99 | 5.47 | +3.48 |
 | Fix rounds | 1.51 | 2.68 | +1.17 |
 | Code review | 1.45 | 1.71 | +0.26 |
-| Security review | 5.16 | 7.22 | +2.06 |
+| Security review | 4.13 | 5.77 | +1.64 |
 | Lead and dispatcher | 1.47 | 1.43 | -0.04 |
-| **Total** | **11.58** | **18.51** | **+6.93** |
+| **Total** | **10.54** | **17.06** | **+6.52** |
 
-- **Size.** The fit predicts 11.8 dollars for I720's mean of 391 code
-  lines and 18.3 for I792's mean of 1,529, close to the measured 11.58
-  and 18.51. I720 had many small fixes of flaky tests: PR725 and PR726
+- **Size.** The fit predicts 10.8 dollars for I720's mean of 391 code
+  lines and 16.8 for I792's mean of 1,529, close to the measured 10.54
+  and 17.06. I720 had many small fixes of flaky tests: PR725 and PR726
   cost about 3 dollars each. I792 built features, among them PR804
-  (4,879 lines, 49.66 dollars) and PR814 (6,174 lines).
+  (4,879 lines, 45.24 dollars) and PR814 (6,174 lines).
 - **Security rounds.** I720's security reviews found one `must-fix`, and
   I792's found nine. I792 had seven second rounds and one third round,
   I720 three second rounds.
@@ -286,7 +291,7 @@ From `ci.py` over 180 runs.
     turned red the Docs job of every pull request based on the train:
     PR740, PR746 and PR747 in I720, PR798 and PR799 in I792. In
     I720 wave 4 nothing merged, and the manager rebased and re-reviewed
-    PR747 by hand for about 7 dollars.
+    PR747 by hand for about 6 dollars.
   - Go on Ubuntu failed on all three I720 pull requests open at 18:21.
   - The I792 train: `TestAnswerBlocked` on `xcode-27` (I797) and
     `TestC11StoppedUnexpectedly` on Windows (I815), which ended the
@@ -330,8 +335,8 @@ as errors.
   runtime (-C ..)" and "runs gh with the text … inside a construct too
   complex to verify". All but three were Bash commands.
 - **Their cost**, estimated as one call each at the role's mean cost
-  per call (0.193 dollars for a security reviewer, 0.048 for a
-  builder): about 23 dollars of the 388 in those waves, 6%, or 0.90
+  per call (0.155 dollars for a security reviewer, 0.048 for a
+  builder): about 20 dollars of the 357 in those waves, 6%, or 0.80
   dollars per pull request. The time per refusal isn't measured. This
   note's own scripts hit the guard once, on a path that contains `git`.
 - **The permission system** refused 3 commands in the same waves, all
@@ -354,8 +359,8 @@ the last.
 | 1 | Fill the wave | about 1.00 in a short wave | about 13 wave minutes per pull request in a short wave | conflicts between issues in one component |
 | 2 | Hand back as each agent finishes | 0 | 6 to 10 per pull request, a few per wave | the lead's context grows |
 | 3 | Spell-check the report before it's committed | about 0.30, and no lost wave | 10 to 20 per affected pull request | none |
-| 4 | Command forms the worktree guard accepts | about 0.90 | not measured | none |
-| 5 | Re-check a security round fresh, scoped to the fix | up to 0.70 | none | a re-check that misses context |
+| 4 | Command forms the worktree guard accepts | about 0.80 | not measured | none |
+| 5 | Re-check a security round fresh, scoped to the fix | up to 0.55 | none | a re-check that misses context |
 
 ## Limits
 
@@ -364,11 +369,12 @@ the last.
 - **The fit has 26 points** and one pull request of 6,174 lines. Its
   fixed part is the useful number. The slope above 2,000 lines rests on
   four pull requests.
-- **Transcripts and ledger differ by up to 11%.** Auto mode's
-  classifier calls and other side calls don't appear in the
-  transcripts, and the prices are list prices. For I720 the
-  transcripts are 8 to 11% above the ledger, which this note doesn't
-  explain, and for I792 within 4%.
+- **Transcripts and ledger differ by up to 13%.** For I604, I622 and
+  I720 they agree within 1%. For I792 the transcripts are 4 to 13%
+  below the ledger. Auto mode's classifier calls and other side calls
+  don't appear in the transcripts, and I792 wave 1, the lowest at 0.87,
+  logged a classifier error. That is the likely cause, but it isn't
+  measured. I792's dollars in this note are low by that much.
 - **Time per refusal and the manager's active time** aren't measured.
 - **Five I792 pull requests are still open** (PR803, PR806, PR812,
   PR813, PR814). Their cost so far is counted, and later rounds aren't.
@@ -418,7 +424,7 @@ saving at the same quality.
    command per Bash call, run from the worktree, no `cd` before git,
    no `git -C` with a computed path, and a script file instead of a
    loop or a here-document around `gh`. Evidence: 243 refusals in two
-   campaigns, about 6% of their cost. Saving: about 0.90 dollars per
+   campaigns, about 6% of their cost. Saving: about 0.80 dollars per
    pull request. Risk: none, the guard stays. Trial: refusals per agent
    under one.
 5. **Re-check a security round with a fresh reviewer scoped to the
@@ -428,8 +434,8 @@ saving at the same quality.
    context. A one-hour
    cache isn't the answer for this role: Fable's one-hour write costs
    1.6 times the five-minute one, more than the cold rewrites save.
-   Evidence: 11 later security rounds at 3.71 dollars each at the
-   median, 2.35 of it the cold rewrite. Saving: up to 0.70 dollars per
+   Evidence: 11 later security rounds at 2.97 dollars each at the
+   median, about 1.88 of it the cold rewrite. Saving: up to 0.55 dollars per
    pull request. Risk: the re-check misses context the first round
    had, so it needs a replay against the 9 `must-fix` findings of I792
    first. The review overlap note (I818) should decide the form.
@@ -437,7 +443,7 @@ saving at the same quality.
 Not recommended:
 
 - **Splitting large issues to save money.** Every pull request pays the
-  fixed 9.58 dollars, so two halves cost more than the whole. Split for
+  fixed 8.78 dollars, so two halves cost more than the whole. Split for
   review quality, if at all.
 - **Trimming the agent pages.** Harness pages are 2% of what a
   reviewer reads in its first round.
@@ -456,4 +462,4 @@ All under I816.
 - `harness: replay a fresh, scoped security re-check against I792's
   must-fix findings` (recommendation 5, after I818).
 
-**Status:** Measured 2026-11-29 over campaigns I604, I622, I720 and I792 (178 agents, 35 pull requests). A pull request costs about 9.60 dollars plus 5.70 per 1,000 code lines, and I792's larger pull requests explain its higher cost per pull request. Recommends five harness changes, ranked
+**Status:** Measured 2026-11-29 over campaigns I604, I622, I720 and I792 (178 agents, 35 pull requests). A pull request costs about 8.80 dollars plus 5.25 per 1,000 code lines, and I792's larger pull requests explain its higher cost per pull request. Recommends five harness changes, ranked
