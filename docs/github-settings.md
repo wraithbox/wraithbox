@@ -28,7 +28,7 @@ Needs a token with `repo` scope and admin rights on the repository.
 | Dependabot alerts | on | Supply-chain policy (S10-tech-stack). Renovate reads them and opens the fixes |
 | Dependabot security updates | off | Renovate opens version and security updates ([Renovate](#renovate)) |
 | Secret scanning and push protection | on | A pushed credential raises an alert, and push protection rejects a push that contains a known token format |
-| Code scanning | advanced setup | CodeQL for Go, Swift, JavaScript/TypeScript and Actions, from `.github/workflows/codeql.yml` and `codeql-swift.yml`. They scan `main` on each push and once a week, and `workflow_dispatch` starts them by hand. Pull requests aren't scanned, because the Swift scan of each one held a macOS runner for 12 to 17 minutes (I752). A push runs the Swift scan only when it changes a Swift input (the workflow's `paths`). The weekly run always scans Swift |
+| Code scanning | advanced setup | CodeQL for Go, Swift, JavaScript/TypeScript and Actions, from `.github/workflows/codeql.yml` and `codeql-swift.yml`. They scan `main` on each push that changes a file a scanned language reads (`paths-ignore`, S02-02-ci) and once a week, and `workflow_dispatch` starts them by hand. Pull requests aren't scanned, because the Swift scan of each one held a macOS runner for 12 to 17 minutes (I752). A push runs the Swift scan only when it changes a Swift input (the workflow's `paths`). The weekly run always scans Swift |
 | Private vulnerability reporting | on | `SECURITY.md` sends reporters here, because a vulnerability is never a public issue |
 | Actions allowed | GitHub-owned plus `jdx/mise-action@*`, `zizmorcore/zizmor-action@*` | Only actions the workflows use; a new third-party action needs an explicit entry here |
 | Actions SHA pinning required | on | Enforces the "pin to full-length commit SHA" rule from `AGENTS.md` |
@@ -200,8 +200,8 @@ leaves them out. A change that only the app bundle reads runs the
 `Swift` job's bundle steps and skips its lint, contract, and test steps. A pull request
 also skips the `Fuzz smoke` shards and the Windows leg of `Go`, whatever
 it changes, unless it is a campaign train's pull request into `main`
-(I753). A push to `main` lists the files it changed the same way, from the commit before the push, and runs everything
-when it can't (a new branch, a force push, an error). `workflow_dispatch` runs everything (I827). A skipped matrix job doesn't report the per-OS `Go (…)` or
+(I753). A push to `main` lists the files it changed the same way, from the last commit whose `ci.yml` run on `main` passed, and runs everything
+when it can't (no such run, a force push, an error). `workflow_dispatch` runs everything (I827). A skipped matrix job doesn't report the per-OS `Go (…)` or
 per-shard `Fuzz smoke (…)` check names, so a ruleset that required them would block every pull
 request that skipped Go. A skipped job counts as passed for a required
 check, so requiring `Swift` directly would pass a run that skipped it by

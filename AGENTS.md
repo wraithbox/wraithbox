@@ -154,11 +154,13 @@ ai-tells rules flag them:
 - Never weaken a control to make a check pass: no lowered thresholds, no
   unpinned actions or tools, no deleted tests.
 - `mise run ci` and the CI workflow must run the same checks. Put shared
-  environment on the mise task, not the workflow. On a pull request the
-  workflow skips a check whose inputs did not change
-  (`scripts/ci-changes.mjs`), and runs the fuzz smoke and Windows Go
-  leg only on the way into `main` (S02-02-ci). `mise run ci` always runs
-  every check.
+  environment on the mise task, not the workflow. On a pull request and
+  on a push to `main`, the workflow skips a check whose inputs did not
+  change (`scripts/ci-changes.mjs`). A push diffs from the last commit
+  whose run on `main` passed, so a skip may run a check again and never
+  leaves a change untested. A pull request runs the fuzz smoke and
+  Windows Go leg only on the way into `main` (S02-02-ci). `mise run ci`
+  always runs every check.
 - **No `.editorconfig`**, deliberately: formatters own formatting.
 
 **Supply chain:**
