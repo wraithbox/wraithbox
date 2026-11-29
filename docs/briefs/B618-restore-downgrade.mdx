@@ -5,7 +5,7 @@ description: Yes, and the image's own version can't stop it. Apple's signing ser
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-29: no. Awaiting decision: what stops a downgrade.** Source: I618, X33-restore-downgrade. Affects S17-04-restore-and-release and I658.
+**Answered 2026-11-29: no. Decided 2026-11-29: B, pin the known builds (I658).** Source: I618, X33-restore-downgrade. Affects S17-04-restore-and-release and I658.
 
 <Aside type="tip" title="What we learned">
 **Yes, and the image's own version can't stop it.** The spike's answer to its question, whether that version stops a downgrade, is no. Old Apple builds install, back to 13.0 from 2022, and a 27.0 image whose build manifest says 27.2.1 reports 27.2.1 and installs. Approving records that in S17-04-restore-and-release, "The trust base". The recommendation is option A, a check of the guest's own version before the image is sealed, to be specified in a follow-up.

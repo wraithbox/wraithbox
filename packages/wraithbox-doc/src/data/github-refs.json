@@ -3747,7 +3747,7 @@
 	},
 	"614": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Build the admin path: wb-guestroot, the admin service and wb vm admin",
 		"summary": "Follow-up of #448 (X31-admin-channel), as the triage of #448 asked: no issue exists yet for building the admin path of S15-05-admin-path."
 	},
@@ -3829,7 +3829,7 @@
 	},
 	"627": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-netd: no control message starts a new active period",
 		"summary": "This is a contract change to proto/wraithbox/egress/v1/control.proto (a HostdToNetd kind, its check in internal/egressmsg, a fuzz seed), so the maintainer approves it in review as for #573."
 	},
@@ -3967,7 +3967,7 @@
 	},
 	"650": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-download: the program, its two entries, confinement, host checks, deadlines, the fetches and its records",
 		"summary": "Package IMG.1 of docs/implementation-plan.md, part 1 of 4 (IMG.1a)."
 	},
@@ -4016,7 +4016,7 @@
 	"658": {
 		"kind": "issue",
 		"state": "open",
-		"title": "wb-vmd-install and wb-hostd: check the restore image's own version against the catalog entry, as X33-restore-downgrade answers",
+		"title": "wb-hostd: accept only restore images whose SHA-256 is on the release's pinned list (B618 option B)",
 		"summary": "Package IMG.2 of docs/implementation-plan.md, part 5 of 5 (IMG.2e)."
 	},
 	"659": {
@@ -4820,7 +4820,7 @@
 	},
 	"792": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Campaign 2026-11-28 (V1-M3-network-floor, lane mac)",
 		"summary": "/campaign --lane mac --vm-slots 2 --hours 12 --usd 300 --issues 40 --prs 40"
 	},
@@ -4868,7 +4868,7 @@
 	},
 	"800": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Audit event margin: decide the per-window reset bound (SEC13)",
 		"summary": "Decide whether the event margin's per-window reset is an acceptable bound under SEC13-bounded-resources, or whether a sender that keeps ignoring budget notices should be stopped across windows."
 	},
@@ -4905,7 +4905,7 @@
 	},
 	"806": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(netd): ActivePeriodStart clears a running wb-netd's wildcard debits",
 		"summary": "The network daemon used to keep the names it had charged to a VM's wildcard budget until it restarted, because nothing could tell a running daemon that a new active period began."
 	},
@@ -4923,7 +4923,7 @@
 	},
 	"809": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: clear a daemon's wildcard set at an in-band marker on its accounting channel",
 		"summary": "Follow-up from the security review of #806 (#627, campaign #792), finding F1 (fold, low, not exploitable)."
 	},
@@ -4947,13 +4947,13 @@
 	},
 	"813": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(guestroot): add wb-guestroot, the guest end of the admin path",
 		"summary": "The guest now has a second daemon of its own, wb-guestroot, that gives the host a root login shell on a terminal."
 	},
 	"814": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(download): wb-download, its entries, confinement, fetches and records",
 		"summary": "This adds wb-download, the one program that fetches what an image build needs from the internet: Apple's restore image catalog and a restore image, or the Claude Code channel file and a release."
 	},
@@ -4962,5 +4962,47 @@
 		"state": "open",
 		"title": "wb-hostd: TestC11StoppedUnexpectedly misses the stop log on Windows on train/792",
 		"summary": "TestC11StoppedUnexpectedly (packages/wraithbox-go/internal/hostd/vm/vm_test.go:554) failed on train/792 at 0f9b2314, job Go (windows-2025) of run 46213043888:"
+	},
+	"816": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Harness experiments: review lanes, cheaper models, and a campaign efficiency baseline",
+		"summary": "Tracks a set of experiments on the agent harness."
+	},
+	"817": {
+		"kind": "issue",
+		"state": "open",
+		"title": "R10: where campaign dollars and time go, and which harness changes would help most",
+		"summary": "A research note for the researcher agent: R10, docs/research/R10-campaign-efficiency.md."
+	},
+	"818": {
+		"kind": "issue",
+		"state": "open",
+		"title": "R11: overlap of code and security reviews, review lanes, and a reference defect list",
+		"summary": "A research note for the researcher agent: R11, docs/research/R11-review-overlap.md."
+	},
+	"819": {
+		"kind": "issue",
+		"state": "open",
+		"title": "R12: which agent roles fit Sonnet or lower effort, and how to test each",
+		"summary": "A research note for the researcher agent: R12, docs/research/R12-model-fit-by-role.md."
+	},
+	"820": {
+		"kind": "pr",
+		"state": "open",
+		"title": "docs(research): R12-model-fit-by-role which roles could run on a cheaper model, and how to test it",
+		"summary": "This research note measures what each agent role cost over the last four campaigns, and which roles could run on a cheaper model or a lower effort without losing quality."
+	},
+	"821": {
+		"kind": "pr",
+		"state": "open",
+		"title": "docs(research): R10-campaign-efficiency where campaign dollars and minutes go, and what to change",
+		"summary": "A research note that measures where the four campaigns (#604, #622, #720, #792) spent their dollars and minutes, explains why #792 cost twice as much per pull request as #720, and ranks five harness changes that would…"
+	},
+	"822": {
+		"kind": "pr",
+		"state": "open",
+		"title": "docs(research): R11-review-overlap how much the code and security reviews overlap",
+		"summary": "This adds a research note that measures how much the code review and the security review overlap, over the reviewed pull requests of the last four campaigns."
 	}
 }

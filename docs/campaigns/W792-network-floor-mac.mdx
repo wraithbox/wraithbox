@@ -44,6 +44,18 @@ Not merged, beside the train: `wb-download`, the largest change of the campaign,
 - **The 254 dollars count the waves alone,** because the ledger doesn't meter the manager's own session. The maintainer read that session's cost as about 5 dollars, so the campaign came to about 259 of the 300 dollars.
 - **A VM check of the admin path, attended** (I811): run `mise run go:test-vm`. The port 1022 checks of PR613 and I614 didn't run in the provisioning boot (no vsock, ENODEV) on macOS 27.2 26B123. No guest kernel panic.
 
+## Decided after the campaign
+
+The maintainer read this page on 2026-11-29 and vetoed nothing. Three changes that waited beside the train were approved and merged into it: the new active period that reaches `wb-netd` with its `control.proto` change (PR806, I627), the guest end of the admin path, `wb-guestroot` (PR813, with the host end split to I811), and `wb-download` with `RLIMIT_FSIZE` set in it, its three gaps accepted as they are (PR814, I650). The sections below were written before that, so they still describe these three as open.
+
+- **The Windows failure** doesn't hold the train. I815 is ready for an agent at low priority, raised if it fails again.
+- **The audit margin's reset bound** is accepted as proposed (I800, closed).
+- **Downgrades:** option B of B618, pin the SHA-256 of the known restore images. I658 now builds that, and a release pipeline for new macOS builds comes later.
+- **The wildcard budget** gets capped below the name limit (I796, ready for an agent). That also covers I809, closed.
+- **Triaged:** I797, I805, I807 and I811 are ready for an agent.
+- **Held:** PR812 (I498) goes to the next campaign for its round 2 review. PR803 (I615) waits until the maintainer has looked into its security finding.
+- **The guest `CLAUDE.md`:** the spec is right. I607 is folded into I677, which builds it later.
+
 ## What changed where
 
 ![The components the train touches. On the host, wb-hostd changed in code to number each VM's hand-off sockets, run the end exchange with wb-proxyd, and stop a VM whose event sender passes its margin. A test of its VM manager failed once on Windows, cause open. wb-netd sends its hand-off refusals to the audit log and fails late writes on the clock. wb-proxyd answers socket ends, writes a wildcard name again, and bounds stream writes to 90 seconds before the upstream hosts. wb-vmd runs the provisioning check first in the build slot. The restore install spec now says the image's own version can't stop a downgrade, and Apple's signing server, which the install reaches outside Wraith Box's controls, signs builds back to macOS 13.0. Open beside the train: wb-download, which fetches from the download hosts, the HTTP/1.1 loop in wb-proxyd, wb-guestroot in the guest, and two held-back guest socket checks. The guest processes and upstream hosts are unchanged.](W792-network-floor-mac.svg)
@@ -271,7 +283,7 @@ Campaign I792, started 2026-11-28 19:47 UTC. Rendered by `scripts/campaign.mjs` 
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 8.1 | 12 |
+| Hours | 9.1 | 12 |
 | Dollars | $254.02 | $300.00 |
 | Issues | 14 | 40 |
 | Pull requests | 14 | 40 |
@@ -286,12 +298,12 @@ Campaign I792, started 2026-11-28 19:47 UTC. Rendered by `scripts/campaign.mjs` 
 | PR802 | I618 | docs(spikes): X33-restore-downgrade result, no | on the train | 1 | S17-04 | 6 |
 | PR803 | none | fix(guestd): hold back two guestsock conformance checks and record T22 | open | 1 | S04-02 | 7 |
 | PR804 | I728 | feat(egress): number hand-off sockets, acknowledge both ends, run the end exchange | on the train | 2 | S07-20, S07-21, `control.proto` | 43 |
-| PR806 | I627 | feat(netd): ActivePeriodStart clears a running wb-netd's wildcard debits | open | 1 | S07-03, `control.proto` | 23 |
+| PR806 | I627 | feat(netd): ActivePeriodStart clears a running wb-netd's wildcard debits | on the train | 1 | S07-03, `control.proto` | 23 |
 | PR808 | I536 | feat(proxyd): bound stream writes and close upstream on a stream's end | on the train | 2 | none | 16 |
 | PR810 | I629 | feat(swift): run ProvisioningCheck in wb-vmd's start path | on the train | 1 | S04-10, S15-04 | 19 |
 | PR812 | I498 | feat(proxyd): HTTP/1.1 on inspected streams | open | 1 | S04-08, S07-08, S07-15, S07-16 | 23 |
-| PR813 | none | feat(guestroot): add wb-guestroot, the guest end of the admin path | open | 2 | S06-12, S15-05, `guestroot.proto` | 25 |
-| PR814 | I650 | feat(download): wb-download, its entries, confinement, fetches and records | open | 1 | S04-05, S04-08, S12-01, S17-03, S17-04, `download.proto` | 43 |
+| PR813 | none | feat(guestroot): add wb-guestroot, the guest end of the admin path | on the train | 2 | S06-12, S15-05, `guestroot.proto` | 25 |
+| PR814 | I650 | feat(download): wb-download, its entries, confinement, fetches and records | on the train | 1 | S04-05, S04-08, S12-01, S17-03, S17-04, `download.proto` | 43 |
 
 - First code review approved: 9 of 14 pull requests.
 - Code review rounds per reviewed pull request: 1.4.
