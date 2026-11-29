@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/encoding"
 	"google.golang.org/grpc/encoding/proto"
@@ -37,11 +38,18 @@ const RuleRecvSize = "guestd-recv-size"
 // recvCodec is the proto codec of wb-guestd's server, with a receive cap
 // per message. The server's own cap, SessionStartMaxRecvMsgSize, refuses
 // a larger message before gRPC reads it, and recvCapLog logs that
-// refusal. recvCodec then refuses any
-// message over MaxRecvMsgSize before it decodes it, unless it is a
-// SessionRequest, and refuses a SessionRequest over MaxRecvMsgSize after
-// decoding it unless it holds a SessionStart. Each refusal fails the
-// call and is logged with RuleRecvSize.
+// refusal. recvCodec then refuses any message over MaxRecvMsgSize
+// before it decodes it, unless it is a SessionRequest, and refuses a
+// SessionRequest over MaxRecvMsgSize after decoding it unless it holds a
+// SessionStart. Each refusal fails the receive and is logged with
+// RuleRecvSize.
+//
+// The codec keeps no state per stream, so it takes a large start as any
+// message of a Session stream. It judges the decoded message: when a
+// message sets more than one member of the oneof, the last one wins, so
+// a 1 MiB input frame followed by an empty start is taken as a start,
+// and so is an empty start with 1 MiB of unknown fields. The Session
+// handler (I713) must refuse a start anywhere but in the first message.
 type recvCodec struct {
 	encoding.CodecV2
 	log *slog.Logger
@@ -73,34 +81,77 @@ func (c *recvCodec) Unmarshal(data mem.BufferSlice, v any) error {
 }
 
 // recvCapLog logs the refusals of the server's own cap, which gRPC makes
-// before recvCodec sees the message: a call that ends with
-// ResourceExhausted. No handler of wb-guestd returns that code.
+// before recvCodec sees the message: a receive that fails with
+// ResourceExhausted. No handler of wb-guestd returns that code. A
+// stream's refusal is logged where RecvMsg returns it (logStream),
+// because a stream handler may end the call with nil after a failed
+// receive, as Shell does. A unary call's refusal ends the call before
+// any handler or interceptor runs, so the stats handler logs it at the
+// call's end, for unary calls only.
 type recvCapLog struct {
 	log *slog.Logger
 }
 
-// methodKey is the context key of a call's full method name.
-type methodKey struct{}
+// rpcKey is the context key of a call's rpcTag.
+type rpcKey struct{}
+
+// rpcTag is what the stats handler knows of one call. Begin and End of
+// a call come on the same goroutine, one after the other.
+type rpcTag struct {
+	method string
+	stream bool
+}
 
 func (l recvCapLog) TagRPC(ctx context.Context, info *stats.RPCTagInfo) context.Context {
-	return context.WithValue(ctx, methodKey{}, info.FullMethodName)
+	return context.WithValue(ctx, rpcKey{}, &rpcTag{method: info.FullMethodName})
 }
 
 func (l recvCapLog) HandleRPC(ctx context.Context, s stats.RPCStats) {
-	end, ok := s.(*stats.End)
-	if !ok || status.Code(end.Error) != codes.ResourceExhausted {
+	tag, ok := ctx.Value(rpcKey{}).(*rpcTag)
+	if !ok {
 		return
 	}
-	method, _ := ctx.Value(methodKey{}).(string)
-	l.log.LogAttrs(ctx, slog.LevelWarn, "host message refused",
-		slog.String("rule", RuleRecvSize), slog.String("decision", "refuse"),
-		slog.String("method", method), slog.Int("cap", SessionStartMaxRecvMsgSize),
-		slog.String("error", end.Error.Error()))
+	switch s := s.(type) {
+	case *stats.Begin:
+		tag.stream = s.IsClientStream || s.IsServerStream
+	case *stats.End:
+		if !tag.stream && status.Code(s.Error) == codes.ResourceExhausted {
+			l.refused(ctx, tag.method, s.Error)
+		}
+	}
 }
 
 func (recvCapLog) TagConn(ctx context.Context, _ *stats.ConnTagInfo) context.Context { return ctx }
 
 func (recvCapLog) HandleConn(context.Context, stats.ConnStats) {}
+
+// logStream is the stream interceptor that logs a refusal of the
+// server's cap on any stream (cappedStream).
+func (l recvCapLog) logStream(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	return handler(srv, &cappedStream{ServerStream: ss, log: l, method: info.FullMethod})
+}
+
+// cappedStream logs a receive that fails with ResourceExhausted.
+type cappedStream struct {
+	grpc.ServerStream
+	log    recvCapLog
+	method string
+}
+
+func (s *cappedStream) RecvMsg(m any) error {
+	err := s.ServerStream.RecvMsg(m)
+	if status.Code(err) == codes.ResourceExhausted {
+		s.log.refused(s.Context(), s.method, err)
+	}
+	return err
+}
+
+func (l recvCapLog) refused(ctx context.Context, method string, err error) {
+	l.log.LogAttrs(ctx, slog.LevelWarn, "host message refused",
+		slog.String("rule", RuleRecvSize), slog.String("decision", "refuse"),
+		slog.String("method", method), slog.Int("cap", SessionStartMaxRecvMsgSize),
+		slog.String("error", err.Error()))
+}
 
 func (c *recvCodec) refuse(v any, size, limit int) error {
 	c.log.Warn("host message refused",

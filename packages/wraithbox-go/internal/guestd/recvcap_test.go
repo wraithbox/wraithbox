@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
@@ -186,6 +188,31 @@ func frameOf(n int) *guestv1.SessionRequest {
 	}}}
 }
 
+// frameThenStart returns a SessionRequest that holds an input frame of
+// n bytes and then an empty start, in that order on the wire. The later
+// member of the oneof wins, so it decodes as a start.
+func frameThenStart(t *testing.T, n int) *guestv1.SessionRequest {
+	t.Helper()
+	frame, err := proto.Marshal(frameOf(n))
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := protowire.AppendTag(nil, 1, protowire.BytesType)
+	start = protowire.AppendBytes(start, nil)
+	req := &guestv1.SessionRequest{}
+	req.ProtoReflect().SetUnknown(append(frame, start...))
+	return req
+}
+
+// startWithUnknown returns a SessionRequest that holds an empty start
+// and an unknown field of n bytes.
+func startWithUnknown(n int) *guestv1.SessionRequest {
+	req := &guestv1.SessionRequest{Msg: &guestv1.SessionRequest_Start{Start: &guestv1.SessionStart{}}}
+	field := protowire.AppendTag(nil, 99, protowire.BytesType)
+	req.ProtoReflect().SetUnknown(protowire.AppendBytes(field, make([]byte, n)))
+	return req
+}
+
 // TestSessionRecvCap: a Session stream takes a start of 1 MiB of
 // arguments, and refuses a start over wb-hostd's send cap and any other
 // request over 64 KiB, and logs the refusal.
@@ -200,6 +227,9 @@ func TestSessionRecvCap(t *testing.T) {
 		{"start one byte over the cap", fit(t, guestd.SessionStartMaxRecvMsgSize+1, startOf), false},
 		{"frame within 64 KiB", frameOf(32 << 10), true},
 		{"frame over 64 KiB", frameOf(guestd.MaxRecvMsgSize), false},
+		// The codec judges the decoded message (I713 refuses a late start).
+		{"1 MiB frame, then an empty start", frameThenStart(t, 1<<20), true},
+		{"empty start with 1 MiB of unknown field", startWithUnknown(1 << 20), true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -243,4 +273,47 @@ func sendOne(t *testing.T, req *guestv1.SessionRequest, log *logBuffer) error {
 		t.Fatalf("server read %d arguments, want %d", n, want)
 	}
 	return nil
+}
+
+// shellGuest ends a Shell stream with nil after a failed receive, as
+// wb-guestd's own Shell does, and hands the receive's error to failed.
+type shellGuest struct {
+	guestv1.UnimplementedGuestServiceServer
+	failed chan error
+}
+
+func (g shellGuest) Shell(stream guestv1.GuestService_ShellServer) error {
+	var err error
+	for err == nil {
+		_, err = stream.Recv()
+	}
+	g.failed <- err
+	return nil
+}
+
+// TestStreamRecvCapLogged: a message over the server's own cap on a
+// stream is logged with RuleRecvSize, even when the handler then ends
+// the call with nil.
+func TestStreamRecvCapLogged(t *testing.T) {
+	log := &logBuffer{}
+	failed := make(chan error, 1)
+	client := dial(t, guestd.NewServerFor(shellGuest{failed: failed}, slog.New(slog.NewJSONHandler(log, nil))))
+	stream, err := client.Shell(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &guestv1.ShellRequest{}
+	field := protowire.AppendTag(nil, 99, protowire.BytesType)
+	req.ProtoReflect().SetUnknown(protowire.AppendBytes(field, make([]byte, guestd.SessionStartMaxRecvMsgSize)))
+	if err := stream.Send(req); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	_ = stream.CloseSend()
+	_, _ = stream.Recv()
+	if err := <-failed; status.Code(err) != codes.ResourceExhausted {
+		t.Fatalf("the server's receive = %v, want ResourceExhausted", err)
+	}
+	if !refusalLogged(log) {
+		t.Fatalf("no refusal with rule %s in the log:\n%s", guestd.RuleRecvSize, log)
+	}
 }
