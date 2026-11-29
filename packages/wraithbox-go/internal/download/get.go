@@ -100,8 +100,8 @@ func checkImageResponse(resp *http.Response, offset, size int64) *Failure {
 	if len(values) != 1 {
 		return fail(record.RuleRangeRefused, "%d Content-Range headers, not 1", len(values))
 	}
-	first, last, total, err := ParseContentRange(values[0])
-	if err != nil || first != offset || last != size-1 || total != size {
+	cr, err := ParseContentRange(values[0])
+	if err != nil || cr != (ContentRange{First: offset, Last: size - 1, Size: size}) {
 		return fail(record.RuleRangeRefused, "Content-Range %s, not bytes %d-%d/%d", serverText(values[0]), offset, size-1, size)
 	}
 	return nil

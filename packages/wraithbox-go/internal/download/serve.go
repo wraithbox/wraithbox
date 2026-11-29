@@ -87,7 +87,7 @@ func Serve(ctx context.Context, cfg Config) *Failure {
 	}
 	end := &downloadv1.Result{Kind: &downloadv1.Result_End{End: &downloadv1.End{Rule: string(rule)}}}
 	if err := s.rw.write(end); err != nil {
-		s.logEnd(fl)
+		_ = s.logEnd(fl)
 		return s.logEnd(fail(record.RuleResultWrite, "the end record: %v", err))
 	}
 	return s.logEnd(fl)
@@ -123,8 +123,7 @@ func (s *server) versions(ctx context.Context) *Failure {
 // versionFailure names a refusal of hostversion by its rule. The rule
 // is logged only: no record is written to a peer of another build.
 func versionFailure(err error) *Failure {
-	var r *hostversion.Refusal
-	if errors.As(err, &r) {
+	if r, ok := errors.AsType[*hostversion.Refusal](err); ok {
 		return &Failure{Rule: record.Rule(r.Rule), Detail: err.Error()}
 	}
 	return &Failure{Rule: hostversion.RuleMalformed, Detail: err.Error()}
@@ -142,8 +141,7 @@ func (s *server) logEnd(fl *Failure) *Failure {
 
 // causeOf is the failure that cancelled ctx.
 func causeOf(ctx context.Context) *Failure {
-	var fl *Failure
-	if errors.As(context.Cause(ctx), &fl) {
+	if fl, ok := errors.AsType[*Failure](context.Cause(ctx)); ok {
 		return fl
 	}
 	return fail(record.RuleCancelled, "the run was cancelled: %v", context.Cause(ctx))
@@ -216,11 +214,11 @@ func readRequest(r io.Reader, entry string, i int) (*downloadv1.Request, *Failur
 }
 
 func readFailure(err error) *Failure {
-	var form *record.FormError
+	_, form := errors.AsType[*record.FormError](err)
 	switch {
 	case errors.Is(err, io.EOF):
 		return fail(record.RuleCancelled, "end of file on the request pipe")
-	case errors.As(err, &form), errors.Is(err, io.ErrUnexpectedEOF):
+	case form, errors.Is(err, io.ErrUnexpectedEOF):
 		return fail(record.RuleRecordForm, "the request pipe: %v", err)
 	}
 	return fail(record.RuleCancelled, "the request pipe can't be read: %v", err)

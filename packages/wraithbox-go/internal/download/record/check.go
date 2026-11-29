@@ -108,6 +108,8 @@ func checkClaudeStart(c *downloadv1.ClaudeStart) error {
 		if !ClaudeVersion(c.GetVersion()) {
 			return formError("a Claude Code version outside its form")
 		}
+	case downloadv1.ClaudeRun_CLAUDE_RUN_UNSPECIFIED:
+		return formError("a Claude Code run of no kind")
 	default:
 		return formError("a Claude Code run of kind %d", int32(c.GetRun()))
 	}
@@ -180,35 +182,40 @@ func (c *Checker) checkEntry(e *downloadv1.RestoreEntry) error {
 }
 
 func (c *Checker) checkReport(r *downloadv1.RequestReport) error {
-	rule := r.GetRule()
-	if rule != "" && !Known[Rule(rule)] {
-		return formError("a report with an unknown rule")
-	}
-	if r.GetMethod() != "GET" && r.GetMethod() != "HEAD" {
-		return formError("a report with a method other than GET or HEAD")
-	}
-	if s := r.GetStatus(); s != 0 && !statusForm.MatchString(strconv.FormatUint(uint64(s), 10)) {
-		return formError("a report with status %d", s)
-	}
-	if r.GetStatus() == 0 && rule == "" {
-		return formError("a report with neither a status nor a rule")
-	}
-	if a := r.GetAddress(); a != "" && !Address(a) {
-		return formError("a report with an address outside its form")
-	}
-	if r.GetBytes() > uint64(MaxImageSize) {
-		return formError("a report of %d bytes, above %d", r.GetBytes(), MaxImageSize)
+	if err := checkReportFields(r); err != nil {
+		return err
 	}
 	if r.GetHost() == "" && r.GetPath() == "" {
 		// A request refused before a connection, because its URL was
 		// outside the entry: nothing about it fits the forms.
-		if rule == "" || r.GetAddress() != "" || r.GetStatus() != 0 {
+		if r.GetRule() == "" || r.GetAddress() != "" || r.GetStatus() != 0 {
 			return formError("a report with no host and no path that isn't a refusal before a connection")
 		}
 		return nil
 	}
 	if !HostPath(c.entry, r.GetHost(), r.GetPath()) {
 		return formError("a report whose host and path aren't the entry's")
+	}
+	return nil
+}
+
+// checkReportFields checks a report's fields other than its host and
+// path against their forms.
+func checkReportFields(r *downloadv1.RequestReport) error {
+	rule := r.GetRule()
+	switch {
+	case rule != "" && !Known[Rule(rule)]:
+		return formError("a report with an unknown rule")
+	case r.GetMethod() != "GET" && r.GetMethod() != "HEAD":
+		return formError("a report with a method other than GET or HEAD")
+	case r.GetStatus() != 0 && !statusForm.MatchString(strconv.FormatUint(uint64(r.GetStatus()), 10)):
+		return formError("a report with status %d", r.GetStatus())
+	case r.GetStatus() == 0 && rule == "":
+		return formError("a report with neither a status nor a rule")
+	case r.GetAddress() != "" && !Address(r.GetAddress()):
+		return formError("a report with an address outside its form")
+	case r.GetBytes() > uint64(MaxImageSize):
+		return formError("a report of %d bytes, above %d", r.GetBytes(), MaxImageSize)
 	}
 	return nil
 }

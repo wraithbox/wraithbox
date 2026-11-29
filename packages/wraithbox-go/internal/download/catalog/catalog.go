@@ -120,37 +120,53 @@ func (i Image) key() string { return i.URL + "\x00" + i.Build + "\x00" + i.Versi
 // looks at each build's Restore dictionary, and one level further down,
 // where the catalog keeps a product's "Unknown" listings.
 func sha1s(products map[string]any) (map[string]string, error) {
-	sums := map[string]string{}
-	seen := 0
-	add := func(v any) error {
-		img, ok := restoreOf(v)
-		if !ok || img.SHA1 == "" {
-			return nil
-		}
-		if seen++; seen > maxCandidates {
-			return fmt.Errorf("%w: more than %d listings", ErrInvalid, maxCandidates)
-		}
-		if old, dup := sums[img.key()]; dup && old != img.SHA1 {
-			return fmt.Errorf("%w: two SHA-1s for build %s", ErrInvalid, img.Build)
-		}
-		sums[img.key()] = img.SHA1
-		return nil
-	}
+	c := &sumCollector{sums: map[string]string{}}
 	for _, p := range products {
 		builds, _ := p.(map[string]any)
 		for _, b := range builds {
-			if err := add(b); err != nil {
+			if err := c.listing(b); err != nil {
 				return nil, err
-			}
-			inner, _ := b.(map[string]any)
-			for _, sub := range inner {
-				if err := add(sub); err != nil {
-					return nil, err
-				}
 			}
 		}
 	}
-	return sums, nil
+	return c.sums, nil
+}
+
+// sumCollector holds the SHA-1s that sha1s found so far.
+type sumCollector struct {
+	sums map[string]string
+	seen int
+}
+
+// listing adds the SHA-1 of one build's listing and of the listings
+// one level below it.
+func (c *sumCollector) listing(b any) error {
+	if err := c.add(b); err != nil {
+		return err
+	}
+	inner, _ := b.(map[string]any)
+	for _, sub := range inner {
+		if err := c.add(sub); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// add adds the SHA-1 of the Restore dictionary in v, if it has one.
+func (c *sumCollector) add(v any) error {
+	img, ok := restoreOf(v)
+	if !ok || img.SHA1 == "" {
+		return nil
+	}
+	if c.seen++; c.seen > maxCandidates {
+		return fmt.Errorf("%w: more than %d listings", ErrInvalid, maxCandidates)
+	}
+	if old, dup := c.sums[img.key()]; dup && old != img.SHA1 {
+		return fmt.Errorf("%w: two SHA-1s for build %s", ErrInvalid, img.Build)
+	}
+	c.sums[img.key()] = img.SHA1
+	return nil
 }
 
 // restoreOf reads the Restore dictionary of one listing. It gives false
