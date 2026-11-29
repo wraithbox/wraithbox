@@ -8,12 +8,19 @@
 //
 // `detect` reads GITHUB_EVENT_NAME. A pull request runs a job only when a
 // file it reads changed: the diff is the pull request's merge commit
-// against its first parent, the base branch. Every other event (a push to
-// main, workflow_dispatch) runs everything. It prints one line per file
-// with the rule that matched it, and writes `go`, `swift`, `bundle` and
-// `docs` (`true` or `false`) to GITHUB_OUTPUT. The Swift job runs when
+// against its first parent, the base branch. A push to main does the same
+// with the diff of the commit before the push (PUSH_BEFORE, the event's
+// `before`) against the pushed commit (#827). It runs every job instead
+// when `before` is not a commit ID (a new branch has all zeros), when
+// that commit is not in the checkout (a force push dropped it), when HEAD
+// is not GITHUB_SHA, and on any other error. workflow_dispatch and every
+// other event run everything. It prints one line per file with the rule
+// that matched it, and writes `go`, `swift`, `bundle`, `docs`, `actions`
+// and `vuln` (`true` or `false`) to GITHUB_OUTPUT. The Swift job runs when
 // `swift` or `bundle` is true. `swift` runs all of it, and `bundle` alone
-// runs only the build, sign and bundle steps (#354).
+// runs only the build, sign and bundle steps (#354). `actions` runs the
+// workflow lint, the audit and the Renovate config check, and `vuln` the
+// dependency scan (#827).
 //
 // It also writes `full`, which runs the fuzz smoke and the Windows leg of
 // the Go job (#753). It is `true` for every event but a pull request, and
@@ -38,9 +45,10 @@ import fs from 'node:fs';
 
 /**
  * The outputs of `detect`. `bundle` gates the Swift job's build, sign and
- * bundle steps, and `docs` the site check and build steps.
+ * bundle steps, and `docs` the site check and build steps. `actions` and
+ * `vuln` gate the jobs of those names (#827).
  */
-export const OUTPUTS = /** @type {const} */ (['go', 'swift', 'bundle', 'docs']);
+export const OUTPUTS = /** @type {const} */ (['go', 'swift', 'bundle', 'docs', 'actions', 'vuln']);
 
 /** @typedef {typeof OUTPUTS[number]} Output */
 
@@ -64,12 +72,14 @@ export const RULES = [
 	{ glob: 'renovate.json', jobs: ALL },
 	{ glob: 'scripts/**', jobs: ALL },
 
+	// Every Go file can change what govulncheck finds reachable, so the
+	// vulnerability scan reads the Go sources too, not only the lockfiles.
 	// The Swift job builds the app bundle (app:bundle), which holds the Go
 	// programs, from the layout and check in internal/appbundle and the
 	// dev command cmd/wb-dev-app. Any file of the Go module can change a
 	// program in the bundle, so every one runs the bundle steps, the only
 	// steps of the Swift job that read Go (#354, #362).
-	{ glob: 'packages/wraithbox-go/**', jobs: ['go', 'bundle'] },
+	{ glob: 'packages/wraithbox-go/**', jobs: ['go', 'bundle', 'vuln'] },
 	{ glob: '.golangci.yml', jobs: ['go'] },
 	// The gRPC contracts have a Go and a Swift side.
 	{ glob: '**/*.proto', jobs: ['go', 'swift', 'bundle'] },
@@ -81,13 +91,19 @@ export const RULES = [
 	{ glob: 'VERSION', jobs: ['go', 'swift', 'bundle'] },
 	{ glob: 'packages/wraithbox-go/internal/tools/buildversion/**', jobs: ['go', 'swift', 'bundle'] },
 	{ glob: 'packages/wraithbox-go/internal/version/**', jobs: ['go', 'swift', 'bundle'] },
-	{ glob: 'packages/wraithbox-go/go.mod', jobs: ['go', 'swift', 'bundle'] },
-	{ glob: 'packages/wraithbox-go/go.sum', jobs: ['go', 'swift', 'bundle'] },
-	{ glob: 'go.work', jobs: ['go', 'swift', 'bundle'] },
-	{ glob: 'go.work.sum', jobs: ['go', 'swift', 'bundle'] },
+	{ glob: 'packages/wraithbox-go/go.mod', jobs: ['go', 'swift', 'bundle', 'vuln'] },
+	{ glob: 'packages/wraithbox-go/go.sum', jobs: ['go', 'swift', 'bundle', 'vuln'] },
+	{ glob: 'go.work', jobs: ['go', 'swift', 'bundle', 'vuln'] },
+	{ glob: 'go.work.sum', jobs: ['go', 'swift', 'bundle', 'vuln'] },
 
 	// Every Swift input runs the whole Swift job, bundle steps included.
 	{ glob: 'packages/wraithbox-swift/**', jobs: ['swift', 'bundle'] },
+	// The vulnerability scan reads every lockfile and its ignore list
+	// (`mise run vuln:osv`). The Go lockfiles and go.mod have rules above,
+	// and mise.lock runs everything.
+	{ glob: '**/Package.resolved', jobs: ['swift', 'bundle', 'vuln'] },
+	{ glob: '**/bun.lock', jobs: ['docs', 'vuln'] },
+	{ glob: 'osv-scanner.toml', jobs: ['vuln'] },
 	{ glob: '.swiftlint.yml', jobs: ['swift', 'bundle'] },
 	{ glob: '.swift-format', jobs: ['swift', 'bundle'] },
 
@@ -171,6 +187,7 @@ export function decide(files) {
  * @type {Record<string, (outputs: Record<string, string>) => boolean>}
  */
 const SKIPPED_BY = {
+	actions: (outputs) => outputs.actions === 'false',
 	go: (outputs) => outputs.go === 'false',
 	// A pull request that is not a train's into main skips the fuzz smoke (#753).
 	fuzz: (outputs) => outputs.go === 'false' || outputs.full === 'false',
@@ -219,6 +236,31 @@ export function changedFiles(git) {
 	return git('diff', '--name-only', '--no-renames', '-z', 'HEAD^1', 'HEAD').split('\0').filter(Boolean);
 }
 
+const COMMIT_ID = /^[0-9a-f]{40}$/;
+
+/**
+ * The paths a push changes: the commit before the push against HEAD, both
+ * sides of a rename. Throws, so that `detect` runs every job, when
+ * `before` is not a commit ID (all zeros for a new branch), when HEAD is
+ * not the pushed commit, or when `before` is not in the checkout (a force
+ * push dropped it, or the checkout is too shallow).
+ * @param {Git} git
+ * @param {Record<string, string | undefined>} env PUSH_BEFORE and GITHUB_SHA
+ * @returns {string[]}
+ */
+export function pushFiles(git, env) {
+	const before = env.PUSH_BEFORE ?? '';
+	if (!COMMIT_ID.test(before) || /^0+$/.test(before)) throw new Error(`before ${JSON.stringify(before)} is not a commit ID`);
+	const head = git('rev-parse', 'HEAD').trim();
+	if (head !== (env.GITHUB_SHA ?? '')) throw new Error(`HEAD ${head} is not GITHUB_SHA ${JSON.stringify(env.GITHUB_SHA ?? '')}`);
+	try {
+		git('cat-file', '-e', `${before}^{commit}`);
+	} catch {
+		throw new Error(`commit ${before} is not in the checkout`);
+	}
+	return git('diff', '--name-only', '--no-renames', '-z', before, 'HEAD').split('\0').filter(Boolean);
+}
+
 /**
  * Whether a run gets the fuzz smoke and the Windows Go leg (#753), and
  * why. Every event but a pull request does, and so does a train's pull
@@ -238,27 +280,37 @@ export function full(env) {
 }
 
 /**
- * The log lines and the `name=value` output lines for one run. Only a
- * pull_request event lists the changed files; every other event turns on
- * every output.
+ * The log lines and the `name=value` output lines for one run. A
+ * pull_request or push event lists the changed files; every other event
+ * turns on every output. An error listing the files of a pull request
+ * fails the run. For a push it turns on every output (#827).
  * @param {Record<string, string | undefined>} env the environment, for
  *   GITHUB_EVENT_NAME, GITHUB_HEAD_REF and GITHUB_BASE_REF
- * @param {() => string[]} listFiles the changed paths of a pull request
+ * @param {() => string[]} listFiles the changed paths of the pull request
+ *   or push
  * @returns {{log: string[], outputs: string[]}}
  */
 export function detect(env, listFiles) {
 	const event = env.GITHUB_EVENT_NAME ?? '';
 	let jobs = new Set(ALL);
 	/** @type {string[]} */
-	let log = [`event ${JSON.stringify(event)} is not pull_request: every job`];
+	let log = [`event ${JSON.stringify(event)} is neither pull_request nor push: every job`];
 	if (event === 'pull_request') ({ jobs, log } = decide(listFiles()));
+	if (event === 'push') {
+		try {
+			({ jobs, log } = decide(listFiles()));
+		} catch (error) {
+			log = [`cannot list the files of the push (${error instanceof Error ? error.message : error}): every job`];
+		}
+	}
 	const legs = full(env);
 	log = [...log, `full=${legs.full}: ${legs.reason} (fuzz smoke and Windows Go leg, #753)`];
 	return { log, outputs: [...OUTPUTS.map((output) => `${output}=${jobs.has(output)}`), `full=${legs.full}`] };
 }
 
 function runDetect() {
-	const { log, outputs } = detect(process.env, () => changedFiles(runGit));
+	const files = () => (process.env.GITHUB_EVENT_NAME === 'push' ? pushFiles(runGit, process.env) : changedFiles(runGit));
+	const { log, outputs } = detect(process.env, files);
 	for (const line of [...log, ...outputs]) console.log(line);
 	if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${outputs.join('\n')}\n`);
 }

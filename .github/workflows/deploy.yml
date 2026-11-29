@@ -1,8 +1,24 @@
 name: Deploy docs to GitHub Pages
 
+# A push deploys only when it changes something the site is built from
+# (#827). The site renders docs/ and its own package, and nothing else:
+# packages/wraithbox-doc/src/plugins/specs.mjs reads docs/, and no plugin
+# or content loader reads another path. The tool pins decide the bun and
+# Node versions of the build. A path outside this list never reaches the
+# site, so a Go-only or Swift-only push needs no deploy.
 on:
   push:
     branches: [main]
+    paths:
+      - 'docs/**'
+      - 'packages/wraithbox-doc/**'
+      - '*.md'
+      - '*.mdx'
+      - '**/*.md'
+      - '**/*.mdx'
+      - '.mise.toml'
+      - 'mise.lock'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 permissions:
