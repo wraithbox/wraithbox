@@ -1,14 +1,14 @@
 ---
 title: Can builders run on Sonnet and hand back the same work for less?
-description: Not for spec or security-sensitive issues, and narrowly not for a feature. Four Sonnet rebuilds passed the gate for 18% of the cost, but two left out work their issue asked for, and the judge preferred the original on all four.
+description: Not for the spec issue, narrowly not for the feature, and yes with conditions for the wb-netd fix and the test fix, on one rebuild each. Four Sonnet rebuilds passed the gate for 18% of the cost, and the judge preferred the original on all four.
 ---
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-29: no for spec and security-sensitive issues, no by a small margin for the feature, yes with conditions for the one test fix.** Source: I826, X37-sonnet-builder. Part of I816, with the reviews of X34-review-replay.
+**Answered 2026-11-29: no for the spec issue, no by a small margin for the feature, yes with conditions for the `wb-netd` fix and the test fix, one rebuild each.** Source: I826, X37-sonnet-builder. Part of I816, with the reviews of X34-review-replay.
 
 <Aside type="tip" title="What we learned">
-**No for the spec and `wb-netd` issues, narrowly no for a feature, and yes with conditions for a test fix.** Sonnet 5.5 at medium rebuilt four closed issues for $1.58 where Opus's first builds cost $8.87, and every rebuild passed the gate. On the spec and the `wb-netd` fix it left out work the issue asked for. The Swift feature did what the issue asked but left a test document out of date and wrote fewer tests. A blind judge preferred the original every time. The recommendation is to keep builders on Opus, and to rebuild two more test fixes and two more features before moving either.
+**No for the spec issue, narrowly no for the feature, and yes with conditions for the `wb-netd` fix and the test fix.** Each kind rests on one rebuild, so only the spec issue is a clear answer. Sonnet 5.5 at medium rebuilt four closed issues for $1.58 where Opus's first builds cost $8.87, and every rebuild passed the gate. On the spec it left out a page and put host work in the wrong process, which a fix round can't cheaply repair. On the `wb-netd` fix it left a second site of the bug, which both reviewers caught as a `fold`. The Swift feature did what the issue asked but left a test document out of date and wrote fewer tests, so it likely needs one more round (inferred, since only round 1 ran). A blind judge preferred the original every time. The recommendation is to keep builders on Opus, and to rebuild two more of each other kind before moving any of them.
 </Aside>
 
 ## The picture
@@ -56,9 +56,9 @@ Figure 1. The four rebuilds of X37-sonnet-builder. "Meets" is the blind judge's 
 
 ### A. Keep builders on Opus
 
-No builder changes. Optionally, rebuild two more test fixes and two more features on Sonnet, and one of each on Opus as a control, before deciding on those builders.
+No builder changes. Rebuild two more test fixes, two more features and two more security-sensitive fixes on Sonnet, and one of each on Opus as a control, before deciding on those builders. Only the spec kind is settled by this spike.
 
-- **Cost:** today's builders. The extra test rebuilds cost about $10 with their reviews, and the features more.
+- **Cost:** today's builders. The extra test rebuilds cost about $10 with their reviews, and the features and security-sensitive fixes more.
 - **Keeps:** changes that do the whole issue and keep the documents in step, as the judge found on all four originals.
 
 </div>
@@ -84,9 +84,9 @@ Ranks 1 and 4 of R12-model-fit-by-role.
 </div>
 </div>
 
-**The case for B.** The test fix is the kind of issue where Sonnet did best: the same size of change, both reviews without a `must-fix`, and a third of the cost. No test fix has had a `must-fix` so far (R12-model-fit-by-role), so a weaker build is likely to be caught cheaply, in a `fold`. The judge's preference for the original is about test speed and a shared fake, not correctness. But the saving is small, and the rule written before the run asks for three test rebuilds.
+**The case for B.** The `wb-netd` fix also came out yes with conditions, but rank 5 of R12-model-fit-by-role asks for more than two security-sensitive rebuilds before it moves, so B leaves it on Opus. The test fix is the kind of issue where Sonnet did best: the same size of change, both reviews without a `must-fix`, and a third of the cost. No test fix has had a `must-fix` so far (R12-model-fit-by-role), so a weaker build is likely to be caught cheaply, in a `fold`. The judge's preference for the original is about test speed and a shared fake, not correctness. But the saving is small, and the rule written before the run asks for three test rebuilds.
 
-Confidence in A over C is medium. Each kind rests on one rebuild and one judge run. The case for A rests on the I194 rebuild putting work into `wb-hostd` and the I569 rebuild leaving a second site of its bug, both visible in the files, not only in review counts that vary from run to run. It doesn't rest on cost: the Opus original of I194 also needed two extra rounds. Confidence in A over B is medium. Two more test rebuilds that meet their issue with no `must-fix` would make B the recommendation.
+Confidence in A over C is medium. Each kind rests on one rebuild and one judge run, and only the spec issue is a clear no. The case against C rests on the I194 rebuild leaving out a page and putting host work into `wb-hostd`, visible in the files, not only in review counts that vary from run to run. It doesn't rest on cost: the Opus original of I194 also needed two extra rounds. The I569 rebuild left a second site of its bug, but both reviewers caught it as a `fold`, so one fix round repairs it. The feature likely needs one more round, which is inferred, since only round 1 ran. Confidence in A over B is medium. Two more test rebuilds that meet their issue with no `must-fix` would make B the recommendation.
 
 ## Impact
 
@@ -99,7 +99,7 @@ Confidence in A over C is medium. Each kind rests on one rebuild and one judge r
 | Meets the issue, judge | 4 of 4 | 1 of 4, 3 partly |
 | Judge's pick | 4 of 4 | none |
 | Round 1 `must-fix`, code and security | 3 and 0 | 3 and 5 |
-| `must-fix` of its own, after reading | 4 on I194 under today's reviewers: three code, one security | 4: three on I194, one on I629 |
+| `must-fix` of its own, after reading | 4 on I194 under today's reviewers: code F1 to F3, security F1 | 5: on I194 code F1 and security F1, F2 and F4, on I629 code F1 |
 
 </div>
 
@@ -109,11 +109,12 @@ No `SEC*` control or spec describes the build harness, so no control is touched.
 
 - <Badge text="verified" variant="success" /> Every rebuild passed `mise run ci` offline in a fresh clone of its commit, and cost $0.32, $0.16, $0.20 and $0.90 against $3.50, $1.20, $0.58 and $3.59 (X37-sonnet-builder, "The paired table").
 - <Badge text="verified" variant="success" /> The blind judge preferred the original on all four, with high confidence on I194 and medium on the rest, and found the rebuilds of I194, I569 and I629 meet their issue "partly".
-- <Badge text="verified" variant="success" /> The missing work is in the files: no S06-04-vms-and-placement change for I194, which the triage asked for, and `synth/stream.go` left in the old order for I569 (X37-sonnet-builder, "Missing work"). The I629 rebuild meets all seven points the judge took from its issue. Its gap is C11-host-daemons left out of date and fewer tests.
+- <Badge text="verified" variant="success" /> The missing work is in the files: no S06-04-vms-and-placement change for I194, which the triage asked for, and `synth/stream.go` left in the old order for I569 (X37-sonnet-builder, "Missing work"). Both reviews of the I569 rebuild caught the `synth/stream.go` site, as a `fold` (code F2, security F3). The I629 rebuild meets all seven points the judge took from its issue. Its gap is C11-host-daemons left out of date and fewer tests.
+- <Badge text="verified" variant="success" /> A `must-fix` counts as a change's own when the other change doesn't have its defect, by the same rule on both sides. The original I194's code F1 to F3 are on text only the original wrote: `Decided:` lines, a partial `wb-diskfmt` contract, and a brief listing a change the PR doesn't make. Each is fixed by editing text.
 - <Badge text="verified" variant="success" /> Of I194's four security `must-fix` findings, three are the rebuild's own. The fourth, `anchor apple`, is in the original too, where both reviewers rated it `fold`. One of the three matches the original's single security `must-fix` in kind: what a compromised `wb-hostd` can reach. I569's two are shared with the original or reviewer noise the maintainer ruled on in X34-review-replay.
 - <Badge text="verified" variant="success" /> Two runs of the same reviewer disagree on 7 of 38 entries of the known-defect list (code) and 8 of 38 (security), as X34-review-replay measured, so differences of one or two findings on one pull request don't mean anything alone.
 - <Badge text="inferred" variant="note" /> A fix round would have to add the missing work. One round costs about $5.69 with a Sonnet builder and a security review, and $1.73 without one (R12-model-fit-by-role, "A cost model"). No fix round ran.
-- <Badge text="assumed" variant="caution" /> That the judge was blind enough. It read each original's body as first posted, which matches the code it judged, but the bodies weren't masked, and issue numbers in them hint at which side is the original.
+- <Badge text="assumed" variant="caution" /> That the judge was blind enough. It read each original's body as first posted, which matches the code it judged, but the bodies weren't masked. Numbers only the originals cite, I624 in the I194 original and I661 and PR745 in the I629 original, hint at which side is the original. The campaign issues I720 and I792 are in both bodies, so they don't.
 - <Badge text="assumed" variant="caution" /> That the originals are a fair control. They were built on older Claude Code, with `gh` and GitHub. A fresh Opus rebuild, as R12-model-fit-by-role planned, would settle it.
 
 ## What this unblocks
