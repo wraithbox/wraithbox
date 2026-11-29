@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/netip"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -114,9 +115,10 @@ func runBuildFrames(t *testing.T, frames [][]byte, wait time.Duration) (sent [][
 
 // toDial returns frame with its TCP segment sent to port when it was to
 // port 0, and acknowledging ack when it has ACK and acknowledgment
-// number 0, with the checksum made again. Any other frame is returned
-// as it is.
+// number 0, with the checksum made again. It changes a copy, since the
+// fuzz engine owns its input. Any other frame is returned as it is.
 func toDial(frame []byte, port uint16, ack uint32) []byte {
+	frame = slices.Clone(frame)
 	if len(frame) < header.EthernetMinimumSize+header.IPv4MinimumSize ||
 		header.Ethernet(frame).Type() != header.IPv4ProtocolNumber {
 		return frame
@@ -155,12 +157,13 @@ func sentTCP(frame []byte) header.TCP {
 }
 
 // checkSentBuild is checkSent for the build stack: a SYN-ACK is allowed
-// only from the gateway's dial port to the guest's port 22.
+// only from the gateway's dial port to the guest's port 22. Every other
+// check of checkSent, the MAC addresses first, still applies to it.
 func checkSentBuild(frame []byte, dialPort uint16) string {
-	h := sentTCP(frame)
-	if h == nil || !h.Flags().Contains(header.TCPFlagSyn|header.TCPFlagAck) {
-		return checkSent(frame)
+	if err := checkSent(frame); err != "a SYN-ACK" {
+		return err
 	}
+	h := sentTCP(frame)
 	ip := header.IPv4(frame[header.EthernetMinimumSize:])
 	if ip.SourceAddress() != tcpip.AddrFrom4(nt.Gateway.As4()) || ip.DestinationAddress() != tcpip.AddrFrom4(nt.Leased.As4()) ||
 		h.SourcePort() != dialPort || h.DestinationPort() != sshPort {
