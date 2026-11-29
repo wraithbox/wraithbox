@@ -47,6 +47,9 @@ const (
 	// RuleHangupKill: the shell's process group was still running
 	// KillDelay after the hangup, and was killed.
 	RuleHangupKill = "guestroot-hangup-kill"
+	// RuleWaitFailed: the shell's status couldn't be read. The relay
+	// ends with a failure frame, and no signal goes to the group after.
+	RuleWaitFailed = "guestroot-wait-failed"
 )
 
 // ErrorDomain is the domain of the ErrorInfo of every refusal.
@@ -61,8 +64,11 @@ const (
 	// nothing large (S06-12-guest-agent, "The hello").
 	MaxRecvMsgSize = 64 << 10
 	// KillDelay is how long a shell's process group has after a hangup
-	// before it is killed, as wb-guestd gives a session
-	// (S13-01-process-hardening, "When a session's client goes").
+	// before the group is killed, the delay wb-guestd gives a session
+	// (S13-01-process-hardening, "When a session's client goes"). Only
+	// the shell's own group gets the signals. Unlike wb-guestd's session
+	// kill, a job the shell put in another group or session runs on
+	// until the VM stops (S15-05-admin-path, "Marked").
 	KillDelay = 10 * time.Second
 )
 

@@ -149,9 +149,9 @@ func TestPrepareDirRefuses(t *testing.T) {
 }
 
 // TestMakeDirRace: installers that make one missing directory at once
-// all go on to its check, none refuses with RuleDirFailed (X31-admin-
-// channel saw 146 of 200 rounds refuse before the EEXIST case). A
-// directory under a missing parent still fails.
+// all go on to its check, none refuses with RuleDirFailed
+// (X31-admin-channel saw 146 of 200 rounds refuse before the EEXIST
+// case). A directory under a missing parent still fails.
 func TestMakeDirRace(t *testing.T) {
 	for round := range 50 {
 		p := filepath.Join(t.TempDir(), "libexec")
