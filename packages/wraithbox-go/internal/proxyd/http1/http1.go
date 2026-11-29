@@ -214,6 +214,8 @@ type conn struct {
 	responses  int
 	readBefore int64
 	requests   int
+	// idle is the watch of up between requests, nil while none runs.
+	idle *idleWatch
 }
 
 // Serve serves the stream's requests until it ends. It ends the stream
@@ -242,6 +244,9 @@ func (h *Handler) Serve(s *inspect.Stream) {
 		binding: httpreq.Binding{Name: s.Inspected.Name, Port: s.Inspected.Port, TLS: s.TLS},
 		gr:      bufio.NewReader(s.Conn),
 	}
+	// The stream has ended when next reports false, so its end closed
+	// up and the watch's read fails, or the deadline stops it.
+	defer func() { _ = c.endIdleWatch() }()
 	for c.next() {
 	}
 }
@@ -275,6 +280,7 @@ func (c *conn) next() bool {
 	}
 	c.inFlight.Store(nil)
 	c.responses++
+	c.startIdleWatch()
 	return true
 }
 

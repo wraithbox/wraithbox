@@ -95,8 +95,10 @@ func (c *conn) upstreamFailed(err error, detail string) {
 // idleClosed reports whether err is the end of a kept upstream
 // connection before any byte of the response in flight: a response came
 // whole on it before, and nothing was read since. send refuses a
-// request when bytes read with the last response were left over, so
-// none are buffered here. A deadline isn't an idle close.
+// request when bytes read with the last response or by the idle watch
+// were left over, so none are buffered here. A close the idle watch
+// saw closed the stream before the request went, so this one came as
+// the request did. A deadline isn't an idle close.
 func (c *conn) idleClosed(err error) bool {
 	return c.responses > 0 && c.ul.read == c.readBefore && !errors.Is(err, os.ErrDeadlineExceeded)
 }
@@ -119,9 +121,14 @@ func currentMode(s *stream.Inspected) stream.Mode {
 // had ended: no request was refused, so no refusal is logged.
 func (c *conn) closeQuietly(why string) {
 	if c.ctl.Close() {
-		c.h.log.LogAttrs(context.Background(), slog.LevelDebug, "inspected stream closed",
-			streamAttrs(c.s.Inspected, slog.String("why", why), slog.Int("requests", c.requests))...)
+		c.h.closedQuietly(c.s.Inspected, why, c.requests)
 	}
+}
+
+// closedQuietly logs a stream closed with no refusal.
+func (h *Handler) closedQuietly(s *stream.Inspected, why string, requests int) {
+	h.log.LogAttrs(context.Background(), slog.LevelDebug, "inspected stream closed",
+		streamAttrs(s, slog.String("why", why), slog.Int("requests", requests))...)
 }
 
 // refused logs a refusal through ratelog, per rule, with the stream, the

@@ -3,6 +3,8 @@ package http1
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"io"
 	"net"
@@ -11,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/httpreq"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/inspect"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
@@ -253,6 +256,51 @@ func TestC02HTTP1KeepAlive(t *testing.T) {
 	resp := g.response()
 	if !resp.Close {
 		t.Error("the last response doesn't close")
+	}
+	g.wantEnd("close")
+}
+
+// TestC02HTTP1KeepAliveTLS: on a kept TLS connection, the read deadline
+// that stops the idle watch before each later request leaves the
+// connection usable, and every request gets its own answer (I869).
+func TestC02HTTP1KeepAliveTLS(t *testing.T) {
+	o := startOrigin(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "ok "+r.URL.Path)
+	}, true)
+	e := newEnv(t, o)
+	e.upstream = func(ctx context.Context, ctl *fakeCtl) (net.Conn, error) {
+		var d net.Dialer
+		raw, err := d.DialContext(ctx, "tcp", o.srv.Listener.Addr().String())
+		if err != nil {
+			return nil, err
+		}
+		if !ctl.CloseOnEnd(raw) {
+			return nil, handoff.ErrEnded
+		}
+		roots := x509.NewCertPool()
+		roots.AddCert(o.srv.Certificate())
+		c := tls.Client(raw, &tls.Config{ServerName: testName, RootCAs: roots, MinVersion: tls.VersionTLS12})
+		if err := c.HandshakeContext(ctx); err != nil {
+			return nil, err
+		}
+		return c, nil
+	}
+	g := e.start(stream.ModeInspect)
+	for i := range 3 {
+		path := "/" + string(rune('a'+i))
+		g.send(get(path))
+		if got := g.response().Body; got != "ok "+path {
+			t.Fatalf("request %d got %q", i, got)
+		}
+		// The idle watch has its read waiting when the next request comes.
+		time.Sleep(20 * time.Millisecond)
+	}
+	if n := o.conns.Load(); n != 1 {
+		t.Errorf("the origin got %d connections, want 1", n)
+	}
+	g.send("GET /last HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n")
+	if resp := g.response(); !resp.Close || resp.Body != "ok /last" {
+		t.Errorf("the last response is %+v", resp)
 	}
 	g.wantEnd("close")
 }

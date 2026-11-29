@@ -123,7 +123,9 @@ func TestC02HTTP1HTTP10Unframed(t *testing.T) {
 
 // TestC02HTTP1UpstreamIdleClose: a kept upstream connection that the
 // server closed between two requests closes the guest's stream with no
-// answer, as the server's own idle close would, and no 502.
+// answer, as the server's own idle close would, and no 502. The idle
+// watch closes it at the server's close, before the guest's next
+// request (I869).
 func TestC02HTTP1UpstreamIdleClose(t *testing.T) {
 	o := newOrigin(t, func(w http.ResponseWriter, _ *http.Request) {
 		hj, ok := w.(http.Hijacker)
@@ -144,7 +146,6 @@ func TestC02HTTP1UpstreamIdleClose(t *testing.T) {
 	if got := g.response().Body; got != "ok" {
 		t.Fatalf("got %q", got)
 	}
-	g.send(get("/b"))
 	g.wantEnd("close")
 	_ = g.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	if b, _ := io.ReadAll(g.r); len(b) != 0 {
@@ -152,6 +153,56 @@ func TestC02HTTP1UpstreamIdleClose(t *testing.T) {
 	}
 	if strings.Contains(e.logs.String(), RuleUpstreamRequestFailed) {
 		t.Errorf("the idle close was refused:\n%s", e.logs.String())
+	}
+	e.wantLog("the server closed the kept upstream connection while the stream was idle")
+}
+
+// TestC02HTTP1LateUnsolicitedResponse: a whole response the server sends
+// in a segment of its own, a while after its answer to the last request,
+// is read by the idle watch and never reaches the guest. The next
+// request gets a 502 with upstream-request-failed and never goes
+// upstream (I869; I498, the security review of PR #812, round 4,
+// finding F20).
+func TestC02HTTP1LateUnsolicitedResponse(t *testing.T) {
+	upstreamGot := make(chan string, 1)
+	o := newOrigin(t, func(w http.ResponseWriter, _ *http.Request) {
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			return
+		}
+		c, rw, err := hj.Hijack()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = rw.WriteString("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+		_ = rw.Flush()
+		time.Sleep(150 * time.Millisecond)
+		_, _ = rw.WriteString("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nstale")
+		_ = rw.Flush()
+		b, _ := io.ReadAll(rw)
+		upstreamGot <- string(b)
+	})
+	e := newEnv(t, o)
+	g := e.start(stream.ModeInspect)
+	g.send(get("/a"))
+	if got := g.response().Body; got != "ok" {
+		t.Fatalf("got %q", got)
+	}
+	e.waitLog("upstream bytes while idle")
+	g.send(get("/b"))
+	e.wantRefusal(g, stream.ModeInspect, http.StatusBadGateway, RuleUpstreamRequestFailed)
+	_ = g.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if b, _ := io.ReadAll(g.r); len(b) != 0 {
+		t.Errorf("the guest got %q after the refusal", b)
+	}
+	select {
+	case got := <-upstreamGot:
+		if got != "" {
+			t.Errorf("the origin got %q after /a", got)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the upstream connection wasn't closed")
 	}
 }
 

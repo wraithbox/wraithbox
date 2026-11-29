@@ -226,7 +226,14 @@ type recorded struct {
 	te                []string
 }
 
+// newOrigin is an origin on plain HTTP.
 func newOrigin(t *testing.T, handler http.HandlerFunc) *origin {
+	t.Helper()
+	return startOrigin(t, handler, false)
+}
+
+// startOrigin is an origin, on TLS when tls is set.
+func startOrigin(t *testing.T, handler http.HandlerFunc, tls bool) *origin {
 	t.Helper()
 	o := &origin{}
 	o.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +258,11 @@ func newOrigin(t *testing.T, handler http.HandlerFunc) *origin {
 			o.conns.Add(1)
 		}
 	}
-	o.srv.Start()
+	if tls {
+		o.srv.StartTLS()
+	} else {
+		o.srv.Start()
+	}
 	t.Cleanup(o.srv.Close)
 	return o
 }
@@ -436,6 +447,19 @@ func (e *env) wantLog(want ...string) {
 		if !strings.Contains(logs, w) {
 			e.t.Errorf("the log lacks %q:\n%s", w, logs)
 		}
+	}
+}
+
+// waitLog waits until the log holds want, and fails the test when it
+// doesn't within 10 seconds.
+func (e *env) waitLog(want string) {
+	e.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !strings.Contains(e.logs.String(), want) {
+		if time.Now().After(deadline) {
+			e.t.Fatalf("the log lacks %q:\n%s", want, e.logs.String())
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 
