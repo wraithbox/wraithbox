@@ -75,7 +75,8 @@ buf = "1.75.0"
 # checksum in mise.lock and resolves the package's dependency tree from
 # the registry at install time. It is an exact-pinned devDependency of
 # packages/wraithbox-doc instead, where bun.lock pins the whole tree, and
-# `mise run prose:spell` runs it from that package's node_modules.
+# `mise run prose:spell` and `prose:spell-code` run it from that package's
+# node_modules.
 
 # Project-scoped env: load an optional .env if present (fnox-generated
 # or hand-written). Keep secrets out of git; use fnox for op:// refs.
@@ -814,20 +815,55 @@ files=$(git ls-files --cached --others --exclude-standard -- '*.md' '*.mdx' ':!C
 vale $files
 """
 
-# Spell check in American English over every tracked text file, source
-# code included: identifiers are split into words, and with the project
-# words in cspell-words.txt it reports little but real typos. cspell.json
-# skips lockfiles, binaries, the vendored Vale styles, Markdown code
-# spans, GHSA advisory IDs and hex color codes. cspell comes from the
-# docs package's bun-locked install (see [tools]), so run `mise run
-# install` first.
+# Vale over the lines the branch changed against origin/main, for agents
+# at work: the full `prose:lint` prints about 3,200 warnings on lines
+# nobody touched. CI and `ci` keep the full run (#760). The arguments
+# after the task name go to the script: `mise run prose:lint-changed
+# <base>`.
+[tasks."prose:lint-changed"]
+description = "Vale over the Markdown and MDX lines changed against origin/main; errors fail, warnings advise"
+run = "bun scripts/vale-changed.mjs"
+
+# Spell check in American English over every tracked text file that is
+# not source code: Markdown, MDX, YAML, JSON, TOML and the like. cspell
+# reads source code too, but over a week its misses there were package
+# names, test fixtures and escaped bytes, and it caught no real typo, so
+# a spell check of source code is its own task, `prose:spell-code`, which
+# only warns and which nothing runs by default (#760). The extensions
+# that count as source code are the ones of both tasks: keep the two
+# lists the same. cspell.json skips lockfiles, binaries, the vendored
+# Vale styles, generated files, Markdown code spans, GHSA advisory IDs
+# and hex color codes. cspell comes from the docs package's bun-locked
+# install (see [tools]), which the dependency installs frozen, so a fresh
+# worktree needs no `mise run install` first.
 [tasks."prose:spell"]
-description = "cspell (American English) over every tracked text file"
+description = "cspell (American English) over every tracked text file that is not source code"
+depends = ["doc:install-frozen"]
 run = """
 set -e
-files=$(git ls-files --cached --others --exclude-standard -- ':!CLAUDE.md')
+files=$(git ls-files --cached --others --exclude-standard -- ':!CLAUDE.md' ':!*.go' ':!*.swift' ':!*.proto' ':!*.mjs' ':!*.js' ':!*.ts' ':!*.tsx' ':!*.astro' ':!*.css' ':!*.sh' ':!*.s' ':!*.jq' ':!*.sb')
 # shellcheck disable=SC2086 # word splitting is the point: one argument per file
 bun packages/wraithbox-doc/node_modules/.bin/cspell --no-progress --no-summary $files
+"""
+
+# The spell check of source code that `prose:spell` leaves out. It only
+# warns: it prints what cspell finds and exits 0, so nothing fails on it.
+# Nothing runs it by default, not `prose:spell`, `lint`, `ci` or the CI
+# workflow. Run it by hand to look for real typos, and add a word to
+# cspell-words.txt only when it is a name or jargon (#760).
+[tasks."prose:spell-code"]
+description = "cspell over source code (*.go, *.swift, *.proto and other code files); warns, never fails; not part of lint or ci"
+depends = ["doc:install-frozen"]
+run = """
+set -e
+files=$(git ls-files --cached --others --exclude-standard -- '*.go' '*.swift' '*.proto' '*.mjs' '*.js' '*.ts' '*.tsx' '*.astro' '*.css' '*.sh' '*.s' '*.jq' '*.sb')
+rc=0
+# shellcheck disable=SC2086 # word splitting is the point: one argument per file
+bun packages/wraithbox-doc/node_modules/.bin/cspell --no-progress --no-summary $files || rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "WARNING: prose:spell-code found words above. It only warns." >&2
+fi
+exit 0
 """
 
 # ---------- Docs (Astro Starlight) ----------
