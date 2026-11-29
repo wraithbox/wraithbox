@@ -168,7 +168,7 @@ also the variance of the difference between them. So the disagreement
 rate, scaled to the entries of the nine pull requests, is the variance
 of the difference between two setups' totals when nothing differs. The
 cutoff is twice its standard deviation: two identical setups differ by
-more about 1 time in 20. The range comes from the exact 95% range of
+more than this about 1 time in 20. The range comes from the exact 95% range of
 the disagreeing count, which is small.
 
 | Reviewer | Entries, nine PRs | Cutoff, one run each | Range | Cutoff, mean of two runs each | Range | Found 80% of the time, one run | Two runs |
@@ -579,7 +579,11 @@ judge, $63.20 of it the two reviewers and $50.42 the security reviewer.
 This section is a recommendation, not a rule. How much to spend is the
 maintainer's call. I816 has $500 in total, and about $213 was spent when
 the replay batches ended, which leaves about $287 for X35-security-review-model,
-X36-review-lanes, X37-sonnet-builder and the builders.
+X36-review-lanes, X37-sonnet-builder and the builders. The $213 is
+$90.58 of interactive session spend, the maintainer's figure when the
+batches ended, plus $122.36 of headless runs. The comment "Budget basis
+for the runs per setup (2026-11-29)" on I816 gives each figure
+([comment](https://github.com/wraithbox/wraithbox/issues/816#issuecomment-7253220169)).
 
 - **Stage the runs.** Run each setup once on all nine pull requests.
   Drop a setup that finds 7 or more defects fewer than today's. Then
@@ -595,7 +599,14 @@ X36-review-lanes, X37-sonnet-builder and the builders.
 
   Today's security reviewer costs $50.42 a run of the set and today's
   code reviewer $12.78, and a candidate costs what its model costs. The
-  two-run figures are estimates for each spike's planned setups.
+  two-run figures are the coordinator's estimates, made before any
+  candidate ran. For X35-security-review-model they assume about $27 a
+  run for the security reviewer on Opus at high and about $38 on Fable
+  at medium. For X36-review-lanes they assume about $13, $7, $25 and $18
+  a run for its four setups. By the same estimate, everything still
+  planned comes to about $410 with two runs per setup, against about
+  $287 left, and to about $265 with one run per setup before any second
+  run.
 - **Keep the Opus judge for now,** and decide with your ten verdicts. Opus
   is the more lenient of the two: it alone credits items 6 and 9 as
   matches, and calls 11 findings valid where Sonnet calls 6. If you
