@@ -99,6 +99,8 @@ func TestC02HTTP1Refusals(t *testing.T) {
 		{"underscore in a field name", "GET / HTTP/1.1\r\nHost: example.com\r\nX_Api_Key: k\r\n\r\n", httpreq.RuleRequestForm, 400},
 		{"encoded dot segment", get("/%2e%2e/etc"), httpreq.RulePathForm, 400},
 		{"encoded slash and dot segment", get("/wget%2F..%2Fcurl"), httpreq.RulePathForm, 400},
+		{"TRACE", "TRACE / HTTP/1.1\r\nHost: example.com\r\n\r\n", httpreq.RuleTrace, 403},
+		{"TRACK", "TRACK / HTTP/1.1\r\nHost: example.com\r\n\r\n", httpreq.RuleTrace, 403},
 		{"CONNECT", "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com\r\n\r\n", httpreq.RuleTunnel, 403},
 		{"Upgrade h2c", "GET / HTTP/1.1\r\nHost: example.com\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n\r\n", httpreq.RuleTunnel, 403},
 	}
