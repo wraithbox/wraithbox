@@ -72,6 +72,7 @@ issue, the spike result, or the spec). A brief explains it.
 | B754-handoff-contract | What happens to one VM's hand-off socket, from its creation to its end? | Decided 2026-11-11: A |
 | B823-review-replay | Can a replay of past reviews tell two reviewer setups apart? | Answered 2026-11-29: yes, with conditions |
 | B824-security-review-model | Can the security reviewer run on a cheaper model and find the same defects? | Answered 2026-11-29: no |
+| B825-review-lanes | Can a review recipe of our own, or a set of review lanes, find what today's two reviewers find? | Answered 2026-11-29: yes with conditions for our own first pass on Opus, no for the rest |
 | B826-sonnet-builder | Can builders run on Sonnet and hand back the same work for less? | Answered 2026-11-29: no for the spec issue, no by a small margin for the feature, yes with conditions for the `wb-netd` fix and the test fix, one rebuild each |
 
 ## Order to decide
