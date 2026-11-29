@@ -71,6 +71,10 @@ input or state, and the wrong result), and a rating
   `must-fix`. A finding in existing code that the pull request newly
   calls, reaches or exposes counts as the pull request's own.
 
+Mark a finding exploitable when it is an exploitable vulnerability, as
+the security reviewer does. It goes to the advisory path, never to an
+issue note or a comment (`docs/agents/working.md`, "Follow-ups").
+
 Number the findings `F1`, `F2`, and so on, and open each with one line:
 `F<k> · <rating> · <file:line>`. In a later round, continue the numbers
 of the earlier rounds, and open the review with `Earlier findings`, one

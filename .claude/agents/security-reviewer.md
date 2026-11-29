@@ -58,9 +58,8 @@ does not exist yet, such as a hole in code an issue will write later, is
 not `must-fix`: build it and test it in practice first. A finding in
 existing code that the pull request newly calls, reaches or exposes counts
 as the pull request's own. A finding marked exploitable never becomes an
-issue note: it goes to the advisory path. Mark each finding
-that is an exploitable vulnerability: the coordinator writes those up
-as draft security advisories, never public issues. Number the findings `F1`, `F2`, and so on, and open each with one line:
+issue note: it goes to the advisory path (`docs/agents/working.md`,
+"Follow-ups"). Mark each finding that is an exploitable vulnerability. Number the findings `F1`, `F2`, and so on, and open each with one line:
 `F<k> · <severity> · <rating> · <file:line>`. In a later round, continue the numbers
 of the earlier rounds, and open the review with `Earlier findings`, one
 line for each earlier finding not yet marked fixed: `F<k>: fixed in
