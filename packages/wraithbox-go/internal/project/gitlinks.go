@@ -124,14 +124,19 @@ func walkRefusal(ctx context.Context, root string, limit int, err error) *Refusa
 	return &Refusal{Rule: RuleDirUnreadable, err: err, msg: fmt.Sprintf("the git directory %q can't be checked for links that leave it: %v", root, err)}
 }
 
-// checkOwnGitDirLinks checks the `.git` directory in d, in canonical
-// form, so the walk and the targets of its links share one spelling.
-func (r *Resolver) checkOwnGitDirLinks(ctx context.Context, d string) *Refusal {
+// checkOwnGitDir checks the `.git` directory in d, in canonical form, so
+// the walk and the targets of its links share one spelling: for links
+// that leave it, then for alternates and config includes
+// (checkGitIndirections).
+func (r *Resolver) checkOwnGitDir(ctx context.Context, d string) *Refusal {
 	root, ref := canonical(filepath.Join(d, gitEntry))
 	if ref != nil {
 		return ref
 	}
-	return r.checkGitDirLinks(ctx, root)
+	if ref := r.checkGitDirLinks(ctx, root); ref != nil {
+		return ref
+	}
+	return checkGitIndirections(root, root)
 }
 
 // checkGitDirLink checks one symbolic link, at path in root.

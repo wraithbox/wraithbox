@@ -33,11 +33,13 @@ const gitEntry = ".git"
 //   - a `.git` symbolic link, or any other type, is refused, because a
 //     link could name another project's `.git`;
 //   - a git directory that holds a symbolic link resolving outside it
-//     is refused (checkGitDirLinks): for a `.git` directory before git
-//     runs, and for a `.git` file once git rev-parse has named the git
-//     directory, before wb reads its core.worktree. rev-parse reads that
-//     directory's config first. That doesn't widen its reach: the
-//     `.git` file can already name any git directory, so a link inside
+//     is refused (checkGitDirLinks), and so is one with an alternates
+//     file or a config include (checkGitIndirections): for a `.git`
+//     directory before git runs, and for a `.git` file once git
+//     rev-parse has named the git directory, before wb reads its
+//     core.worktree. rev-parse reads that directory's config, with its
+//     includes, first. That doesn't widen its reach: the `.git` file
+//     can already name any git directory, so a link or an include in
 //     that directory reaches no further.
 //
 // A key under <data>, <config> or <logs> is refused. Every refusal is
@@ -68,8 +70,9 @@ func (r *Resolver) resolve(ctx context.Context, dir string) (*Repo, *Refusal) {
 		return nil, ref
 	}
 	if !isFile {
-		// Before git runs: git would follow a link out of the `.git`.
-		if ref := r.checkOwnGitDirLinks(ctx, d); ref != nil {
+		// Before git runs: git would follow a link out of the `.git`,
+		// an alternates file or a config include.
+		if ref := r.checkOwnGitDir(ctx, d); ref != nil {
 			return nil, ref
 		}
 	}
@@ -227,6 +230,9 @@ func (r *Resolver) checkGitFile(ctx context.Context, d, common, gitDir string) (
 		if ref := r.checkGitDirLinks(ctx, cg); ref != nil {
 			return "", ref
 		}
+		if ref := checkGitIndirections(cg, cg); ref != nil {
+			return "", ref
+		}
 		return KindSubmodule, r.checkSubmodule(ctx, d, gitDir)
 	case filepath.Dir(cg) == filepath.Join(cc, "worktrees"):
 		if ref := checkWorktree(d, cg); ref != nil {
@@ -235,6 +241,9 @@ func (r *Resolver) checkGitFile(ctx context.Context, d, common, gitDir string) (
 		// The worktree's git directory is in the common directory, so
 		// one walk checks both.
 		if ref := r.checkGitDirLinks(ctx, cc); ref != nil {
+			return "", ref
+		}
+		if ref := checkGitIndirections(cc, cg); ref != nil {
 			return "", ref
 		}
 		return KindWorktree, r.checkCoreWorktree(ctx, d, common, gitDir)

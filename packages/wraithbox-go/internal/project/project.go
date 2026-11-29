@@ -110,7 +110,8 @@ const (
 	// (S12-platforms).
 	RuleHostUnsupported Rule = "project-host-unsupported"
 	// RuleDirUnreadable: a directory or `.git` entry on the way, or a
-	// git config file that holds core.worktree, couldn't be read, a path couldn't be put in canonical form, or the
+	// git config file that holds core.worktree or is checked for includes,
+	// couldn't be read, a path couldn't be put in canonical form, or the
 	// directory's canonical form holds a control character or isn't
 	// UTF-8.
 	RuleDirUnreadable Rule = "project-dir-unreadable"
@@ -149,6 +150,15 @@ const (
 	// stopped before it finished, at the entry cap, the deadline, or a
 	// canceled request, so a link that leaves it could be missed.
 	RuleGitDirWalkIncomplete Rule = "project-git-dir-walk-incomplete"
+	// RuleGitAlternates: the common directory has
+	// `objects/info/alternates`, which would make git read objects from
+	// another directory, such as another project's repository.
+	RuleGitAlternates Rule = "project-git-alternates"
+	// RuleGitConfigInclude: the common directory's `config` or the git
+	// directory's `config.worktree` has an include or includeIf section,
+	// which would make git read another file, such as another project's
+	// config.
+	RuleGitConfigInclude Rule = "project-git-config-include"
 	// RuleOwnDirectory: the key is under <data>, <config> or <logs>.
 	RuleOwnDirectory Rule = "project-own-directory"
 

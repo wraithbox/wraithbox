@@ -78,6 +78,20 @@ directory with too many entries to check in time (`project-git-dir-walk-incomple
 `git rev-parse` reads its `config` first. That doesn't widen its reach: the
 `.git` file can name any git directory.
 
+File contents can point git elsewhere too, and the walk of links doesn't
+see them. So `wb` refuses, at the same point, a repository with
+`objects/info/alternates` in its common directory
+(`project-git-alternates`), whatever the file names. An `include` or
+`includeIf` section refuses it too (`project-git-config-include`), in any
+form git reads. `wb` looks for one in the common directory's `config` and
+the git directory's `config.worktree`. The text of such a header anywhere in the
+file counts, which is the strict side. A downloaded archive could
+otherwise make git read another project's objects, or its configuration
+with remotes and credential helpers (SEC08-proj-isolation). The refusal
+names the fix: `git repack -a -d` and remove the alternates file, or
+copy the included settings into the file. Hard-linked objects, as `git
+clone --local` makes them, are accepted.
+
 git works in the tree `core.worktree` names. Each value of it, in the
 common directory's `config` or the git directory's `config.worktree`, read
 with includes off, must canonicalize, relative to `--git-dir`, to the
@@ -99,8 +113,8 @@ in a downloaded archive that names another project's repository or submodule.
 #### Failure
 
 Any failed git run, or a git config file that isn't a readable regular
-file, refuses the command, "dubious ownership" included. Every refusal
-here says why (NFR06-explained-refusals), and nothing is registered.
+file or is too large to check, refuses the command, "dubious ownership"
+included. Every refusal here says why (NFR06-explained-refusals), and nothing is registered.
 
 #### Which commands
 
