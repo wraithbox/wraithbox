@@ -1,0 +1,138 @@
+---
+title: Can builders run on Sonnet and hand back the same work for less?
+description: Not for spec, feature or security-sensitive issues. Four Sonnet rebuilds passed the gate for 18% of the cost, but three left out work their issue asked for, and the judge preferred the original on all four.
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components';
+
+**Answered 2026-11-29: no for spec, feature and security-sensitive issues, yes with conditions for the one test fix.** Source: I826, X37-sonnet-builder. Part of I816, with the reviews of X34-review-replay.
+
+<Aside type="tip" title="What we learned">
+**No for three kinds of issue, yes with conditions for a test fix.** Sonnet 5.5 at medium rebuilt four closed issues for $1.58 where Opus's first builds cost $8.87, and every rebuild passed the gate. On the spec, the Swift feature and the `wb-netd` fix it left out work the issue asked for, and a blind judge preferred the original every time. The recommendation is to keep builders on Opus, and to move test builders only after two more test rebuilds.
+</Aside>
+
+## The picture
+
+<figure class="wb-figure">
+<svg viewBox="0 0 760 330" role="img" aria-label="Cost of the first build, original on Opus against the rebuild on Sonnet, and whether the judge found the rebuild meets the issue. Issue 194, spec: 3.50 against 0.32 dollars, partly. Issue 569, wb-netd: 1.20 against 0.16, partly. Issue 589, test: 0.58 against 0.20, yes. Issue 629, Swift feature: 3.59 against 0.90, partly. The judge preferred the original on all four.">
+  <text class="label" x="20" y="24">First build in dollars, Opus original (upper bar) against Sonnet rebuild (lower bar)</text>
+
+  <text class="label" x="20" y="66">I194 spec</text>
+  <rect class="bar-past" x="170" y="52" width="389" height="14" rx="3" />
+  <text class="note" x="567" y="64">3.50</text>
+  <rect class="bar" x="170" y="70" width="36" height="14" rx="3" />
+  <text class="note" x="214" y="82">0.32, meets partly</text>
+
+  <text class="label" x="20" y="136">I569 wb-netd</text>
+  <rect class="bar-past" x="170" y="122" width="133" height="14" rx="3" />
+  <text class="note" x="311" y="134">1.20</text>
+  <rect class="bar" x="170" y="140" width="18" height="14" rx="3" />
+  <text class="note" x="196" y="152">0.16, meets partly</text>
+
+  <text class="label" x="20" y="206">I589 test</text>
+  <rect class="bar-past" x="170" y="192" width="64" height="14" rx="3" />
+  <text class="note" x="242" y="204">0.58</text>
+  <rect class="bar" x="170" y="210" width="22" height="14" rx="3" />
+  <text class="note" x="200" y="222">0.20, meets</text>
+
+  <text class="label" x="20" y="276">I629 feature</text>
+  <rect class="bar-past" x="170" y="262" width="400" height="14" rx="3" />
+  <text class="note" x="578" y="274">3.59</text>
+  <rect class="bar" x="170" y="280" width="100" height="14" rx="3" />
+  <text class="note" x="278" y="292">0.90, meets partly</text>
+
+  <line class="axis" x1="170" y1="44" x2="170" y2="300" />
+  <text class="note" x="20" y="322">All eight passed the gate. The judge preferred the original on all four issues.</text>
+</svg>
+<figcaption>
+Figure 1. The four rebuilds of X37-sonnet-builder. "Meets" is the blind judge's call on whether the change does what the issue asks. Every original meets its issue.
+</figcaption>
+</figure>
+
+## Options
+
+<div class="wb-options">
+<div class="wb-option" data-recommended>
+
+### A. Keep builders on Opus
+
+No builder changes. Optionally, rebuild two more test fixes on Sonnet and one on Opus as a control before deciding on test builders.
+
+- **Cost:** today's builders. The extra test rebuilds cost about $10 with their reviews.
+- **Keeps:** changes that do the whole issue, as the judge found on all four originals.
+
+</div>
+<div class="wb-option">
+
+### B. Test and flake builders on Sonnet
+
+Rank 1 of R12-model-fit-by-role, on the evidence of one rebuild.
+
+- **Saves:** about $5.5 over four campaigns (R12-model-fit-by-role).
+- **Risks:** one test fix is all the evidence. It met the issue, with no `must-fix`, but its test runs 30 times slower than the original's.
+
+</div>
+<div class="wb-option">
+
+### C. Every builder that isn't security-sensitive on Sonnet
+
+Ranks 1 and 4 of R12-model-fit-by-role.
+
+- **Saves:** about $17 over four campaigns, before extra rounds.
+- **Loses:** on the spec and the feature, the rebuilds left out pages and tests the issue asked for, and the spec put host work into `wb-hostd` that S04-architecture forbids. One extra round costs about $5.69, more than either rebuild saved.
+
+</div>
+</div>
+
+**The case for B.** The test fix is the kind of issue where Sonnet did best: the same size of change, both reviews without a `must-fix`, and a third of the cost. No test fix has had a `must-fix` so far (R12-model-fit-by-role), so a weaker build is likely to be caught cheaply, in a `fold`. The judge's preference for the original is about test speed and a shared fake, not correctness. But the saving is small, and the rule written before the run asks for three test rebuilds.
+
+Confidence in A over C is high: the missing work is visible in the files the rebuilds didn't change, not only in review counts that vary from run to run. Confidence in A over B is medium. Two more test rebuilds that meet their issue with no `must-fix` would make B the recommendation.
+
+## Impact
+
+<div class="wb-impact">
+
+| | Original, Opus | Rebuild, Sonnet |
+|---|---|---|
+| Gate passed at hand-back | 4 of 4 | 4 of 4 |
+| First builds, $ | 8.87 | 1.58 |
+| Meets the issue, judge | 4 of 4 | 1 of 4, 3 partly |
+| Judge's pick | 4 of 4 | none |
+| Round 1 `must-fix`, code and security | 3 and 0 | 3 and 5 |
+| `must-fix` of its own, after reading | na | 5: four on I194, one on I629 |
+
+</div>
+
+No `SEC*` control or spec describes the build harness, so no control is touched.
+
+## Evidence
+
+- <Badge text="verified" variant="success" /> Every rebuild passed `mise run ci` offline in a fresh clone of its commit, and cost $0.32, $0.16, $0.20 and $0.90 against $3.50, $1.20, $0.58 and $3.59 (X37-sonnet-builder, "The paired table").
+- <Badge text="verified" variant="success" /> The blind judge preferred the original on all four, with high confidence on I194 and medium on the rest, and found the rebuilds of I194, I569 and I629 meet their issue "partly".
+- <Badge text="verified" variant="success" /> The missing work is in the files: no S06-04-vms-and-placement change for I194, which the triage asked for, no C11-host-daemons change for I629, and `synth/stream.go` left in the old order for I569 (X37-sonnet-builder, "Missing work").
+- <Badge text="verified" variant="success" /> Of I194's four security `must-fix` findings, three are the rebuild's own and one, `anchor apple`, is in the original too. I569's two are shared with the original or reviewer noise the maintainer ruled on in X34-review-replay.
+- <Badge text="verified" variant="success" /> Two runs of the same reviewer disagree on 12 of 57 known defects (code) and 8 of 57 (security), so differences of one or two findings on one pull request don't mean anything alone.
+- <Badge text="inferred" variant="note" /> A fix round would have to add the missing work, and one round costs about $5.69 with a Sonnet builder (R12-model-fit-by-role, "A cost model"). No fix round ran.
+- <Badge text="assumed" variant="caution" /> That the originals are a fair control. They were built on older Claude Code, with `gh` and GitHub. A fresh Opus rebuild, as R12-model-fit-by-role planned, would settle it.
+
+## What this unblocks
+
+- I816, gate 2: whether builders in the next campaign run on Sonnet.
+
+<details>
+<summary>Details and glossary</summary>
+
+**What wasn't measured.** Only the first review round ran on each rebuild, so the spike can't say how many rounds a Sonnet builder needs. The reviews and judges of I194 and I629 ran beside other spikes' batches, so their minutes aren't comparable. The first starts of I194 and I629 ran in parallel and failed in the gate at the base before any session started. They ran again one at a time, and those runs count. One review was void, because it read outside its clone, and ran again. The spike cost $15.73 in all.
+
+**Seven calls for you.** The result page, "For the maintainer to judge", lists the findings and judge calls where your verdict would change a reading, with the text to judge each.
+
+**Glossary**
+
+- **Rebuild:** the same issue built again from the original pull request's starting commit, with no way to see the original.
+- **Gate:** `mise run ci`, the project's full local check.
+- **First build:** the builder's work up to its first hand-back, before any fix round.
+- **Round 1:** the first code and security review of a pull request.
+- **`must-fix`, `fold`, `drop`:** the reviewer's rating of a finding: block the merge, fix in the same pull request, or leave.
+- **Pair judge:** an agent that sees both changes as A and B, without knowing which model built which, and picks the better.
+
+</details>

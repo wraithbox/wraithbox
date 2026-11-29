@@ -5014,7 +5014,7 @@
 	},
 	"824": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "X35-security-review-model: The security reviewer on a cheaper model or at lower effort",
 		"summary": "Does the security reviewer, with its prompt unchanged, find the same reference defects on Opus 5.5 at high effort, or on Fable 5.2 at medium effort, as it does on Fable 5.2 at high?",
 		"brief": "B824-security-review-model"
@@ -5029,7 +5029,8 @@
 		"kind": "issue",
 		"state": "open",
 		"title": "X37-sonnet-builder: A builder on Sonnet",
-		"summary": "Does a builder on Sonnet 5.5 at medium effort hand back a pull request for a closed issue that the unchanged reviewers accept in as many rounds as the original from Opus 5.5, for less money?"
+		"summary": "Does a builder on Sonnet 5.5 at medium effort hand back a pull request for a closed issue that the unchanged reviewers accept in as many rounds as the original from Opus 5.5, for less money?",
+		"brief": "B826-sonnet-builder"
 	},
 	"827": {
 		"kind": "issue",
@@ -5070,8 +5071,33 @@
 	},
 	"833": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "golangci-lint: let parallel builders lint at once instead of serializing on the shared lock",
 		"summary": "Parallel builders, each in its own worktree, serialize on golangci-lint."
+	},
+	"834": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spikes): X35-security-review-model result, no for both setups",
+		"summary": "The spike replayed the security reviewer on the nine pull requests of X34-review-replay with two cheaper setups, Opus 5.5 at high and Fable 5.2 at medium.",
+		"brief": "B824-security-review-model"
+	},
+	"835": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "chore(go): let golangci-lint runs in several worktrees run at once",
+		"summary": "Builders working in separate checkouts on one machine no longer block or fail each other's Go lint runs."
+	},
+	"836": {
+		"kind": "issue",
+		"state": "open",
+		"title": "mise: measure whether go:cross can drop its wait_for on go:lint now that golangci-lint runs in parallel",
+		"summary": "go:cross in .mise.toml has wait_for = [\"go:lint\"], added because golangci-lint refused to run twice at once."
+	},
+	"837": {
+		"kind": "pr",
+		"state": "open",
+		"title": "docs(site): sort the sidebar by ID number, B15 before B101",
+		"summary": "Brief and campaign report IDs take their issue's number, so the sidebar on wraithbox.nl listed B101 before B15."
 	}
 }

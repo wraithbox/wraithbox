@@ -51,7 +51,7 @@ filed, and `mise run doc:index` adds its row. The workflow is in `docs/agents/sp
 | X34-review-replay | Replaying a campaign's reviews | Answered 2026-11-29: yes, with conditions. Setups run once each must differ by 7 or more of 58 reference defects to be more than chance, or by 5 or more in the mean of two runs. |
 | X35-security-review-model | The security reviewer on a cheaper model or at lower effort | Answered 2026-11-29: no. Neither Opus 5.5 at high nor Fable 5.2 at medium finds the same defects: 26 and 24 of 57 against today's 34 and 40. |
 | X36-review-lanes | A review skill of our own, in lanes | Open |
-| X37-sonnet-builder | A builder on Sonnet | Open |
+| X37-sonnet-builder | A builder on Sonnet | Answered 2026-11-29: no for spec, feature and security-sensitive issues, yes with conditions for the one test fix. All four Sonnet rebuilds passed the gate for 18% of the cost, and the blind judge preferred the original on all four. |
 
 ## Spikes
 
@@ -443,3 +443,9 @@ pass or fail rule decides (I816).
   of a campaign's spend, and R12-model-fit-by-role names the issues to
   rebuild.
   Tracked in I826.
+  Answered no for the spec, feature and security-sensitive issues, and
+  yes with conditions for the one test fix, in the result page
+  X37-sonnet-builder: all four Sonnet rebuilds passed the gate for 18%
+  of the originals' cost, and the blind judge preferred the original on
+  all four. Three rebuilds left out work their issue asked for. Only
+  round 1 ran, so the number of rounds is unmeasured.
