@@ -127,15 +127,16 @@ rounding.
   was posted as an issue comment, so it isn't a review round here, and
   its `F12`, a `must-fix`, is added by hand.
 - **Totals in the sibling notes.** This note's four campaigns cost
-  520.48 transcript dollars, 9.83 more than the model-fit note's
+  520.48 transcript dollars, 9.83 more than R12-model-fit-by-role's
   510.65, because that note cuts each manager session when the
   campaign's report was written and this one counts the whole session
   (`extract.py`).
 - **Counts in the sibling notes.** The review overlap note (I818)
   counts 54 code and 39 security reviews and 8 security `must-fix` in
-  I792, because it leaves some security findings out by its task. The
-  model-fit note (I819) counts 52 code rounds, 38 security rounds and
-  35 `re-checked:` comments over 34 pull requests. This note counts 9
+  I792, because it leaves some security findings out by its task. 
+  R12-model-fit-by-role counts 54 code and 39 security reviews and 35
+  `re-checked:` comments over 34 pull requests, or 52 and 38 by the
+  highest round per pull request. This note counts 9
   security `must-fix` in I792 and 6 code `must-fix` in I720.
 - **Agents to pull requests.** By the pull request or issue number in
   the agent's description, and by hand for 10 descriptions that named
@@ -400,15 +401,15 @@ as errors.
   dollars per pull request. The time per refusal isn't measured. This
   note's own scripts hit the guard once, on a path that contains `git`.
 - **The permission system** refused 3 commands in the same waves, all
-  from builders, and I792's report page (`W792-network-floor-mac`, on
-  `train/792` so far) counts refused probe writes in 7
+  from builders, and I792's report page (W792-network-floor-mac)
+  counts refused probe writes in 7
   security reviews. These are by design.
 
 ## How the candidates compare
 
-The model-fit note (I819, PR820) ranks cheaper models per role, with
-savings of 17 to 74 dollars over the four campaigns, 0.50 to 2.20
-dollars per pull request, each with a quality risk that a test has to
+R12-model-fit-by-role ranks cheaper models per role, with savings of
+5.5 to 74 dollars over the four campaigns, 0.16 to 2.20 dollars per
+pull request over its 34, each with a quality risk that a test has to
 rule out. The review overlap note (I818) asks how much the two reviews
 find twice. The candidates here change the order of work and the
 harness's rules, not the model or what a review covers. They save less
