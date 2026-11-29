@@ -190,4 +190,34 @@ query to another server is dropped with `udp-not-dns`.
   dropped and logged with `build-egress-refused`, and no stream handed
   to `wb-proxyd`.
 
+These run as Go tests:
+
+- `TestDecodeBuildMode` (`internal/egressmsg`): a start whose mode is
+  missing or unknown makes a session VM's `wb-netd`, and a build start
+  must name the VM `build`. `FuzzControlMessage` covers the new
+  messages.
+- `TestBuildConnectRefused` (`internal/netd/hostlink`): a session VM's
+  `wb-netd`, another VM, an older and a newer generation, and a second
+  connect while one runs are each refused with `build-connect-refused`,
+  and none of them tries to connect. `TestBuildConnect` ends with the refusal after a
+  socket was handed.
+- `TestBuildModeRefuses` and `TestSecondStartMode`: a hand-off socket,
+  policy change, active period start or second start in build mode is
+  refused with `build-mode-refused`. `FuzzNetdControl` checks that a
+  session VM's `wb-netd` never tries the connection.
+- `TestBuildConnect` and `TestBuildConnectTimeout`: tries until the
+  guest answers, then `build-connect` and one socket, or
+  `build-connect-timeout` and no socket at the deadline.
+- `TestDialGuest`, `TestDialGuestRefusedByGuest`,
+  `TestDialGuestNoAnswer` and `TestDialGuestSessionRefused`
+  (`internal/netd/stack`): the connection to the guest's port 22.
+  `TestBuildRelay` (`internal/netd/handoff`) relays it over the
+  socketpair.
+- `TestBuildEgressRefused` (`internal/netd/stack`) and
+  `TestFilterBuild` (`internal/netd/link`): TCP from the build guest
+  is reset and UDP from it dropped, DNS included, with
+  `build-egress-refused`.
+- `TestChildBuild` (`cmd/wb-netd`) runs the confined process in build
+  mode through a refused connect, a reset, and a SYN to port 22.
+
 **Status:** Draft
