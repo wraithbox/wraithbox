@@ -4689,7 +4689,7 @@
 	"770": {
 		"kind": "issue",
 		"state": "open",
-		"title": "policyfile: move go.yaml.in/yaml from v3 to v4, and refuse the node kinds v4 adds",
+		"title": "ON HOLD policyfile: move go.yaml.in/yaml from v3 to v4, and refuse the node kinds v4 adds",
 		"summary": "Renovate proposes go.yaml.in/yaml/v3 v3.0.6 to go.yaml.in/yaml/v4 v4.0.0 in #768."
 	},
 	"771": {
@@ -4701,7 +4701,7 @@
 	"772": {
 		"kind": "pr",
 		"state": "open",
-		"title": "fix(go): move the policy file parser to go.yaml.in/yaml/v4",
+		"title": "ON HOLD fix(go): move the policy file parser to go.yaml.in/yaml/v4",
 		"summary": "The policy file parser now reads YAML with version 4 of the Go YAML library, because version 3 only gets security fixes now."
 	},
 	"773": {
@@ -5027,7 +5027,7 @@
 	},
 	"826": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "X37-sonnet-builder: A builder on Sonnet",
 		"summary": "Does a builder on Sonnet 5.5 at medium effort hand back a pull request for a closed issue that the unchanged reviewers accept in as many rounds as the original from Opus 5.5, for less money?",
 		"brief": "B826-sonnet-builder"
@@ -5099,5 +5099,30 @@
 		"state": "open",
 		"title": "docs(site): sort the sidebar by ID number, B15 before B101",
 		"summary": "Brief and campaign report IDs take their issue's number, so the sidebar on wraithbox.nl listed B101 before B15."
+	},
+	"838": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spikes): X37-sonnet-builder result, no except a test fix",
+		"summary": "Four closed issues were built again by the builder agent on the cheaper Sonnet model, each from the original starting point and with no way to see the original change.",
+		"brief": "B826-sonnet-builder"
+	},
+	"839": {
+		"kind": "pr",
+		"state": "open",
+		"title": "chore(ci): CI, Renovate and harness chores (#827, #732, #788, #830, #723, #320, #760)",
+		"summary": "Seven chores, one commit per issue, in dependency order, plus one commit that splits S02-02-ci into sections (the page went over the structure.mjs limits once #827, #320 and #723 each added text to it)."
+	},
+	"840": {
+		"kind": "issue",
+		"state": "open",
+		"title": "CI: a failed scheduled run (fuzz.yml, vuln.yml) opens or updates an issue",
+		"summary": "A failed scheduled run is visible only in the Actions tab."
+	},
+	"841": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Code reviewer: our own first pass in place of the built-in code-review skill",
+		"summary": "X36-review-lanes (#825) measured a first pass of our own, written as a prompt, in place of the built-in code-review skill in step 2 of .claude/agents/code-reviewer.md."
 	}
 }
