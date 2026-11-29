@@ -37,6 +37,38 @@ one (SEC10-audit):
 - every transition to paused, lost and ended;
 - each answer it gives `wb-guestd` (S06-11-reconnect-and-recovery).
 
+### Opening a session
+
+`wb` opens a session with the project, the agent, the agent's
+arguments, the flags, and the terminal setup. `wb-hostd` refuses
+(NFR06-explained-refusals):
+
+- with `session-open-form`, an open out of its form: an agent other
+  than `claude`, more than 4096 arguments or 1 MiB of them in all, a
+  NUL byte in an argument, or a setup out of its form;
+- with `session-flag-unavailable`, a flag this build doesn't have yet,
+  naming when it comes: `--learn`, `--ephemeral`, and `--isolated` for
+  a project placed in the work VM.
+
+Then it admits the session. Sessions and debug shells share the cap of
+64 per VM and the rule that the isolated VM holds one project. The
+admission goes in this order:
+
+1. a VM run with processes left (S06-10-leftover-processes);
+2. the cap;
+3. the isolated VM;
+4. the VM's state: a stopped VM starts, a starting VM is waited for, and
+   a stopping VM refuses;
+5. the data mount, the project user, and its unlock.
+
+A refusal before the session's record exists is only refused. Once the
+record exists, a refusal ends the session as a failed start. While the
+start waits, `wb` gets the rule it waits on, each time that changes.
+
+`wb project place` is refused with `project-place-has-session` while
+the project has a session that hasn't ended. The refusal names the
+session. So a session never runs in a VM its project has left.
+
 ### As the project user
 
 Every operation under a project user's home runs in a child process as
