@@ -11,9 +11,28 @@ Prose is checked like code. Both checks are part of `lint` and run in
 the CI docs job.
 
 - `prose:lint` runs Vale over every Markdown and MDX file: specs,
-  README, AGENTS.md, and the docs site.
+  README, AGENTS.md, and the docs site. Errors fail, and warnings
+  advise. CI and `ci` run all of it.
+- `prose:lint-changed` runs Vale for local work. It lints the Markdown
+  and MDX files changed against `origin/main` and prints only the
+  alerts on changed lines, so an agent isn't led to reword text it
+  didn't write. It fails on an error anywhere in a changed file. CI
+  and `ci` don't run it.
 - `prose:spell` runs cspell (American English) over every tracked
-  file, source code included.
+  file that isn't source code: Markdown, MDX, YAML, JSON, TOML and
+  similar. It depends on the frozen install of the docs package, which
+  holds cspell, so a fresh worktree needs no other setup.
+- `prose:spell-code` runs cspell over source code (`*.go`, `*.swift`,
+  `*.proto` and the other code files named in `.mise.toml`). It only
+  warns, and nothing runs it by default: not `prose:spell`, `lint`,
+  `ci` or the CI workflow. The spell check of all of it was an
+  experiment. Over a week it reported 178 distinct misses in `.go` files,
+  mostly package names, test fixtures and escaped bytes, and the one
+  real typo it caught was in `renovate.json` (I760). Words that only
+  code needed stay in `cspell-words.txt`.
+
+`cspell.json` skips the generated `github-refs.json` of the docs site,
+which holds issue titles that no pull request reviews as prose.
 
 Vale is pinned in `.mise.toml`. Its style packages are vendored under
 `.vale/styles/`, with the pinned release and checksum recorded in
