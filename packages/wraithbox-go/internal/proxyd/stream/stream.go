@@ -175,8 +175,10 @@ type Dialer interface {
 // conflict or the socket's end ended first isn't logged again. Done is
 // closed when the stream ends. CloseOnEnd closes the upstream
 // connection when the stream ends, before Done closes, or at once when
-// it has ended, and then returns false. SendWhileOpen runs a send
-// unless the stream has ended, and returns handoff.ErrEnded otherwise.
+// it has ended, and then returns false. SendWhileOpen runs a record
+// step and then a send unless the stream has ended, and returns
+// handoff.ErrEnded otherwise. It checks the end and runs the record step
+// in one step, so an allowed record never follows the stream's reset.
 // An end during the send doesn't wait for it, and the send's write to
 // a connection CloseOnEnd holds fails. AddCheck resets the stream
 // itself, and logs it, when the check fails at once.
@@ -185,7 +187,7 @@ type Control interface {
 	Close() bool
 	Done() <-chan struct{}
 	CloseOnEnd(c io.Closer) bool
-	SendWhileOpen(send func() error) error
+	SendWhileOpen(record func(), send func() error) error
 	AddCheck(check func(*policy.Policy) egressmsg.Check) egressmsg.Check
 	Policy() *policy.Policy
 }

@@ -493,7 +493,8 @@ func (s *socket) stream(msg egressmsg.NetdMessage, f *os.File) {
 		Name: name, Addr: msg.Addr, Port: msg.Port, sock: s,
 		policy: s.vm.policy,
 	}
-	st.Conn = newBoundedConn(conn, st, s.r.cfg.streamWriteTimeout)
+	bound := s.r.cfg.streamWriteTimeout
+	st.Conn = BoundWrites(conn, bound, func() { st.writeTimedOut(bound) })
 	s.streams[st] = struct{}{}
 	s.r.mu.Unlock()
 	s.r.cfg.Handler.HandleStream(st)

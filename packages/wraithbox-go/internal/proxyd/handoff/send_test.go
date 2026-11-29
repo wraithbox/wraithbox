@@ -46,7 +46,7 @@ func newRig(t *testing.T, bound time.Duration) *rig {
 	t.Cleanup(func() { _ = c.Close(); _ = peer.Close() })
 	x.netd = peer
 	x.s = &Stream{VM: "work", Generation: 1, ID: 7, sock: x.sock}
-	x.s.Conn = newBoundedConn(c, x.s, r.cfg.streamWriteTimeout)
+	x.s.Conn = BoundWrites(c, bound, func() { x.s.writeTimedOut(bound) })
 	x.sock.streams[x.s] = struct{}{}
 	return x
 }
@@ -147,9 +147,89 @@ func TestSendWhileOpenEnded(t *testing.T) {
 		t.Fatal("Close didn't end the stream")
 	}
 	ran := false
-	err := s.SendWhileOpen(func() error { ran = true; return nil })
+	err := s.SendWhileOpen(func() { ran = true }, func() error { ran = true; return nil })
 	if !errors.Is(err, ErrEnded) || ran {
-		t.Errorf("SendWhileOpen after the end = %v, send ran %v; want ErrEnded and no send", err, ran)
+		t.Errorf("SendWhileOpen after the end = %v, record or send ran %v; want ErrEnded and neither", err, ran)
+	}
+}
+
+// TestSendWhileOpenRecordInStep checks that the record step runs under
+// the lock an end takes, so no end comes between the check and the
+// record, and that an end that comes during the record step lands after
+// it: the allowed record never follows the reset's (S07-15-non-http-
+// streams, "Logging a reset"). The send then runs without the lock.
+func TestSendWhileOpenRecordInStep(t *testing.T) {
+	x := newRig(t, StreamWriteTimeout)
+	up, _ := x.upstream(t)
+	reset := make(chan bool, 1)
+	err := x.s.SendWhileOpen(func() {
+		if x.s.endMu.TryLock() {
+			x.s.endMu.Unlock()
+			t.Error("the record step ran without the end's lock")
+		}
+		go func() { reset <- x.s.Reset() }()
+	}, func() error {
+		<-x.s.Done() // the reset from the record step ends the stream
+		_, err := up.Write([]byte("hello"))
+		return err
+	})
+	if !errors.Is(err, io.ErrClosedPipe) {
+		t.Errorf("the send after the reset = %v, want the closed upstream's error", err)
+	}
+	if !<-reset {
+		t.Error("the reset during the record step didn't end the stream")
+	}
+}
+
+// TestCloseWriteForwarded half-closes a bounded socket: the half-close
+// reaches the socket under it, so wb-netd reads the end, and a socket
+// that can't half-close says so (S07-05-stream-hand-off, "Resets").
+func TestCloseWriteForwarded(t *testing.T) {
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		c, _ := ln.Accept()
+		accepted <- c
+	}()
+	var d net.Dialer
+	c, err := d.DialContext(t.Context(), "tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer := <-accepted
+	if peer == nil {
+		t.Fatal("no connection accepted")
+	}
+	t.Cleanup(func() { _ = c.Close(); _ = peer.Close() })
+	bounded := BoundWrites(c, time.Minute, func() { t.Error("the bound passed") })
+	cw, ok := bounded.(interface{ CloseWrite() error })
+	if !ok {
+		t.Fatal("a bounded socket has no CloseWrite")
+	}
+	if err := cw.CloseWrite(); err != nil {
+		t.Fatalf("CloseWrite: %v", err)
+	}
+	expectPeerClosed(t, peer)
+	if _, err := peer.Write([]byte("x")); err != nil {
+		t.Fatalf("the other way after the half-close: %v", err)
+	}
+	if _, err := io.ReadFull(bounded, make([]byte, 1)); err != nil {
+		t.Fatalf("read after the half-close: %v", err)
+	}
+
+	a, b := net.Pipe()
+	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
+	pipe, ok := BoundWrites(a, time.Minute, func() {}).(interface{ CloseWrite() error })
+	if !ok {
+		t.Fatal("a bounded pipe has no CloseWrite")
+	}
+	if err := pipe.CloseWrite(); !errors.Is(err, errNoHalfClose) {
+		t.Errorf("CloseWrite on a pipe = %v, want %v", err, errNoHalfClose)
 	}
 }
 
@@ -164,7 +244,7 @@ func TestEndDuringSend(t *testing.T) {
 	writing := make(chan struct{})
 	sent := make(chan error, 1)
 	go func() {
-		sent <- x.s.SendWhileOpen(func() error {
+		sent <- x.s.SendWhileOpen(nil, func() error {
 			close(writing)
 			_, err := up.Write([]byte("hello"))
 			return err
@@ -187,7 +267,7 @@ func TestEndDuringSend(t *testing.T) {
 	if !isClosed(x.s.Done()) {
 		t.Error("Done isn't closed after the end")
 	}
-	if err := x.s.SendWhileOpen(func() error { return nil }); !errors.Is(err, ErrEnded) {
+	if err := x.s.SendWhileOpen(nil, func() error { return nil }); !errors.Is(err, ErrEnded) {
 		t.Errorf("SendWhileOpen after the end = %v, want ErrEnded", err)
 	}
 }
@@ -209,7 +289,7 @@ func TestCloseOnEndAfterEnd(t *testing.T) {
 func TestSendWhileOpenError(t *testing.T) {
 	s := newRig(t, StreamWriteTimeout).s
 	want := errors.New("write failed")
-	if err := s.SendWhileOpen(func() error { return want }); !errors.Is(err, want) {
+	if err := s.SendWhileOpen(nil, func() error { return want }); !errors.Is(err, want) {
 		t.Errorf("SendWhileOpen = %v, want %v", err, want)
 	}
 }
@@ -334,7 +414,7 @@ func TestSocketCloseDuringWrites(t *testing.T) {
 	writes := make(chan error, 2)
 	writing := make(chan struct{})
 	go func() {
-		writes <- x.s.SendWhileOpen(func() error {
+		writes <- x.s.SendWhileOpen(nil, func() error {
 			close(writing)
 			_, err := up.Write([]byte("upstream"))
 			return err

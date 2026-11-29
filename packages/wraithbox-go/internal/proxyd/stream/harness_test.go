@@ -63,10 +63,13 @@ func testPolicy(t testing.TB) *policy.Policy {
 // and resets the stream with policy-recomputed when one fails, and
 // AddCheck does when its check fails at once. As on a handoff.Stream,
 // the end closes what CloseOnEnd holds before done closes, and
-// SendWhileOpen checks the end and then sends without a lock, so an end
-// never waits on the send. beforeSend, when set, runs as SendWhileOpen
-// is called, before its check. The hand-off's own log records aren't
-// written.
+// SendWhileOpen checks the end and runs the record step under endMu,
+// and then sends without the lock, so an end never waits on the send.
+// beforeSend, when set, runs as SendWhileOpen is called, before its
+// check, and afterRecord between the record step and the send. The
+// hand-off's own log records aren't written. conn is the raw socket:
+// the stream's connection wraps it with handoff.BoundWrites, as the
+// hand-off wraps a stream's socket.
 type fakeCtl struct {
 	conn  net.Conn
 	ended chan string
@@ -78,6 +81,9 @@ type fakeCtl struct {
 	closers []io.Closer
 
 	beforeSend func()
+	// afterRecord, when set, runs in SendWhileOpen after the record
+	// step and before the send.
+	afterRecord func()
 
 	mu     sync.Mutex
 	p      *policy.Policy
@@ -124,15 +130,21 @@ func (c *fakeCtl) CloseOnEnd(cl io.Closer) bool {
 	return false
 }
 
-func (c *fakeCtl) SendWhileOpen(send func() error) error {
+func (c *fakeCtl) SendWhileOpen(record func(), send func() error) error {
 	if c.beforeSend != nil {
 		c.beforeSend()
 	}
 	c.endMu.Lock()
-	ended := c.isEnded
-	c.endMu.Unlock()
-	if ended {
+	if c.isEnded {
+		c.endMu.Unlock()
 		return handoff.ErrEnded
+	}
+	if record != nil {
+		record()
+	}
+	c.endMu.Unlock()
+	if c.afterRecord != nil {
+		c.afterRecord()
 	}
 	return send()
 }
@@ -287,9 +299,11 @@ func (x *harness) start(p *policy.Policy, host string, port uint16) {
 	guest, proxy := tcpPair(x.t)
 	x.guest = guest
 	x.ctl = &fakeCtl{conn: proxy, ended: make(chan string, 1), done: make(chan struct{}), p: p}
+	ctl := x.ctl
 	st := &stream{
 		vm: "vm-1", gen: 3, id: 7, name: mustName(x.t, host), port: port,
-		conn: proxy, ctl: x.ctl, began: time.Now(),
+		conn: handoff.BoundWrites(proxy, handoff.StreamWriteTimeout, func() { ctl.Reset() }),
+		ctl:  ctl, began: time.Now(),
 	}
 	go func() {
 		defer close(x.done)

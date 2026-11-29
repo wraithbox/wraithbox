@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guesttext"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
 )
 
@@ -43,11 +44,23 @@ func (r *Refusal) Unwrap() error { return r.err }
 // verification gives upstream-tls-verify, and another handshake failure,
 // a timeout included, upstream-tls-failed.
 // A dial refusal is the dialer's error, with its rule.
+//
+// The dialed connection is registered with Control.CloseOnEnd, so every
+// end of the stream closes it (S07-20-handoff-sockets, "Stream bounds").
+// When the stream has ended already, the connection is closed and
+// Upstream returns handoff.ErrEnded. Each call registers one connection
+// that the stream keeps until it ends, so the handler calls Upstream
+// once per stream.
 func (t *Terminator) Upstream(ctx context.Context, s *Stream) (net.Conn, error) {
 	host := s.Inspected.Name.String()
 	raw, err := t.dialer.Dial(ctx, host, s.Inspected.Port)
 	if err != nil {
 		return nil, err
+	}
+	// The dialed connection, not the TLS one over it, whose Close writes
+	// an alert and could wait on the server.
+	if !s.Inspected.Control.CloseOnEnd(raw) {
+		return nil, handoff.ErrEnded
 	}
 	if !s.TLS {
 		return raw, nil
