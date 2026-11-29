@@ -12,6 +12,8 @@ Box, not the product.
 
 ## For review
 
+- **Decided 2026-11-29 (I824):** not an improvement. The security
+  reviewer stays on Fable 5.2 at high.
 - **Decides:** whether the security reviewer moves from Fable 5.2 at
   high to Opus 5.5 at high or to Fable 5.2 at medium.
 - **You are approving:** the answer, no for both setups, and these
@@ -42,9 +44,9 @@ Box, not the product.
     Each ran once;
   - that reference defects are found or missed independently of each
     other, as X34-review-replay assumes.
-- **Open decision:** whether to run anything more for X35. The staged
-  plan of X34-review-replay drops a setup that finds 7 or more fewer
-  than today's, and both did. The recommendation runs nothing more.
+- **No open decision.** The staged plan of X34-review-replay drops a
+  setup that finds 7 or more fewer than today's, and both did. The
+  recommendation ran nothing more, and the decision above follows it.
 
 ## Question
 
@@ -708,4 +710,4 @@ and the reviewer agent files don't change.
 The `results/` directory holds the tables of both judges. Raw
 transcripts and review texts stay on the maintainer's disk.
 
-**Status:** Answered 2026-11-29: no. Neither Opus 5.5 at high nor Fable 5.2 at medium finds the same defects: 26 and 24 of 57 against today's 34 and 40.
+**Status:** Answered 2026-11-29: no. Neither Opus 5.5 at high nor Fable 5.2 at medium finds the same defects: 26 and 24 of 57 against today's 34 and 40. Decided 2026-11-29 (I824): not an improvement, the security reviewer stays on Fable 5.2 at high.

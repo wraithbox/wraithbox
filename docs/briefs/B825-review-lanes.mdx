@@ -1,14 +1,14 @@
 ---
 title: Can a review recipe of our own, or a set of review lanes, find what today's two reviewers find?
-description: For our own first pass on Opus no difference from the built-in code-review skill is seen, but one run can't rule out a loss of a third of its finds. The lanes report no defect twice and cost about half to two thirds as much, but find fewer known defects. Decided - keep today's two reviewers and the built-in skill.
+description: No, not an improvement. For our own first pass on Opus no difference from the built-in code-review skill is seen, but one run can't rule out a loss of a third of its finds. The lanes report no defect twice and cost about half to two thirds as much, but find fewer known defects. Decided - keep today's two reviewers and the built-in skill.
 ---
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, no for the rest, on weaker evidence for the mixed lanes. Decided 2026-11-29: B, today's two reviewers and the built-in skill stay, and no setup of the spike is adopted.** I841, which held option A, is closed as not planned. The Opus lanes are named only as possible input for a later experiment's design. Source: I825, X36-review-lanes. Uses the replay of X34-review-replay, part of I816.
+**Answered 2026-11-29: no. Decided 2026-11-29: not an improvement. B, today's two reviewers and the built-in skill stay, and no setup of the spike is adopted.** The no is the maintainer's reading of a mixed result. Measured by setup, it is yes with conditions, not met, for our own first pass on Opus, no for the first pass on Sonnet and the lanes on Opus, and no on weaker evidence for the mixed lanes. I841, which held option A, is closed as not planned. The Opus lanes are named only as possible input for a later experiment's design. Source: I825, X36-review-lanes. Uses the replay of X34-review-replay, part of I816.
 
 <Aside type="tip" title="What we learned">
-**Yes with conditions for our own first pass on Opus 5.5, and the conditions aren't met. No for the first pass on Sonnet 5.5 and for both sets of lanes, on weaker evidence for the mixed lanes.** The first pass found 22 of 57 known defects as the code reviewer, where the built-in skill found 25 and 21: no difference seen, but one run can't rule out a loss of 8.5, over a third of the skill's finds. It saves about $0.10 a pull request. The lanes report no defect twice and cost 48% to 63% of today's pair, but the Opus lanes find fewer known defects where they ran twice. The recommendation, and the decision, is B: keep today's two reviewers with the built-in skill.
+**No. The spike's setups don't improve on today's two reviewers.** By setup: yes with conditions for our own first pass on Opus 5.5, and the conditions aren't met. No for the first pass on Sonnet 5.5 and for both sets of lanes, on weaker evidence for the mixed lanes. The first pass found 22 of 57 known defects as the code reviewer, where the built-in skill found 25 and 21: no difference seen, but one run can't rule out a loss of 8.5, over a third of the skill's finds. It saves about $0.10 a pull request. The lanes report no defect twice and cost 48% to 63% of today's pair, but the Opus lanes find fewer known defects where they ran twice. The recommendation, and the decision, is B: keep today's two reviewers with the built-in skill.
 </Aside>
 
 ## The picture

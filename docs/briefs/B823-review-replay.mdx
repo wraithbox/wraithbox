@@ -1,14 +1,14 @@
 ---
 title: Can a replay of past reviews tell two reviewer setups apart?
-description: Yes, with conditions. Two runs of today's reviewers differ on 18% of the known defects, so setups run once each must differ by 7 or more of 58 to be more than chance, or by 5 or more in the mean of two runs.
+description: Yes. The replay works and was useful, and the spikes that used it each ended in a decision. Two runs of today's reviewers differ on 18% of the known defects, so setups run once each must differ by 7 or more of 58 to be more than chance.
 ---
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-29: yes, with conditions.** Source: I823, X34-review-replay. Informs X35-security-review-model (I824) and X36-review-lanes (I825), part of I816.
+**Answered 2026-11-29: yes. The replay works and was useful, within the noise of measuring a harness and a model together.** That is the maintainer's assessment after the spikes that used it. X35-security-review-model, X36-review-lanes and X37-sonnet-builder each ended in a decision: B824-security-review-model, B825-review-lanes and B826-sonnet-builder. Source: I823, X34-review-replay. Part of I816.
 
 <Aside type="tip" title="What we learned">
-**Yes, with conditions.** Replaying today's two reviewers twice on the same pull requests changes 18% of the found defects. Two setups run once each must differ by 7 or more of the 58 known defects to be more than chance, or by 5 or more in the mean of two runs, and those cutoffs could be a few defects either way. The recommendation is to stage the runs within what is left of the budget, and to keep the Opus judge: your verdicts on ten findings agree with it on 8.
+**Yes.** The replay works, and it was useful: each spike that used it gave a result the maintainer could decide on. It measures a harness and a model together, and its numbers vary from run to run. The conditions say by how much. Replaying today's two reviewers twice on the same pull requests changes 18% of the found defects. Two setups run once each must differ by 7 or more of the 58 known defects to be more than chance, or by 5 or more in the mean of two runs, and those cutoffs could be a few defects either way. The recommendation was to stage the runs within what was left of the budget, which is how the later spikes ran, and to keep the Opus judge: your verdicts on ten findings agree with it on 8.
 </Aside>
 
 ## The picture
