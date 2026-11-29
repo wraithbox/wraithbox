@@ -75,6 +75,11 @@ const (
 	// new socket couldn't be sent. Every stream that came on it is closed
 	// (S07-20-handoff-sockets, "Closing a socket").
 	RuleHandoffSocketEnded = egressmsg.RuleHandoffSocketEnded
+	// RuleStreamWriteTimeout: wb-netd took no byte of a write to a
+	// stream's socket within StreamWriteTimeout. The stream is reset and
+	// its upstream connection closed (S07-20-handoff-sockets, "Stream
+	// bounds").
+	RuleStreamWriteTimeout = "stream-write-timeout"
 	// RuleHandoffSocketEnd: a HandoffSocketEnd from wb-hostd closed the
 	// VM's sockets up to its number, with no HandoffSocketClosed
 	// (S07-21-vm-end, "The end exchange").
@@ -127,6 +132,9 @@ const (
 	// wb-netd's version record of this build. It is reported to wb-hostd
 	// as message-form, the check HandoffSocketClosed takes.
 	CheckVersion egressmsg.Check = "version-record"
+	// CheckWriteDeadline: a write to a stream's socket passed
+	// StreamWriteTimeout.
+	CheckWriteDeadline egressmsg.Check = "write-deadline"
 	// CheckSequence: a PolicyChange whose sequence isn't above the last
 	// one applied for the VM.
 	CheckSequence egressmsg.Check = "sequence"
@@ -246,6 +254,10 @@ type Config struct {
 	Log *slog.Logger
 	// LogWindow is ratelog's window; 0 means ratelog.Window.
 	LogWindow time.Duration
+
+	// streamWriteTimeout is StreamWriteTimeout, which only tests in this
+	// package shorten; 0 means StreamWriteTimeout.
+	streamWriteTimeout time.Duration
 }
 
 func (c *Config) withDefaults() (Config, error) {
@@ -268,6 +280,9 @@ func (c *Config) withDefaults() (Config, error) {
 	}
 	if out.Log == nil {
 		out.Log = slog.Default()
+	}
+	if out.streamWriteTimeout == 0 {
+		out.streamWriteTimeout = StreamWriteTimeout
 	}
 	return out, nil
 }

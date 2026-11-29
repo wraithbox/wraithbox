@@ -57,12 +57,14 @@ func (h *Handler) pass(st *stream, first firstBytes) {
 }
 
 // sendHello logs the pass relay allowed and sends its checked
-// ClientHello upstream, in one step with the check that the stream is
-// open (Control.SendWhileOpen). A stream that a recompute, an address
+// ClientHello upstream, once it checked that the stream is open
+// (Control.SendWhileOpen). A stream that a recompute, an address
 // conflict or the socket's end ended after the dial sends nothing
 // upstream and logs nothing more, and its upstream connection is closed
-// (S07-15-non-http-streams, "Logging a reset"). The send is bounded by
-// firstSendTimeout, as the stream's end waits for it
+// (S07-15-non-http-streams, "Logging a reset"). An end during the send
+// closes the upstream connection, which dial registered with
+// Control.CloseOnEnd, so the write fails at once and the end doesn't
+// wait for it. The send is bounded by firstSendTimeout
 // (SEC13-bounded-resources). It reports whether the relay goes on.
 func (r *relay) sendHello(hello []byte, entry policy.PassHost) bool {
 	err := r.st.ctl.SendWhileOpen(func() error {
