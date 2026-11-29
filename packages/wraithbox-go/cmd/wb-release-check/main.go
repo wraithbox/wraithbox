@@ -24,6 +24,7 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/selfsandbox"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/record"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/version"
 )
 
@@ -43,7 +44,7 @@ func main() {
 // rule.
 func run(ctx context.Context, log *slog.Logger, args []string, ag agent.Agent, own string) int {
 	if len(args) > 0 {
-		logRefusal(log, releasecheck.RuleArguments, "wb-release-check takes no argument")
+		logRefusal(log, record.RuleArguments, "wb-release-check takes no argument")
 		return 1
 	}
 	// SEC12-least-privilege: confined before any descriptor is read
@@ -53,13 +54,13 @@ func run(ctx context.Context, log *slog.Logger, args []string, ag agent.Agent, o
 	}
 	fds, err := openDescriptors()
 	if err != nil {
-		logRefusal(log, releasecheck.RuleDescriptorInvalid, err.Error())
+		logRefusal(log, record.RuleDescriptorInvalid, err.Error())
 		return 1
 	}
 	defer fds.close()
 	policy, err := releasecheck.NewPolicy(ag.Install(), guestOS)
 	if err != nil {
-		logRefusal(log, releasecheck.RuleKeyInvalid, err.Error())
+		logRefusal(log, record.RuleKeyInvalid, err.Error())
 		return 1
 	}
 	if !serve(ctx, log, fds, policy, own) {
@@ -69,7 +70,7 @@ func run(ctx context.Context, log *slog.Logger, args []string, ag agent.Agent, o
 }
 
 // logRefusal logs a refusal of the start, which writes no record.
-func logRefusal(log *slog.Logger, rule releasecheck.Rule, reason string) {
+func logRefusal(log *slog.Logger, rule record.Rule, reason string) {
 	log.LogAttrs(context.Background(), slog.LevelError, "wb-release-check start refused",
 		slog.String("rule", string(rule)), slog.String("decision", "refuse"),
 		slog.String("reason", reason))

@@ -189,6 +189,7 @@ func TestCheckRequest(t *testing.T) {
 		{EntryClaude, claude(downloadv1.ClaudeRun_CLAUDE_RUN_RELEASE, "2.1.7"), true},
 		{EntryClaude, claude(downloadv1.ClaudeRun_CLAUDE_RUN_RELEASE, "2.1.7/../x"), false},
 		{EntryClaude, claude(downloadv1.ClaudeRun_CLAUDE_RUN_RELEASE, "12345.1.1"), false},
+		{EntryClaude, claude(downloadv1.ClaudeRun_CLAUDE_RUN_RELEASE, "2.01.7"), false},
 		{EntryClaude, claude(downloadv1.ClaudeRun_CLAUDE_RUN_UNSPECIFIED, ""), false},
 		{EntryClaude, claude(7, ""), false},
 		{EntryRestore, claude(downloadv1.ClaudeRun_CLAUDE_RUN_CHANNEL, ""), false},

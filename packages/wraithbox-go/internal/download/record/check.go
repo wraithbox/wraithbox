@@ -7,17 +7,17 @@ import (
 	"strings"
 
 	downloadv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/download/v1"
+	releaserecord "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/record"
 )
 
 // The forms of S17-03-downloads, "The result record", and of the
 // version of S17-04-restore-and-release, "The version".
 var (
-	macOSVersionForm  = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$`)
-	buildForm         = regexp.MustCompile(`^[0-9]{2}[A-Z][0-9]{1,5}[a-z]?$`)
-	sha1Form          = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	claudeVersionForm = regexp.MustCompile(`^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}$`)
-	imagePathChars    = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,512}$`)
-	statusForm        = regexp.MustCompile(`^[1-5][0-9][0-9]$`)
+	macOSVersionForm = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$`)
+	buildForm        = regexp.MustCompile(`^[0-9]{2}[A-Z][0-9]{1,5}[a-z]?$`)
+	sha1Form         = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	imagePathChars   = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,512}$`)
+	statusForm       = regexp.MustCompile(`^[1-5][0-9][0-9]$`)
 )
 
 // ImageURLPrefix is the start of every restore image URL.
@@ -32,8 +32,13 @@ func Build(s string) bool { return buildForm.MatchString(s) }
 // SHA1 reports whether s is 40 lowercase hexadecimal digits.
 func SHA1(s string) bool { return sha1Form.MatchString(s) }
 
-// ClaudeVersion reports whether s is a Claude Code version in its form.
-func ClaudeVersion(s string) bool { return claudeVersionForm.MatchString(s) }
+// ClaudeVersion reports whether s is a Claude Code version in its one
+// form, which internal/releasecheck/record defines for wb-hostd,
+// wb-download and wb-release-check alike.
+func ClaudeVersion(s string) bool {
+	_, err := releaserecord.ParseVersion(s)
+	return err == nil
+}
 
 // Size reports whether n is a restore image size: 1 to MaxImageSize.
 func Size(n uint64) bool { return n >= 1 && n <= uint64(MaxImageSize) }

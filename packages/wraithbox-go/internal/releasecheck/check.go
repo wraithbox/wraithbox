@@ -8,13 +8,14 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/pgpsig"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/record"
 )
 
 // Policy is what the check compares a release with, from the agent's
 // Install for one guest operating system.
 type Policy struct {
 	key      *pgpsig.PublicKey
-	minimum  Version
+	minimum  record.Version
 	platform string
 	binary   string
 }
@@ -31,7 +32,7 @@ func NewPolicy(install agent.Install, guest platform.OS) (*Policy, error) {
 	if err != nil {
 		return nil, fmt.Errorf("policy: the release key: %w", err)
 	}
-	minimum, err := ParseVersion(install.MinimumVersion)
+	minimum, err := record.ParseVersion(install.MinimumVersion)
 	if err != nil {
 		return nil, fmt.Errorf("policy: the minimum: %w", err)
 	}
@@ -50,12 +51,12 @@ type Inputs struct {
 // Result is the outcome of one check: the record, and for a failure the
 // reason, for the log.
 type Result struct {
-	Record Record
+	Record record.Record
 	Detail string
 }
 
-func fail(rule Rule, format string, args ...any) Result {
-	return Result{Record: Record{Rule: rule}, Detail: fmt.Sprintf(format, args...)}
+func fail(rule record.Rule, format string, args ...any) Result {
+	return Result{Record: record.Record{Rule: rule}, Detail: fmt.Sprintf(format, args...)}
 }
 
 // Check runs the checks of S14-01-install, "Check", in order, and stops
@@ -64,34 +65,34 @@ func fail(rule Rule, format string, args ...any) Result {
 // runs on bytes the release key signed. The record of a pass carries the
 // manifest's signed SHA-256, which equals the binary's.
 func (p *Policy) Check(in Inputs) Result {
-	requested, err := ParseVersion(in.Requested)
+	requested, err := record.ParseVersion(in.Requested)
 	if err != nil {
-		return fail(RuleRequestInvalid, "%v", err)
+		return fail(record.RuleRequestInvalid, "%v", err)
 	}
 	manifest, err := readBounded(in.Manifest, MaxManifest)
 	if err != nil {
-		return fail(RuleManifestInvalid, "the manifest: %v", err)
+		return fail(record.RuleManifestInvalid, "the manifest: %v", err)
 	}
 	if r, ok := p.checkSignature(manifest, in.Signature); !ok {
 		return r
 	}
 	m, err := ParseManifest(manifest, p.platform)
 	if err != nil {
-		return fail(RuleManifestInvalid, "%v", err)
+		return fail(record.RuleManifestInvalid, "%v", err)
 	}
 	// Both versions are in ParseVersion's form, so equal versions are
 	// equal bytes.
 	if m.Version != in.Requested {
-		return fail(RuleVersionMismatch, "the manifest is of version %s, and %s was requested", m.Version, in.Requested)
+		return fail(record.RuleVersionMismatch, "the manifest is of version %s, and %s was requested", m.Version, in.Requested)
 	}
 	if requested.Less(p.minimum) {
-		return fail(RuleBelowMinimum, "version %s is older than the minimum, %s", m.Version, p.minimum)
+		return fail(record.RuleBelowMinimum, "version %s is older than the minimum, %s", m.Version, p.minimum)
 	}
 	if m.Entry == nil {
-		return fail(RuleNoPlatform, "the manifest has no entry for %s", p.platform)
+		return fail(record.RuleNoPlatform, "the manifest has no entry for %s", p.platform)
 	}
 	if m.Entry.Binary != p.binary {
-		return fail(RuleBinaryName, "the %s entry's binary is %q, not %q", p.platform, m.Entry.Binary, p.binary)
+		return fail(record.RuleBinaryName, "the %s entry's binary is %q, not %q", p.platform, m.Entry.Binary, p.binary)
 	}
 	return p.checkBinary(m.Entry, in.Binary)
 }
@@ -101,18 +102,18 @@ func (p *Policy) Check(in Inputs) Result {
 func (p *Policy) checkSignature(manifest []byte, sigFile io.Reader) (Result, bool) {
 	armored, err := readBounded(sigFile, pgpsig.MaxArmored)
 	if err != nil {
-		return fail(RuleSignatureInvalid, "the signature: %v", err), false
+		return fail(record.RuleSignatureInvalid, "the signature: %v", err), false
 	}
 	packet, err := pgpsig.Dearmor(armored, pgpsig.TypeSignature)
 	if err != nil {
-		return fail(RuleSignatureInvalid, "%v", err), false
+		return fail(record.RuleSignatureInvalid, "%v", err), false
 	}
 	sig, err := pgpsig.ParseSignature(packet)
 	if err != nil {
-		return fail(RuleSignatureInvalid, "%v", err), false
+		return fail(record.RuleSignatureInvalid, "%v", err), false
 	}
 	if err := pgpsig.Verify(p.key, sig, manifest); err != nil {
-		return fail(RuleSignatureInvalid, "%v", err), false
+		return fail(record.RuleSignatureInvalid, "%v", err), false
 	}
 	return Result{}, true
 }
@@ -123,20 +124,20 @@ func (p *Policy) checkBinary(e *Entry, binary io.Reader) Result {
 	h := sha256.New()
 	n, err := io.Copy(h, io.LimitReader(binary, e.Size+1))
 	if err != nil {
-		return fail(RuleBinaryMismatch, "reading the binary: %v", err)
+		return fail(record.RuleBinaryMismatch, "reading the binary: %v", err)
 	}
 	if n > e.Size {
-		return fail(RuleBinaryMismatch, "the binary is longer than the manifest's %d bytes", e.Size)
+		return fail(record.RuleBinaryMismatch, "the binary is longer than the manifest's %d bytes", e.Size)
 	}
 	if n < e.Size {
-		return fail(RuleBinaryMismatch, "the binary has %d bytes, and the manifest says %d", n, e.Size)
+		return fail(record.RuleBinaryMismatch, "the binary has %d bytes, and the manifest says %d", n, e.Size)
 	}
 	var sum [sha256.Size]byte
 	h.Sum(sum[:0])
 	if sum != e.Checksum {
-		return fail(RuleBinaryMismatch, "the binary's SHA-256 is %x, and the manifest says %x", sum, e.Checksum)
+		return fail(record.RuleBinaryMismatch, "the binary's SHA-256 is %x, and the manifest says %x", sum, e.Checksum)
 	}
-	return Result{Record: Record{Pass: true, Checksum: e.Checksum}}
+	return Result{Record: record.Record{Pass: true, Checksum: e.Checksum}}
 }
 
 // readBounded reads r to its end, and refuses more than limit bytes.

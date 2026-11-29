@@ -1,15 +1,15 @@
-// Package releasecheck is the check of a Claude Code release that
-// wb-release-check runs, and the two records between it and wb-hostd:
-// the requested version wb-hostd writes, and the result record
-// wb-release-check writes (S14-01-install, "Check";
-// S04-05-helper-programs, "`wb-release-check`"). wb-hostd imports the
-// record reader, so the writer and the reader's form check are in one
-// package.
+// Package record is what passes between wb-hostd and wb-release-check
+// (S04-05-helper-programs, "`wb-release-check`"): the requested version
+// wb-hostd writes, the result record wb-release-check writes, the rules
+// a record names, and the one form of a Claude Code version
+// (S17-04-restore-and-release, "The version"). The writer and the
+// reader's form check are in one package.
 //
-// The manifest, its signature and the binary are bytes from the
-// network. Only wb-release-check, confined, parses them
-// (SEC12-least-privilege). Every parser here has a fuzz target.
-package releasecheck
+// It is apart from internal/releasecheck so that wb-hostd imports the
+// record reader without the parsers of the manifest and the signature,
+// which only wb-release-check, confined, runs (SEC12-least-privilege,
+// S14-01-install, "Check"). It imports only the standard library.
+package record
 
 // Rule names the rule behind a decision, for the log and the record.
 type Rule string

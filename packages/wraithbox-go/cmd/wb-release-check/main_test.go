@@ -17,7 +17,7 @@ import (
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent/claude"
-	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/record"
 )
 
 // A test that needs wb-release-check's process runs the test binary
@@ -111,7 +111,7 @@ func probes(home string) []string {
 func TestArguments(t *testing.T) {
 	var log bytes.Buffer
 	code := run(t.Context(), slog.New(slog.NewJSONHandler(&log, nil)), []string{"--version"}, claude.New(), "0.0.1")
-	if code != 1 || !strings.Contains(log.String(), `"rule":"`+string(releasecheck.RuleArguments)+`"`) {
+	if code != 1 || !strings.Contains(log.String(), `"rule":"`+string(record.RuleArguments)+`"`) {
 		t.Fatalf("exit %d, log %s", code, log.String())
 	}
 	if strings.Contains(log.String(), "sandbox") {

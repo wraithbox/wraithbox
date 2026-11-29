@@ -9,6 +9,8 @@ import (
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/record"
 )
 
 // MaxManifest bounds a release's manifest, the size wb-download allows
@@ -63,7 +65,7 @@ func ParseManifest(b []byte, platform string) (*Manifest, error) {
 	if m.Version, err = str(top, keyVersion, "the manifest"); err != nil {
 		return nil, err
 	}
-	if _, err := ParseVersion(m.Version); err != nil {
+	if _, err := record.ParseVersion(m.Version); err != nil {
 		return nil, fmt.Errorf("manifest: %w", err)
 	}
 	raw, ok := top[keyPlatforms]

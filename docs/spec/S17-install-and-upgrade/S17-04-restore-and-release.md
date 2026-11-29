@@ -147,8 +147,12 @@ value from a guest or a repository. It comes from one of two places
 - the user's `wb image build --claude-version <version>`;
 - without that option, Anthropic's stable channel.
 
-`wb-hostd` and `wb-download` both refuse a version outside
-`^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}$`.
+A version has one form: three decimal numbers separated by dots, of
+at most 4, 4 and 6 digits, each without a leading zero, such as
+`2.1.311`. `wb-hostd`, `wb-download` and `wb-release-check` all
+refuse a version outside it, with the one check in
+`internal/releasecheck/record`. Without leading zeros, two equal
+versions are equal as bytes too.
 
 For the stable channel, a run of `wb-download-claude` fetches only the
 channel file, before the release's run:
