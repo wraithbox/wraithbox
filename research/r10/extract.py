@@ -22,13 +22,12 @@ from proj import PROJ  # noqa: E402
 CAMPAIGN_DIR = os.path.join(os.path.dirname(PROJ), "..", "..")  # unused
 LEDGERS = os.path.expanduser("~/git/wraithbox/wraithbox/.scratch/campaign")
 
-# USD per million tokens. Opus 5.5 and Fable 5.1 from the pricing page as
-# R09 read it (2026-11-02). Fable 5.2 is assumed priced as Fable 5.1, and
-# the calibration against the ledger checks it.
+# USD per million tokens, from platform.claude.com/docs/en/about-claude/pricing
+# as read on 2026-11-29. Each call is priced by the model it names.
 PRICES = {
     "claude-opus-5-5": dict(inp=4, w5=5, w1h=8, hit=0.2, out=20),
     "claude-fable-5-1": dict(inp=10, w5=12.5, w1h=20, hit=0.25, out=50),
-    "claude-fable-5-2": dict(inp=10, w5=12.5, w1h=20, hit=0.25, out=50),
+    "claude-fable-5-2": dict(inp=8, w5=10, w1h=16, hit=0.2, out=40),
     "claude-sonnet-5-5": dict(inp=2, w5=2.5, w1h=4, hit=0.1, out=10),
     "claude-opus-4-7": dict(inp=5, w5=6.25, w1h=10, hit=0.5, out=25),
 }
