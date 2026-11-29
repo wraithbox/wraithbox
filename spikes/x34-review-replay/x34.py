@@ -963,9 +963,38 @@ def load_runs():
     return runs
 
 
+RATING_SUFFIX = re.compile(r"\s*\((?:must-fix|fold|drop)\)\s*$")
+
+
+def key_ref(kid):
+    """A key id without its rating suffix: `PR804 code r1 F1 (must-fix)`
+    and `PR804 code r1 F1` name the same entry."""
+    return RATING_SUFFIX.sub("", (kid or "").strip().strip("`"))
+
+
+def load_judging(path):
+    """A judging with each verdict's key_id set to the id of the key entry
+    it names. A judge may drop the rating suffix. A key_id that names no
+    entry stays as given, with `key_id_unknown`."""
+    j = load_json(path)
+    if not j or not j.get("verdicts"):
+        return j
+    ids = {key_ref(e["id"]): e["id"] for e in j.get("key", [])}
+    for v in j["verdicts"]:
+        kid = v.get("key_id")
+        if not kid:
+            continue
+        full = ids.get(key_ref(kid))
+        if full is None:
+            v["key_id_unknown"] = True
+        elif full != kid:
+            v["key_id_given"], v["key_id"] = kid, full
+    return j
+
+
 def all_runs(jname=DEFAULT_JUDGE):
     for run in load_runs():
-        j = load_json(run_dir(run["run"]) / f"judge-{jname}" / "judge.json")
+        j = load_judging(run_dir(run["run"]) / f"judge-{jname}" / "judge.json")
         run["judge"] = None if not j or j.get("void") else j  # a void judging counts as none
         yield run
 
@@ -1132,7 +1161,7 @@ def judges(a, b, labels=None):
         if run["void"] or (labels and run["label"] not in labels and run["label_given"] not in labels):
             continue
         rd = run_dir(run["run"])
-        ja, jb = load_json(rd / f"judge-{a}" / "judge.json"), load_json(rd / f"judge-{b}" / "judge.json")
+        ja, jb = load_judging(rd / f"judge-{a}" / "judge.json"), load_judging(rd / f"judge-{b}" / "judge.json")
         if not ja or not jb or ja["void"] or jb["void"]:
             continue
         runs += 1

@@ -109,5 +109,23 @@ valid judging shows `(not judged)` and counts no finds.
 - `results/pr734.json`: the PR734 proof. Per run: cost, minutes,
   findings and their ratings, void or not, the models and efforts seen,
   and each judging's verdicts and recall. No review text.
+- `results/scorecard-opus.md` and `results/scorecard-sonnet.md`: the
+  output of `score` (with `--originals` for Opus) over all 34 valid
+  runs, one per judge. The misses and extra finds name each finding by
+  its first line and link its location at the head.
+- `results/analysis-opus.md` and `results/analysis-sonnet.md`: the
+  output of `analysis.py [<judge>]`. Replay against replay on PR734,
+  PR740, PR799, PR804 and PR812 per reviewer and for both together, the
+  difference one run can show, replay against the originals, the
+  today-1 scorecard, the cost per setup, and the judges split into
+  matching and validity.
+- `results/judges.md`: the output of `judges claude-opus-5-5-medium
+  claude-sonnet-5-5-medium`, finding by finding.
+
+`analysis.py` reads the runs and judgings in `X34_HOME` and starts no
+session. Key ids are compared without their rating suffix
+(`load_judging`): a judge may write `PR804 code r1 F1` for the entry
+`PR804 code r1 F1 (must-fix)`. Before that fix, the scorer counted 3
+such matches by the Opus judge as misses.
 - `seeds.json`: R11's twelve seeded trees, each one's local ref and
   commit, and its checklist (`seeds.py build`). The trees aren't pushed.
