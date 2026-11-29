@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/dnsname"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/httpreq"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/inspect"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
@@ -55,6 +57,114 @@ func (m *memConn) SetDeadline(time.Time) error      { return nil }
 func (m *memConn) SetReadDeadline(time.Time) error  { return nil }
 func (m *memConn) SetWriteDeadline(time.Time) error { return nil }
 
+// partSep splits a fuzz input's upstream bytes into the server's
+// answers, one released after each request head goes upstream.
+const partSep = "\x00"
+
+// scriptConn is an upstream connection that releases its n-th part once
+// n request heads were written to it, ends with io.EOF once every part
+// was read, and honors read deadlines as a Go socket does: a read under
+// a deadline that has passed returns the timeout without reading. So a
+// kept connection's later requests go upstream, and the idle watch
+// reads what the server sent in between (I498, the security review of
+// PR #879, round 1, finding F4).
+type scriptConn struct {
+	memConn
+	parts [][]byte
+
+	smu      sync.Mutex
+	avail    []byte
+	released int
+	deadline time.Time
+	closed   bool
+	// wake closes, and is replaced, at each change a read waits for.
+	wake chan struct{}
+}
+
+func newScriptConn(upstreamBytes []byte) *scriptConn {
+	return &scriptConn{
+		w:     &bytes.Buffer{},
+		parts: bytes.Split(upstreamBytes, []byte(partSep)),
+		wake:  make(chan struct{}),
+	}
+}
+
+// changed wakes the waiting reads. smu is held.
+func (s *scriptConn) changed() {
+	close(s.wake)
+	s.wake = make(chan struct{})
+}
+
+func (s *scriptConn) Read(b []byte) (int, error) {
+	for {
+		s.smu.Lock()
+		switch {
+		case s.closed:
+			s.smu.Unlock()
+			return 0, net.ErrClosed
+		case !s.deadline.IsZero() && !time.Now().Before(s.deadline):
+			s.smu.Unlock()
+			return 0, os.ErrDeadlineExceeded
+		case len(s.avail) > 0:
+			n := copy(b, s.avail)
+			s.avail = s.avail[n:]
+			s.smu.Unlock()
+			return n, nil
+		case s.released == len(s.parts):
+			s.smu.Unlock()
+			return 0, io.EOF
+		}
+		wake, deadline := s.wake, s.deadline
+		s.smu.Unlock()
+		s.wait(wake, deadline)
+	}
+}
+
+// wait waits for wake to close, or for deadline when it is set.
+func (s *scriptConn) wait(wake <-chan struct{}, deadline time.Time) {
+	if deadline.IsZero() {
+		<-wake
+		return
+	}
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
+	select {
+	case <-wake:
+	case <-timer.C:
+	}
+}
+
+func (s *scriptConn) Write(b []byte) (int, error) {
+	n, err := s.memConn.Write(b)
+	heads := bytes.Count(s.written(), []byte(" HTTP/1.1\r\nHost: "))
+	s.smu.Lock()
+	for s.released < len(s.parts) && s.released < heads {
+		s.avail = append(s.avail, s.parts[s.released]...)
+		s.released++
+	}
+	s.changed()
+	s.smu.Unlock()
+	return n, err
+}
+
+func (s *scriptConn) SetReadDeadline(t time.Time) error {
+	s.smu.Lock()
+	s.deadline = t
+	s.changed()
+	s.smu.Unlock()
+	return nil
+}
+
+func (s *scriptConn) SetDeadline(t time.Time) error { return s.SetReadDeadline(t) }
+
+func (s *scriptConn) Close() error {
+	s.smu.Lock()
+	s.closed = true
+	s.changed()
+	s.smu.Unlock()
+	return nil
+}
+
 // FuzzHTTP1Conn feeds the Handler arbitrary guest bytes, and the
 // upstream's answers arbitrary bytes too: requests, bodies, responses
 // and upgrades in any order, with a policy step that passes or refuses
@@ -67,8 +177,9 @@ func (m *memConn) SetWriteDeadline(time.Time) error { return nil }
 func FuzzHTTP1Conn(f *testing.F) {
 	f.Add([]byte(get("/a")+get("/b")), []byte("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nokHTTP/1.1 200 OK\r\n\r\n"), false)
 	f.Add([]byte(get("/a")+get("/b")), []byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"), true)
+	f.Add([]byte(get("/a")+get("/b")), []byte("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"+partSep+"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi"), false)
 	f.Add([]byte("POST / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\n\r\nabc"+get("/b")),
-		[]byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"), false)
+		[]byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"+partSep+"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"), false)
 	f.Add([]byte("POST / HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\nExpect: 100-continue\r\n\r\n3\r\nabc\r\n0\r\n\r\n"),
 		[]byte("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 204 No Content\r\n\r\n"), false)
 	f.Add([]byte(wsRequest+"\x81\x02hi"), []byte("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n\x81\x02hi"), false)
@@ -88,8 +199,11 @@ func FuzzHTTP1Conn(f *testing.F) {
 			Log:   slog.New(slog.DiscardHandler),
 			Steps: func(*stream.Inspected) *httpreq.Steps { return steps },
 		})
+		// A response the parts cut short waits for a part that only the
+		// next request releases, so it times out soon.
+		h.responseHead, h.responsePause = 100*time.Millisecond, 100*time.Millisecond
 		conn := &memConn{r: bytes.NewReader(guestBytes)}
-		up := &memConn{r: bytes.NewReader(upstreamBytes), w: &bytes.Buffer{}}
+		up := newScriptConn(upstreamBytes)
 		var dials atomic.Int32
 		ctl := newFakeCtl(conn)
 		s := &inspect.Stream{
@@ -100,6 +214,9 @@ func FuzzHTTP1Conn(f *testing.F) {
 			Conn: conn, TLS: true,
 			Upstream: func(context.Context) (net.Conn, error) {
 				dials.Add(1)
+				if !ctl.CloseOnEnd(up) {
+					return nil, handoff.ErrEnded
+				}
 				return up, nil
 			},
 		}
