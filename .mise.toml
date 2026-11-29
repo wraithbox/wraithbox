@@ -95,7 +95,7 @@ depends = ["doc:install-frozen"]
 
 [tasks.lint]
 description = "Run all linters"
-depends = ["go:lint", "go:worksum-check", "proto:check", "swift:lint", "proto:check-swift", "gha:lint", "prose:lint", "prose:spell"]
+depends = ["go:lint", "go:modverify", "go:worksum-check", "proto:check", "swift:lint", "proto:check-swift", "gha:lint", "prose:lint", "prose:spell"]
 
 [tasks.format]
 description = "Auto-format all languages"
@@ -167,6 +167,16 @@ run = "gofumpt -w ."
 [tasks."go:vet"]
 dir = "packages/wraithbox-go"
 run = "go vet ./..."
+
+# Checks the modules in the Go module cache against go.sum. Go checks a
+# module when it downloads it, not when it reads it from the cache, and
+# the CI jobs restore that cache (S02-02-ci, #723). The CI jobs run this
+# right after the restore. With a cold cache it fetches the modules'
+# go.mod files first, like any other Go task.
+[tasks."go:modverify"]
+description = "go mod verify: the Go module cache matches go.sum"
+dir = "packages/wraithbox-go"
+run = "go mod verify"
 
 # go.work.sum holds the checksums of the workspace's module graph that
 # go.sum doesn't. The go command adds lines to it and never removes one,
