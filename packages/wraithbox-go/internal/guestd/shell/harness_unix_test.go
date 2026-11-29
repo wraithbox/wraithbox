@@ -159,15 +159,16 @@ func newHarness(t *testing.T, mode string) *harness {
 	}
 	h := &harness{t: t, users: &fakeUsers{u: testUser(t)}, stop: &fakeStopper{}, log: &lockedBuffer{}}
 	h.srv = New(Config{
-		Log:        slog.New(slog.NewJSONHandler(h.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
-		Users:      h.users,
-		Table:      sessionproc.System{},
-		Stopper:    h.stop,
-		MountCheck: func(context.Context) string { return "" },
-		Dropped:    func(context.Context) bool { return false },
-		Helper:     []string{exe, testHelperArg, mode},
-		Credential: func(users.User) *sessionproc.Cred { return nil },
-		KillDelay:  500 * time.Millisecond,
+		Log:          slog.New(slog.NewJSONHandler(h.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
+		Users:        h.users,
+		Table:        sessionproc.System{},
+		Stopper:      h.stop,
+		MountCheck:   func(context.Context) string { return "" },
+		Dropped:      func(context.Context) bool { return false },
+		Helper:       []string{exe, testHelperArg, mode},
+		Credential:   func(users.User) *sessionproc.Cred { return nil },
+		KillDelay:    500 * time.Millisecond,
+		TerminfoDirs: []string{terminfoDB(t, "xterm-256color")},
 	})
 	h.stop.sessions = h.srv.openSessions
 	t.Cleanup(func() { t.Logf("guestd log:\n%s", h.log) })

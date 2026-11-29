@@ -269,6 +269,24 @@ func TestEnvironment(t *testing.T) {
 	}
 }
 
+// TestEnvironmentTermFallback: a host TERM the guest has no terminfo
+// entry for reaches the program as FallbackTerm, and wb-guestd logs the
+// replacement with its rule (I474).
+func TestEnvironmentTermFallback(t *testing.T) {
+	h := newHarness(t, "env")
+	h.start(&terminalv1.Setup{Env: []*terminalv1.EnvVar{{Name: "TERM", Value: "xterm-ghostty"}}})
+	wantExitCode(t, h.end(), 0)
+	lines := strings.Split(h.output(stdout), "\n")
+	if !slices.Contains(lines, "TERM=xterm-256color") || strings.Contains(h.output(stdout), "ghostty") {
+		t.Errorf("environment %q, want TERM=xterm-256color", lines)
+	}
+	for _, want := range []string{`"rule":"` + RuleTermUnknown + `"`, `"requested":"xterm-ghostty"`, `"decision":"replace"`} {
+		if !strings.Contains(h.log.String(), want) {
+			t.Errorf("log has no %s", want)
+		}
+	}
+}
+
 // TestReplicaOwner: the PTY's replica, the program's standard input,
 // belongs to the user with mode 0600.
 func TestReplicaOwner(t *testing.T) {

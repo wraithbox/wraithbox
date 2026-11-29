@@ -50,6 +50,8 @@ func newShells(svc *service, watch *linkWatch, log *slog.Logger) *shell.Server {
 		Helper:     svc.helper,
 		Credential: shell.UserCredential,
 		KillDelay:  shell.KillDelay,
+		// S16-03-around-the-stream, "Terminfo".
+		TerminfoDirs: shell.TerminfoDirs,
 	})
 }
 

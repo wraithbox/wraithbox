@@ -70,7 +70,7 @@ func (s *session) start(ctx context.Context, cfg Config) string {
 		return RuleStartFailed
 	}
 	spec := sessionproc.HelperSpec{
-		Path: cfg.Helper[0], Args: cfg.Helper, Env: environment(s.user, s.setup.GetEnv()),
+		Path: cfg.Helper[0], Args: cfg.Helper, Env: environment(s.user, s.terminalEnv(ctx, cfg)),
 		Files: child, Cred: cfg.Credential(s.user), Ctty: s.ctl != nil,
 	}
 	var startErr error
@@ -93,6 +93,19 @@ func (s *session) start(ctx context.Context, cfg Config) string {
 		slog.Int("helper_pid", s.helper.Pid), slog.Bool("interactive", s.ctl != nil),
 		slog.String("decision", "start"))
 	return ""
+}
+
+// terminalEnv returns the setup's host variables with TERM replaced
+// when the guest has no terminfo entry for it, and logs the replacement
+// with its rule (S16-03-around-the-stream, "Terminfo").
+func (s *session) terminalEnv(ctx context.Context, cfg Config) []*terminalv1.EnvVar {
+	env, sub := withGuestTerm(cfg.TerminfoDirs, s.setup.GetEnv())
+	if sub != nil {
+		s.log.LogAttrs(ctx, slog.LevelInfo, "shell TERM replaced",
+			slog.String("rule", sub.rule), slog.String("decision", "replace"),
+			slog.String("requested", sub.requested), slog.String("term", FallbackTerm))
+	}
+	return env
 }
 
 func startRule(holdErr, startErr error) string {

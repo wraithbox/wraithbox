@@ -73,6 +73,9 @@ type Config struct {
 	Credential func(users.User) *sessionproc.Cred
 	// KillDelay is the wait between a hangup and the kill.
 	KillDelay time.Duration
+	// TerminfoDirs are the terminfo databases a host TERM must have an
+	// entry in to cross unchanged. With none, every TERM is replaced.
+	TerminfoDirs []string
 }
 
 // UserCredential is the credential of a project user: its UID, and its
