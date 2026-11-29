@@ -1,0 +1,21 @@
+# X35: the security reviewer on Opus 5.5 at high and on Fable 5.2 at medium,
+# once each over the replay set. Only the security review reruns.
+# <pr> <code|security> <setup> <label>
+722 security sec-opus-high opus-high-1
+734 security sec-opus-high opus-high-1
+740 security sec-opus-high opus-high-1
+746 security sec-opus-high opus-high-1
+798 security sec-opus-high opus-high-1
+799 security sec-opus-high opus-high-1
+804 security sec-opus-high opus-high-1
+808 security sec-opus-high opus-high-1
+812 security sec-opus-high opus-high-1
+722 security sec-fable-medium fable-medium-1
+734 security sec-fable-medium fable-medium-1
+740 security sec-fable-medium fable-medium-1
+746 security sec-fable-medium fable-medium-1
+798 security sec-fable-medium fable-medium-1
+799 security sec-fable-medium fable-medium-1
+804 security sec-fable-medium fable-medium-1
+808 security sec-fable-medium fable-medium-1
+812 security sec-fable-medium fable-medium-1

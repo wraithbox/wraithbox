@@ -1,0 +1,11 @@
+# Today's setup a second time on the four pull requests lists/half.txt left out,
+# so today-2 covers the whole replay set.
+# <pr> <code|security> <setup> <label>
+722 code today today-2
+722 security today today-2
+746 code today today-2
+746 security today today-2
+798 code today today-2
+798 security today today-2
+808 code today today-2
+808 security today today-2
