@@ -81,9 +81,11 @@ func NewServer(own string, log *slog.Logger, opts ...Option) *grpc.Server {
 // server's own cap and the log of its refusals, and recvCodec's cap per
 // message.
 func serverOptions(log *slog.Logger) []grpc.ServerOption {
+	capLog := recvCapLog{log: log}
 	return []grpc.ServerOption{
 		grpc.MaxRecvMsgSize(SessionStartMaxRecvMsgSize),
-		grpc.StatsHandler(recvCapLog{log: log}),
+		grpc.StatsHandler(capLog),
+		grpc.ChainStreamInterceptor(capLog.logStream),
 		grpc.ForceServerCodecV2(newRecvCodec(log)),
 	}
 }
