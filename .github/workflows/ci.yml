@@ -126,6 +126,33 @@ jobs:
           install_args: go golangci-lint gofumpt buf
           cache: true
 
+      # The Go module cache (#723). Without it every job downloads the
+      # whole module graph from proxy.golang.org, and one slow fetch fails
+      # the job. Restored on every run, saved only by a push to main (the
+      # save step at the end), so a pull request never writes a cache that
+      # main restores. The key is the go.sum files and go.work.sum, and a
+      # run with no exact match restores the newest cache of the same OS
+      # and architecture (restore-keys). Go checks a module against go.sum
+      # when it downloads it and not when it reads it from the cache, so
+      # `go:modverify` checks what was restored. A miss or a stale cache
+      # costs time only: Go downloads what is missing. No step retries a
+      # fetch.
+      - name: Find the Go module cache
+        id: gomod
+        shell: bash
+        run: echo "dir=$(mise exec -- go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Go module cache
+        id: gomod-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.gomod.outputs.dir }}
+          key: go-mod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum', 'go.work.sum') }}
+          restore-keys: go-mod-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Verify Go module cache
+        run: mise run go:modverify
+
       - name: Lint + format check
         run: mise run go:lint
 
@@ -150,6 +177,15 @@ jobs:
 
       - name: Build
         run: mise run go:build
+
+      # Only a push to main saves, and only when no cache had this exact
+      # key: a pull request run restores main's cache and saves nothing.
+      - name: Save Go module cache
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gomod-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.gomod.outputs.dir }}
+          key: ${{ steps.gomod-cache.outputs.cache-primary-key }}
 
   # The fuzz smoke run (S11-verification-and-spikes, "Fuzzing"): every fuzz
   # target for a share of go:fuzz's 60s budget, at most 5s, split into
@@ -192,6 +228,23 @@ jobs:
           install: true
           install_args: go
           cache: true
+
+      # The Go module cache that the Go job's Linux leg saves, under the
+      # same key (#723). This job only restores it: it needs the same
+      # modules, and one writer per key avoids two jobs racing to save.
+      - name: Find the Go module cache
+        id: gomod
+        run: echo "dir=$(mise exec -- go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Go module cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.gomod.outputs.dir }}
+          key: go-mod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/go.sum', 'go.work.sum') }}
+          restore-keys: go-mod-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Verify Go module cache
+        run: mise run go:modverify
 
       - name: Fuzz smoke run
         env:

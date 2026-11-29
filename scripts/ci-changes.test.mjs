@@ -492,4 +492,50 @@ describe('ci.yml', () => {
 		expect(swiftSteps.indexOf(/** @type {any} */ (trim))).toBe(swiftSteps.indexOf(/** @type {any} */ (save)) - 1);
 		expect(trim?.if).toBe(save?.if);
 	});
+
+	describe('the Go module cache', () => {
+		/** @type {{name: string, uses?: string, if?: string, run?: string, with?: Record<string, string>}[]} */
+		const goSteps = workflow.jobs.go.steps;
+		/** @type {typeof goSteps} */
+		const fuzzSteps = workflow.jobs.fuzz.steps;
+		const named = (/** @type {typeof goSteps} */ steps, /** @type {string} */ name) => steps.find((s) => s.name === name);
+
+		test('the Go job saves it only on a push to main, to the key and path it restores', () => {
+			const restore = named(goSteps, 'Restore Go module cache');
+			const save = named(goSteps, 'Save Go module cache');
+			expect(restore?.uses).toStartWith('actions/cache/restore@');
+			expect(save?.uses).toStartWith('actions/cache/save@');
+			expect(save?.if).toStartWith("${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && ");
+			expect(save?.with?.path).toBe(restore?.with?.path);
+			expect(save?.with?.key).toBe('${{ steps.gomod-cache.outputs.cache-primary-key }}');
+			expect(goSteps.indexOf(/** @type {any} */ (save))).toBe(goSteps.length - 1);
+		});
+
+		test('the key is the go.sum files and go.work.sum, per OS and architecture', () => {
+			const key = named(goSteps, 'Restore Go module cache')?.with?.key ?? '';
+			expect(key).toContain("hashFiles('**/go.sum', 'go.work.sum')");
+			expect(key).toContain('runner.os');
+			expect(key).toContain('runner.arch');
+		});
+
+		test('the fuzz job restores the same cache and never saves', () => {
+			const goKey = named(goSteps, 'Restore Go module cache')?.with?.key;
+			const restore = named(fuzzSteps, 'Restore Go module cache');
+			expect(restore?.uses).toStartWith('actions/cache/restore@');
+			expect(restore?.with?.key).toBe(goKey);
+			expect(fuzzSteps.filter((s) => s.uses?.startsWith('actions/cache/save@') || s.uses?.startsWith('actions/cache@'))).toEqual([]);
+		});
+
+		test.each([
+			['the Go job', () => goSteps],
+			['the fuzz job', () => fuzzSteps],
+		])('%s verifies what it restored before it uses Go', (_name, steps) => {
+			const list = steps();
+			const names = list.map((s) => s.name);
+			const restore = names.indexOf('Restore Go module cache');
+			expect(names[restore + 1]).toBe('Verify Go module cache');
+			expect(list[restore + 1].run).toBe('mise run go:modverify');
+			expect(names.indexOf('Lint + format check') === -1 || names.indexOf('Lint + format check') > restore + 1).toBe(true);
+		});
+	});
 });
