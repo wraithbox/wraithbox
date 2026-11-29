@@ -26,10 +26,12 @@ concurrency:
 # GitHub's 6-hour limit (#724). A job that has grown close to its limit
 # gets a new one, with its new longest run in the comment.
 jobs:
-  # Decides which of the go and swift jobs, the Swift bundle steps and the
-  # docs site steps a pull request needs, from the files it changes
-  # (scripts/ci-changes.mjs).
-  # A push to main and workflow_dispatch run everything. Its `full` output
+  # Decides which of the go, swift, actions and vuln jobs, the Swift bundle
+  # steps and the docs site steps a pull request or a push to main needs,
+  # from the files it changes (scripts/ci-changes.mjs, #827). A push diffs
+  # the commit before it (`github.event.before`) against the pushed one.
+  # A push whose `before` is missing, all zeros or not in the checkout, and
+  # workflow_dispatch, run everything. Its `full` output
   # decides the fuzz smoke and the Windows Go leg, which a pull request
   # skips unless it is a train's pull request into main (#753). When this
   # job fails, the others run as if every file changed and `full` were
@@ -44,15 +46,22 @@ jobs:
       swift: ${{ steps.detect.outputs.swift }}
       bundle: ${{ steps.detect.outputs.bundle }}
       docs: ${{ steps.detect.outputs.docs }}
+      actions: ${{ steps.detect.outputs.actions }}
+      vuln: ${{ steps.detect.outputs.vuln }}
       full: ${{ steps.detect.outputs.full }}
     steps:
       # Depth 2: a pull request checks out its merge commit, and the diff
-      # is against the merge commit's first parent, the base branch.
+      # is against the merge commit's first parent, the base branch. A push
+      # fetches the whole history, so the commit before the push is there
+      # however many commits it brought (a rebase merge brings the whole
+      # pull request). Without credentials, a fetch of that one commit
+      # could not reach a private repository. This job only reads files, so
+      # the longer checkout costs seconds.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
 
       - name: Set up mise
         uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
@@ -63,8 +72,11 @@ jobs:
 
       - name: Detect changed inputs
         id: detect
-        # Reads GITHUB_EVENT_NAME, and GITHUB_HEAD_REF and GITHUB_BASE_REF
-        # on a pull request, from the runner's default environment.
+        # Reads GITHUB_EVENT_NAME, GITHUB_SHA, and GITHUB_HEAD_REF and
+        # GITHUB_BASE_REF on a pull request, from the runner's default
+        # environment. The event's `before` is not in it, so it is passed.
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
         run: bun scripts/ci-changes.mjs detect
 
   go:
@@ -378,6 +390,14 @@ jobs:
 
   vuln:
     name: Dependency vulnerability scan
+    # Skipped only when detection succeeded and found no input of the scan
+    # changed: a lockfile, osv-scanner.toml, the Go toolchain version or a
+    # Go source file (govulncheck reads which functions are reachable). A
+    # pull request or push that changes none of them can't change the
+    # result. A newly published advisory against an unchanged tree is
+    # vuln.yml's job, which runs the same task every day (#827).
+    needs: changes
+    if: ${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.vuln == 'false') }}
     # go:vulncheck analyses the darwin, linux and windows builds itself
     # (GOOS), so one Linux runner covers every host OS.
     runs-on: ubuntu-26.04
@@ -398,9 +418,9 @@ jobs:
           install_args: go bun osv-scanner go:golang.org/x/vuln/cmd/govulncheck
           cache: true
 
-      # Its own job rather than steps in the per-language jobs: this one
-      # fails on a newly published advisory against an unchanged tree, so
-      # it has to be able to go red without implying the code broke.
+      # Its own job rather than steps in the per-language jobs: it can go
+      # red on a newly published advisory without the code having broken,
+      # and it isn't one of the checks `CI result` waits for.
       #
       # Runs the same `mise run vuln` a developer runs (osv-scanner over
       # every lockfile and govulncheck for the Go toolchain), so there is
@@ -410,6 +430,11 @@ jobs:
 
   actions:
     name: GitHub Actions (lint + audit)
+    # Skipped only when detection succeeded and found no input changed:
+    # the workflows, the actions in .github/actions, renovate.json, and the
+    # tool pins in .mise.toml and mise.lock (#827).
+    needs: changes
+    if: ${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.actions == 'false') }}
     runs-on: ubuntu-26.04
     # Longest run 1.1 minutes.
     timeout-minutes: 10

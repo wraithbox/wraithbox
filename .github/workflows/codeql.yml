@@ -9,9 +9,28 @@ name: CodeQL
 # up after it merges, on the next push to main (#752). The weekly run
 # scans the same code again, so a new query pack finds what the last
 # push's run could not.
+#
+# A push to main skips this workflow when every file it changes is one
+# that no scanned language reads: Markdown, docs/, the Swift package
+# (codeql-swift.yml covers it) and the agent harness (#827). It is a
+# paths-ignore list and not an inclusion list, so a file that nobody
+# listed still runs the scan. A skipped push is covered by the next one
+# that runs, which scans the whole tree, and by the weekly run.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '*.md'
+      - '*.mdx'
+      - '**/*.md'
+      - '**/*.mdx'
+      - 'docs/**'
+      - 'packages/wraithbox-swift/**'
+      - '.swiftlint.yml'
+      - '.swift-format'
+      - '.claude/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/labels*.yml'
   schedule:
     # Once a week, Monday, off the hour.
     - cron: '41 4 * * 1'
