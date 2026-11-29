@@ -129,7 +129,10 @@ jobs:
           RENOVATE_REQUIRE_CONFIG: required
           RENOVATE_PLATFORM_COMMIT: enabled
           RENOVATE_REPOSITORY_CACHE: ${{ inputs.repoCache || 'enabled' }}
-          # mise.lock is regenerated with `mise lock`.
+          # mise.lock is regenerated with `mise lock`, which runs the
+          # branch's .mise.toml next to the App token. The tools Renovate
+          # installs for it are pinned in renovate.json (constraints,
+          # #788); keep that list complete when the run changes.
           RENOVATE_ALLOWED_UNSAFE_EXECUTIONS: '["mise"]'
           # The one post-upgrade command renovate.json runs: it writes
           # go.work.sum after a Go update (#759). Anchored, so no other

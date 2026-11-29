@@ -128,6 +128,18 @@ update (S02-03-dependency-updates, "go.work.sum"). Change it together
 with the command in `renovate.json`. Renovate refuses a command the
 expression doesn't match, and the update fails.
 
+The run may execute only the programs that S02-03-dependency-updates
+lists under "What the Renovate run may execute": the Go commands of the
+gomod manager and `mod upgrade`, `mise trust` and `mise lock`, `bun
+install --ignore-scripts`, and the one post-upgrade command above. Each
+tool that Renovate installs for them has an exact version in
+`constraints` in `renovate.json`, and a regex manager there moves it
+after the 7-day wait. `RENOVATE_ALLOWED_UNSAFE_EXECUTIONS` names `mise`,
+which lets `mise lock` run the branch's `.mise.toml` with the App token
+in `GITHUB_TOKEN`. When Renovate starts to install another tool, add its
+constraint and a manager first. The debug log (`logLevel=debug`) lists
+the tools it installs.
+
 Run it by hand under **Actions > Renovate > Run workflow**, or:
 
 ```sh

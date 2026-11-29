@@ -36,7 +36,14 @@
     "minimumReleaseAge": "7 days"
   },
   "constraints": {
-    "golang": "1.27.4"
+    "bun": "1.4.5",
+    "go": "1.27.4",
+    "golang": "1.27.4",
+    "gomodMod": "v0.10.0",
+    "mise": "2026.11.12",
+    "node": "24.22.3",
+    "npm": "11.21.3",
+    "ruby": "4.0.10"
   },
   "postUpdateOptions": [
     "gomodTidy",
@@ -175,16 +182,91 @@
       "datasourceTemplate": "golang-version"
     },
     {
-      "description": "The Go that Renovate installs to run its Go commands, the gomod manager's and the worksum post-upgrade task's (constraints.golang above). Without it Renovate installs the newest Go 1.x, whatever the pins say. It must equal the other Go pins, and as a non-major update of go it lands in their PR. That PR's own Go commands still run with the old value, which Renovate reads from the base branch. With GOTOOLCHAIN at its default, auto, the new go line of go.work makes the go command switch to the new toolchain, and worksum leaves GOTOOLCHAIN as it finds it.",
+      "description": "The Go that Renovate installs to run its Go commands (constraints.go and constraints.golang above). Renovate 44 reads `go` for the gomod manager and for `mise lock`, and `golang` for the worksum post-upgrade task, so both are set. Without them Renovate installs the newest Go 1.x, or a caret range of the go directive. They must equal the other Go pins, and as a non-major update of go they land in their PR. That PR's own Go commands still run with the old value, which Renovate reads from the base branch. With GOTOOLCHAIN at its default, auto, the new go line of go.work makes the go command switch to the new toolchain, and worksum leaves GOTOOLCHAIN as it finds it.",
       "customType": "regex",
       "managerFilePatterns": [
         "/^renovate\\.json$/"
       ],
       "matchStrings": [
-        "\"constraints\": \\{\\s*\"golang\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+        "\"go\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"",
+        "\"golang\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
       ],
       "depNameTemplate": "go",
       "datasourceTemplate": "golang-version"
+    },
+    {
+      "description": "github.com/marwan-at-work/mod, which Renovate installs with `go install` and runs as `mod upgrade` when gomodUpdateImportPaths rewrites the import paths of a Go major update. Without constraints.gomodMod it installs @latest next to the App token. Renovate requires the v prefix, which the go datasource's versions have.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^renovate\\.json$/"
+      ],
+      "matchStrings": [
+        "\"gomodMod\": \"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "github.com/marwan-at-work/mod",
+      "datasourceTemplate": "go"
+    },
+    {
+      "description": "mise, which Renovate installs to run `mise trust` and `mise lock` with the App token in GITHUB_TOKEN (constraints.mise above). Without it Renovate installs the newest release. The 7-day wait applies, as it does to the mise pin of .mise.toml.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^renovate\\.json$/"
+      ],
+      "matchStrings": [
+        "\"mise\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "description": "bun, which Renovate installs to run `bun install --ignore-scripts` when it updates packages/wraithbox-doc/bun.lock (constraints.bun above). Without it Renovate installs the newest release. It should equal the bun pin of .mise.toml, and as a non-major update of bun it lands in that pin's PR.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^renovate\\.json$/"
+      ],
+      "matchStrings": [
+        "\"bun\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "oven-sh/bun",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^bun-v(?<version>.+)$"
+    },
+    {
+      "description": "Node, which Renovate installs beside mise because `mise lock` may call it for a backend that resolves versions through npm (constraints.node above).",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^renovate\\.json$/"
+      ],
+      "matchStrings": [
+        "\"node\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version"
+    },
+    {
+      "description": "npm, installed with node (constraints.npm above).",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^renovate\\.json$/"
+      ],
+      "matchStrings": [
+        "\"npm\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "npm",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "description": "Ruby, installed beside mise because `mise lock` may call it for the gem backend (constraints.ruby above).",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^renovate\\.json$/"
+      ],
+      "matchStrings": [
+        "\"ruby\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "ruby",
+      "datasourceTemplate": "ruby-version"
     },
     {
       "description": "Renovate's image (`ghcr.io/renovatebot/renovate:<version>`) in the workflow that runs it, the one place its version is written. The renovate:validate task reads it from there. Never extract it from .mise.toml: Renovate passes every dependency it updates there to `mise lock`, which refuses one that is not a mise tool (#769).",
