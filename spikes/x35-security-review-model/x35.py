@@ -33,9 +33,6 @@ GROUPS = ("security", "correctness", "test", "docs", "must-fix", "fold")
 ORDER = {"drop": 0, "fold": 1, "must-fix": 2}
 Z_CUT = 2.0
 Z_POWER = 0.8416
-# A finding whose reviewer asked for private handling: the public tables
-# give its verdict and nothing else (the repository is public).
-WITHHELD = {("opus-high-1", 812, "F2")}
 # A location cell can carry tool versions in parentheses. The public tables
 # drop them.
 VERSIONS = re.compile(r"\s*\([^)]*\d+\.\d+[^)]*\)")
@@ -456,10 +453,6 @@ def new_findings(runs):
                 if v["verdict"] == "match" and v.get("key_id") in ref:
                     continue
                 verdict = "pool" if v["verdict"] == "match" else v["verdict"]
-                if (label, pr, v["f"]) in WITHHELD:
-                    out(f"| {label} | PR{pr} | {v['f']} | {verdict} | withheld | withheld | withheld | withheld | "
-                        "withheld: its reviewer asked for private handling |")
-                    continue
                 f = next(f for f in r["findings"] if f["f"] == v["f"])
                 loc = VERSIONS.sub("", f["loc"])
                 out(f"| {label} | PR{pr} | {v['f']} | {verdict} | {v.get('class')} | {v.get('confidence')} | "

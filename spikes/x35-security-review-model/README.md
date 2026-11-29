@@ -18,8 +18,8 @@ nothing to `X34_HOME`.
 | `python3 -I x35.py --read <label> > ../../.scratch/x35-read-<label>.md` | every finding of a label with its verdict, for reading by hand |
 
 The `--read` output quotes review text, so it goes to `.scratch/` and
-never into git. The public tables withhold one finding whose reviewer
-asked for private handling, and drop tool versions from location cells.
+never into git. The public tables drop tool versions from location
+cells.
 
 Labels: `today-1` and `today-2` are today's setup run twice,
 `opus-high-1` is Opus 5.5 at high, and `fable-medium-1` is Fable 5.2 at
