@@ -123,6 +123,9 @@ message HostdToNetd {
     HandoffSocket handoff_socket = 2;
     // One descriptor: a wraithbox.policy.v1.EffectivePolicy.
     PolicyChange policy_change = 3;
+    // No descriptor. A wb-netd refuses one for another VM than its
+    // own, with the check `vm`.
+    ActivePeriodStart active_period_start = 4;
   }
 }
 
@@ -235,9 +238,14 @@ message HandoffSocket {
 // wildcard names, the second count of S07-06-name-mapping, "Wildcard
 // budget, second layer", and keeps its copy of the name mapping.
 // wb-hostd clears its own set of the VM's names before it sends it.
+// A wb-netd clears the names that debited the VM's wildcard budget and
+// its count of them (S07-03-dns, "Wildcard budget"), and keeps its name
+// mapping. wb-hostd clears its own copy of the debits before it sends
+// it.
 // There is no acknowledgment: wb-proxyd decides the messages about one
-// VM in order (S07-21-vm-end, "One VM doesn't wait on another"), so an
-// acknowledgment of a later message about the VM says it applied.
+// VM in order (S07-21-vm-end, "One VM doesn't wait on another"), and a
+// wb-netd decides its control messages in order, so an acknowledgment
+// of a later message about the VM says it applied.
 message ActivePeriodStart {
   // The VM slot, `work` or `isolated`.
   string vm = 1;

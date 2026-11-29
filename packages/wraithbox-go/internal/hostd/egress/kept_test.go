@@ -290,10 +290,16 @@ func TestLifetime(t *testing.T) {
 	if len(entries) != 2 || len(debited) != 1 {
 		t.Fatalf("a restore kept %v and %v", entries, names(debited))
 	}
-	s.NewActivePeriod("work")
-	entries, debited, _ = s.Kept("work")
-	if len(entries) != 2 || len(debited) != 0 {
-		t.Fatalf("a new active period kept %v and %v", entries, names(debited))
+	mustRecord(t, s, ProxydSource(), proxydNameRecord(t, "work", "x.wild.example.com"))
+	// Each daemon's set is cleared on its own (NewNetdPeriod).
+	s.NewNetdPeriod("work")
+	entries, debited, proxydNames := s.Kept("work")
+	if len(entries) != 2 || len(debited) != 0 || len(proxydNames) != 1 {
+		t.Fatalf("wb-netd's new active period kept %v, %v and %v", entries, names(debited), names(proxydNames))
+	}
+	s.NewProxydPeriod("work")
+	if entries, _, proxydNames := s.Kept("work"); len(entries) != 2 || len(proxydNames) != 0 {
+		t.Fatalf("wb-proxyd's new active period kept %v and %v", entries, names(proxydNames))
 	}
 	s.Start("work", false)
 	if entries, _, _ := s.Kept("work"); len(entries) != 0 {

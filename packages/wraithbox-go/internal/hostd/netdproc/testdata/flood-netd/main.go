@@ -79,6 +79,12 @@ func (p *policies) ApplyPolicy(*policy.Policy) {
 	})
 }
 
+// periods takes the starts of new active periods. flood-netd keeps no
+// wildcard debits, so it has none to clear.
+type periods struct{}
+
+func (periods) NewActivePeriod() {}
+
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	if err := run(log); err != nil {
@@ -100,6 +106,7 @@ func run(log *slog.Logger) error {
 	ctl, err := hostlink.NewControl(hostlink.ControlConfig{
 		Conn: control, Own: nt.Own, Log: log,
 		Handoff: handoff.New(handoff.Config{Own: nt.Own, Log: log}), Policy: &policies{control: control, gen: &gen},
+		Period: periods{},
 	})
 	if err != nil {
 		return err

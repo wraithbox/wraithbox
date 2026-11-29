@@ -40,6 +40,12 @@ func policyChange(seq uint64) *egressv1.HostdToNetd {
 	}}
 }
 
+func activePeriodStart(vmName string) *egressv1.HostdToNetd {
+	return &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_ActivePeriodStart{
+		ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: vmName},
+	}}
+}
+
 func validPolicy() *policyv1.EffectivePolicy {
 	return &policyv1.EffectivePolicy{Generation: 1, WildcardBudget: 100}
 }

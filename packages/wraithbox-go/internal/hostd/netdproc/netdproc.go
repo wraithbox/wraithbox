@@ -44,6 +44,10 @@ const (
 	// close-on-exec, and marked them before it started wb-netd, so they
 	// don't reach it.
 	RuleInheritedDescriptor = "inherited-descriptor"
+	// RuleActivePeriodStart: wb-hostd cleared its set of wb-netd's
+	// wildcard debits and sent wb-netd an ActivePeriodStart
+	// (S07-03-dns, "Wildcard budget").
+	RuleActivePeriodStart = "active-period-start"
 )
 
 // DefaultStopTimeout is Config.StopTimeout when it is zero. It outlasts

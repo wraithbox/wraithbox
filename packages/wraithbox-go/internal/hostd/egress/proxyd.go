@@ -349,14 +349,16 @@ func (p *Proxyd) Policy(ctx context.Context, vm string, seq uint64, policy *poli
 }
 
 // NewActivePeriod starts vm's new active period (S07-01-per-vm-policy,
-// "Active period"): it clears the VM's wildcard counts in the State, then
-// sends wb-proxyd an ActivePeriodStart, so a name wb-proxyd counts in the
-// new period is never cleared from wb-hostd's set after it
-// (S07-06-name-mapping, "Wildcard budget, second layer"). It has no
+// "Active period"): it clears the VM's set of wb-proxyd's wildcard names
+// in the State, then sends wb-proxyd an ActivePeriodStart, so a name
+// wb-proxyd counts in the new period is never cleared from wb-hostd's
+// set after it (S07-06-name-mapping, "Wildcard budget, second layer").
+// The VM's wb-netd hears of the period from its own message
+// (vm.NetworkRun.NewActivePeriod). It has no
 // acknowledgment. A failed send ends wb-proxyd, and the error isn't a
 // *SetupError: the VM is running, and its start doesn't fail.
 func (p *Proxyd) NewActivePeriod(vm string) error {
-	p.cfg.State.NewActivePeriod(vm)
+	p.cfg.State.NewProxydPeriod(vm)
 	err := p.transmit(&egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_ActivePeriodStart{
 		ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: vm},
 	}}, nil)

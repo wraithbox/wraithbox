@@ -164,6 +164,10 @@ const (
 	// its version record. A refused control message ends the control
 	// channel.
 	RuleControlMessageRefused Rule = "control-message-refused"
+	// RuleActivePeriodStart: wb-hostd's ActivePeriodStart cleared the
+	// names that debited the wildcard budget, and their count
+	// (S07-03-dns, "Wildcard budget"). It isn't a drop.
+	RuleActivePeriodStart Rule = "active-period-start"
 )
 
 // The rules of the DNS server, after S07-03-dns and S07-04-dns-refusals.

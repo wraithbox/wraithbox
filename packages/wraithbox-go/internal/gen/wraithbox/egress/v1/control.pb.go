@@ -484,6 +484,7 @@ type HostdToNetd struct {
 	//	*HostdToNetd_NetdStart
 	//	*HostdToNetd_HandoffSocket
 	//	*HostdToNetd_PolicyChange
+	//	*HostdToNetd_ActivePeriodStart
 	Kind          isHostdToNetd_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -553,6 +554,15 @@ func (x *HostdToNetd) GetPolicyChange() *PolicyChange {
 	return nil
 }
 
+func (x *HostdToNetd) GetActivePeriodStart() *ActivePeriodStart {
+	if x != nil {
+		if x, ok := x.Kind.(*HostdToNetd_ActivePeriodStart); ok {
+			return x.ActivePeriodStart
+		}
+	}
+	return nil
+}
+
 type isHostdToNetd_Kind interface {
 	isHostdToNetd_Kind()
 }
@@ -573,11 +583,19 @@ type HostdToNetd_PolicyChange struct {
 	PolicyChange *PolicyChange `protobuf:"bytes,3,opt,name=policy_change,json=policyChange,proto3,oneof"`
 }
 
+type HostdToNetd_ActivePeriodStart struct {
+	// No descriptor. A wb-netd refuses one for another VM than its
+	// own, with the check `vm`.
+	ActivePeriodStart *ActivePeriodStart `protobuf:"bytes,4,opt,name=active_period_start,json=activePeriodStart,proto3,oneof"`
+}
+
 func (*HostdToNetd_NetdStart) isHostdToNetd_Kind() {}
 
 func (*HostdToNetd_HandoffSocket) isHostdToNetd_Kind() {}
 
 func (*HostdToNetd_PolicyChange) isHostdToNetd_Kind() {}
+
+func (*HostdToNetd_ActivePeriodStart) isHostdToNetd_Kind() {}
 
 // NetdToHostd is what a wb-netd sends wb-hostd.
 type NetdToHostd struct {
@@ -1088,9 +1106,14 @@ func (x *HandoffSocket) GetNumber() uint64 {
 // wildcard names, the second count of S07-06-name-mapping, "Wildcard
 // budget, second layer", and keeps its copy of the name mapping.
 // wb-hostd clears its own set of the VM's names before it sends it.
+// A wb-netd clears the names that debited the VM's wildcard budget and
+// its count of them (S07-03-dns, "Wildcard budget"), and keeps its name
+// mapping. wb-hostd clears its own copy of the debits before it sends
+// it.
 // There is no acknowledgment: wb-proxyd decides the messages about one
-// VM in order (S07-21-vm-end, "One VM doesn't wait on another"), so an
-// acknowledgment of a later message about the VM says it applied.
+// VM in order (S07-21-vm-end, "One VM doesn't wait on another"), and a
+// wb-netd decides its control messages in order, so an acknowledgment
+// of a later message about the VM says it applied.
 type ActivePeriodStart struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The VM slot, `work` or `isolated`.
@@ -2304,12 +2327,13 @@ const file_wraithbox_egress_v1_control_proto_rawDesc = "" +
 	"\n" +
 	"ca_removed\x18\a \x01(\v2\x1e.wraithbox.egress.v1.CaRemovedH\x00R\tcaRemoved\x12[\n" +
 	"\x14handoff_socket_ended\x18\b \x01(\v2'.wraithbox.egress.v1.HandoffSocketEndedH\x00R\x12handoffSocketEndedB\x06\n" +
-	"\x04kind\"\xed\x01\n" +
+	"\x04kind\"\xc7\x02\n" +
 	"\vHostdToNetd\x12?\n" +
 	"\n" +
 	"netd_start\x18\x01 \x01(\v2\x1e.wraithbox.egress.v1.NetdStartH\x00R\tnetdStart\x12K\n" +
 	"\x0ehandoff_socket\x18\x02 \x01(\v2\".wraithbox.egress.v1.HandoffSocketH\x00R\rhandoffSocket\x12H\n" +
-	"\rpolicy_change\x18\x03 \x01(\v2!.wraithbox.egress.v1.PolicyChangeH\x00R\fpolicyChangeB\x06\n" +
+	"\rpolicy_change\x18\x03 \x01(\v2!.wraithbox.egress.v1.PolicyChangeH\x00R\fpolicyChange\x12X\n" +
+	"\x13active_period_start\x18\x04 \x01(\v2&.wraithbox.egress.v1.ActivePeriodStartH\x00R\x11activePeriodStartB\x06\n" +
 	"\x04kind\"\xb0\x01\n" +
 	"\vNetdToHostd\x12?\n" +
 	"\n" +
@@ -2501,17 +2525,18 @@ var file_wraithbox_egress_v1_control_proto_depIdxs = []int32{
 	7,  // 17: wraithbox.egress.v1.HostdToNetd.netd_start:type_name -> wraithbox.egress.v1.NetdStart
 	9,  // 18: wraithbox.egress.v1.HostdToNetd.handoff_socket:type_name -> wraithbox.egress.v1.HandoffSocket
 	16, // 19: wraithbox.egress.v1.HostdToNetd.policy_change:type_name -> wraithbox.egress.v1.PolicyChange
-	17, // 20: wraithbox.egress.v1.NetdToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
-	12, // 21: wraithbox.egress.v1.NetdToHostd.handoff_socket_held:type_name -> wraithbox.egress.v1.HandoffSocketHeld
-	6,  // 22: wraithbox.egress.v1.ProxydStartPayload.wildcard_names:type_name -> wraithbox.egress.v1.WildcardNames
-	28, // 23: wraithbox.egress.v1.NetdStartPayload.entries:type_name -> wraithbox.egress.v1.MappingEntry
-	21, // 24: wraithbox.egress.v1.CaSet.cas:type_name -> wraithbox.egress.v1.InspectionCa
-	27, // 25: wraithbox.egress.v1.CaRemoved.refused:type_name -> wraithbox.egress.v1.CaRemovalRefusal
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	10, // 20: wraithbox.egress.v1.HostdToNetd.active_period_start:type_name -> wraithbox.egress.v1.ActivePeriodStart
+	17, // 21: wraithbox.egress.v1.NetdToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
+	12, // 22: wraithbox.egress.v1.NetdToHostd.handoff_socket_held:type_name -> wraithbox.egress.v1.HandoffSocketHeld
+	6,  // 23: wraithbox.egress.v1.ProxydStartPayload.wildcard_names:type_name -> wraithbox.egress.v1.WildcardNames
+	28, // 24: wraithbox.egress.v1.NetdStartPayload.entries:type_name -> wraithbox.egress.v1.MappingEntry
+	21, // 25: wraithbox.egress.v1.CaSet.cas:type_name -> wraithbox.egress.v1.InspectionCa
+	27, // 26: wraithbox.egress.v1.CaRemoved.refused:type_name -> wraithbox.egress.v1.CaRemovalRefusal
+	27, // [27:27] is the sub-list for method output_type
+	27, // [27:27] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_wraithbox_egress_v1_control_proto_init() }
@@ -2545,6 +2570,7 @@ func file_wraithbox_egress_v1_control_proto_init() {
 		(*HostdToNetd_NetdStart)(nil),
 		(*HostdToNetd_HandoffSocket)(nil),
 		(*HostdToNetd_PolicyChange)(nil),
+		(*HostdToNetd_ActivePeriodStart)(nil),
 	}
 	file_wraithbox_egress_v1_control_proto_msgTypes[3].OneofWrappers = []any{
 		(*NetdToHostd_PolicyAck)(nil),
