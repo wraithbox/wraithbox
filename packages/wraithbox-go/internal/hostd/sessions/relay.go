@@ -24,6 +24,12 @@ import (
 // stream.
 const EndingWait = 7 * time.Minute
 
+// AckWait bounds the ack's send. A guest that stopped reading holds the
+// send on flow control, so past AckWait the relay cancels the stream
+// (SEC13-bounded-resources), and the session's end goes on without the
+// ack. The guest sends its kept report again after a reconnect.
+const AckWait = 10 * time.Second
+
 // The rules of the relay's log lines that aren't ends.
 const (
 	// RuleHangup: wb's stream ended, or wb sent a hangup, so wb-guestd
@@ -65,8 +71,13 @@ type Relay struct {
 	// caller calls it after Run, once it sent the ack.
 	Cancel context.CancelFunc
 	// Down is closed when the link the guest stream runs on drops.
-	Down    <-chan struct{}
-	Checker *shells.Checker
+	Down <-chan struct{}
+	// ClientDone is closed when wb's stream ends: its context's Done. The
+	// loop takes it as a hangup, as readClient can be held in a send to a
+	// guest that stopped reading and never see wb go
+	// (S06-09-session-lifecycle, "Closing the terminal ends the session").
+	ClientDone <-chan struct{}
+	Checker    *shells.Checker
 	// OnEnding is called once, when the relay has wb-guestd hang up the
 	// session: the session is ending.
 	OnEnding func()
@@ -138,19 +149,36 @@ func (r *Relay) Run() Outcome {
 
 // Ack sends wb-guestd the ack of the session's report, after the server
 // recorded the end (S06-09-session-lifecycle, "Reports kept in the
-// guest"), and closes the send side.
+// guest"), and closes the send side. Past AckWait it cancels the stream,
+// which ends a send held by a guest that stopped reading, and returns an
+// error.
 func (r *Relay) Ack() error {
-	r.sendMu.Lock()
-	defer r.sendMu.Unlock()
-	if err := r.Guest.Send(&guestv1.SessionRequest{Msg: &guestv1.SessionRequest_Ack{Ack: &guestv1.SessionAck{SessionId: r.ID}}}); err != nil {
-		return err
+	after := r.After
+	if after == nil {
+		after = time.After
 	}
-	return r.Guest.CloseSend()
+	sent := make(chan error, 1)
+	go func() {
+		r.sendMu.Lock()
+		defer r.sendMu.Unlock()
+		if err := r.Guest.Send(&guestv1.SessionRequest{Msg: &guestv1.SessionRequest_Ack{Ack: &guestv1.SessionAck{SessionId: r.ID}}}); err != nil {
+			sent <- err
+			return
+		}
+		sent <- r.Guest.CloseSend()
+	}()
+	select {
+	case err := <-sent:
+		return err
+	case <-after(AckWait):
+		r.Cancel()
+		return fmt.Errorf("the ack wasn't sent within %s, so the stream was cancelled", AckWait)
+	}
 }
 
 func (rl *relay) loop(frames <-chan guestRecv) Outcome {
 	var st loopState
-	hungUp := rl.hungUp
+	hungUp, clientDone := rl.hungUp, rl.ClientDone
 	for {
 		select {
 		case res := <-frames:
@@ -165,6 +193,9 @@ func (rl *relay) loop(frames <-chan guestRecv) Outcome {
 			if st.deadline == nil {
 				st.deadline = rl.After(EndingWait)
 			}
+		case <-clientDone:
+			clientDone = nil
+			rl.hangup(RuleHangup, "wb's stream ended")
 		case <-st.deadline:
 			return rl.timeout(&st)
 		}
@@ -259,10 +290,11 @@ func (rl *relay) streamEnd(err error, st *loopState) Outcome {
 	lost := rl.isLost(err)
 	f := st.fail
 	switch {
+	case f != nil:
+		// The failure stays the session's end, lost or not.
 	case lost:
 		f = &shells.Failure{Rule: RuleLinkLost, Detail: err.Error(), Message: fmt.Sprintf(
 			"the link to wb-guestd in the %s VM dropped, so the session ended as a failure. %s", rl.Slot, keptInGuest)}
-	case f != nil:
 	case !rl.got:
 		// The guest's reason is guest text: the log gets it escaped and
 		// cut, and wb never sees it.

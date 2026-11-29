@@ -138,7 +138,7 @@ func newSessionsPlaced(t *testing.T, placement hostdv1.Placement, edit func(*hos
 	logs, rec := &syncBuffer{}, &audittest.Recorder{}
 	s := &hostservice.SessionServer{
 		Store: pf.db, VMs: &fakeVMs{status: vm.Status{Phase: vm.PhaseRunning, Generation: 5}},
-		Links: sessionLinks{links}, Shells: reg, Audit: rec, Log: slog.New(slog.NewJSONHandler(logs, nil)),
+		Links: sessionLinks{links}, Shells: reg, Kills: noneLeft{}, Audit: rec, Log: slog.New(slog.NewJSONHandler(logs, nil)),
 	}
 	if edit != nil {
 		edit(s)
@@ -468,6 +468,11 @@ func TestSessionParallel(t *testing.T) {
 	f.wantKilled(t)
 }
 
+// noneLeft is a kill tracker with no VM run left with processes.
+type noneLeft struct{}
+
+func (noneLeft) CheckAdmission(vm.Slot, uint64) *kills.Refusal { return nil }
+
 type leftKills struct{}
 
 func (leftKills) CheckAdmission(vm.Slot, uint64) *kills.Refusal {
@@ -579,6 +584,11 @@ func TestSessionAdmissionRefused(t *testing.T) {
 		if len(f.reg.Sessions(vm.SlotWork)) != 0 {
 			t.Fatal("registered")
 		}
+	})
+	t.Run("no kill tracker", func(t *testing.T) {
+		f := newSessions(t, func(s *hostservice.SessionServer) { s.Kills = nil })
+		_, _, err := f.open(t.Context(), t, sessionReq(f.openMsg()))
+		wantRefused(t, "no kill tracker", err, codes.Internal, hostservice.RuleInternal)
 	})
 	t.Run("failed start", func(t *testing.T) {
 		f := newSessions(t, nil)

@@ -66,6 +66,8 @@ func (s *SessionServer) run(ctx context.Context, stream hostdv1.SessionService_S
 	if err != nil {
 		f := &shells.Failure{Rule: sessions.RuleRefused, Detail: err.Error(), Message: fmt.Sprintf(
 			"wb-hostd couldn't open the session's stream to wb-guestd in the %s VM. Try again.", r.slot)}
+		s.logger().LogAttrs(ctx, slog.LevelWarn, "session stream not opened", slog.String("rule", f.Rule), slog.String("decision", "fail"),
+			slog.String("session_id", r.sh.ID), slog.String("slot", string(r.slot)), slog.String("detail", f.Detail))
 		s.end(ctx, stream, r, nil, sessionEnd{failure: f})
 		return
 	}
@@ -78,7 +80,7 @@ func (s *SessionServer) run(ctx context.Context, stream hostdv1.SessionService_S
 	s.move(ctx, r, state.SessionRunning, vm.SessionRunning)
 	relay := &sessions.Relay{
 		ID: r.sh.ID, Slot: r.slot, ProjectID: r.project.ID, Generation: generation,
-		Client: stream, Guest: guest, Cancel: cancel, Down: down,
+		Client: stream, ClientDone: ctx.Done(), Guest: guest, Cancel: cancel, Down: down,
 		Checker:  shells.NewChecker(r.open.GetSetup()),
 		OnEnding: func() { s.move(ctx, r, state.SessionEnding, vm.SessionEnding) },
 		Log:      s.logger(), After: s.After,
@@ -106,20 +108,13 @@ func (s *SessionServer) settle(ctx context.Context, r *sessionRun, out sessions.
 	return sessionEnd{exit: out.Report.Exit, failure: fail, wip: wip, acked: true}
 }
 
-// end records the session's end, acknowledges an accepted report, tells
-// wb, and removes the session from the registry. The registry's End
+// end records the session's end, tells wb, acknowledges an accepted
+// report, and removes the session from the registry. The registry's End
 // locks and kills the project user after the project's last session.
+// sessions.AckWait bounds the ack, so the registry's end never waits on
+// a guest that stopped reading.
 func (s *SessionServer) end(ctx context.Context, stream hostdv1.SessionService_SessionServer, r *sessionRun, relay *sessions.Relay, e sessionEnd) {
-	s.finish(ctx, r, r.sh.Generation(), e)
-	if e.acked && relay != nil {
-		// The ack follows the record, so a report is never deleted in the
-		// guest before the host holds it (S06-09-session-lifecycle,
-		// "Reports kept in the guest").
-		if err := relay.Ack(); err != nil {
-			s.logger().LogAttrs(ctx, slog.LevelWarn, "session ack failed", slog.String("rule", sessions.RuleEnd),
-				slog.String("decision", "ack"), slog.String("session_id", r.sh.ID), slog.String("error", err.Error()))
-		}
-	}
+	recorded := s.finish(ctx, r, r.sh.Generation(), e)
 	ended := &hostdv1.SessionEnded{SessionId: r.sh.ID}
 	if e.failure != nil {
 		ended.End = &hostdv1.SessionEnded_Failure{Failure: e.failure.Frame().GetFailure()}
@@ -128,13 +123,23 @@ func (s *SessionServer) end(ctx context.Context, stream hostdv1.SessionService_S
 	}
 	// wb may be gone: the end is recorded either way.
 	_ = stream.Send(&hostdv1.SessionResponse{Msg: &hostdv1.SessionResponse_Ended{Ended: ended}})
+	// The ack follows the record, so a report is never deleted in the
+	// guest before the host holds it (S06-09-session-lifecycle, "Reports
+	// kept in the guest"). Without the record, the guest keeps it.
+	if e.acked && relay != nil && recorded {
+		if err := relay.Ack(); err != nil {
+			s.logger().LogAttrs(ctx, slog.LevelWarn, "session ack failed", slog.String("rule", sessions.RuleEnd),
+				slog.String("decision", "ack"), slog.String("session_id", r.sh.ID), slog.String("error", err.Error()))
+		}
+	}
 	r.sh.End(ctx, e.lost)
 }
 
 // finish moves the session's record to ended with the end's rule, and
 // writes its audit record (S09-11-audit). A failed write of the record
-// is logged: the session has ended in the guest either way.
-func (s *SessionServer) finish(ctx context.Context, r *sessionRun, generation uint64, e sessionEnd) {
+// is logged: the session has ended in the guest either way. It reports
+// whether the record was written.
+func (s *SessionServer) finish(ctx context.Context, r *sessionRun, generation uint64, e sessionEnd) bool {
 	end := state.SessionEnd{Ended: s.now(), WIPResult: e.wip}
 	if e.failure != nil {
 		end.FailureRule = e.failure.Rule
@@ -161,6 +166,7 @@ func (s *SessionServer) finish(ctx context.Context, r *sessionRun, generation ui
 	s.logger().LogAttrs(ctx, slog.LevelInfo, "session ended", slog.String("rule", e.rule()), slog.String("decision", decision),
 		slog.String("session_id", r.sh.ID), slog.String("project", r.project.ID), slog.String("slot", string(r.slot)))
 	s.Audit.Record(audit.SessionEnded(string(r.slot), generation, decision, e.rule(), a))
+	return err == nil
 }
 
 // move moves the session's record and its registry entry to a state.
