@@ -50,6 +50,12 @@ const (
 	RuleActivePeriodStart = "active-period-start"
 )
 
+// CheckBuildNotAsked is the check of a BuildSocket or BuildConnectFailed
+// from a session VM's wb-netd: wb-hostd sent it no BuildConnect, so the
+// answer is refused with egress.RuleControlRefused and ends wb-netd
+// (S07-18-build-network).
+const CheckBuildNotAsked = "build-not-asked"
+
 // DefaultStopTimeout is Config.StopTimeout when it is zero. It outlasts
 // wb-netd's own flush of its event channel.
 const DefaultStopTimeout = 10 * time.Second

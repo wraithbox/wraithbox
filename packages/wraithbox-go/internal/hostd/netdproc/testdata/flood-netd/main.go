@@ -11,7 +11,9 @@
 // acknowledged its first policy. Built with -X main.mode=close-control,
 // it closes its control channel after it acknowledged its first policy,
 // and runs until it is killed, so wb-hostd's next send on the channel
-// fails.
+// fails. Built with -X main.mode=stray-build, it sends a
+// BuildConnectFailed that answers no BuildConnect, after it
+// acknowledged its first policy.
 package main
 
 import (
@@ -45,7 +47,7 @@ const network = auditv1.EventClass_EVENT_CLASS_NETWORK_ACTIVITY
 const pastAllowance = 2*eventchan.DefaultQueueCap + 2 + 1
 
 // mode is set by the linker: "ignore-stop", "stray-held",
-// "close-control", or empty.
+// "stray-build", "close-control", or empty.
 var mode string
 
 // strayDelay is how long after the first policy a stray-held flood-netd
@@ -60,7 +62,8 @@ func event() *auditv1.Event {
 }
 
 // policies takes the policies. In the stray-held mode, the first one
-// starts the send of a HandoffSocketHeld for socket 7 on control. In
+// starts the send of a HandoffSocketHeld for socket 7 on control, and in
+// the stray-build mode of a BuildConnectFailed. In
 // the close-control mode, it starts the close of control.
 type policies struct {
 	control *fdchan.Channel
@@ -74,14 +77,21 @@ func (p *policies) ApplyPolicy(*policy.Policy) {
 		p.once.Do(func() { time.AfterFunc(strayDelay, p.closeControl) })
 		return
 	}
-	if mode != "stray-held" {
+	stray := &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_HandoffSocketHeld{
+		HandoffSocketHeld: &egressv1.HandoffSocketHeld{Generation: *p.gen, Number: 7},
+	}}
+	switch mode {
+	case "stray-held":
+	case "stray-build":
+		stray = &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_BuildConnectFailed{
+			BuildConnectFailed: &egressv1.BuildConnectFailed{Vm: "work", Generation: *p.gen, Rule: egressmsg.RuleBuildConnectTimeout},
+		}}
+	default:
 		return
 	}
 	p.once.Do(func() {
 		time.AfterFunc(strayDelay, func() {
-			rec, err := egressmsg.Marshal(&egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_HandoffSocketHeld{
-				HandoffSocketHeld: &egressv1.HandoffSocketHeld{Generation: *p.gen, Number: 7},
-			}})
+			rec, err := egressmsg.Marshal(stray)
 			if err == nil {
 				_ = p.control.Send(rec, nil)
 			}

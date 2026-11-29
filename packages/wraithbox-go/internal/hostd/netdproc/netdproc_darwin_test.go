@@ -110,7 +110,8 @@ func build(pkg, name string, set ...string) (string, error) {
 // buildNetd builds wb-netd, buildFlood testdata/flood-netd,
 // buildIgnoreStop flood-netd in the mode that ignores the stop,
 // buildStrayHeld flood-netd in the mode that sends a stray
-// HandoffSocketHeld, and buildCloseControl flood-netd in the mode that
+// HandoffSocketHeld, buildStrayBuild in the mode that sends a stray
+// BuildConnectFailed, and buildCloseControl flood-netd in the mode that
 // closes its control channel, once per test binary.
 var (
 	buildNetd       = sync.OnceValues(func() (string, error) { return build("../../../cmd/wb-netd", "wb-netd") })
@@ -120,6 +121,9 @@ var (
 	})
 	buildStrayHeld = sync.OnceValues(func() (string, error) {
 		return build("./testdata/flood-netd", "flood-netd-stray-held", "main.mode=stray-held")
+	})
+	buildStrayBuild = sync.OnceValues(func() (string, error) {
+		return build("./testdata/flood-netd", "flood-netd-stray-build", "main.mode=stray-build")
 	})
 	buildCloseControl = sync.OnceValues(func() (string, error) {
 		return build("./testdata/flood-netd", "flood-netd-close-control", "main.mode=close-control")
@@ -283,6 +287,36 @@ func TestStrayHeldEndsNetd(t *testing.T) {
 	_ = run.Stop()
 	for _, want := range []string{
 		`"msg":"wb-netd HandoffSocketHeld refused","rule":"control-message-refused","decision":"end-sender","check":"socket-not-offered"`,
+		`"rule":"netd-ended","decision":"end-netd"`,
+	} {
+		if !strings.Contains(s.log.String(), want) {
+			t.Errorf("no log line with %s\n%s", want, s.log)
+		}
+	}
+}
+
+// TestStrayBuildAnswerEndsNetd: a BuildConnectFailed from a session
+// VM's wb-netd, which wb-hostd sent no BuildConnect, is refused, logged
+// with its rule, decision and check, and ends that wb-netd
+// (S07-18-build-network).
+func TestStrayBuildAnswerEndsNetd(t *testing.T) {
+	program, err := buildStrayBuild()
+	if err != nil {
+		t.Fatalf("build flood-netd: %v", err)
+	}
+	s := newSetup(t, program)
+	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
+	if err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
+	}
+	select {
+	case <-run.Exited():
+	case <-time.After(10 * time.Second):
+		t.Fatalf("wb-netd didn't exit\n%s", s.log)
+	}
+	_ = run.Stop()
+	for _, want := range []string{
+		`"msg":"wb-netd build answer refused","rule":"control-message-refused","decision":"end-sender","check":"build-not-asked"`,
 		`"rule":"netd-ended","decision":"end-netd"`,
 	} {
 		if !strings.Contains(s.log.String(), want) {
