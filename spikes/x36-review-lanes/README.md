@@ -58,6 +58,14 @@ of `settings/replay.json` still apply to every agent.
   writes the map from lanes to findings in a `## Synthesis` section
   after the findings, which `x34.py` parses into `run.json`
   (`synthesis`) and the judge never sees.
+- **Every candidate the code shows is a finding.** The lead leaves out
+  only a candidate the code at the head doesn't show, and lists it
+  under `Dropped:`. A finding rated `drop` stays in the review, as in
+  today's reviews, so the judge sees it.
+- **Paths relative to the worktree.** Every Bash call of the lead and
+  the lanes starts in the clone, and the prompts ask for relative paths.
+  In the first lanes-opus proof two lanes typed the clone's absolute
+  path without its last part, which voided the run.
 - **The synthesis doesn't hunt.** The lead merges and checks, and adds
   no new defect of its own, so the score measures the lanes.
 
@@ -103,9 +111,10 @@ those keys.
   X34's runs: the estimate equals Claude Code's figure.
 - **The synthesis map** (`parse_synthesis`): `run.json` gains
   `synthesis` with the lanes' candidate counts, the findings each merged
-  candidate went into, the dropped candidates, and
-  `merged_away` (candidates merged into another lane's finding). It is
-  `null` for a review without a `## Synthesis` section.
+  candidate went into, the dropped candidates,
+  `merged_away` (candidates merged into another lane's finding) and
+  `unaccounted` (candidates in neither). It is `null` for a review
+  without a `## Synthesis` section.
 - **The replay's default cap** for `both` is $25.
 
 ## Batch lists

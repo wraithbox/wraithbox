@@ -811,6 +811,9 @@ def parse_synthesis(text):
     out["lane_candidates"] = sum(out["candidates"].values())
     out["merged_away"] = sum(max(0, len(v) - 1) for v in out["merged"].values())
     out["findings_from_several_lanes"] = sum(1 for v in out["merged"].values() if len(v) > 1)
+    # Candidates in neither an `F<k> <-` line nor `Dropped:`: the lead
+    # left them out of the review without saying why.
+    out["unaccounted"] = out["lane_candidates"] - sum(len(v) for v in out["merged"].values()) - len(out["dropped"])
     return out
 
 
