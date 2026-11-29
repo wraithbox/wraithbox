@@ -7,7 +7,8 @@ provenance, and which image a VM runs.
 
 **Requirements:** FR06-native-tools, FR07-toolchain-manifest,
 NFR05-two-macos-vms, SEC04-no-guest-secrets, SEC05-default-deny,
-SEC07-dep-gate, SEC09-host-policy, SEC10-audit, SEC13-bounded-resources
+SEC09-host-policy, SEC10-audit, SEC12-least-privilege,
+SEC13-bounded-resources
 
 **Tests:** C09-guest-and-sessions, C11-host-daemons
 
@@ -133,10 +134,15 @@ compiled into `wb-hostd`:
 
 No user, project or repository policy applies to it, and it gets
 neither approvals nor learn mode. Every other destination is refused and
-logged (SEC05-default-deny). The dependency gate applies as on any VM
-(SEC07-dep-gate). Each decision is an audit record of the build, not
+logged (SEC05-default-deny). Each decision is an audit record of the build, not
 of a session (SEC10-audit). Its only credential binding is the
 anonymous `ghcr.io` value of S07-10-anonymous-credentials.
+
+`wb-proxyd` accepts the recipe VM's hand-off in session mode only,
+with the build policy only (S07-05-stream-hand-off). The dependency
+gate doesn't check what a recipe fetches. A recipe installs
+`homebrew/core` bottles, and bottles aren't gated
+(S07-12-dependency-gate, "Homebrew", T08-homebrew-ungated).
 
 ### TLS during a recipe build
 
@@ -147,10 +153,17 @@ The sealed image contains no Wraith Box CA (S06-01-image-layers,
 - At first contact, `wb-guestd` writes it to the trust files of
   S09-08-guest-trust, as for a session VM.
 - Before sealing, the named operation `remove-trust` deletes
-  `/etc/wraithbox/trust/`.
+  `/etc/wraithbox/`, without following symbolic links. It first checks
+  that the directory belongs to root, isn't a symbolic link, and holds
+  only `trust/`. Otherwise it fails with `trust-remove-refused`, and
+  the build fails.
 - The sealing scan refuses an image that holds `/etc/wraithbox/`, or
-  the build CA's certificate, in DER or PEM, in any file the build
-  changed ("The comparison" below).
+  the build CA's certificate, in DER or PEM, in a file it reads.
+
+The scan reads every regular file in the prefix, the toolchain user's
+home and `/Users`, which the comparison doesn't cover. It also reads
+every file the comparison finds added or changed elsewhere ("The
+comparison" below).
 
 The CA's key goes on the removal list when the build ends
 (S09-06-ca-keys).
@@ -167,7 +180,10 @@ the rotation, the CA's install and removal, and the seal.
 Each seal ends with `wb-guestd` writing the *seal manifest*, a
 root-owned file of mode 600. It lists every entry outside `/Users`:
 its path, type, owner, group, mode, flags, change time, and a link's
-target. `wb-hostd` keeps the manifest's SHA-256 with the image record.
+target. Every seal writes one, the base's included (S06-02-image-build,
+"Sealing"). `wb-hostd` keeps the manifest's SHA-256 in `state.db`: with
+the image record, and for the sealed result of an Xcode step, which
+isn't an image, with the build record of its named image.
 
 Before the recipe VM is sealed, `wb-guestd` compares the image with
 the parent's manifest. `wb-hostd` first checks that the manifest's
@@ -177,8 +193,13 @@ entry added, removed or changed outside:
 
 - the prefix and the toolchain user's home (S06-16-base-layer);
 - `/Users`;
-- the paths macOS writes on every boot, a list in code that a build
-  measures (I861).
+- the temporary folders of the toolchain user, in `/private/var/folders`
+  and `/private/tmp` (S06-16-base-layer, "At sealing");
+- the paths macOS writes on every boot, and the paths the build's named
+  privileged operations write. Both are lists in code that a build
+  measures (I861). The rotation rewrites `wbadmin`'s record in
+  `/private/var/db/dslocal/nodes/Default/users/`, and the CA's install
+  and removal change the change time of `/private/etc`.
 
 Then the full sealing scan runs (S06-02-image-build, "Sealing").
 
@@ -211,8 +232,9 @@ It takes the maintenance slot, as a build does.
 
 ### The image a VM runs
 
-The work VM runs one image, which the user picks with `wb image use`.
-The isolated VM does too. A new VM runs the `homebrew` image.
+The work VM runs one image, which the user picks with `wb image use
+work <name>`. The isolated VM does too, with `wb image use isolated
+<name>`. A new VM runs the `homebrew` image.
 
 A project may name the image it needs, in its `image` setting
 (S09-03-project-settings, "Settings contents"):
@@ -238,16 +260,20 @@ image (S06-01-image-layers, "Toolchain prefix").
 - **Rejected:** a network flag on `wb-vmd-layer`. It saves a
   `wb-launcher` entry and a profile, but makes the layer slot's "no
   network device" depend on a flag.
-- **Decided:** I150, this change (B150-named-images).
+- **Decided:** pending, B150-named-images.
 
 ### The build CA installed at runtime, and removed before sealing
 
-- **Why:** the recipe's fetches pass the dependency gate and the audit
-  only when `wb-proxyd` inspects them. The removal and the scan keep
-  the CA out of the sealed image.
-- **Rejected:** pass mode for the build hosts, which would skip the
-  gate and leave the audit with host names only.
-- **Decided:** I150, this change (B150-named-images).
+- **Why:** `wb-proxyd` enforces the build policy's request rules only
+  on traffic it inspects: the `ghcr.io` path rule (`/v2/homebrew/core/`
+  only), the `registry-token` refusal and the method limits
+  (S07-11-http-policy, "package registries"). The audit then records
+  each request, not only the host. The removal and the scan keep the CA
+  out of the sealed image.
+- **Rejected:** pass mode for the build hosts. The guest then doesn't
+  hold a CA. But `wb-proxyd` would see host names only, and could
+  enforce none of those rules.
+- **Decided:** pending, B150-named-images.
 
 ### Formulae only
 
@@ -256,6 +282,6 @@ image (S06-01-image-layers, "Toolchain prefix").
   the VM (T15-shared-toolchain).
 - **Rejected:** a command step run as the toolchain user. In return, a
   tool outside `homebrew/core` bottles can't go in an image.
-- **Decided:** I150, this change (B150-named-images).
+- **Decided:** pending, B150-named-images.
 
 **Status:** Draft

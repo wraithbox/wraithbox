@@ -13,7 +13,8 @@ for a project, a debug shell (`wb shell`) included.
 
 ### Effective policy
 
-A VM's effective policy is the union of:
+The `recipe` VM's policy is the build policy alone (S06-17-named-images).
+A session VM's effective policy is the union of:
 
 - the built-in profiles;
 - the global policy;

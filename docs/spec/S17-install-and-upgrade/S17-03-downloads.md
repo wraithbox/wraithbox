@@ -176,7 +176,7 @@ checks the form of each field:
 | product, package | `^[0-9]{3}-[0-9]{5}$`, and a package name of 1 to 64 characters of `A-Z a-z 0-9 _` ending in `.pkg` |
 | URL | `https://updates.cdn-apple.com/` and a path of 1 to 512 characters of `A-Z a-z 0-9 . _ / -` ending in `.ipsw`, or `https://swcdn.apple.com/` and a path like it ending in `.pkg`, with no empty segment, no `.` or `..` segment, and no port, user, query or fragment |
 | SHA-1, digest | 40 lowercase hexadecimal digits |
-| size | a decimal number from 1 to 42,949,672,960 (40 GiB) |
+| size | a decimal number from 1 to 42,949,672,960 (40 GiB), and for `clt` from 1 to 2,147,483,648 (2 GiB) |
 | host, rule, status, bytes | one of the entry's hosts, a rule name of this page or S17-04-restore-and-release, a three-digit status, a decimal count |
 | path | a catalog's path, a distribution file's path of `swdist.apple.com` with the product ID in it, the path of a URL above, `/claude-code-releases/stable`, or `/claude-code-releases/<version>/` followed by `manifest.json`, `manifest.json.sig` or `darwin-arm64/claude`, with the version's form of S17-04-restore-and-release |
 | address | an IPv4 address in dotted decimal, or an IPv6 address in the form Go's `netip.Addr.String` writes, without a zone |
@@ -222,8 +222,9 @@ is less than:
 
 For a Claude Code release, the limit counts once for each of its three
 files, and once for the channel file of its own run. For a package
-run of `clt`, the sizes of its packages count instead of the limit. The check uses only numbers the host knows before the run. The
-file size limit holds what a run writes to them.
+run of `clt`, the sizes of its packages count instead of the limit.
+The check uses only numbers the host knows before the run. The file
+size limit holds what a run writes to them.
 
 ### Failures
 

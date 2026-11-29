@@ -5,10 +5,10 @@ description: A new recipe VM, `wb-vmd-recipe`, with a network of its own and the
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Awaiting decision.** Source: I150. Adds S06-16-base-layer, S06-17-named-images and S17-06-command-line-tools. Changes S06-01-image-layers ("Layers", "Only the layer", "Derivation"), S06-02-image-build ("Sealing"), S06-07-slot-admission, S06-14-xcode-image, S04-04-vm-processes (`wb-vmd-recipe`), S05-03-management-commands ("`wb image`"), S09-03-project-settings (`image`), and S17-03-downloads (`wb-download-clt`). Follow-ups: I861, I862, I863.
+**Awaiting decision.** Source: I150. Adds S06-16-base-layer, S06-17-named-images and S17-06-command-line-tools. Changes S06-01-image-layers ("Layers", "Only the layer", "Derivation"), S06-02-image-build ("Sealing", "The seal manifest"), S06-06-devices-and-warm-start, S06-07-slot-admission, S06-14-xcode-image, S04-00-architecture, S04-04-vm-processes (`wb-vmd-recipe`), S04-05-helper-programs, S05-03-management-commands ("`wb image`"), S07-01-per-vm-policy, S07-05-stream-hand-off, S09-03-project-settings (`image`), S09-08-guest-trust, and S17-03-downloads (`wb-download-clt`). Moves "macOS's ncurses" from S06-02-image-build to S16-03-around-the-stream. Follow-ups: I861, I862, I863, I868.
 
 <Aside type="tip" title="You are deciding">
-**Which VM process runs a recipe's steps, and how its downloads pass the proxy.** The recommendation is option A, a fifth `wb-launcher` entry, `wb-vmd-recipe`, in a `recipe` slot of its own, whose VM gets the build CA at runtime and loses it before sealing. Approving it settles the spec for the image build packages I672 to I675 and unblocks I862 (the egress contract) and I863 (`wb image shell`).
+**Which VM process runs a recipe's steps, and how its downloads pass the proxy.** The recommendation is option A, a fifth `wb-launcher` entry, `wb-vmd-recipe`, in a `recipe` slot of its own, whose VM gets the build CA at runtime and loses it before sealing. Then come yes-or-no questions on the build CA at runtime, formulae only, the newest Command Line Tools with a floor, and the name `_wbtool`. The recommendation is yes to each. Approving settles the spec for the image build packages I672 to I675 and unblocks I862 (the egress contract) and I863 (`wb image shell`).
 </Aside>
 
 ## The picture
@@ -30,7 +30,7 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 
   <rect class="box host" x="270" y="20" width="190" height="66" rx="10" />
   <text class="label" x="365" y="46" text-anchor="middle">wb-proxyd</text>
-  <text class="note" x="365" y="66" text-anchor="middle">build policy, gate, CA</text>
+  <text class="note" x="365" y="66" text-anchor="middle">build policy, CA</text>
   <line class="edge" x1="268" y1="53" x2="212" y2="53" marker-end="url(#b150-arrow)" />
 
   <rect class="box host" x="270" y="130" width="190" height="66" rx="10" />
@@ -95,14 +95,30 @@ A fifth `wb-launcher` entry, `wb-vmd-recipe`, serves a `recipe` slot. Its profil
 
 Confidence in A is high. The cost difference is a table row and a profile. A finding that `wb-launcher` entries are scarce, or that the Swift slot code can't share a profile between two entries, would favor B.
 
-### Other points the spec settles
+### The other questions
 
-Each is in the spec as recommended. Say so in the review if you want another.
+The spec takes each as recommended, and its Decisions entries wait on your answer. Each is a plain yes or no.
 
-- **TLS during a recipe build.** The recipe VM gets its own CA at first contact, as every VM does, and the named operation `remove-trust` deletes it before the seal. The sealing scan refuses an image that still holds `/etc/wraithbox/` or the CA's certificate in a changed file. The alternative, pass mode for Homebrew's hosts, would skip the dependency gate (SEC07-dep-gate) and leave the audit with host names only.
-- **Formulae only.** A recipe lists `homebrew/core` formulae, installed from bottles, and an Xcode flag. It has no step that runs a command, so a tool outside `homebrew/core` bottles can't go in an image. A command step would run any code as the toolchain user, whose prefix every project in the VM shares (T15-shared-toolchain).
-- **The newest Command Line Tools, with a floor.** The host takes the newest product Apple's catalog offers for the guest's macOS, refuses one below a compiled-in minimum (27.2) or older than the last sealed base, and doesn't pin a product. An exact pin bumped by Renovate was rejected: Renovate has no data source for Apple's catalog, and a pin would lag each new restore image.
-- **`_wbtool`, UID 440.** I144's decision wrote `_wbtools`, and X20-shared-homebrew measured `_wbtool`. Your comment of 2026-11-10 on I150 left the pick to this change. The spec takes the measured name.
+**1. Should `wb-proxyd` inspect a recipe build's TLS, with a build CA installed at runtime and removed before the seal?** Recommended: yes.
+
+- **Yes:** the recipe VM gets its own CA at first contact, as every VM does. The named operation `remove-trust` deletes `/etc/wraithbox/` before the seal, and the sealing scan refuses an image that still holds it or the CA's certificate. `wb-proxyd` then enforces the build policy's request rules: `ghcr.io` only for `/v2/homebrew/core/...`, the `registry-token` refusal, and `GET`, `HEAD` and `OPTIONS` only. The audit records each request.
+- **No:** Homebrew's hosts go in pass mode during a recipe build. The guest never holds a CA, but `wb-proxyd` sees host names only, so none of those rules apply and the audit has host names only.
+- The dependency gate doesn't decide between them. It doesn't gate Homebrew bottles in either case (T08-homebrew-ungated, S07-12-dependency-gate, "Homebrew"). I150 assumed it would cover builds, and it doesn't.
+
+**2. Should a recipe be formulae only?** Recommended: yes.
+
+- **Yes:** a recipe lists `homebrew/core` formulae, installed from bottles, and an Xcode flag. It has no step that runs a command, so a tool outside `homebrew/core` bottles can't go in an image.
+- **No:** a recipe also gets a command step, run as the toolchain user, as I150's "runs as the toolchain user" allows. Any tool can then go in an image, but any code a recipe names runs as the user whose prefix every project in the VM shares (T15-shared-toolchain).
+
+**3. Should the build take the newest Command Line Tools Apple offers, with a floor, and pin no product?** Recommended: yes.
+
+- **Yes:** the host takes the newest product Apple's catalog offers for the guest's macOS, and refuses one below a compiled-in minimum or older than the last sealed base. `--allow-older-macos` overrides the second, and says so. Apple ties each release of the tools to a range of macOS versions, and the restore image follows the host.
+- **No:** an exact product is pinned in code, as your addition of 2026-10-07 asked ("how its version is pinned"). It needs a bump by hand for each release, because Renovate has no data source for Apple's catalog, and it lags each new restore image.
+
+**4. Should the toolchain user be `_wbtool`, UID 440?** Recommended: yes.
+
+- **Yes:** the name and UID X20-shared-homebrew measured.
+- **No:** `_wbtools`, the name in I144's decision and I150's triage, which no measurement used. Your comment of 2026-11-10 on I150 left the pick open.
 
 <table class="wb-impact">
 <thead>
@@ -110,7 +126,7 @@ Each is in the spec as recommended. Say so in the review if you want another.
 </thead>
 <tbody>
 <tr><td><strong>SEC05-default-deny</strong> only allowlisted destinations are reachable</td><td class="yes">build policy only</td><td class="yes">build policy only</td></tr>
-<tr><td><strong>SEC07-dep-gate</strong> new package versions wait out a quiet period</td><td class="yes">inspected by the proxy</td><td class="yes">inspected by the proxy</td></tr>
+<tr><td><strong>SEC07-dep-gate</strong> new package versions wait out a quiet period</td><td class="na">bottles aren't gated (T08-homebrew-ungated)</td><td class="na">bottles aren't gated (T08-homebrew-ungated)</td></tr>
 <tr><td><strong>SEC12-least-privilege</strong> each process gets only what it needs</td><td class="yes">layer VM never networked</td><td class="partial">layer VM networked on a flag</td></tr>
 <tr><td><strong>SEC10-audit</strong> every egress decision recorded</td><td class="yes">build audit records</td><td class="yes">build audit records</td></tr>
 <tr><td><strong>SEC04-no-guest-secrets</strong> no secrets in the guest</td><td class="yes">CA removed, scan checks</td><td class="yes">CA removed, scan checks</td></tr>
@@ -122,19 +138,19 @@ Each is in the spec as recommended. Say so in the review if you want another.
 - The base holds macOS, `wb-guestd`, `wb-guestroot`, Apple's Command Line Tools and the empty prefix, and nothing from a third party. Its build has no guest network (S06-16-base-layer).
 - A third `wb-download` entry, `wb-download-clt`, fetches the tools from `swscan.apple.com`, `swdist.apple.com` and `swcdn.apple.com`. The host checks each package against the catalog, and the guest checks Apple's signature against a compiled-in root before it installs anything (S17-06-command-line-tools).
 - Homebrew comes from a built-in `homebrew` recipe, pinned by tag and commit, and a new VM runs the `homebrew` image (S06-17-named-images).
-- A seal manifest and a comparison with the parent: a named image's seal fails when anything changed outside the prefix, the toolchain user's home, `/Users`, and a measured list of paths macOS writes on boot (I861).
+- A seal manifest and a comparison with the parent: a named image's seal fails when anything changed outside the prefix, the toolchain user's home and temporary folders, `/Users`, and measured lists of the paths macOS writes on boot and the build's own operations write (I861).
 - A project's `image` setting, which repository configuration can't set, and the `image-mismatch` refusal in the work VM that names `--isolated` (S09-03-project-settings).
 - The org layer goes from S06-01-image-layers. Recipes come only from user settings.
 
 ## Evidence
 
-- <Badge text="verified" variant="success" /> Apple's catalog for macOS 27 (`swscan.apple.com`, 508 KB gzip, 7 MB plain) listed 14 Command Line Tools products on 2026-11-29. The newest, `142-50405`, "Command Line Tools for Xcode 27.2", has a distribution file of 31 KB with `os-version` 26.6 to 28.0, `arm64`, and one choice of nine packages. Probe in the builder's scratch directory, read with Python's `plistlib`.
+- <Badge text="verified" variant="success" /> Apple's catalog for macOS 27 (`swscan.apple.com`, 508 KB gzip, 7 MB plain) listed 14 Command Line Tools products on 2026-11-29. Its path is `/content/catalogs/others/index-27-26-15-14-13-12-10.16-10.15-10.14-10.13-10.12-10.11-10.10-10.9-mountainlion-lion-snowleopard-leopard.merged-1.sucatalog.gz`. The newest, `142-50405`, "Command Line Tools for Xcode 27.2", has a distribution file of 31 KB with `os-version` 26.6 to 28.0, `arm64`, and one choice of nine packages. Its `CLTools_Executables.pkg` is 351 MB. Probe in the builder's scratch directory, read with Python's `plistlib`. The minimum the spec compiles in starts at that version, 27.2.
 - <Badge text="verified" variant="success" /> The catalog's `Digest` is the SHA-1 of a package's compressed XAR table of contents, the bytes after its 28-byte header, not of the file. Checked for `CLTools_macOS_SDK.pkg` of `142-50405`.
-- <Badge text="verified" variant="success" /> `pkgutil --check-signature` on that package reports `signed Apple Software` and the chain `Software Update`, `Apple Software Update Certification Authority`, `Apple Root CA` (SHA-256 `B0 B1 73 0E … 10 01 F0 24`).
+- <Badge text="verified" variant="success" /> `pkgutil --check-signature` on that package, on 2026-11-29, reports `signed Apple Software` and the chain `Software Update`, `Apple Software Update Certification Authority`, `Apple Root CA` (SHA-256 `B0 B1 73 0E … 10 01 F0 24`).
 - <Badge text="verified" variant="success" /> UID and GID 440 are free on a macOS 27.2.1 host. `_oahd` is 441.
-- <Badge text="inferred" variant="note" /> A changed package fails the guest's check: the table of contents holds each file's checksum, and Apple's signature covers the table of contents (XAR format). The probe didn't install a changed package.
+- <Badge text="inferred" variant="note" /> A package whose files changed under a kept signature fails `installer`: the table of contents holds each file's checksum, and Apple's signature covers the table of contents (XAR format). `pkgutil` checks only the table of contents, and no changed package was installed. I868 probes it, and if `installer` doesn't refuse, `wb-guestd` checks each file itself (S17-06-command-line-tools, "The trust base").
 - <Badge text="assumed" variant="caution" /> The paths macOS writes on every boot are few and stable enough to list in code. I861 measures them on a recipe VM before the comparison is built.
-- <Badge text="assumed" variant="caution" /> Homebrew doesn't write outside its prefix and its user's home when it installs bottles. I861 measures that too. A finding against it fails the seal, and doesn't weaken it.
+- <Badge text="assumed" variant="caution" /> Homebrew doesn't write outside its prefix, its user's home and temporary folders when it installs bottles, and the build's own operations write only `wbadmin`'s record in `/private/var/db/dslocal` and the change time of `/private/etc`. I861 measures that too. A finding against it fails the seal, and doesn't weaken it.
 
 ## What this unblocks
 

@@ -166,8 +166,9 @@ generation in `state.db`, and only increases it. S07-06-name-mapping
 - the message form is wrong;
 - the descriptor isn't a Unix domain socket of the platform's hand-off
   type;
-- the VM isn't a VM slot of S06-04-vms-and-placement. The build VM of
-  an image build has no hand-off socket (S07-18-build-network);
+- the VM isn't a VM slot of S06-04-vms-and-placement, or the `recipe`
+  VM of a named image's build. The build VM of an image build has no
+  hand-off socket (S07-18-build-network);
 - the generation is older than the one it holds for the VM;
 - the socket number isn't above the one it holds for the VM.
 
@@ -175,6 +176,12 @@ It then closes the message's descriptors and the control channel, as
 `control.proto` says. It logs the refusal with the rule
 `handoff-socket-refused` and the check that failed. A datagram whose
 descriptors the channel refuses gets `control-message-refused`.
+
+The `recipe` VM's `wb-netd` runs in session mode, never in build mode
+(S07-18-build-network, "Build mode"). Its streams get the build policy
+compiled into `wb-hostd` and nothing else: no user, project or
+repository policy (S06-17-named-images, "The network of a recipe
+build").
 
 A message it accepts replaces the VM's old socket, and every stream
 that came on it closes. With the generation it holds, that is the new

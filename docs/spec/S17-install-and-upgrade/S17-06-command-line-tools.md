@@ -28,9 +28,7 @@ then a package run that fetches its packages.
    installed.
 2. `wb-download` fetches Apple's software update catalog for that
    major version from `swscan.apple.com`. The catalog path of each
-   major version is compiled in. For macOS 27 it's
-   `/content/catalogs/others/index-27-26-15-14-13-12-10.16-10.15-10.14-10.13-10.12-10.11-10.10-10.9-mountainlion-lion-snowleopard-leopard.merged-1.sucatalog.gz`.
-   A version with no path fails with `download-clt-catalog-unknown`.
+   major version is compiled in. A version with no path fails with `download-clt-catalog-unknown`.
 3. The catalog is a gzip-compressed XML property list. `wb-download`
    reads at most 2 MiB compressed and 16 MiB decompressed.
 4. The candidates are the products that list a package named
@@ -51,20 +49,26 @@ keys, fails with `download-catalog-invalid`. A catalog without a
 candidate that fits fails with `download-no-clt`. The catalog and the distribution file
 parsers each have a fuzz target.
 
-On 2026-11-29 the newest product was `142-50405`, "Command Line Tools
-for Xcode 27.2", for macOS 26.6 up to 28.0, with nine packages. Its
-`CLTools_Executables.pkg` is 351 MB.
-
 ### The floor
 
-`wb-hostd` refuses a version below the minimum compiled into Wraith
-Box with `clt-below-minimum`. The minimum is 27.2, the version read on
-2026-11-29.
+Before the package run, `wb-hostd` checks the version the catalog run
+reported, from the distribution file's `SU_VERS`:
 
-`state.db` records the version of the tools in the last base a build
-sealed. `wb-hostd` refuses an older one with `clt-rollback`, unless
-the user passed `wb image build --allow-older-macos`, as for the
-restore image (S17-04-restore-and-release, "The floor").
+- It refuses a version below the minimum compiled into Wraith Box with
+  `clt-below-minimum`.
+- It refuses a version older than the one `state.db` records for the
+  last base a build sealed with `clt-rollback`, unless the user passed
+  `wb image build --allow-older-macos`, as for the restore image
+  (S17-04-restore-and-release, "The floor").
+
+The flag accepts older tools as well as an older restore image. The
+text of each refusal it overrides says both.
+
+The distribution file isn't signed. After the install, step 5 of
+S06-16-base-layer, "The Command Line Tools", checks that the signed
+package's receipt starts with that version. The package then matches
+what the floor checked. `state.db` records the receipt's version, as
+`wb-guestd` reports it, cut to 64 bytes.
 
 ### The package run
 
@@ -89,24 +93,30 @@ from its own descriptor:
 2. the XAR header: the magic `xar!`, a header size of at least 28, and
    the compressed table of contents' length, within the file;
 3. the SHA-1 of those table of contents bytes, which must equal the
-   catalog's digest.
+   catalog's digest;
+4. the SHA-256 of the whole file, which `wb-hostd` keeps for the
+   stream to the guest (S06-16-base-layer, "The Command Line Tools").
 
 A mismatch deletes every package and fails the build with
 `clt-package-hash-mismatch`. The header parser has a fuzz target.
 
 The catalog's `Digest` is the SHA-1 of the table of contents, not of
-the whole file. A probe on 2026-11-29 checked that for `CLTools_macOS_SDK.pkg` of
-`142-50405`.
+the whole file (B150-named-images, "Evidence").
 
 ### The trust base
 
 The catalog isn't signed, and comes over TLS checked against the
-system trust store. The table of contents holds the checksum of every
-file in the package, and Apple's signature covers the table of
-contents. `wb-guestd` checks that signature against a compiled-in
-Apple root before it installs anything (S06-16-base-layer, "Apple's
-signature"). So a compromised `wb-download` or catalog can pick an
-older Apple package, which the floor bounds, but can't change one.
+system trust store. `wb-guestd` checks Apple's signature over the
+table of contents against a compiled-in Apple root before it installs
+anything (S06-16-base-layer, "Apple's signature").
+
+One property is still to be verified (I868): a package
+whose files were changed, with its table of contents and signature
+kept, fails `installer`. The table of contents holds the checksum of
+every file in the package. If `installer` checks them, a compromised
+`wb-download` or catalog can pick an older Apple package, which the
+floor bounds, but can't change one. If it doesn't, `wb-guestd` checks
+each file against the table of contents before the install.
 
 ### Bounds
 
@@ -129,6 +139,6 @@ guest's macOS, and doesn't pin one.
 - **Rejected:** an exact product pinned in code and bumped by Renovate.
   Renovate has no data source for Apple's catalog, and product IDs
   change with each release.
-- **Decided:** I150, this change (B150-named-images).
+- **Decided:** pending, B150-named-images.
 
 **Status:** Draft

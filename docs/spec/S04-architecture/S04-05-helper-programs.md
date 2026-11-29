@@ -84,9 +84,9 @@ It exits after one check.
 ### `wb-download`
 
 `wb-download` fetches what an image build needs
-(S17-03-downloads). `wb-launcher` has two fixed
-entries, `wb-download-restore` and `wb-download-claude`. Each has its
-hosts compiled into the program. A request then never names a host or
+(S17-03-downloads). `wb-launcher` has three fixed entries,
+`wb-download-restore`, `wb-download-claude` and `wb-download-clt`.
+Each has its hosts compiled into the program. A request then never names a host or
 a URL.
 
 Its compiled-in profile is the network part of the `wb-proxyd` profile

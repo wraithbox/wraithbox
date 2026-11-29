@@ -119,7 +119,7 @@ The guest looks `TERM` up in the terminfo database of its image
 (S06-02-image-build, "Terminfo"). That database has ncurses' entries,
 and the names Ghostty and kitty set: `xterm-ghostty` and `xterm-kitty`.
 The `less`, `vim` and `top` that macOS ships can't read the kitty
-entries (S06-02-image-build, "macOS's ncurses").
+entries ("macOS's ncurses" below).
 
 `wb-guestd` checks `TERM` before it starts a session of a project
 user. When neither the image's database nor the one macOS ships has an
@@ -136,6 +136,21 @@ doesn't start with a letter or a digit, or one over 128 bytes.
 name a path. Each replacement is logged with its rule,
 `shell-term-unknown` or `shell-term-malformed`, and the value the host
 sent. It doesn't refuse the session.
+
+#### macOS's ncurses
+
+`/usr/bin/less`, `vim` and `top` link macOS's own ncurses 6.0. It
+can't read an entry in the extended number format, which `tic` from
+ncurses 6.1 or later writes for an entry with a number above 32767.
+`kitty` and `xterm-kitty` (`pairs#0x10000`) are among them.
+
+- Those programs report an unknown terminal for kitty.
+- Programs that link Homebrew's ncurses read the entry.
+- For a name macOS ships, such as `xterm-256color`, macOS's ncurses
+  skips the file it can't read, and uses its own copy.
+
+This was measured on a macOS 27 host with ncurses 6.6 (I83). I203
+decides whether `xterm-kitty` gets an entry macOS can read.
 
 ### Guest text elsewhere
 
