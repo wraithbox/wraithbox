@@ -15,6 +15,7 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/pgpsig"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/pgpsig/pgpsigtest"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/record"
 )
 
 var (
@@ -131,27 +132,27 @@ func TestC12ReleaseCheck(t *testing.T) {
 	cases := []struct {
 		name string
 		in   release
-		want Rule
+		want record.Rule
 	}{
-		{"a changed manifest byte", changed, RuleSignatureInvalid},
-		{"a signature by another key", signed(other, "2.1.311", good, pgpsigtest.Options{}), RuleSignatureInvalid},
-		{"another key naming the release key", signed(other, "2.1.311", good, pgpsigtest.Options{Issuer: k.Fingerprint[:]}), RuleSignatureInvalid},
-		{"a v3 signature", v3, RuleSignatureInvalid},
-		{"a text signature", signed(k, "2.1.311", good, pgpsigtest.Options{Type: pgpsigtest.SigText}), RuleSignatureInvalid},
-		{"two signature packets", twoPackets, RuleSignatureInvalid},
-		{"a signature over 64 KiB", bigSig, RuleSignatureInvalid},
-		{"an older version under a newer request", signed(k, "2.1.312", good, pgpsigtest.Options{}), RuleVersionMismatch},
-		{"a newer version under an older request", signed(k, "2.1.310", good, pgpsigtest.Options{}), RuleVersionMismatch},
-		{"below 2.1.289", signed(k, "2.1.288", manifest("2.1.288", entry("claude", testBinary)), pgpsigtest.Options{}), RuleBelowMinimum},
-		{"2.0.999", signed(k, "2.0.999", manifest("2.0.999", entry("claude", testBinary)), pgpsigtest.Options{}), RuleBelowMinimum},
-		{"no darwin-arm64 entry", signed(k, "2.1.311", manifest("2.1.311", ""), pgpsigtest.Options{}), RuleNoPlatform},
-		{"another binary", signed(k, "2.1.311", manifest("2.1.311", entry("claude.exe", testBinary)), pgpsigtest.Options{}), RuleBinaryName},
-		{"a short binary", short, RuleBinaryMismatch},
-		{"a long binary", long, RuleBinaryMismatch},
-		{"another checksum", otherSum, RuleBinaryMismatch},
-		{"a signed manifest that isn't JSON", notJSON, RuleManifestInvalid},
-		{"a manifest over 1 MiB", tooLarge, RuleManifestInvalid},
-		{"a request outside the form", badRequest, RuleRequestInvalid},
+		{"a changed manifest byte", changed, record.RuleSignatureInvalid},
+		{"a signature by another key", signed(other, "2.1.311", good, pgpsigtest.Options{}), record.RuleSignatureInvalid},
+		{"another key naming the release key", signed(other, "2.1.311", good, pgpsigtest.Options{Issuer: k.Fingerprint[:]}), record.RuleSignatureInvalid},
+		{"a v3 signature", v3, record.RuleSignatureInvalid},
+		{"a text signature", signed(k, "2.1.311", good, pgpsigtest.Options{Type: pgpsigtest.SigText}), record.RuleSignatureInvalid},
+		{"two signature packets", twoPackets, record.RuleSignatureInvalid},
+		{"a signature over 64 KiB", bigSig, record.RuleSignatureInvalid},
+		{"an older version under a newer request", signed(k, "2.1.312", good, pgpsigtest.Options{}), record.RuleVersionMismatch},
+		{"a newer version under an older request", signed(k, "2.1.310", good, pgpsigtest.Options{}), record.RuleVersionMismatch},
+		{"below 2.1.289", signed(k, "2.1.288", manifest("2.1.288", entry("claude", testBinary)), pgpsigtest.Options{}), record.RuleBelowMinimum},
+		{"2.0.999", signed(k, "2.0.999", manifest("2.0.999", entry("claude", testBinary)), pgpsigtest.Options{}), record.RuleBelowMinimum},
+		{"no darwin-arm64 entry", signed(k, "2.1.311", manifest("2.1.311", ""), pgpsigtest.Options{}), record.RuleNoPlatform},
+		{"another binary", signed(k, "2.1.311", manifest("2.1.311", entry("claude.exe", testBinary)), pgpsigtest.Options{}), record.RuleBinaryName},
+		{"a short binary", short, record.RuleBinaryMismatch},
+		{"a long binary", long, record.RuleBinaryMismatch},
+		{"another checksum", otherSum, record.RuleBinaryMismatch},
+		{"a signed manifest that isn't JSON", notJSON, record.RuleManifestInvalid},
+		{"a manifest over 1 MiB", tooLarge, record.RuleManifestInvalid},
+		{"a request outside the form", badRequest, record.RuleRequestInvalid},
 	}
 	p := testPolicy(t)
 	res := p.Check(ok.inputs())
@@ -201,8 +202,8 @@ func TestRealRelease(t *testing.T) {
 		return p.Check(release{requested: requested, manifest: m, signature: sig, binary: testBinary}.inputs())
 	}
 	res := check("2.1.311", m)
-	if res.Record.Rule != RuleBinaryMismatch || !strings.Contains(res.Detail, "276185504") {
-		t.Fatalf("Check = %+v, want %s on the size", res, RuleBinaryMismatch)
+	if res.Record.Rule != record.RuleBinaryMismatch || !strings.Contains(res.Detail, "276185504") {
+		t.Fatalf("Check = %+v, want %s on the size", res, record.RuleBinaryMismatch)
 	}
 	parsed, err := ParseManifest(m, "darwin-arm64")
 	if err != nil {
@@ -211,15 +212,15 @@ func TestRealRelease(t *testing.T) {
 	if got := hex.EncodeToString(parsed.Entry.Checksum[:]); got != "85d8c08707fcfd1e78ffa0204eefbc6ec9e4fe22f375fb2767ef85d957ed3161" {
 		t.Errorf("darwin-arm64 checksum %s", got)
 	}
-	if res := check("2.1.312", m); res.Record.Rule != RuleVersionMismatch {
+	if res := check("2.1.312", m); res.Record.Rule != record.RuleVersionMismatch {
 		t.Errorf("a newer request: %+v", res)
 	}
 	changed := bytes.Replace(m, []byte(`"size": 276185504`), []byte(`"size": 276185505`), 1)
-	if res := check("2.1.311", changed); res.Record.Rule != RuleSignatureInvalid {
+	if res := check("2.1.311", changed); res.Record.Rule != record.RuleSignatureInvalid {
 		t.Errorf("a changed size: %+v", res)
 	}
 	// The same signature checked with the test key fails.
-	if res := testPolicy(t).Check(release{requested: "2.1.311", manifest: m, signature: sig, binary: testBinary}.inputs()); res.Record.Rule != RuleSignatureInvalid {
+	if res := testPolicy(t).Check(release{requested: "2.1.311", manifest: m, signature: sig, binary: testBinary}.inputs()); res.Record.Rule != record.RuleSignatureInvalid {
 		t.Errorf("another key: %+v", res)
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/record"
 )
 
 // requestTimeout bounds the wait for the requested version after the
@@ -25,14 +26,14 @@ func serve(ctx context.Context, log *slog.Logger, fds *descriptors, policy *rele
 	}
 	if err := fds.result.SetReadDeadline(time.Now().Add(requestTimeout)); err != nil {
 		return writeResult(log, fds, "", releasecheck.Result{
-			Record: releasecheck.Record{Rule: releasecheck.RuleRequestInvalid},
+			Record: record.Record{Rule: record.RuleRequestInvalid},
 			Detail: "set the request deadline: " + err.Error(),
 		})
 	}
-	requested, err := releasecheck.ReadRequest(fds.result)
+	requested, err := record.ReadRequest(fds.result)
 	if err != nil {
 		return writeResult(log, fds, "", releasecheck.Result{
-			Record: releasecheck.Record{Rule: releasecheck.RuleRequestInvalid},
+			Record: record.Record{Rule: record.RuleRequestInvalid},
 			Detail: err.Error(),
 		})
 	}
@@ -50,7 +51,7 @@ func serve(ctx context.Context, log *slog.Logger, fds *descriptors, policy *rele
 func writeResult(log *slog.Logger, fds *descriptors, requested string, res releasecheck.Result) bool {
 	rule, decision, level := res.Record.Rule, "refuse", slog.LevelError
 	if res.Record.Pass {
-		rule, decision, level = releasecheck.RuleChecked, "pass", slog.LevelInfo
+		rule, decision, level = record.RuleChecked, "pass", slog.LevelInfo
 	}
 	attrs := []slog.Attr{
 		slog.String("rule", string(rule)), slog.String("decision", decision),
@@ -60,9 +61,9 @@ func writeResult(log *slog.Logger, fds *descriptors, requested string, res relea
 		attrs = append(attrs, slog.String("reason", res.Detail))
 	}
 	log.LogAttrs(context.Background(), level, "claude release check", attrs...)
-	if err := releasecheck.WriteRecord(fds.result, res.Record); err != nil {
+	if err := record.WriteRecord(fds.result, res.Record); err != nil {
 		log.LogAttrs(context.Background(), slog.LevelError, "wb-release-check record not written",
-			slog.String("rule", string(releasecheck.RuleRecordFailed)), slog.String("decision", "abandon"),
+			slog.String("rule", string(record.RuleRecordFailed)), slog.String("decision", "abandon"),
 			slog.String("reason", err.Error()))
 		return false
 	}

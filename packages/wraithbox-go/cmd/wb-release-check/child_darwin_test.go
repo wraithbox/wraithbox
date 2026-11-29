@@ -19,9 +19,9 @@ import (
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
-	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/pgpsig"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/pgpsig/pgpsigtest"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/record"
 )
 
 // testVersion is the version both ends of a test use.
@@ -101,11 +101,17 @@ var testBinary = []byte("\xcf\xfa\xed\xfe a Mach-O binary")
 // key.
 func goodRelease(t *testing.T) release {
 	t.Helper()
-	sum := sha256.Sum256(testBinary)
+	return releaseOf(t, testBinary)
+}
+
+// releaseOf is release 2.1.311 of binary, signed with the test key.
+func releaseOf(t *testing.T, binary []byte) release {
+	t.Helper()
+	sum := sha256.Sum256(binary)
 	m := []byte(fmt.Sprintf(`{"version": "2.1.311", "platforms": {"darwin-arm64": {"binary": "claude", "checksum": %q, "size": %d}}}`,
-		hex.EncodeToString(sum[:]), len(testBinary)))
+		hex.EncodeToString(sum[:]), len(binary)))
 	sig := pgpsigtest.Armor(pgpsig.TypeSignature, testKey(t).Sign(m, pgpsigtest.Options{}))
-	return release{manifest: m, signature: sig, binary: testBinary}
+	return release{manifest: m, signature: sig, binary: binary}
 }
 
 // readOnly writes b to a new file and opens it for reading only.
@@ -125,10 +131,17 @@ func readOnly(t *testing.T, name string, b []byte) *os.File {
 
 // socketPair is a connected pair of Unix-domain sockets of type typ:
 // wb-hostd's end as a net.Conn, and the child's as a file. A datagram
-// pair's host end is nil.
+// pair's host end is nil. Both ends are close-on-exec, so a child gets
+// the child end only as one of its ExtraFiles.
 func socketPair(t *testing.T, typ int) (net.Conn, *os.File) {
 	t.Helper()
+	syscall.ForkLock.RLock()
 	fds, err := syscall.Socketpair(syscall.AF_UNIX, typ, 0)
+	if err == nil {
+		syscall.CloseOnExec(fds[0])
+		syscall.CloseOnExec(fds[1])
+	}
+	syscall.ForkLock.RUnlock()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,15 +240,15 @@ func startRun(t *testing.T, rel release, vars ...string) (*child, net.Conn) {
 
 // request is wb-hostd's side of a run: the version exchange, the
 // request, and the record.
-func request(t *testing.T, conn net.Conn, line string) (releasecheck.Record, error) {
+func request(t *testing.T, conn net.Conn, line string) (record.Record, error) {
 	t.Helper()
 	if _, err := hostversion.Exchange(t.Context(), slog.New(slog.DiscardHandler), conn, testVersion); err != nil {
-		return releasecheck.Record{}, err
+		return record.Record{}, err
 	}
 	if _, err := io.WriteString(conn, line); err != nil {
-		return releasecheck.Record{}, err
+		return record.Record{}, err
 	}
-	return releasecheck.ReadRecord(conn)
+	return record.ReadRecord(conn)
 }
 
 // wantRule fails the test unless log holds rule.
@@ -266,7 +279,7 @@ func TestConfined(t *testing.T) {
 		t.Errorf("exit %d after a pass", code)
 	}
 	wantRule(t, log, "sandbox-applied")
-	wantRule(t, log, string(releasecheck.RuleChecked))
+	wantRule(t, log, string(record.RuleChecked))
 	for _, p := range []string{"home-denied", "tcp-denied", "exec-denied"} {
 		if !strings.Contains(log, probeOK+p) {
 			t.Errorf("probe %s didn't pass: %s", p, log)
@@ -286,11 +299,11 @@ func TestFailRecords(t *testing.T) {
 		name string
 		rel  release
 		line string
-		want releasecheck.Rule
+		want record.Rule
 	}{
-		{"a changed manifest", tampered, "2.1.312\n", releasecheck.RuleSignatureInvalid},
-		{"another version", goodRelease(t), "2.1.310\n", releasecheck.RuleVersionMismatch},
-		{"a request outside the form", goodRelease(t), "latest\n", releasecheck.RuleRequestInvalid},
+		{"a changed manifest", tampered, "2.1.312\n", record.RuleSignatureInvalid},
+		{"another version", goodRelease(t), "2.1.310\n", record.RuleVersionMismatch},
+		{"a request outside the form", goodRelease(t), "latest\n", record.RuleRequestInvalid},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -320,6 +333,101 @@ func TestVersionRefused(t *testing.T) {
 	wantRule(t, log, hostversion.RuleMismatch)
 }
 
+// TestKeyRefused: a release key that doesn't parse refuses the start
+// with its rule, exit 1 and no record.
+func TestKeyRefused(t *testing.T) {
+	c, conn := startRun(t, goodRelease(t), childKey+"=not a key")
+	code, log := c.wait()
+	if code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	wantRule(t, log, string(record.RuleKeyInvalid))
+	if b, err := io.ReadAll(conn); err != nil || len(b) != 0 {
+		t.Errorf("the channel held %q, %v, want nothing", b, err)
+	}
+}
+
+// TestRecordFailed: a host end closed after the request leaves the
+// record unwritten, which the child logs with its rule and exit 1. The
+// binary is 32 MiB, so the child is still hashing it when the host end
+// closes.
+func TestRecordFailed(t *testing.T) {
+	rel := releaseOf(t, bytes.Repeat([]byte{0xcf}, 32<<20))
+	c, conn := startRun(t, rel)
+	if _, err := hostversion.Exchange(t.Context(), slog.New(slog.DiscardHandler), conn, testVersion); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(conn, "2.1.311\n"); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+	code, log := c.wait()
+	if code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	wantRule(t, log, string(record.RuleChecked))
+	wantRule(t, log, string(record.RuleRecordFailed))
+}
+
+// unconnectedSocket is a Unix-domain stream socket with no peer.
+func unconnectedSocket(t *testing.T) *os.File {
+	t.Helper()
+	syscall.ForkLock.RLock()
+	fd, err := syscall.Socket(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err == nil {
+		syscall.CloseOnExec(fd)
+	}
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := os.NewFile(uintptr(fd), "unconnected")
+	t.Cleanup(func() { _ = f.Close() })
+	return f
+}
+
+// peerClosedSocket is one end of a stream socket pair whose other end is
+// closed.
+func peerClosedSocket(t *testing.T) *os.File {
+	t.Helper()
+	conn, f := socketPair(t, syscall.SOCK_STREAM)
+	_ = conn.Close()
+	return f
+}
+
+// pipeReadEnd is the read end of a pipe.
+func pipeReadEnd(t *testing.T) *os.File {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
+	return r
+}
+
+// readWriteFile is a regular file open for reading and writing.
+func readWriteFile(t *testing.T) *os.File {
+	t.Helper()
+	f, err := os.OpenFile(filepath.Join(t.TempDir(), "rw"), os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return f
+}
+
+// openDir is a directory open for reading.
+func openDir(t *testing.T) *os.File {
+	t.Helper()
+	f, err := os.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return f
+}
+
 // TestDescriptorRefused feeds the child each wrong descriptor and sees
 // it refuse the start after the deny probe, with no record.
 func TestDescriptorRefused(t *testing.T) {
@@ -327,51 +435,42 @@ func TestDescriptorRefused(t *testing.T) {
 	stream := func() *os.File { _, f := socketPair(t, syscall.SOCK_STREAM); return f }
 	gram := func() *os.File { _, f := socketPair(t, syscall.SOCK_DGRAM); return f }
 	file := func(name string) *os.File { return readOnly(t, name, rel.manifest) }
-	pipeRead := func() *os.File {
-		r, w, err := os.Pipe()
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
-		return r
-	}
-	readWrite := func() *os.File {
-		f, err := os.OpenFile(filepath.Join(t.TempDir(), "rw"), os.O_RDWR|os.O_CREATE, 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = f.Close() })
-		return f
-	}
-	dir := func() *os.File {
-		f, err := os.Open(t.TempDir())
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = f.Close() })
-		return f
-	}
+	unconnected := func() *os.File { return unconnectedSocket(t) }
+	peerClosed := func() *os.File { return peerClosedSocket(t) }
+	pipeRead := func() *os.File { return pipeReadEnd(t) }
+	readWrite := func() *os.File { return readWriteFile(t) }
+	dir := func() *os.File { return openDir(t) }
 	cases := map[string]func() []*os.File{
-		"none":                    func() []*os.File { return nil },
-		"no binary":               func() []*os.File { return []*os.File{stream(), file("m"), file("s")} },
-		"a pipe for the channel":  func() []*os.File { return []*os.File{pipeRead(), file("m"), file("s"), file("b")} },
-		"a datagram channel":      func() []*os.File { return []*os.File{gram(), file("m"), file("s"), file("b")} },
-		"a file for the channel":  func() []*os.File { return []*os.File{file("c"), file("m"), file("s"), file("b")} },
-		"a writable manifest":     func() []*os.File { return []*os.File{stream(), readWrite(), file("s"), file("b")} },
-		"a directory signature":   func() []*os.File { return []*os.File{stream(), file("m"), dir(), file("b")} },
-		"a pipe for the binary":   func() []*os.File { return []*os.File{stream(), file("m"), file("s"), pipeRead()} },
-		"a socket for the binary": func() []*os.File { return []*os.File{stream(), file("m"), file("s"), stream()} },
-		"descriptor 7 open":       func() []*os.File { return []*os.File{stream(), file("m"), file("s"), file("b"), file("x")} },
-		"descriptor 9 open":       func() []*os.File { return []*os.File{stream(), file("m"), file("s"), file("b"), nil, nil, file("x")} },
+		"none":                     func() []*os.File { return nil },
+		"no binary":                func() []*os.File { return []*os.File{stream(), file("m"), file("s")} },
+		"a pipe for the channel":   func() []*os.File { return []*os.File{pipeRead(), file("m"), file("s"), file("b")} },
+		"a datagram channel":       func() []*os.File { return []*os.File{gram(), file("m"), file("s"), file("b")} },
+		"a file for the channel":   func() []*os.File { return []*os.File{file("c"), file("m"), file("s"), file("b")} },
+		"an unconnected channel":   func() []*os.File { return []*os.File{unconnected(), file("m"), file("s"), file("b")} },
+		"a channel without a peer": func() []*os.File { return []*os.File{peerClosed(), file("m"), file("s"), file("b")} },
+		"a writable manifest":      func() []*os.File { return []*os.File{stream(), readWrite(), file("s"), file("b")} },
+		"a directory signature":    func() []*os.File { return []*os.File{stream(), file("m"), dir(), file("b")} },
+		"a pipe for the binary":    func() []*os.File { return []*os.File{stream(), file("m"), file("s"), pipeRead()} },
+		"a socket for the binary":  func() []*os.File { return []*os.File{stream(), file("m"), file("s"), stream()} },
+		"descriptor 7 open":        func() []*os.File { return []*os.File{stream(), file("m"), file("s"), file("b"), file("x")} },
+		"descriptor 9 open":        func() []*os.File { return []*os.File{stream(), file("m"), file("s"), file("b"), nil, nil, file("x")} },
+	}
+	// reasons are the refusals whose reason the test checks too.
+	reasons := map[string]string{
+		"an unconnected channel":   "has no peer",
+		"a channel without a peer": "has no peer",
 	}
 	for name, files := range cases {
 		t.Run(name, func(t *testing.T) {
 			code, log := startChild(t, files()).wait()
+			if r := reasons[name]; !strings.Contains(log, r) {
+				t.Errorf("no %q in the log: %s", r, log)
+			}
 			if code != 1 {
 				t.Errorf("exit %d", code)
 			}
-			wantRule(t, log, string(releasecheck.RuleDescriptorInvalid))
-			if i, j := strings.Index(log, "sandbox-applied"), strings.Index(log, string(releasecheck.RuleDescriptorInvalid)); i < 0 || j < i {
+			wantRule(t, log, string(record.RuleDescriptorInvalid))
+			if i, j := strings.Index(log, "sandbox-applied"), strings.Index(log, string(record.RuleDescriptorInvalid)); i < 0 || j < i {
 				t.Errorf("the descriptors were checked before the deny probe: %s", log)
 			}
 		})
@@ -398,5 +497,5 @@ func TestLogRefused(t *testing.T) {
 	if code != 1 {
 		t.Errorf("exit %d", code)
 	}
-	wantRule(t, string(log), string(releasecheck.RuleDescriptorInvalid))
+	wantRule(t, string(log), string(record.RuleDescriptorInvalid))
 }

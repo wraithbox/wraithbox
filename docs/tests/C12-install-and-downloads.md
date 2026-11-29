@@ -87,10 +87,15 @@
   (`TestArguments`). Each descriptor set outside the start interface is
   refused with `release-check-descriptor-invalid` after the deny probe,
   and the child exits without a record (`TestDescriptorRefused`,
-  `TestLogRefused`). A peer of another build version doesn't get a
-  record
-  (`TestVersionRefused`). A failed check and a request outside the form
-  write the fail record of their rule (`TestFailRecords`).
+  `TestLogRefused`). Those include an unconnected socket and one whose
+  peer closed, for the channel. A peer of another build version doesn't
+  get a record (`TestVersionRefused`). A release key that doesn't parse
+  refuses the start with `release-check-key-invalid` and no record
+  (`TestKeyRefused`). A host end closed after the request leaves the
+  record unwritten, logged with `release-check-record-failed`
+  (`TestRecordFailed`). Each exits 1. A failed check and a request
+  outside the form write the fail record of their rule
+  (`TestFailRecords`).
 - **Deny tests** (S14-01-install, "Check"). With a test key, feed the
   check each of these, and see each refused with its rule:
   - a changed manifest byte, a signature by another key, another key
@@ -118,12 +123,15 @@
 - **Parsers.** The manifest parser refuses duplicate keys at each
   level it reads, values of the wrong type, and checksums and sizes
   outside their form (`TestParseManifest`). The OpenPGP subset refuses
-  each armor, packet, and subpacket outside its one form
+  each armor, packet, and subpacket outside its one form, including a
+  bare CR in the armor's body
   (`TestDearmor`, `TestParseSignatureRefusals`, `TestParsePublicKey`
   and `TestVerifyRefusals` in `internal/releasecheck/pgpsig`). The record and
   request readers refuse each line outside their form, and every record
   fits in `MaxRecord` (`TestParseRecordRefusals`, `TestRecordBound`,
-  `TestRequest`).
+  `TestRequest` in `internal/releasecheck/record`). The one version
+  form refuses a leading zero and a number with too many digits
+  (`TestParseVersion`), and `wb-download`'s request check uses it.
 - **The agent.** The compiled-in key's fingerprint is
   `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE`
   (`TestReleaseKeyFingerprint` in `internal/agent/claude`). The guest
@@ -236,6 +244,7 @@ A Claude Code release's signature and manifest: the armor
 `internal/releasecheck/pgpsig`, and the manifest parser
 (`FuzzParseManifest`) in `internal/releasecheck`. The result record
 `wb-hostd` reads from `wb-release-check` has `FuzzParseRecord`, and the
-request `wb-release-check` reads from `wb-hostd` has `FuzzReadRequest`.
+request `wb-release-check` reads from `wb-hostd` has `FuzzReadRequest`,
+both in `internal/releasecheck/record`.
 
 **Status:** Draft

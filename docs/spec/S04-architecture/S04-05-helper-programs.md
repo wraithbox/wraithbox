@@ -90,15 +90,21 @@ Then it:
    `release-check-descriptor-invalid`, and it exits without a record;
 2. exchanges version records with `wb-hostd` on the channel
    (S04-08-records-and-bounds, "Between host processes");
-3. reads the requested version, one line of `MAJOR.MINOR.PATCH`;
+3. reads the requested version, one line in the form of
+   S17-04-restore-and-release, "The version";
 4. runs the checks;
 5. writes one record to the channel and exits: `pass` and the
    manifest's signed SHA-256 checksum for the guest's platform as 64
    lowercase hex digits, or `fail` and the rule of the check that
    failed. Each is one line.
 
-`internal/releasecheck` holds both the record's writer and the
-reader's form check.
+`internal/releasecheck/record` holds the request, the record's writer
+and the reader's form check, apart from the check's parsers, so
+`wb-hostd` imports the reader without them.
+
+`wb-hostd` reads the channel with plain reads and takes no descriptor
+from it. A descriptor that `wb-release-check` sends on the socket is
+then never received.
 
 ### `wb-download`
 

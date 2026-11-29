@@ -25,6 +25,7 @@ func TestUnsupported(t *testing.T) {
 		"New":        func() error { _, err := New(f, 4096); return err },
 		"StreamPair": func() error { _, _, err := StreamPair(); return err },
 		"SocketType": func() error { _, _, err := SocketType(f); return err },
+		"Connected":  func() error { return Connected(f) },
 		"Send":       func() error { return c.Send([]byte("x"), nil) },
 		"Recv":       func() error { _, err := c.Recv(); return err },
 		"TryRecv":    func() error { _, err := c.TryRecv(); return err },

@@ -1,12 +1,12 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"math"
 	"net"
 	"os"
+	"syscall"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdmode"
@@ -107,13 +107,11 @@ func checkLog() error {
 	return nil
 }
 
-// errNotStream is the refusal of a result channel that is a socket but
-// not a Unix-domain stream socket.
-var errNotStream = errors.New("isn't a Unix-domain stream socket")
-
 // checkResult takes descriptor 3, the result channel, which must be a
-// Unix-domain stream socket open for reading and writing. net.FileConn
-// duplicates it, so the original is closed here.
+// connected Unix-domain stream socket open for reading and writing. A
+// listening or unconnected socket has no peer, and is refused here
+// rather than at the first write. net.FileConn duplicates the
+// descriptor, so the original is closed here.
 func checkResult() (net.Conn, error) {
 	const name = "result channel"
 	mode, err := fdmode.Of(resultFD)
@@ -132,13 +130,19 @@ func checkResult() (net.Conn, error) {
 	if info.Mode().Type() != os.ModeSocket {
 		return nil, fmt.Errorf("descriptor %d, the %s, is of type %s", resultFD, name, info.Mode().Type())
 	}
-	conn, err := net.FileConn(f)
+	family, typ, err := fdchan.SocketType(f)
 	if err != nil {
 		return nil, fmt.Errorf("descriptor %d, the %s: %w", resultFD, name, err)
 	}
-	if _, ok := conn.(*net.UnixConn); !ok || conn.LocalAddr().Network() != "unix" {
-		_ = conn.Close()
-		return nil, fmt.Errorf("descriptor %d, the %s, %w", resultFD, name, errNotStream)
+	if family != syscall.AF_UNIX || typ != syscall.SOCK_STREAM {
+		return nil, fmt.Errorf("descriptor %d, the %s, isn't a Unix-domain stream socket", resultFD, name)
+	}
+	if err := fdchan.Connected(f); err != nil {
+		return nil, fmt.Errorf("descriptor %d, the %s, has no peer: %w", resultFD, name, err)
+	}
+	conn, err := net.FileConn(f)
+	if err != nil {
+		return nil, fmt.Errorf("descriptor %d, the %s: %w", resultFD, name, err)
 	}
 	return conn, nil
 }

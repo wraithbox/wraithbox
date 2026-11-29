@@ -69,22 +69,25 @@ func TestDearmor(t *testing.T) {
 	}
 	lines := strings.Split(good, "\n")
 	refused := map[string]string{
-		"another type":       strings.ReplaceAll(good, "SIGNATURE", "MESSAGE"),
-		"an armor header":    strings.Replace(good, "-----\n\n", "-----\nVersion: GnuPG\n\n", 1),
-		"no blank line":      strings.Replace(good, "-----\n\n", "-----\n", 1),
-		"text before":        "hello\n" + good,
-		"text after":         good + "hello\n",
-		"two final LFs":      good + "\n",
-		"trailing space":     strings.Replace(good, "\n=", " \n=", 1),
-		"no checksum":        strings.Join(append(lines[:len(lines)-3:len(lines)-3], lines[len(lines)-2:]...), "\n"),
-		"wrong checksum":     strings.Replace(good, lines[len(lines)-3], "=AAAA", 1),
-		"short checksum":     strings.Replace(good, lines[len(lines)-3], "=AAA", 1),
-		"77 column lines":    rewrap(good, 77),
-		"an empty body line": strings.Replace(good, "-----\n\n", "-----\n\n\n", 1),
-		"loose base64":       strings.Replace(good, lines[2], lines[2][:10]+"*"+lines[2][11:], 1),
-		"a changed byte":     strings.Replace(good, lines[2], flipChar(lines[2]), 1),
-		"too large":          good + strings.Repeat("x", MaxArmored),
-		"empty":              "",
+		"another type":         strings.ReplaceAll(good, "SIGNATURE", "MESSAGE"),
+		"an armor header":      strings.Replace(good, "-----\n\n", "-----\nVersion: GnuPG\n\n", 1),
+		"no blank line":        strings.Replace(good, "-----\n\n", "-----\n", 1),
+		"text before":          "hello\n" + good,
+		"text after":           good + "hello\n",
+		"two final LFs":        good + "\n",
+		"trailing space":       strings.Replace(good, "\n=", " \n=", 1),
+		"no checksum":          strings.Join(append(lines[:len(lines)-3:len(lines)-3], lines[len(lines)-2:]...), "\n"),
+		"wrong checksum":       strings.Replace(good, lines[len(lines)-3], "=AAAA", 1),
+		"short checksum":       strings.Replace(good, lines[len(lines)-3], "=AAA", 1),
+		"77 column lines":      rewrap(good, 77),
+		"an empty body line":   strings.Replace(good, "-----\n\n", "-----\n\n\n", 1),
+		"loose base64":         strings.Replace(good, lines[2], lines[2][:10]+"*"+lines[2][11:], 1),
+		"a bare CR":            strings.Replace(good, lines[2], lines[2][:10]+"\r"+lines[2][10:], 1),
+		"a CR CR LF line end":  strings.Replace(good, lines[2]+"\n", lines[2]+"\r\r\n", 1),
+		"a CR in the checksum": strings.Replace(good, lines[len(lines)-3], lines[len(lines)-3][:3]+"\r"+lines[len(lines)-3][4:], 1),
+		"a changed byte":       strings.Replace(good, lines[2], flipChar(lines[2]), 1),
+		"too large":            good + strings.Repeat("x", MaxArmored),
+		"empty":                "",
 	}
 	for name, in := range refused {
 		if got, err := Dearmor([]byte(in), TypeSignature); err == nil {
@@ -300,11 +303,28 @@ func FuzzDearmor(f *testing.F) {
 		if err != nil {
 			return
 		}
+		checkArmorBytes(t, in)
 		again, err := Dearmor(pgpsigtest.Armor(TypeSignature, out), TypeSignature)
 		if err != nil || !bytes.Equal(again, out) {
 			t.Fatalf("round trip: %x, %v", again, err)
 		}
 	})
+}
+
+// checkArmorBytes fails the test unless in, which Dearmor accepted,
+// holds only base64, =, the bytes of the armor lines, and line ends,
+// with each CR right before an LF.
+func checkArmorBytes(t *testing.T, in []byte) {
+	t.Helper()
+	const allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=- \n\r"
+	for i, c := range in {
+		if !strings.ContainsRune(allowed, rune(c)) {
+			t.Fatalf("accepted byte %#x at %d: %q", c, i, in)
+		}
+		if c == '\r' && (i+1 == len(in) || in[i+1] != '\n') {
+			t.Fatalf("accepted a CR without an LF at %d: %q", i, in)
+		}
+	}
 }
 
 // FuzzParseSignature: the packet reader never panics, and Verify of what

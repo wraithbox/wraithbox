@@ -36,7 +36,9 @@ const maxArmorLine = 76
 // input, with an optional line feed at the end. Lines end with LF or
 // CRLF. It refuses armor headers, a line longer than 76 characters,
 // trailing space, a missing or wrong CRC-24 checksum, and base64 that
-// isn't strict.
+// isn't strict. A body or checksum line holds only the base64 alphabet
+// and =, checked before decoding, because Go's base64 decoder skips CR
+// and LF even in strict mode.
 func Dearmor(data []byte, blockType string) ([]byte, error) {
 	if len(data) > MaxArmored {
 		return nil, fmt.Errorf("armor: %d bytes, more than %d", len(data), MaxArmored)
@@ -61,6 +63,9 @@ func Dearmor(data []byte, blockType string) ([]byte, error) {
 		if l == "" || len(l) > maxArmorLine || strings.HasPrefix(l, "=") {
 			return nil, fmt.Errorf("armor: body line %d is empty, longer than %d or starts with =", i+1, maxArmorLine)
 		}
+		if !isBase64(l) {
+			return nil, fmt.Errorf("armor: body line %d holds a byte outside base64", i+1)
+		}
 		b64.WriteString(l)
 	}
 	out, err := base64.StdEncoding.Strict().DecodeString(b64.String())
@@ -79,7 +84,7 @@ func Dearmor(data []byte, blockType string) ([]byte, error) {
 // checkCRC checks the checksum line, = and four base64 characters,
 // against the CRC-24 of the decoded body.
 func checkCRC(line string, body []byte) error {
-	if len(line) != 5 || line[0] != '=' {
+	if len(line) != 5 || line[0] != '=' || !isBase64(line[1:]) {
 		return errors.New("armor: no checksum line")
 	}
 	b, err := base64.StdEncoding.Strict().DecodeString(line[1:])
@@ -93,6 +98,15 @@ func checkCRC(line string, body []byte) error {
 		return fmt.Errorf("armor: CRC-24 %06x, the checksum line says %06x", got, want)
 	}
 	return nil
+}
+
+// base64Chars are the bytes a body or checksum line may hold: the
+// standard base64 alphabet and its padding.
+const base64Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="
+
+// isBase64 reports whether every byte of l is one of base64Chars.
+func isBase64(l string) bool {
+	return strings.Trim(l, base64Chars) == ""
 }
 
 // CRC24 is the CRC-24 of RFC 9580, section 6.1.1.

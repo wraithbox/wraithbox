@@ -53,7 +53,8 @@ The check follows Anthropic's "Binary integrity and code signing"
    - Its fingerprint is
      `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE`.
 2. The manifest's `version` equals the version the build asked for. An
-   older signed release served under a newer path then fails.
+   older signed release served under a newer path then fails. Both are
+   in the one form of S17-04-restore-and-release, "The version".
 3. The version is at least the minimum compiled into Wraith Box,
    2.1.289.
    - That is the Claude Code version that X01-model-credential measured

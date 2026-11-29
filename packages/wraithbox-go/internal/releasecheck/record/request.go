@@ -1,4 +1,4 @@
-package releasecheck
+package record
 
 import (
 	"errors"
