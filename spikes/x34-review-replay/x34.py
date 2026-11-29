@@ -1000,10 +1000,16 @@ def all_runs(jname=DEFAULT_JUDGE):
 
 
 def loc_link(head, loc):
-    m = re.match(r"([\w./@+-]+?)(?::(\d+))?(?:[-–,].*)?$", loc or "")
+    """A link to a finding's location at the head. The path is greedy, so a
+    hyphen in a directory name stays in it. A Go path written from the
+    module root (`internal/...`, `cmd/...`) gets the module's directory."""
+    m = re.match(r"([\w./@+-]+)(?::(\d+))?", loc or "")
     if not m or "/" not in m.group(1):
         return f"`{loc}`"
-    return f"[`{loc}`]({REPO_URL}/blob/{head}/{m.group(1)}{'#L' + m.group(2) if m.group(2) else ''})"
+    path = m.group(1)
+    if path.startswith(("internal/", "cmd/")):
+        path = "packages/wraithbox-go/" + path
+    return f"[`{loc}`]({REPO_URL}/blob/{head}/{path}{'#L' + m.group(2) if m.group(2) else ''})"
 
 
 def score_run(run):

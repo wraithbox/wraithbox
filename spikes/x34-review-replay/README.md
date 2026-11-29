@@ -119,6 +119,9 @@ valid judging shows `(not judged)` and counts no finds.
   difference one run can show, replay against the originals, the
   today-1 scorecard, the cost per setup, and the judges split into
   matching and validity.
+- `results/today-1-lists.md`: the output of `lists.py <this directory>`.
+  The today-1 reference entries that neither reviewer found, the new
+  valid findings, and the rating differences by direction.
 - `results/judges.md`: the output of `judges claude-opus-5-5-medium
   claude-sonnet-5-5-medium`, finding by finding.
 
