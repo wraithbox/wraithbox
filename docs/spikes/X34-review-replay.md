@@ -52,14 +52,15 @@ Wraith Box, not the product.
   ten findings under "For the maintainer to judge" are in. They agree
   with the Opus judge on 8 of the 10, and the Opus judge stays. A
   sentence about dismissals is to be added to its prompt.
-- **Settled by the runs since:**
-  - the sentence isn't in the judge's prompt yet. The coordinator
-    judged the runs of X35-security-review-model and X36-review-lanes
-    with the prompt as it was, so their recall still credits a
-    dismissal like item 9. It goes in before the replay is used again;
-  - the runs per setup, which was a question while the runs were still
-    ahead. X35-security-review-model and X36-review-lanes record what
-    each setup ran.
+- **Open decision:** when that sentence goes in. It isn't in the
+  judge's prompt yet. The coordinator judged the runs of
+  X35-security-review-model and X36-review-lanes with the prompt as it
+  was, so their recall still credits a dismissal like item 9. One
+  choice is to add it before the replay is used again. The other is to
+  add it now and judge every run again.
+- **Settled by the runs since:** the runs per setup, which was a
+  question while the runs were still ahead. X35-security-review-model
+  and X36-review-lanes record what each setup ran.
 
 ## Question
 

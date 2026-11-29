@@ -49,7 +49,7 @@ filed, and `mise run doc:index` adds its row. The workflow is in `docs/agents/sp
 | X32-project-metrics | Measuring V1 progress, effort and quality | Answered 2026-11-02: yes, with conditions. Repeat it at each milestone close through I544, using `cost-state` for cost and a time log to calibrate the human model |
 | X33-restore-downgrade | Restore image downgrade | Answered 2026-11-29: no. Apple's signing server signs VM builds back to 13.0, and the version `VZMacOSRestoreImage` reports comes from the unsigned build manifest |
 | X34-review-replay | Replaying a campaign's reviews | Answered 2026-11-29: yes. The replay works and was useful, within the noise of measuring a harness and a model together. Setups run once each must differ by 7 or more of 58 reference defects to be more than chance, or by 5 or more in the mean of two runs. X35-security-review-model, X36-review-lanes and X37-sonnet-builder each reached a decision with it. |
-| X35-security-review-model | The security reviewer on a cheaper model or at lower effort | Answered 2026-11-29: no. Neither Opus 5.5 at high nor Fable 5.2 at medium finds the same defects: 26 and 24 of 57 against today's 34 and 40. Decided 2026-11-29 (I824): not an improvement, the security reviewer stays on Fable 5.2 at high. |
+| X35-security-review-model | The security reviewer on a cheaper model or at lower effort | Answered 2026-11-29: no. Neither Opus 5.5 at high nor Fable 5.2 at medium finds the same defects: 26 and 24 of 57 against today's 34 and 40. Decided 2026-11-29 (I824): A, not an improvement, the security reviewer stays on Fable 5.2 at high. |
 | X36-review-lanes | A review skill of our own, in lanes | Answered 2026-11-29: no. By setup: yes with conditions, not met, for our own first pass on Opus, no for the first pass on Sonnet and for the lanes on Opus, and no on weaker evidence for the mixed lanes. Decided 2026-11-29 (I825): not an improvement, today's two reviewers and the built-in skill stay, no setup of this spike is adopted, and I841 is closed as not planned. |
 | X37-sonnet-builder | A builder on Sonnet | Answered 2026-11-29: no. All four Sonnet rebuilds passed the gate for 18% of the cost, and the blind judge preferred the original on all four. By kind of issue, one rebuild each: no for the spec issue, no by a small margin for the feature, yes with conditions for the `wb-netd` fix and the test fix. Decided 2026-11-29 (I826): not an improvement, builders stay on Opus 5.5. |
 
@@ -429,7 +429,7 @@ pass or fail rule decides (I816).
   original security reviewer alone found. For Opus it rests mainly on
   those entries. On the 13 `must-fix` entries no difference is seen
   for Fable at medium, but 13 entries can't show a loss smaller than
-  about 4. Decided 2026-11-29 (I824): not an improvement, and the
+  about 4. Decided 2026-11-29 (I824): A, not an improvement, and the
   security reviewer stays on Fable 5.2 at high.
 - **X36-review-lanes: A review skill of our own, in lanes.**
   Does a first pass with a fixed recipe of our own, in place of the
@@ -464,10 +464,11 @@ pass or fail rule decides (I816).
   for the feature, and yes with conditions for the `wb-netd` fix and
   the test fix. All four Sonnet rebuilds passed the gate for 18% of the
   originals' cost, and the blind judge preferred the original on all
-  four. The spec
-  rebuild left out a page and put host work in the wrong process. The
+  four. The spec rebuild left out a page and put host work in the wrong
+  process. The
   `wb-netd` rebuild left a second site of its bug, which both
   reviewers caught as a `fold`, and the feature's left a test document
   out of date. Only round 1 ran, so the number of rounds is inferred,
   not measured. Decided 2026-11-29 (I826): not an improvement, and
-  builders stay on Opus 5.5.
+  builders stay on Opus 5.5. The decision schedules no further
+  rebuilds.

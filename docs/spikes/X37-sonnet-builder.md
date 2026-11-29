@@ -44,9 +44,10 @@ Box, not the product.
 - **Assumed:** that the original's first build, cut at the
   coordinator's first message, is the fair cost to compare. The
   original then ran fix rounds on top: $14.31 over all rounds.
-- **No open decision.** The question was which builders, if any, move
-  to Sonnet. The recommendation keeps them on Opus, and the decision
-  above follows it.
+- **What the decision leaves out:** it names no option of
+  B826-sonnet-builder. The recommendation keeps builders on Opus and
+  also proposes more rebuilds before deciding on test, feature and
+  security-sensitive builders. The decision schedules none of them.
 
 ## Question
 
@@ -63,10 +64,9 @@ maintainer's reading (I826) of the answers by kind of issue: no for the
 spec issue, no by a small margin for the Swift feature, and yes with
 conditions for the `wb-netd` fix and the test fix. Each kind rests on
 one rebuild, I194 included, so none of these answers moves a builder
-alone. Sonnet's
-rebuilds cost 9% to 34% of the originals' first builds, and all four
-passed the gate. The grade follows the question: the rounds a rebuild
-would need against the original's, and the money.
+alone. Sonnet's rebuilds cost 9% to 34% of the originals' first builds,
+and all four passed the gate. The grade follows the question: the
+rounds a rebuild would need against the original's, and the money.
 
 - **I194 (spec): no.** The rebuild put host work into `wb-hostd` that
   S04-architecture and S17-03-downloads forbid, which the two reviewers
