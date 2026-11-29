@@ -55,10 +55,11 @@ product. Its recommendations change `.claude/agents/` and
   54 code reviews and 39 security reviews. The 54 include the code
   rounds 3 and 4 of PR740, which were posted as comments on the pull request,
   not as reviews, and I604's findings in numbered lists count as
-  findings. A count of posted reviews alone, as in
-  R10-campaign-efficiency and R12-model-fit-by-role, comes out lower,
-  for example 5 code `must-fix` findings in I720 instead of 6, as
-  PR740 `F12` was in round 3. The code reviewer ran on Opus 5.5. The security
+  findings. R12-model-fit-by-role counts the same 54 code and 39
+  security reviews. R10-campaign-efficiency counts 41 security
+  reviews, as it counts PR626's security round 3, posted twice, twice,
+  and it adds PR740 `F12` by hand, so it also counts 6 code `must-fix`
+  findings in I720. The code reviewer ran on Opus 5.5. The security
   reviewer ran on Fable 5.1 in I604 and I622, on Fable 5.2 in I720 and
   I792. PR747's round 2 security review names Opus 5.5, but its
   transcript shows Fable 5.2.
