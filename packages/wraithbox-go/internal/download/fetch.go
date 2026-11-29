@@ -229,8 +229,7 @@ func (f *Fetcher) finish(rep *downloadv1.RequestReport, fl *Failure) *Failure {
 		f.log.LogAttrs(context.Background(), slog.LevelInfo, "download request", attrs...)
 	}
 	if err := f.report(rep); err != nil {
-		var form *record.FormError
-		if errors.As(err, &form) {
+		if _, ok := errors.AsType[*record.FormError](err); ok {
 			return fail(record.RuleRecordForm, "the request's report: %v", err)
 		}
 		return fail(record.RuleResultWrite, "the request's report: %v", err)
@@ -241,8 +240,7 @@ func (f *Fetcher) finish(rep *downloadv1.RequestReport, fl *Failure) *Failure {
 // classify names the rule of a request that failed with err, before its
 // response (inBody false) or while its body was read.
 func (x *exchange) classify(err error, inBody bool) *Failure {
-	var fl *Failure
-	if errors.As(context.Cause(x.ctx), &fl) {
+	if fl, ok := errors.AsType[*Failure](context.Cause(x.ctx)); ok {
 		return fl
 	}
 	if fl := x.att.failure.Load(); fl != nil {
@@ -355,14 +353,15 @@ func (a *attempt) dialTLS(ctx context.Context, _, address string) (net.Conn, err
 // dialFailure names the rule of a failed dial. It returns nil when the
 // request's ctx ended, whose cause names the rule.
 func dialFailure(ctx, cctx context.Context, err error, limit time.Duration) *Failure {
-	if ctx.Err() != nil {
+	select {
+	case <-ctx.Done():
 		return nil
+	default:
 	}
 	if errors.Is(context.Cause(cctx), errConnect) {
 		return fail(record.RuleConnectTimeout, "no connection within %s", limit)
 	}
-	var r *upstream.Refusal
-	if errors.As(err, &r) {
+	if r, ok := errors.AsType[*upstream.Refusal](err); ok {
 		if r.Rule == upstream.RuleConnectFailed && timedOut(err) {
 			return fail(record.RuleConnectTimeout, "no connection: %s", serverText(err.Error()))
 		}

@@ -14,6 +14,11 @@ var errContentRange = errors.New("not bytes <first>-<last>/<size> in decimal dig
 // numbers of up to 19 digits and the punctuation fit.
 const maxContentRange = 80
 
+// ContentRange is a Content-Range value of a satisfied range.
+type ContentRange struct {
+	First, Last, Size int64
+}
+
 // ParseContentRange parses a Content-Range header value from the
 // server: exactly "bytes <first>-<last>/<size>", with each number in
 // decimal digits without a sign or leading zeros, first <= last < size.
@@ -21,29 +26,29 @@ const maxContentRange = 80
 // other than the one after "bytes", and any number that doesn't fit an
 // int64 (S17-04-restore-and-release, "The fetch"). FuzzContentRange
 // feeds it arbitrary text.
-func ParseContentRange(v string) (first, last, size int64, err error) {
+func ParseContentRange(v string) (ContentRange, error) {
 	if len(v) > maxContentRange {
-		return 0, 0, 0, errContentRange
+		return ContentRange{}, errContentRange
 	}
 	rest, ok := strings.CutPrefix(v, "bytes ")
 	if !ok {
-		return 0, 0, 0, errContentRange
+		return ContentRange{}, errContentRange
 	}
 	span, total, ok := strings.Cut(rest, "/")
 	if !ok {
-		return 0, 0, 0, errContentRange
+		return ContentRange{}, errContentRange
 	}
 	a, b, ok := strings.Cut(span, "-")
 	if !ok {
-		return 0, 0, 0, errContentRange
+		return ContentRange{}, errContentRange
 	}
 	first, okA := decimal(a)
 	last, okB := decimal(b)
 	size, okC := decimal(total)
 	if !okA || !okB || !okC || first > last || last >= size {
-		return 0, 0, 0, errContentRange
+		return ContentRange{}, errContentRange
 	}
-	return first, last, size, nil
+	return ContentRange{First: first, Last: last, Size: size}, nil
 }
 
 // decimal reads a non-negative int64 written in decimal digits, with no
