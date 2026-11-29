@@ -60,11 +60,16 @@ item.
    is named for what it belongs to, and removed with it. At start,
    when each build ends, and when a system disk is replaced,
    `wb-hostd` starts `wb-guestadmin-cleanup`. That removes the items of
-   builds, images and disks that are gone, and logs each. The run at
-   the end of a build removes that build's `wbadmin/build/<build>`
-   item after a passed build and after a failed one. The item lasts no longer
-   than its build (SEC12-least-privilege). The run at start removes what
-   a crash left.
+   builds, images and disks that are gone, and logs each.
+
+   A build ends, passed or failed, when `wb-hostd` has deleted its
+   build bundle (S06-02-image-build, "The build bundle"). `wb-hostd` starts the cleanup then, and that run
+   removes the build's `wbadmin/build/<build>` item. The item lasts no
+   longer than its build (SEC12-least-privilege). When that run fails or
+   is killed, `wb-hostd` logs the failure with the rule
+   `cleanup-failed` and keeps running. The next run, at the next build
+   end, disk replacement or start, removes the item. The run at start
+   also removes what a crash left.
 9. **Into a guest only before project code.** A credential that opens
    anything outside one VM never enters a guest, which gets a
    placeholder. A `wbadmin` password opens nothing outside its own VM,
