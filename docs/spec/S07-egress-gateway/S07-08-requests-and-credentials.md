@@ -19,7 +19,7 @@ a request it builds itself:
 - with no trailers;
 - with no hop-by-hop field (`Connection`, `Keep-Alive`, `TE`,
   `Upgrade` and the others of RFC 9110, section 7.6.1) and no field a
-  `Connection` names, and with the framing of the body as it is sent;
+  `Connection` names, and with the framing the body goes upstream in;
 - with no `Expect`: `wb-proxyd` answers `Expect: 100-continue` itself
   once the request passed its steps;
 - with a `Host` or `:authority` that must equal the stream's hostname,
