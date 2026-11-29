@@ -82,6 +82,7 @@ func TestDearmor(t *testing.T) {
 		"77 column lines":      rewrap(good, 77),
 		"an empty body line":   strings.Replace(good, "-----\n\n", "-----\n\n\n", 1),
 		"loose base64":         strings.Replace(good, lines[2], lines[2][:10]+"*"+lines[2][11:], 1),
+		"a final CR":           strings.TrimSuffix(good, "\n") + "\r",
 		"a bare CR":            strings.Replace(good, lines[2], lines[2][:10]+"\r"+lines[2][10:], 1),
 		"a CR CR LF line end":  strings.Replace(good, lines[2]+"\n", lines[2]+"\r\r\n", 1),
 		"a CR in the checksum": strings.Replace(good, lines[len(lines)-3], lines[len(lines)-3][:3]+"\r"+lines[len(lines)-3][4:], 1),
@@ -298,6 +299,7 @@ func TestParsePublicKey(t *testing.T) {
 func FuzzDearmor(f *testing.F) {
 	f.Add(pgpsigtest.Armor(TypeSignature, []byte("seed")))
 	f.Add([]byte("-----BEGIN PGP SIGNATURE-----\n\n=AAAA\n-----END PGP SIGNATURE-----\n"))
+	f.Add(append(bytes.TrimSuffix(pgpsigtest.Armor(TypeSignature, []byte("seed")), []byte("\n")), '\r'))
 	f.Fuzz(func(t *testing.T, in []byte) {
 		out, err := Dearmor(in, TypeSignature)
 		if err != nil {

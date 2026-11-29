@@ -40,12 +40,9 @@ const maxArmorLine = 76
 // and =, checked before decoding, because Go's base64 decoder skips CR
 // and LF even in strict mode.
 func Dearmor(data []byte, blockType string) ([]byte, error) {
-	if len(data) > MaxArmored {
-		return nil, fmt.Errorf("armor: %d bytes, more than %d", len(data), MaxArmored)
-	}
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
-	for i, l := range lines {
-		lines[i] = strings.TrimSuffix(l, "\r")
+	lines, err := armorLines(data)
+	if err != nil {
+		return nil, err
 	}
 	begin, end := "-----BEGIN "+blockType+"-----", "-----END "+blockType+"-----"
 	if len(lines) < 5 || lines[0] != begin {
@@ -79,6 +76,25 @@ func Dearmor(data []byte, blockType string) ([]byte, error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+// armorLines splits data, at most MaxArmored bytes, into lines without
+// their line ends. A line ends with LF or CRLF, and the last line's LF
+// is optional. Each CR must be right before an LF: a bare CR, or one at
+// the very end with no LF after it, is refused.
+func armorLines(data []byte) ([]string, error) {
+	if len(data) > MaxArmored {
+		return nil, fmt.Errorf("armor: %d bytes, more than %d", len(data), MaxArmored)
+	}
+	text := string(data)
+	if strings.Count(text, "\r") != strings.Count(text, "\r\n") {
+		return nil, errors.New("armor: a CR that no LF follows")
+	}
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimSuffix(l, "\r")
+	}
+	return lines, nil
 }
 
 // checkCRC checks the checksum line, = and four base64 characters,
