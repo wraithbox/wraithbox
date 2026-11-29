@@ -63,6 +63,11 @@ const (
 	// RuleIdleTimeout: no next request began within IdleTimeout of the
 	// last response. The stream is closed.
 	RuleIdleTimeout = "http-idle-timeout"
+	// RuleUpstreamIdleClose: the server closed a kept upstream connection
+	// before any byte of a response. The stream is closed with no answer,
+	// as the server's own idle close would close it
+	// (S07-15-non-http-streams, "HTTP/1.1 connections").
+	RuleUpstreamIdleClose = "upstream-idle-close"
 	// RuleUpstreamRequestFailed: the upstream connection failed while
 	// wb-proxyd sent a request or read its response, or the response
 	// wasn't in the form of RFC 9112 (S07-15-non-http-streams,
@@ -89,6 +94,10 @@ const (
 	// IdleTimeout runs from the end of a response to the next request's
 	// first byte.
 	IdleTimeout = 2 * time.Minute
+	// IdleProbe bounds the read of a kept upstream connection before a
+	// later request, after the idle watch stopped without a byte
+	// (checkIdle).
+	IdleProbe = time.Millisecond
 	// BodyPause bounds each wait for the next bytes of a request body.
 	BodyPause = 30 * time.Second
 	// UpstreamWriteTimeout bounds each write upstream but the first on
@@ -214,8 +223,10 @@ type conn struct {
 	responses  int
 	readBefore int64
 	requests   int
-	// idle is the watch of up between requests, nil while none runs.
-	idle *idleWatch
+	// idle is the watch of up between requests, nil while none runs, and
+	// idleState says whether it may still end the stream.
+	idle      *idleWatch
+	idleState atomic.Int32
 }
 
 // Serve serves the stream's requests until it ends. It ends the stream
@@ -246,7 +257,7 @@ func (h *Handler) Serve(s *inspect.Stream) {
 	}
 	// The stream has ended when next reports false, so its end closed
 	// up and the watch's read fails, or the deadline stops it.
-	defer func() { _ = c.endIdleWatch() }()
+	defer func() { _ = c.stopIdleWatch() }()
 	for c.next() {
 	}
 }

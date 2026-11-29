@@ -781,14 +781,22 @@ the host, and its log record names the rule:
   response, the guest gets a `502` with `upstream-request-failed`
   (`TestC02HTTP1UpstreamBroken`). A kept upstream connection that the
   server closed between requests closes the guest's stream with no
-  answer, before the guest's next request (`TestC02HTTP1UpstreamIdleClose`). Bytes the server sent
-  after a response, whether they then close the connection or parse as
-  a whole response, and whether `wb-proxyd` read them along with it or
-  they came later, get the next request a `502` with
-  `upstream-request-failed` and never reach the guest
+  answer and `upstream-idle-close`, before the guest's next request
+  (`TestC02HTTP1UpstreamIdleClose`), and so does one the server closes
+  after it read the next request (`TestC02HTTP1UpstreamCloseAfterRequest`).
+  A close while the steps decide the next request leaves a refusal its
+  answer and its record, and sends a request that passed nowhere
+  (`TestC02HTTP1StepAtIdleClose`,
+  `TestC02HTTP1PipelinedRefusalAtIdleClose`). Bytes the server sent
+  after a response, in the socket before the next request goes, get
+  that request a `502` with `upstream-request-failed` and never reach
+  the guest. The tests send junk before a close, a whole response, bytes
+  a while after the response, and bytes behind a long body to a
+  pipelined guest
   (`TestC02HTTP1UpstreamJunkAfterResponse`,
   `TestC02HTTP1UnsolicitedResponse`,
-  `TestC02HTTP1LateUnsolicitedResponse`). A response head past its
+  `TestC02HTTP1LateUnsolicitedResponse`,
+  `TestC02HTTP1PipelinedLateBytes`). A response head past its
   bound gets a `502`, and a response body that pauses past its bound
   resets (`TestC02HTTP1ResponseTimeouts`). A stream reset while it
   waits for a response head ends with the reset alone, with no `502`

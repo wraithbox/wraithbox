@@ -3,8 +3,6 @@ package http1
 import (
 	"bufio"
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"fmt"
 	"io"
 	"net"
@@ -13,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/httpreq"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/inspect"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
@@ -268,23 +265,7 @@ func TestC02HTTP1KeepAliveTLS(t *testing.T) {
 		_, _ = io.WriteString(w, "ok "+r.URL.Path)
 	}, true)
 	e := newEnv(t, o)
-	e.upstream = func(ctx context.Context, ctl *fakeCtl) (net.Conn, error) {
-		var d net.Dialer
-		raw, err := d.DialContext(ctx, "tcp", o.srv.Listener.Addr().String())
-		if err != nil {
-			return nil, err
-		}
-		if !ctl.CloseOnEnd(raw) {
-			return nil, handoff.ErrEnded
-		}
-		roots := x509.NewCertPool()
-		roots.AddCert(o.srv.Certificate())
-		c := tls.Client(raw, &tls.Config{ServerName: testName, RootCAs: roots, MinVersion: tls.VersionTLS12})
-		if err := c.HandshakeContext(ctx); err != nil {
-			return nil, err
-		}
-		return c, nil
-	}
+	e.upstreamTLS(o)
 	g := e.start(stream.ModeInspect)
 	for i := range 3 {
 		path := "/" + string(rune('a'+i))
