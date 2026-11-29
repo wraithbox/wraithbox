@@ -597,6 +597,7 @@ Bitwarden
 DSSE
 pgrep
 guestroot
+guestrootv
 crontabs
 atrun
 sessionproc

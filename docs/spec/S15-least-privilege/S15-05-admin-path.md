@@ -87,10 +87,9 @@ meanwhile is refused with `vm-admin-used`. After that it asks
 written, it opens no connection.
 
 A dead or wedged `wb-guestd` doesn't hold `admin-sessions` for good.
-A session ends on the host: the person closes its terminal, or a
-starting or ending session reaches its deadline (S06-09-session-lifecycle).
-Neither waits for `wb-guestd` to answer. Once the list is empty, the
-admin path opens on a VM whose `wb-guestd` doesn't answer.
+A session ends on the host when the person closes its terminal, or a
+starting or ending one at its deadline (S06-09-session-lifecycle).
+Neither waits for `wb-guestd`, so the admin path then opens.
 
 ### Apart from the agent paths
 
