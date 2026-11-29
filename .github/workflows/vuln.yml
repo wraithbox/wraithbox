@@ -1,0 +1,48 @@
+name: Vulnerability scan
+
+# The daily dependency scan (S02-02-ci, #827). ci.yml runs `mise run vuln`
+# on a pull request or push that changes one of its inputs: a lockfile,
+# osv-scanner.toml, the Go toolchain pin or a Go source file. This run
+# covers the other case, a new advisory published against a tree that
+# didn't change. It goes red then, and a pull request stays unaffected
+# until it touches an input. Renovate's fix for the dependency changes a
+# lockfile, so the pull request that carries it runs the scan.
+on:
+  schedule:
+    # Once a day, off the hour, after the daily fuzz run.
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time. A manual run waits for the scheduled one.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  vuln:
+    name: Dependency vulnerability scan (daily)
+    # go:vulncheck analyses the darwin, linux and windows builds itself
+    # (GOOS), so one Linux runner covers every host OS.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up mise
+        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          install: true
+          install_args: go bun osv-scanner go:golang.org/x/vuln/cmd/govulncheck
+          cache: true
+
+      # The same `mise run vuln` as ci.yml and a developer's machine.
+      - name: Scan every lockfile (osv-scanner + govulncheck)
+        run: mise run vuln

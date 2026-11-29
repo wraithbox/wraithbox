@@ -183,12 +183,13 @@ JSON
 `CI result` and `Dependency vulnerability scan` are the required
 checks. On a pull request, the `changes` job of `.github/workflows/ci.yml` runs `scripts/ci-changes.mjs`
 to list the jobs the changed files need. The workflow skips `Go`, the
-`Fuzz smoke` shards, `Swift`, and the site check and build steps of `Docs` when that list
+`Fuzz smoke` shards, `Swift`, `GitHub Actions`, and the site check and build steps of `Docs` when that list
 leaves them out. A change that only the app bundle reads runs the
 `Swift` job's bundle steps and skips its lint, contract, and test steps. A pull request
 also skips the `Fuzz smoke` shards and the Windows leg of `Go`, whatever
 it changes, unless it is a campaign train's pull request into `main`
-(I753). A push to `main` and `workflow_dispatch` run everything. A skipped matrix job doesn't report the per-OS `Go (…)` or
+(I753). A push to `main` lists the files it changed the same way, from the commit before the push, and runs everything
+when it can't (a new branch, a force push, an error). `workflow_dispatch` runs everything (I827). A skipped matrix job doesn't report the per-OS `Go (…)` or
 per-shard `Fuzz smoke (…)` check names, so a ruleset that required them would block every pull
 request that skipped Go. A skipped job counts as passed for a required
 check, so requiring `Swift` directly would pass a run that skipped it by
@@ -204,14 +205,18 @@ job of `GATED` is missing from `needs:`.
 The `CI result` requirement was applied on 2026-10-16, right after the
 pull request that added the `CI result` job (I58) merged.
 
-`Dependency vulnerability scan` (the `vuln` job) runs on every run, not
-gated by `scripts/ci-changes.mjs`, so it reports on every pull request
-and can be required directly. The ruleset requires it since 2026-11-10.
-Before that it stayed out while
+`Dependency vulnerability scan` (the `vuln` job) is not one of the jobs
+`CI result` waits for. `scripts/ci-changes.mjs` skips it when no lockfile,
+`osv-scanner.toml`, Go source file or Go toolchain pin changed (I827), and a
+skipped required check counts as passed. When it runs, it reports on the
+pull request and can be required directly. The ruleset requires it since
+2026-11-10. Before that it stayed out while
 [GHSA-ch52-4w7c-c8xp](https://osv.dev/GHSA-ch52-4w7c-c8xp) failed it on
-`main`, until I55 moved that dependency to the fixed release. An
-advisory published for a pinned dependency fails the scan on every pull
-request until Renovate's fix merges, or until the advisory gets an
+`main`, until I55 moved that dependency to the fixed release. A
+newly published advisory for a pinned dependency no longer fails every
+pull request. The daily `Dependency vulnerability scan (daily)` run
+(`vuln.yml`) goes red instead. A pull request that changes a lockfile, such as
+Renovate's fix, fails until the dependency moves or the advisory gets an
 `osv-scanner.toml` entry (`AGENTS.md`, "Supply chain").
 
 ```json
