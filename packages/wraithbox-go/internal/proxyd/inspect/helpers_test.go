@@ -24,6 +24,7 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy/match"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/ca"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
 )
 
@@ -165,9 +166,23 @@ func (c *fakeCtl) Reset() bool { return c.end("reset") }
 
 func (c *fakeCtl) Close() bool                                                   { return c.end("close") }
 func (c *fakeCtl) Done() <-chan struct{}                                         { return c.done }
-func (c *fakeCtl) SendWhileOpen(record func(), send func() error) error          { record(); return send() }
 func (c *fakeCtl) AddCheck(func(*policy.Policy) egressmsg.Check) egressmsg.Check { return "" }
 func (c *fakeCtl) Policy() *policy.Policy                                        { return c.p }
+
+// SendWhileOpen runs record and send unless the stream has ended, as a
+// handoff.Stream does.
+func (c *fakeCtl) SendWhileOpen(record func(), send func() error) error {
+	c.endMu.Lock()
+	if c.isEnded {
+		c.endMu.Unlock()
+		return handoff.ErrEnded
+	}
+	if record != nil {
+		record()
+	}
+	c.endMu.Unlock()
+	return send()
+}
 
 // CloseOnEnd keeps cl until the stream ends, and closes it at once on a
 // stream that ended, as a handoff.Stream does.
@@ -191,10 +206,12 @@ type fakeHTTP struct {
 func (h *fakeHTTP) Serve(s *Stream) { h.streams <- s }
 
 // fakeDialer dials addr on loopback whatever it is asked for, or
-// refuses with err, and counts its calls.
+// refuses with err, and counts its calls. then, when set, runs after a
+// dial that connected, before Dial returns.
 type fakeDialer struct {
 	addr  string
 	err   error
+	then  func()
 	dials atomic.Int32
 }
 
@@ -204,7 +221,11 @@ func (d *fakeDialer) Dial(ctx context.Context, _ string, _ uint16) (net.Conn, er
 		return nil, d.err
 	}
 	var nd net.Dialer
-	return nd.DialContext(ctx, "tcp", d.addr)
+	c, err := nd.DialContext(ctx, "tcp", d.addr)
+	if err == nil && d.then != nil {
+		d.then()
+	}
+	return c, err
 }
 
 // lockedBuffer is a log sink for concurrent writers.

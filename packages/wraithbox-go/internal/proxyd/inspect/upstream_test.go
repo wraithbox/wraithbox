@@ -189,6 +189,75 @@ func TestC02UpstreamClosesOnEnd(t *testing.T) {
 	serverClosed("dialed after the end")
 }
 
+// TestC02UpstreamEndBeforeHandshake: a stream reset, or a context
+// cancelled, between the dial and the upstream handshake sends no byte
+// upstream: no ClientHello leaves the host (the security review of
+// I738, finding F6).
+func TestC02UpstreamEndBeforeHandshake(t *testing.T) {
+	for _, how := range []string{"reset", "cancel"} {
+		t.Run(how, func(t *testing.T) {
+			e := newEnv(t)
+			ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer ln.Close()
+			got := make(chan int, 1)
+			go func() {
+				c, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				defer c.Close()
+				_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+				b, _ := io.ReadAll(c)
+				got <- len(b)
+			}()
+			e.dialer.addr = ln.Addr().String()
+			s := e.tlsStream(stream.ModeInspect)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			e.dialer.then = func() {
+				if how == "reset" {
+					s.Inspected.Control.Reset()
+				} else {
+					cancel()
+				}
+			}
+			if _, err := e.term.Upstream(ctx, s); !errors.Is(err, handoff.ErrEnded) {
+				t.Errorf("Upstream = %v, want handoff.ErrEnded", err)
+			}
+			if n := <-got; n != 0 {
+				t.Errorf("the server got %d bytes, want none", n)
+			}
+		})
+	}
+}
+
+// TestC02UpstreamFirstSendEnded: the first write of a plain upstream
+// connection fails with handoff.ErrEnded once the stream has ended.
+func TestC02UpstreamFirstSendEnded(t *testing.T) {
+	e := newEnv(t)
+	u := newUpstream(t, testName, &tls.Config{MinVersion: tls.VersionTLS12})
+	e.dialer.addr = u.addr
+	s := e.tlsStream(stream.ModeInspect)
+	s.TLS = false
+	c, err := e.term.Upstream(t.Context(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctl, ok := s.Inspected.Control.(*fakeCtl)
+	if !ok {
+		t.Fatal("not a fakeCtl")
+	}
+	ctl.endMu.Lock()
+	ctl.isEnded = true
+	ctl.endMu.Unlock()
+	if _, err := c.Write([]byte("GET / HTTP/1.1\r\n")); !errors.Is(err, handoff.ErrEnded) {
+		t.Errorf("Write = %v, want handoff.ErrEnded", err)
+	}
+}
+
 // TestC02UpstreamDialRefused: the dialer's refusal comes back with its
 // rule.
 func TestC02UpstreamDialRefused(t *testing.T) {
