@@ -416,5 +416,4 @@ print about returned work after `wb land` is outside it
 
   Guest root is already in the model (T05-cross-proj-clones,
   T06-forged-labels, T18-data-disk-persistence), and
-  SEC11-root-gains-nothing holds. The security review of PR619 asks
-  for a report to Apple before V1-M6-release-gate. Proposed in I615.
+  SEC11-root-gains-nothing holds.
