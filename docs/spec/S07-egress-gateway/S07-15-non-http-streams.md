@@ -144,8 +144,9 @@ These bounds are fixed in code (SEC13-bounded-resources):
 
 Each recompute checks the request whose response is in flight, a
 WebSocket relay or a server-sent event stream included, and resets the
-stream when the new policy no longer allows it, or the request's
-binding is gone or changed (S07-01-per-vm-policy, "Open streams"). The
+stream when the new policy no longer allows it (S07-01-per-vm-policy,
+"Open streams"). The check also fails when the request's binding is
+gone or changed. The
 policy step gives this check, and without one every request gets
 `http-step-missing` and none goes upstream. Between requests there is
 nothing to check, because the next request passes the steps under the
