@@ -52,6 +52,10 @@ const (
 	// RuleTunnel: a `CONNECT`, or an `Upgrade` to anything but
 	// WebSocket (S07-16-tls-and-tunnels, "`CONNECT` and other tunnels").
 	RuleTunnel = "http-tunnel"
+	// RuleTrace: a `TRACE` or `TRACK`, whose answer would echo the
+	// request, credentials injected upstream included
+	// (S07-16-tls-and-tunnels, "`TRACE` and `TRACK`").
+	RuleTrace = "http-trace"
 	// RuleStepMissing: the credential removal step or the HTTP policy
 	// step isn't provided, so no request may go upstream
 	// (S07-08-requests-and-credentials, "Order of the steps").

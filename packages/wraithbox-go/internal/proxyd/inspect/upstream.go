@@ -94,6 +94,11 @@ func (t *Terminator) Upstream(ctx context.Context, s *Stream) (net.Conn, error) 
 	defer cancel()
 	if err := conn.HandshakeContext(handshakeCtx); err != nil {
 		_ = raw.Close()
+		// A handshake the stream's end cut short is the end, not a refusal
+		// by the server (I498, the code review of PR #812, finding F5).
+		if ended(ctx, s.Inspected.Control) {
+			return nil, handoff.ErrEnded
+		}
 		return nil, t.upstreamRefused(s.Inspected, upstreamRule(err, asked.Load()), err)
 	}
 	return &upstreamConn{Conn: conn, t: t, s: s.Inspected, asked: asked.Load()}, nil

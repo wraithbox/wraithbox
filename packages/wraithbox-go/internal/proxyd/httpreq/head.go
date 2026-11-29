@@ -91,6 +91,12 @@ func parseRequestLine(line string, b Binding) (*Request, *Refusal) {
 	if equalFold(method, http.MethodConnect) {
 		return nil, refuse(http.StatusForbidden, RuleTunnel, "a CONNECT request")
 	}
+	// A server that answers TRACE echoes the request it got, with the
+	// credential the injection step added (SEC04-no-guest-secrets). Other
+	// spellings fail the policy step's http-method-form.
+	if method == "TRACE" || method == "TRACK" {
+		return nil, refuse(http.StatusForbidden, RuleTrace, "a TRACE or TRACK request")
+	}
 	if proto != "HTTP/1.1" && proto != "HTTP/1.0" {
 		return nil, formError("the version is not HTTP/1.1 or HTTP/1.0")
 	}
