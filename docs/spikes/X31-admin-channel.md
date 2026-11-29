@@ -189,4 +189,4 @@ the Swift `wb-vmd` stand-in with its control socket and relay, the Go
 the host scripts that type into the admin shell, and the raw results in
 `results/`, listed in `results/README.md`.
 
-**Status:** Answered 2026-11-08: yes, with conditions
+**Status:** Answered 2026-11-08: yes, with conditions. Decided 2026-11-10 (I614): A
