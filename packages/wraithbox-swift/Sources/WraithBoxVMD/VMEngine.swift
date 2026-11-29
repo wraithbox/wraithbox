@@ -137,7 +137,12 @@ public protocol VMEngine: AnyObject {
 /// One VM the engine built.
 @MainActor
 public protocol EngineVM: AnyObject {
-    func start() async throws(VMFailure)
+    /// Starts the VM. With `provisioning`, the start sets the macOS
+    /// provisioning options with that password and BuildProvisioning's
+    /// values. Only VMSupervisor passes one, in the build slot, after
+    /// ProvisioningCheck accepted it (SEC12-least-privilege). The caller
+    /// wipes the password once the call returns.
+    func start(provisioning: ProvisioningPassword?) async throws(VMFailure)
     /// Asks the guest to shut down, and returns without waiting.
     func requestStop() throws(VMFailure)
     /// Stops the VM at once.

@@ -105,6 +105,35 @@ func (m *Manager) ForceStop(slot, cause string) {
 			"reason", "the VM has no run that isn't already ending")
 		return
 	}
+	r := forceLocked(rec, cause)
+	m.mu.Unlock()
+	m.closeForced(slot, r, cause)
+}
+
+// ForceStopRun is ForceStop for one run of the slot: it stops slot's VM
+// only while generation is the slot's run, for the event receiver that
+// counted a sender of that run past the margin (S09-13-event-senders,
+// "The margin"). A stop decided just before the run ended can then
+// never reach the slot's next run. A slot whose run is another
+// generation, has none, or is already ending is left as it is. It
+// implements audit.Stopper.
+func (m *Manager) ForceStopRun(slot string, generation uint64, cause string) {
+	m.mu.Lock()
+	rec, ok := m.slots[Slot(slot)]
+	if !ok || rec.run == nil || rec.run.generation != generation || rec.run.finishing {
+		m.mu.Unlock()
+		m.log.Info("vm stop not needed", "rule", cause, "decision", "none", "slot", slot, "generation", generation,
+			"reason", "the slot has no run of this generation that isn't already ending")
+		return
+	}
+	r := forceLocked(rec, cause)
+	m.mu.Unlock()
+	m.closeForced(slot, r, cause)
+}
+
+// forceLocked marks rec's run as forced to stop with cause, and returns
+// it. Callers hold m.mu.
+func forceLocked(rec *slotRecord, cause string) *run {
 	r := rec.run
 	r.rule = Rule(cause)
 	if rec.phase == PhaseRunning {
@@ -112,7 +141,12 @@ func (m *Manager) ForceStop(slot, cause string) {
 		// isn't running.
 		rec.phase = PhaseStopping
 	}
-	m.mu.Unlock()
+	return r
+}
+
+// closeForced logs and records the forced stop of r, and finishes r
+// without waiting for it.
+func (m *Manager) closeForced(slot string, r *run, cause string) {
 	m.log.Warn("vm stop", "rule", cause, "decision", "stop-vm", "slot", slot,
 		"generation", r.generation, "mode", "close")
 	m.cfg.Audit.Record(audit.VMStopping(slot, r.generation, cause, cause))

@@ -22,6 +22,7 @@ type socket struct {
 	s          *Sender
 	conn       Conn
 	generation uint64
+	number     uint64
 
 	ready     chan struct{} // closed when wb-proxyd's version record passed
 	readyOnce sync.Once
@@ -35,9 +36,9 @@ type socket struct {
 	ended   bool
 }
 
-func newSocket(s *Sender, conn Conn, generation uint64) *socket {
+func newSocket(s *Sender, conn Conn, generation, number uint64) *socket {
 	return &socket{
-		s: s, conn: conn, generation: generation,
+		s: s, conn: conn, generation: generation, number: number,
 		ready: make(chan struct{}), done: make(chan struct{}),
 		streams: map[uint64]*stream{},
 	}
@@ -47,11 +48,10 @@ func newSocket(s *Sender, conn Conn, generation uint64) *socket {
 // Sender's lock. A send that returns after ctx's deadline failed, even
 // when the socket took it (S07-05-stream-hand-off, "Transport").
 func (k *socket) send(ctx context.Context, rec []byte, fd syscall.Conn) error {
-	if err := k.conn.Send(rec, fd); err != nil {
+	// fdchan's Send ignores ctx, so netd.Within decides whether it
+	// returned in time.
+	if err := netd.Within(ctx, k.s.now, func(context.Context) error { return k.conn.Send(rec, fd) }); err != nil {
 		return fmt.Errorf("handoff: send: %w", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("handoff: send: %w", context.Cause(ctx))
 	}
 	return nil
 }
@@ -64,10 +64,19 @@ func (k *socket) cause() error {
 }
 
 // end closes the socket and resets every stream of it
-// (S07-05-stream-hand-off, "Resets"). It resets the streams before it
-// answers the drain requests, so a stream whose drain returns sees its
-// reset. Only the first call does anything.
+// (S07-05-stream-hand-off, "Resets"), as finish does, and then closes
+// its descriptor.
 func (k *socket) end(why error) {
+	k.finish(why)
+	_ = k.conn.Close()
+}
+
+// finish ends the socket and resets every stream of it, but keeps its
+// descriptor open, so wb-proxyd doesn't see its peer close yet. It
+// resets the streams before it answers the drain requests, so a stream
+// whose drain returns sees its reset. Only the first call does
+// anything.
+func (k *socket) finish(why error) {
 	k.endOnce.Do(func() {
 		k.mu.Lock()
 		k.err = why
@@ -77,14 +86,14 @@ func (k *socket) end(why error) {
 		drains := k.drains
 		k.drains = nil
 		k.mu.Unlock()
-		// Noted before any stream's reset reaches the guest: the resets
-		// below come after it, and a stream that asks isEnded waits for
-		// done, closed after it (SEC10-audit).
-		k.s.rec.Note(netd.RuleHandoffSocketEnded,
-			slog.Uint64("generation", k.generation), slog.Int("streams_reset", len(streams)),
-			slog.String("reason", why.Error()))
+		// Recorded, and queued on the event channel, before any
+		// stream's reset reaches the guest: the resets below come after
+		// it, and a stream that asks isEnded waits for done, closed
+		// after it (S07-20-handoff-sockets, "Audit", SEC10-audit).
+		k.s.rec.Record(netd.CloseSocket, netd.RuleHandoffSocketEnded,
+			slog.Uint64("generation", k.generation), slog.Uint64("number", k.number),
+			slog.Int("streams_reset", len(streams)), slog.String("reason", why.Error()))
 		close(k.done)
-		_ = k.conn.Close()
 		for _, st := range streams {
 			st.reset()
 		}
@@ -95,8 +104,8 @@ func (k *socket) end(why error) {
 }
 
 // isEnded reports whether the socket ended. When it did, it first waits
-// for done, which end closes after it noted handoff-socket-ended, so a
-// stream that resets its guest on the answer does so after the note
+// for done, which end closes after it recorded handoff-socket-ended, so a
+// stream that resets its guest on the answer does so after the record
 // (SEC10-audit). end never waits on a stream, so the wait can't
 // deadlock.
 func (k *socket) isEnded() bool {
@@ -281,10 +290,11 @@ func (k *socket) streamReset(m *fdchan.Message) bool {
 	return true
 }
 
-// refuse logs a message from wb-proxyd that failed check, and ends the
+// refuse records a message from wb-proxyd that failed check, on the
+// event channel too (S07-20-handoff-sockets, "Audit"), and ends the
 // socket.
 func (k *socket) refuse(check string, err error) {
-	k.s.rec.Note(netd.RuleProxydMessageRefused, slog.String("check", check),
-		slog.String("decision", "close-socket"), slog.String("error", err.Error()))
+	k.s.rec.Record(netd.CloseSocket, netd.RuleProxydMessageRefused, slog.String("check", check),
+		slog.String("error", err.Error()))
 	k.end(fmt.Errorf("a refused message from wb-proxyd: %w", err))
 }

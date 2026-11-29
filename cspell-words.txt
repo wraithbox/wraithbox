@@ -28,6 +28,7 @@ contracttest
 fuzzsmoke
 worksum
 fdchan
+fdmode
 guestlink
 guestsock
 selfsandbox
@@ -36,6 +37,10 @@ termfilter
 termsetup
 localipc
 hostversion
+getifaddrs
+GOCOVERDIR
+OSIPSW
+alives
 hostlink
 grpccreds
 healthpb
@@ -52,6 +57,7 @@ carecord
 procgroup
 diskimage
 diskfmtv
+downloadv
 hostdv
 auditv
 eventchan
@@ -507,6 +513,7 @@ linkdrop
 dnsname
 tmpl
 CAID
+undercount
 undercounts
 attoseconds
 
@@ -596,6 +603,7 @@ Bitwarden
 DSSE
 pgrep
 guestroot
+guestrootv
 crontabs
 atrun
 sessionproc

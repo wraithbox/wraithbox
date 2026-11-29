@@ -112,7 +112,7 @@ blocking (`ENOBUFS` or `EAGAIN` on a `SOCK_DGRAM` socket). Then, with
 the rule `event-channel-blocked`, `wb-netd` refuses new lookups and
 connections, and `wb-proxyd` new streams and requests. It keeps the record and retries it until a write succeeds, so no event
 is lost. So a slow or hung `wb-hostd` makes the VM's network refuse,
-not run without records. A full queue stalls guest input (S09-11-audit, "Telling the senders").
+not run without records. A full queue stalls guest input (S09-13-event-senders, "The hold").
 
 ### Version skew
 
@@ -220,7 +220,7 @@ its limits before it merges.
 | Recovery pushes | `wb-hostd`, `wb-git` | one per lost session, to its own branch only, under the same limits as other pushes | S06-11-reconnect-and-recovery, "Recovery" |
 | Approval requests | `wb-netd`, `wb-hostd`, `wb-prover` | 16 pending requests and 10 new requests a minute per VM, one open request per name, prover runs at once | S09-10-approval-flow, and S09-09-approvals |
 | Native notifications | `wb-hostd` and the notification helper | one per pending approval request, one per daemon outage | S04-07-supervision, "Restarting a daemon", and S09-09-approvals |
-| Audit events | `wb-hostd` | a budget per class and per VM, refusals of new work instead of lost records, a byte budget per VM per day, a cap of 4096 records the audit writer holds, queued or not yet synced, and no read of an event channel while the writer holds its cap or the last record's VM is past a budget by a margin. So the writer holds at most the cap, plus one record per channel, plus one stop allowance for each stop read in progress. Once a VM's stop begins, its `wb-netd` channel is read past the holds for at most 8192 records, one sender queue and as many again for the socket's buffer. `wb-proxyd`'s channel is read the same way up to the record its end names, with room for the records the closes of every VM's sockets may queue past the cap (S07-21-vm-end). The records past that are left unread, the one exception to no lost record, logged with `event-stop-allowance` | S09-11-audit, "Telling the senders" |
+| Audit events | `wb-hostd` | a budget per class and per VM, refusals of new work instead of lost records, a byte budget per VM per day, a cap of 4096 records the audit writer holds, queued or not yet synced, and no read of an event channel while the writer holds its cap. While a VM is over a budget, each sender's records of it are counted on their own, and a sender that passes the margin of 8192 records a minute, or over the byte budget also 32 MiB of log lines a day, has the VM stopped with `event-budget-ignored`. After that decision the VM's `wb-netd` channel is held until its stop begins, and `wb-proxyd`'s records of the VM are late. So the writer holds at most the cap, plus one record per channel, plus one stop allowance for each stop read in progress. Once a VM's stop begins, its `wb-netd` channel is read past the hold for at most 8192 records, one sender queue and as many again for the socket's buffer. `wb-proxyd`'s channel is read the same way up to the record its end names, with room for the records the closes of every VM's sockets may queue past the cap (S07-21-vm-end). The records past that are left unread, logged with `event-stop-allowance`. Late `wb-proxyd` records of a VM whose events ended, or whose stop is decided, are written up to 8192 per end of its slot, and dropped past that with `event-vm-ended`, their count written as one record. These are the two exceptions to no lost record | S09-13-event-senders |
 | Accounting and event records | `wb-hostd` | 4 KiB per record, fixed format, a malformed record ends the sender | "Accounting and event channels" |
 | Daemon log lines | `wb-hostd` | 100 lines per second per process, 4 KiB per line | "Logs and health" |
 
@@ -264,7 +264,7 @@ through `wb-download` (S17-03-downloads) and Apple's installation service:
 | Internet input | Process | Limits |
 |---|---|---|
 | Apple's catalog, a `HEAD`, the manifest and its signature | `wb-download` | 4 MiB for the catalog, 1 MiB and 64 KiB for the manifest and signature, 2 minutes per request, 30 s to connect, 60 s without a byte |
-| The restore image and the Claude Code binary | `wb-download` | the size from the catalog's entry, at most 40 GiB, and 1 GiB; a file size limit set by `wb-launcher`; 12 hours and 30 minutes; free space checked before the run |
+| The restore image and the Claude Code binary | `wb-download` | the size from the catalog's entry, at most 40 GiB, and 1 GiB; a file size limit `wb-download` sets on itself; 12 hours and 30 minutes; free space checked before the run |
 | The result records | `wb-hostd` | a fixed form per field, at most 16 requests per run |
 | Audit records of downloads | `wb-hostd` | one per request or refusal, at most 16 per run, never dropped |
 | Apple's signing server's replies to the TSS requests (S17-04-restore-and-release) | Apple's installation service, outside Wraith Box | none set by Wraith Box, and not audited |

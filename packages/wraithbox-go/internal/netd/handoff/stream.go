@@ -117,8 +117,8 @@ func (s *Sender) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	defer func() { _ = conn.Close() }()
 	sock, st, err := s.sendStream(conn, f)
 	if err != nil {
-		// Record before the guest sees the reset. The Sender's recorder
-		// logs and counts it, and doesn't raise an audit event yet (I730).
+		// Recorded, and queued on the event channel, before the guest
+		// sees the reset (S07-20-handoff-sockets, "Audit", SEC10-audit).
 		s.rec.Record(netd.Reset, netd.RuleHandoffSendFailed,
 			append(f.LogAttrs(), slog.String("name", f.Name.String()), slog.String("error", err.Error()))...)
 		conn.Reset()
@@ -294,8 +294,8 @@ func (st *stream) end(sock *socket, readErr error) {
 	case st.resetByProxyd.Load():
 		st.resetWith(netd.RuleStreamReset, nil)
 	case sock.isEnded():
-		// isEnded returned after the socket's end noted
-		// handoff-socket-ended, so this reset comes after the note. The
+		// isEnded returned after the socket's end recorded
+		// handoff-socket-ended, so this reset comes after the record. The
 		// end resets the stream too, and reset runs once.
 		st.reset()
 	case !errors.Is(readErr, io.EOF):

@@ -19,6 +19,7 @@ import (
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/hostlink"
 	nt "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/netdtest"
@@ -90,19 +91,27 @@ type countTargets struct {
 	mu       sync.Mutex
 	replaced int
 	applied  int
+	periods  int
 }
 
-func (c *countTargets) Replace(conn handoff.Conn, _ uint64) {
+func (c *countTargets) Replace(conn handoff.Conn, _, _ uint64) error {
 	_ = conn.Close()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.replaced++
+	return nil
 }
 
 func (c *countTargets) ApplyPolicy(*policy.Policy) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.applied++
+}
+
+func (c *countTargets) NewActivePeriod() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.periods++
 }
 
 // frames splits fuzz bytes into messages. Each frame is a flags byte, a
@@ -168,7 +177,8 @@ func FuzzNetdControl(f *testing.F) {
 		Entries: []*egressv1.MappingEntry{{Name: "a.example.com", Address: 0xc6120001}}, DebitCount: 1,
 	})
 	change := frame(policyChange(1), validPolicy())
-	sock := frame(handoffSocket(vm, gen), &policyv1.EffectivePolicy{})
+	sock := frame(handoffSocket(vm, gen, 1), &policyv1.EffectivePolicy{})
+	period := frame(activePeriodStart(vm), nil)
 	reset := frame(&egressv1.ProxydMessage{Kind: &egressv1.ProxydMessage_StreamReset{
 		StreamReset: &egressv1.StreamReset{StreamId: 1},
 	}}, nil)
@@ -176,25 +186,39 @@ func FuzzNetdControl(f *testing.F) {
 	f.Add(cat(version, start, change, sock, change), cat(version, reset, reset))
 	f.Add(cat(version, start, sock), cat(version, []byte{0, 0, 1, 0xff}))
 	f.Add(cat(version, change), cat(reset))
+	f.Add(cat(version, start, period, change, period), cat(version))
+	f.Add(cat(version, start, frame(activePeriodStart("isolated"), nil), period), cat(version))
 	f.Fuzz(func(t *testing.T, control, proxyd []byte) {
 		log := slog.New(slog.DiscardHandler)
 
-		conn := newFakeConn(frames(t, control))
+		msgs := frames(t, control)
+		periods := periodFrames(msgs)
+		conn := newFakeConn(msgs)
 		tg := &countTargets{}
-		c, err := hostlink.NewControl(hostlink.ControlConfig{Conn: conn, Own: nt.Own, Log: log, Handoff: tg, Policy: tg})
+		cev := &nt.Events{}
+		c, err := hostlink.NewControl(hostlink.ControlConfig{
+			Conn: conn, Own: nt.Own, Log: log, Handoff: tg, Policy: tg, Period: tg, Events: cev,
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Start(); err == nil {
+		_, startErr := c.Start()
+		if startErr == nil {
 			_ = c.Serve(context.Background())
+		} else {
+			periods = 0
 		}
 		checkControlSends(t, conn, tg)
+		checkPeriods(t, tg, periods)
+		checkControlEvents(t, c, cev)
 
 		hs := newFakeConn(frames(t, proxyd))
-		s := handoff.New(handoff.Config{Own: nt.Own, Log: log})
-		s.Replace(hs, 1)
+		sev := &nt.Events{}
+		s := handoff.New(handoff.Config{Own: nt.Own, Log: log, Events: sev})
+		s.Replace(hs, 1, 1)
 		<-hs.closed
 		onlyVersion(t, "hand-off socket", hs)
+		checkSocketEnded(t, sev)
 
 		ac := newFakeConn(frames(t, control))
 		a, err := hostlink.NewAccounting(hostlink.AccountingConfig{Conn: ac, Own: nt.Own, Log: log})
@@ -207,12 +231,80 @@ func FuzzNetdControl(f *testing.F) {
 	})
 }
 
+// periodFrames counts the frames without a descriptor that decode to an
+// ActivePeriodStart naming vm: the most new active periods the control
+// channel may pass on.
+func periodFrames(msgs []*fdchan.Message) int {
+	n := 0
+	for _, m := range msgs {
+		if m.File != nil {
+			continue
+		}
+		k, ref := egressmsg.DecodeHostdToNetd(m.Record, false)
+		if ref == nil && k.GetActivePeriodStart().GetVm() == vm {
+			n++
+		}
+	}
+	return n
+}
+
+// checkPeriods checks that the control channel passed on at most maxPeriods
+// new active periods: none when the start failed, and none for a frame
+// with a descriptor or for another VM (S07-03-dns, "Wildcard budget").
+func checkPeriods(t *testing.T, tg *countTargets, maxPeriods int) {
+	t.Helper()
+	tg.mu.Lock()
+	defer tg.mu.Unlock()
+	if tg.periods > maxPeriods {
+		t.Fatalf("control: %d new active periods passed on, at most %d allowed", tg.periods, maxPeriods)
+	}
+}
+
 // onlyVersion checks that the version record is all that was sent on c.
 func onlyVersion(t *testing.T, what string, c *fakeConn) {
 	t.Helper()
 	sent, fds := c.sends()
 	if len(sent) != 1 || !bytes.Equal(sent[0], hostversion.Record(nt.Own)) || fds != 0 {
 		t.Fatalf("%s: sent %d records and %d descriptors beside the version record", what, len(sent), fds)
+	}
+}
+
+// checkControlEvents checks that the control channel's only events are
+// its refusals of hand-off sockets, counted in order: no pipe is taken
+// as a hand-off socket, so each one it read is refused on the event
+// channel (S07-20-handoff-sockets, "Audit"). Every refusal the
+// control's recorder counted reached the event channel.
+func checkControlEvents(t *testing.T, c *hostlink.Control, ev *nt.Events) {
+	t.Helper()
+	list := ev.List()
+	for i, e := range list {
+		if e.Decision != netd.Refuse || e.Rule != netd.RuleHandoffSocketRefused || e.Count != uint64(i+1) {
+			t.Fatalf("control: event %d is %+v, want refuse handoff-socket-refused with count %d", i, e, i+1)
+		}
+	}
+	if n := c.Recorder().Count(netd.RuleHandoffSocketRefused); uint64(len(list)) != n {
+		t.Fatalf("control: %d events, but the recorder counted %d of handoff-socket-refused", len(list), n)
+	}
+}
+
+// checkSocketEnded checks that the closed hand-off socket recorded its
+// end once, with close-socket, by the time it closed: a socket records
+// handoff-socket-ended before it closes its descriptor
+// (S07-20-handoff-sockets, "Audit").
+func checkSocketEnded(t *testing.T, ev *nt.Events) {
+	t.Helper()
+	var ended int
+	for _, e := range ev.List() {
+		if e.Rule != netd.RuleHandoffSocketEnded {
+			continue
+		}
+		ended++
+		if e.Decision != netd.CloseSocket {
+			t.Fatalf("hand-off socket: %+v, want close-socket", e)
+		}
+	}
+	if ended != 1 {
+		t.Fatalf("hand-off socket: %d handoff-socket-ended events, want 1: %+v", ended, ev.List())
 	}
 }
 

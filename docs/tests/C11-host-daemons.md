@@ -9,7 +9,7 @@ writer, free space, and the data disk steps.
 S06-11-reconnect-and-recovery ("Reconnect"), S06-06-devices-and-warm-start ("When the host sends the time", "Network device per slot", "The Xcode disk", "MAC address"), S07-02-packet-path ("Packet transport", "MTU"), S04-08-records-and-bounds ("Host work the guest can cause"),
 S04-03-self-sandboxing ("Each host daemon is self-sandboxed", "Confined first thing in `main`"),
 S04-07-supervision, S04-05-helper-programs ("`wb-build-ssh`"), S07-05-stream-hand-off ("Message form", "Streams", "Resets"), S07-06-name-mapping ("Name reports", "Releases"), S04-08-records-and-bounds ("Accounting and event channels", "Logs and health"), S06-05-disks, S06-13-data-disk-format,
-S09-11-audit, S04-04-vm-processes, S05-03-management-commands ("`wb vm`"), S06-07-slot-admission ("Other software"), S06-12-guest-agent ("Guest tools disk")
+S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-commands ("`wb vm`"), S06-07-slot-admission ("Other software"), S06-12-guest-agent ("Guest tools disk")
 
 ## Unit tests
 
@@ -76,9 +76,11 @@ S09-11-audit, S04-04-vm-processes, S05-03-management-commands ("`wb vm`"), S06-0
   `ProvisioningInputTests`). A printable ASCII password of up to 256
   bytes is read to end of file. An empty, a 257-byte, and a non-ASCII
   password, one with a control byte, one whose writer doesn't close the
-  pipe within the deadline, and a second read are each refused with
+  pipe within the deadline, a second read, and a read after the pipe
+  was closed unread are each refused with
   `vmd-provisioning-password-invalid`, and no refusal holds the
-  password's bytes. The pipe is closed after the read.
+  password's bytes. The pipe is closed after the read, and a wiped
+  password is empty.
 - **Install** (S04-10-vmd-install, "The install call";
   `InstallTests`, with a fake engine). In the `work`, `isolated` and
   `layer` slots `Install` is refused with `vmd-install-refused`, with
@@ -95,9 +97,18 @@ S09-11-audit, S04-04-vm-processes, S05-03-management-commands ("`wb vm`"), S06-0
   and one while the VM runs, are refused with `vmd-install-refused`. A
   framework failure ends the stream with a message that holds its
   `VMError`, and the call is refused with `vm-install-failed`. `Start`
-  in the build slot boots the build slot's fixed set. A `Start` with
-  `provisioning` set is refused in every slot with
-  `vmd-provisioning-refused`, before the engine gets a request.
+  in the build slot boots the build slot's fixed set.
+- **Provisioning start** (S04-10-vmd-install, "The build password
+  pipe"; `ProvisioningStartTests`, with a fake engine). A `Start` with
+  `provisioning` set in the `work`, `isolated` and `layer` slots is
+  refused with `vmd-provisioning-refused`, before the engine gets a
+  request. In the build slot it hands the engine the password from the
+  pipe, which is wiped after the start and is in no log line. A build
+  slot `Start` without `provisioning` doesn't set the options, and
+  closes the pipe unread. A second provisioning start, one after the pipe was
+  closed, and one with an empty or non-printable password are refused
+  with `vmd-provisioning-password-invalid` before the engine gets a
+  request.
 - **Peer check and version record** (S04-architecture, "The version
   record"). A peer of another user ID is closed with
   `ipc-peer-uid` and doesn't get a byte, and the next connection is
@@ -411,22 +422,53 @@ Spec: S04-architecture.
   sees each logged with `event-record-invalid`, the
   sender ended, and nothing written. So do
   `TestRepeatedSequenceEndsSender`, `TestDescriptorEndsSender` and
-  `TestProxydNamesStoppedVM`. `TestRecvErrorsEndSender` ends the sender
+  `TestProxydNamesVMThatNeverRan`. `TestRecvErrorsEndSender` ends the sender
   with `fdchan`'s rule or `event-channel-failed`, and
   `TestRealChannelOversizeEndsSender` with `fdchan-record-size` for a
   record over 4 KiB.
-- A sender that ignores its budget is held back (S04-08-records-and-bounds,
-  "Host work the guest can cause"). `TestFloodHeldBack` floods a real
-  socketpair with well-formed records that ignore every notice. It sees
-  the audit writer's queue stay at its cap, logged with
-  `event-queue-full`, then the receiver hold at the budget plus its
-  margin, logged with `event-budget-ignored`, the sender's writes fail
-  each time, and every record it sent written. The flood tests run on
-  macOS only, because `fdchan.Socketpair` is unsupported elsewhere, and
-  the tests in `hold_test.go` check the holds on every OS.
-  `TestFloodStopWhileQueueFull`, `TestQueueFullReleasedWhenSenderGone`,
-  `TestBudgetHoldReleasedWhenSenderGone`, `TestStoppingReleasesBudgetHold`
-  and `TestSenderGoneWakesRecv` see a VM stop not wait for either hold.
+- A sender that ignores its budget has its VM stopped, and
+  `wb-proxyd`'s channel is never held for a budget
+  (S09-13-event-senders, "The margin"). `TestFloodStopsVM` floods a
+  real socketpair with well-formed records that ignore every notice.
+  It sees the audit writer's queue stay at its cap, logged with
+  `event-queue-full`, the sender's writes fail, then the VM's run
+  stopped once with `event-budget-ignored` at the margin's end. The
+  receiver then reads nothing the sender sends on until it is gone,
+  and every record it sent is written. In `margin_test.go`,
+  `TestBudgetIgnoredStopsVM` and `TestBytesMarginStopsVM` see the stop
+  and its log line with the rule and the sender, and the hold of
+  `wb-netd` after it. `TestStoppedNetdGetsTheAllowance` sees a `wb-netd`
+  that sends on read no more than the stop allowance, across a minute's
+  turn. `TestMarginPerSender` sees a flood of the work VM from its
+  `wb-netd` stop that VM while `wb-proxyd`'s records of the isolated VM
+  are read, written, and neither held nor refused.
+- `TestProxydPastMarginStopsItsVMOnly` sees `wb-proxyd`'s records of a
+  VM after its stop decision go the late way, the drops past the
+  allowance counted in one record at the VM's end.
+  `TestStopWithProxydQueued` stops the work VM while `wb-proxyd` holds
+  queued records of it, and sees them written with `event-vm-ended`
+  and `wb-proxyd` not ended. `TestLateRecordsPastAllowanceDropped`
+  sees late records past the stop allowance dropped and logged, the
+  count of the drops written at the next end and at the exit, and
+  `wb-proxyd` read on. `TestLateDropsCountedOnTimer` sees the count of
+  the drops written on the timer, each drop counted once.
+  `TestRecordsMarginPerMinuteUnderBytes` sees the records count start
+  again each minute over the bytes budget.
+- With the real audit writer, `TestBytesMarginChargesLines` sees the
+  bytes past the budget at the stop within the margin and one line,
+  and the stop allowance read after it. `TestRecordsMarginUnderBytes`
+  sees small records stopped at the margin's records over the bytes
+  budget. `TestRecordCounted` and `TestForceStopRun` in
+  `internal/hostd/audit`, and `TestAuditForceStopRun` in
+  `internal/hostd/vm`, see the counted bytes, and a stop reach the
+  named run only.
+- A sender is held back while the audit writer holds its cap
+  (S04-08-records-and-bounds, "Host work the guest can cause"). The
+  flood tests run on macOS only, because `fdchan.Socketpair` is
+  unsupported elsewhere, and the tests in `hold_test.go` check the hold
+  on every OS. `TestFloodStopWhileQueueFull`,
+  `TestQueueFullReleasedWhenSenderGone` and `TestSenderGoneWakesRecv`
+  see a VM stop not wait for the hold.
   `TestStoppingReadsTheAllowance` sees the receiver read no more than
   the stop allowance past a hold, and log the rest with
   `event-stop-allowance`. `TestHoldLogLimited` sees a repeated hold
@@ -437,7 +479,7 @@ Spec: S04-architecture.
   its close. `TestQueueCapRoom` and `TestRoomOnClose` in
   `internal/hostd/audit` check the writer's cap.
 - A `wb-netd` that ignores its stop gets no more than the stop
-  allowance read (S09-11-audit, "Telling the senders").
+  allowance read (S09-13-event-senders, "At a VM's stop").
   `TestStopBoundsASenderThatIgnoresIt` in `internal/hostd/netdproc`
   starts the stand-in built to keep sending after its control channel
   closes. The test kills the stand-in once it has written past the
@@ -614,7 +656,8 @@ S06-06-devices-and-warm-start ("Step or slew").
   link or a file, has another owner, or is writable by its group or by
   others is refused with `guestd-install-dir-unsafe`. So is a path with
   such a parent, before anything is made under it. One that can't be
-  looked at fails with `guestd-install-dir-failed`.
+  looked at fails with `guestd-install-dir-failed`. Installers that
+  make a missing directory at once all pass and check it (`TestMakeDirRace`).
 - **Clock** (`internal/guestd`, with a fake clock over a socketpair).
   `SetTime` steps the clock for a boot, a restore and a wake, and for a
   periodic update more than 1 s off either way, and slews it by the

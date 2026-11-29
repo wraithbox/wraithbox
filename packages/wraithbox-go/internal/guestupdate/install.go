@@ -34,7 +34,7 @@ func install(ctx context.Context, cfg Config, disk *os.Root) (installed bool, di
 		cfg.Log.LogAttrs(ctx, slog.LevelInfo, "tools disk is current", slog.String("version", version.Label(cfg.Own)))
 		return false, diskVersion, nil
 	}
-	progs, err := openPrograms(disk, cfg.Programs, cfg.MaxSize)
+	progs, err := openPrograms(disk, cfg.Programs, cfg.Self, cfg.MaxSize)
 	defer func() {
 		for _, p := range progs {
 			_ = p.f.Close()
@@ -50,7 +50,7 @@ func install(ctx context.Context, cfg Config, disk *os.Root) (installed bool, di
 	defer dir.Close()
 	if self := progs[len(progs)-1]; sameBytes(dir, self) {
 		return false, diskVersion, &Refusal{Rule: RuleNoEffect, err: errors.New(
-			"the installed " + SelfName + " is the disk's, but its version isn't the disk's VERSION")}
+			"the installed " + cfg.Self + " is the disk's, but its version isn't the disk's VERSION")}
 	}
 	for _, p := range progs {
 		if err := installOne(dir, p); err != nil {
@@ -83,11 +83,12 @@ func readVersion(disk *os.Root) (string, error) {
 }
 
 // openPrograms opens each program of names on the disk. It requires
-// SelfName last, so wb-guestd is installed after the others. It returns
+// self last, so the program that runs the update is installed after the
+// others. It returns
 // the programs it opened, also on an error, for the caller to close.
-func openPrograms(disk *os.Root, names []string, maxSize int64) ([]program, error) {
-	if len(names) == 0 || names[len(names)-1] != SelfName {
-		return nil, &Refusal{Rule: RuleProgramInvalid, err: fmt.Errorf("the programs %q don't end in %s", names, SelfName)}
+func openPrograms(disk *os.Root, names []string, self string, maxSize int64) ([]program, error) {
+	if len(names) == 0 || names[len(names)-1] != self {
+		return nil, &Refusal{Rule: RuleProgramInvalid, err: fmt.Errorf("the programs %q don't end in %s", names, self)}
 	}
 	progs := make([]program, 0, len(names))
 	for _, name := range names {

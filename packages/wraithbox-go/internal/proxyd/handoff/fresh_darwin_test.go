@@ -3,6 +3,7 @@ package handoff
 import (
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
@@ -76,6 +77,39 @@ func TestReplacementKeepsState(t *testing.T) {
 	h.expectStream()
 	a2.report("y.wild.example.com", wire(3))
 	h.expectEvent("work", RuleNameReportRefused, CheckWildcardBudget)
+}
+
+// TestFreshStartDuringWildcardWrite holds a report of VM A in its
+// ProxydWildcardName write, gives VM A a fresh hand-off socket and a
+// policy that allows the name, and then lets the write return. The
+// report came on the socket the fresh one closed, so it is dropped: the
+// new run's copy neither counts nor maps the name (S07-06-name-mapping,
+// "Wildcard budget, second layer").
+func TestFreshStartDuringWildcardWrite(t *testing.T) {
+	h, a, _ := twoVMs(t, DefaultCaps())
+	gate, started := make(chan struct{}), make(chan struct{}, 1)
+	h.wild.mu.Lock()
+	h.wild.gate, h.wild.started = gate, started
+	h.wild.mu.Unlock()
+	a.report("x.wild.example.com", wire(2))
+	select {
+	case <-started:
+	case <-time.After(wait):
+		t.Fatal("the report's write didn't begin")
+	}
+	h.addFreshVM("work", genA+1)
+	a.expectEnded()
+	h.policy("work", 1, policyProto(1, endpoint("*.wild.example.com", 443)))
+	close(gate)
+	// Close waits for every socket's goroutines, so the report has been
+	// decided when it returns.
+	h.r.Close()
+	if got := h.wild.written(); len(got) != 1 {
+		t.Fatalf("wildcard names written = %q, want the one write in flight", got)
+	}
+	if c := h.copyOf("work"); len(c.byAddr) != 0 || len(c.wildcard) != 0 {
+		t.Fatalf("copy after a fresh start during the write = %+v, want empty", c)
+	}
 }
 
 // TestFreshOlderGenerationRefused: a fresh HandoffSocket is still

@@ -36,12 +36,20 @@ func runControl(t *testing.T, decode func([]byte, bool) *Refusal, cases []contro
 func TestDecodeHostdToProxyd(t *testing.T) {
 	start := &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_ProxydStart{ProxydStart: &egressv1.ProxydStart{}}}
 	sock := func(vm string, gen uint64) proto.Message {
-		return &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: vm, Generation: gen}}}
+		return &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: vm, Generation: gen, Number: 1}}}
+	}
+	numbered := func(n uint64) proto.Message {
+		return &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 1, Number: n}}}
+	}
+	end := func(vm string, gen, n uint64, stop bool) proto.Message {
+		return &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocketEnd{HandoffSocketEnd: &egressv1.HandoffSocketEnd{
+			Vm: vm, Generation: gen, Number: n, Stop: stop,
+		}}}
 	}
 	change := func(vm string, seq uint64) proto.Message {
 		return &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_PolicyChange{PolicyChange: &egressv1.PolicyChange{Vm: vm, Sequence: seq}}}
 	}
-	fresh := &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 3, Fresh: true}}}
+	fresh := &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 3, Fresh: true, Number: 7}}}
 	period := func(vm string) proto.Message {
 		return &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_ActivePeriodStart{ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: vm}}}
 	}
@@ -60,6 +68,14 @@ func TestDecodeHostdToProxyd(t *testing.T) {
 		{"socket for build VM", sock("build", 1), true, CheckVMSlot},
 		{"socket for no VM", sock("", 1), true, CheckVMSlot},
 		{"socket generation 0", sock("work", 0), true, CheckMessageForm},
+		{"socket number 0", numbered(0), true, CheckMessageForm},
+		{"socket number 9", numbered(9), true, ""},
+		{"socket end", end("work", 1, 2, false), false, ""},
+		{"stop end", end("isolated", 3, 1, true), false, ""},
+		{"end with descriptor", end("work", 1, 2, false), true, CheckMessageForm},
+		{"end bad VM", end("build", 1, 2, true), false, CheckVMSlot},
+		{"end generation 0", end("work", 0, 2, true), false, CheckMessageForm},
+		{"end number 0", end("work", 1, 0, true), false, CheckMessageForm},
 		{"change", change("work", 2), true, ""},
 		{"change sequence 0", change("work", 0), true, CheckMessageForm},
 		{"change without payload", change("work", 2), false, CheckMessageForm},
@@ -88,12 +104,17 @@ func TestDecodeHostdToNetd(t *testing.T) {
 		edit(m)
 		return &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: m}}
 	}
-	sock := &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2}}}
+	sock := &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2, Number: 3}}}
+	unnumbered := &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2}}}
 	change := &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_PolicyChange{PolicyChange: &egressv1.PolicyChange{Vm: "isolated", Sequence: 1}}}
 	// Only wb-proxyd takes a fresh hand-off socket (control.proto).
-	freshSock := &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2, Fresh: true}}}
-	// HostdToNetd has no ActivePeriodStart: its field 8 is unknown there.
-	period := &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_ActivePeriodStart{ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: "work"}}}
+	freshSock := &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2, Fresh: true, Number: 3}}}
+	period := func(vm string) proto.Message {
+		return &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_ActivePeriodStart{ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: vm}}}
+	}
+	// HostdToProxyd's ActivePeriodStart is its field 8, which HostdToNetd
+	// doesn't have.
+	proxydPeriod := &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_ActivePeriodStart{ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: "work"}}}
 	runControl(t, func(b []byte, fd bool) *Refusal { _, r := DecodeHostdToNetd(b, fd); return r }, []controlCase{
 		{"start", start("work", 1), true, ""},
 		{"start without payload", start("work", 1), false, CheckMessageForm},
@@ -112,8 +133,13 @@ func TestDecodeHostdToNetd(t *testing.T) {
 		{"leased gateway", link(func(l *Link) { l.Leased = l.Gateway }), true, CheckAddressing},
 		{"socket", sock, true, ""},
 		{"socket without descriptor", sock, false, CheckMessageForm},
+		{"socket number 0", unnumbered, true, CheckMessageForm},
 		{"fresh socket", freshSock, true, CheckMessageForm},
-		{"active period", period, false, CheckMessageForm},
+		{"active period", period("isolated"), false, ""},
+		{"active period with descriptor", period("work"), true, CheckMessageForm},
+		{"active period bad VM", period("build"), false, CheckVMSlot},
+		{"active period no VM", period(""), false, CheckVMSlot},
+		{"proxyd's active period", proxydPeriod, false, CheckMessageForm},
 		{"change", change, true, ""},
 		{"change without payload", change, false, CheckMessageForm},
 		{"no kind", &egressv1.HostdToNetd{}, false, CheckMessageForm},
@@ -122,27 +148,53 @@ func TestDecodeHostdToNetd(t *testing.T) {
 
 func TestDecodeProxydToHostd(t *testing.T) {
 	ack := func(vm string, gen uint64) proto.Message {
-		return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketAck{HandoffSocketAck: &egressv1.HandoffSocketAck{Vm: vm, Generation: gen}}}
+		return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketAck{HandoffSocketAck: &egressv1.HandoffSocketAck{Vm: vm, Generation: gen, Number: 2}}}
+	}
+	unnumberedAck := &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketAck{HandoffSocketAck: &egressv1.HandoffSocketAck{Vm: "work", Generation: 1}}}
+	ended := func(n uint64, stop bool, seq uint64) proto.Message {
+		return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketEnded{HandoffSocketEnded: &egressv1.HandoffSocketEnded{
+			Vm: "work", Generation: 2, Number: n, Stop: stop, Sequence: seq,
+		}}}
 	}
 	pack := func(seq uint64) proto.Message {
 		return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_PolicyAck{PolicyAck: &egressv1.PolicyAck{Vm: "work", Sequence: seq}}}
 	}
 	closed := func(rule, check string) proto.Message {
 		return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketClosed{HandoffSocketClosed: &egressv1.HandoffSocketClosed{
-			Vm: "work", Generation: 3, Rule: rule, Check: check,
+			Vm: "work", Generation: 3, Rule: rule, Check: check, Number: 4,
 		}}}
 	}
+	unnumberedClosed := &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketClosed{HandoffSocketClosed: &egressv1.HandoffSocketClosed{
+		Vm: "work", Generation: 3, Rule: RuleNameReportMalformed, Check: "name-form",
+	}}}
 	runControl(t, func(b []byte, fd bool) *Refusal { _, r := DecodeProxydToHostd(b, fd); return r }, []controlCase{
 		{"ack", ack("work", 1), false, ""},
 		{"ack with descriptor", ack("work", 1), true, CheckMessageForm},
 		{"ack bad VM", ack("work2", 1), false, CheckVMSlot},
 		{"ack generation 0", ack("work", 0), false, CheckMessageForm},
+		{"ack number 0", unnumberedAck, false, CheckMessageForm},
+		{"socket end's answer", ended(3, false, 0), false, ""},
+		{"socket end's answer with a sequence", ended(3, false, 1), false, CheckMessageForm},
+		{"stop end's answer", ended(3, true, 9), false, ""},
+		{"stop end's answer with no records", ended(3, true, 0), false, ""},
+		{"end answer number 0", ended(0, true, 9), false, CheckMessageForm},
+		{"end answer with descriptor", ended(3, true, 9), true, CheckMessageForm},
 		{"policy ack", pack(5), false, ""},
 		{"policy ack 0", pack(0), false, CheckMessageForm},
 		{"policy ack with descriptor", pack(5), true, CheckMessageForm},
 		{"closed name-form", closed(RuleNameReportMalformed, "name-form"), false, ""},
 		{"closed message-form", closed(RuleNameReportMalformed, "message-form"), false, ""},
 		{"closed synthetic-range", closed(RuleNameReportMalformed, "synthetic-range"), false, ""},
+		{"closed reset buffer-full", closed(RuleStreamResetUnsent, "buffer-full"), false, ""},
+		{"closed reset deadline", closed(RuleStreamResetUnsent, "deadline"), false, ""},
+		{"closed peer-closed", closed(RuleHandoffSocketEnded, "peer-closed"), false, ""},
+		{"closed control-cut", closed(RuleHandoffSocketEnded, "control-cut"), false, ""},
+		{"closed receive-failed", closed(RuleHandoffSocketEnded, "receive-failed"), false, ""},
+		{"closed version-record", closed(RuleHandoffSocketEnded, "version-record"), false, ""},
+		{"closed send-failed", closed(RuleHandoffSocketEnded, "send-failed"), false, ""},
+		{"closed reset with another rule's check", closed(RuleStreamResetUnsent, "peer-closed"), false, CheckMessageForm},
+		{"closed ended with another rule's check", closed(RuleHandoffSocketEnded, "name-form"), false, CheckMessageForm},
+		{"closed number 0", unnumberedClosed, false, CheckMessageForm},
 		{"closed other rule", closed("name-report-refused", "name-form"), false, CheckMessageForm},
 		{"closed other check", closed(RuleNameReportMalformed, "vm-slot"), false, CheckMessageForm},
 		{"closed empty check", closed(RuleNameReportMalformed, ""), false, CheckMessageForm},
@@ -155,7 +207,14 @@ func TestDecodeNetdToHostd(t *testing.T) {
 	pack := func(vm string, seq uint64) proto.Message {
 		return &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_PolicyAck{PolicyAck: &egressv1.PolicyAck{Vm: vm, Sequence: seq}}}
 	}
+	held := func(gen, n uint64) proto.Message {
+		return &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_HandoffSocketHeld{HandoffSocketHeld: &egressv1.HandoffSocketHeld{Generation: gen, Number: n}}}
+	}
 	runControl(t, func(b []byte, fd bool) *Refusal { _, r := DecodeNetdToHostd(b, fd); return r }, []controlCase{
+		{"held", held(2, 5), false, ""},
+		{"held with descriptor", held(2, 5), true, CheckMessageForm},
+		{"held generation 0", held(0, 5), false, CheckMessageForm},
+		{"held number 0", held(2, 0), false, CheckMessageForm},
 		{"ack", pack("work", 1), false, ""},
 		{"ack with descriptor", pack("work", 1), true, CheckMessageForm},
 		{"ack bad VM", pack("x", 1), false, CheckVMSlot},

@@ -52,9 +52,9 @@ is one, because one maintenance VM runs at a time
 
 Only this entry accepts provisioning options. An instance whose slot
 isn't `build`, `layer` included, refuses them and logs `vmd-provisioning-refused`
-(S15-04-guest-admin, "Refused outside the path"). Until I629 puts the
-provisioning check in the start path, the build slot refuses them too,
-with the same rule. A start call with
+(S15-04-guest-admin, "Refused outside the path"). The provisioning
+check is the first step of a start with provisioning set, so a refused
+slot never reads a password or creates a device. A start call with
 the Xcode flag in any slot but `layer` is refused before any device is
 created, and logs `vmd-xcode-disk-refused` (S06-14-xcode-image).
 
@@ -67,14 +67,19 @@ descriptor 5 isn't a pipe opened for reading only, and `wb-hostd`
 refuses to pass anything but a pipe.
 
 `wb-vmd` reads the password from it only for a start with
-provisioning set. The password is read to end of file within a
+provisioning set, after the provisioning check and the start's other
+checks have passed. The password is read to end of file within a
 deadline, and must be 1 to 256 bytes of printable ASCII. Anything else
 refuses the start with `vmd-provisioning-password-invalid`. `wb-vmd`
-reads the pipe once and closes it. The password never reaches a log,
-an error, or a file (SEC04-no-guest-secrets). Until I629 puts the
-provisioning check in the start path, every slot refuses a start with
-provisioning set (`vmd-provisioning-refused`), and `wb-vmd` leaves
-the pipe unread.
+reads the pipe once. It closes the pipe when the first start call
+returns, also when that call didn't read it. A later start with provisioning set is refused
+with `vmd-provisioning-password-invalid`.
+
+`wb-vmd` keeps the password as bytes until the framework call that sets
+the provisioning options, and wipes them once the call returns. The
+framework takes the password as a string, which can't be wiped, and
+`wb-vmd` keeps no reference to that copy after the call. The password never reaches a log, an
+error, or a file (SEC04-no-guest-secrets).
 
 ### The install call
 

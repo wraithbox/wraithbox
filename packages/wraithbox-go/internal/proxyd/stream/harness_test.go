@@ -61,19 +61,29 @@ func testPolicy(t testing.TB) *policy.Policy {
 // reset, and record how the stream ended. Only the first end counts, as
 // on a handoff.Stream. setPolicy runs the checks as a recompute does,
 // and resets the stream with policy-recomputed when one fails, and
-// AddCheck does when its check fails at once. SendWhileOpen checks the
-// end and sends under endMu, which end takes too, as on a
-// handoff.Stream. beforeSend, when set, runs as SendWhileOpen is
-// called, before its check. The hand-off's own log records aren't
-// written.
+// AddCheck does when its check fails at once. As on a handoff.Stream,
+// the end closes what CloseOnEnd holds before done closes, and
+// SendWhileOpen checks the end and runs the record step under endMu,
+// and then sends without the lock, so an end never waits on the send.
+// beforeSend, when set, runs as SendWhileOpen is called, before its
+// check, and afterRecord between the record step and the send. The
+// hand-off's own log records aren't written. conn is the raw socket:
+// the stream's connection wraps it with handoff.BoundWrites, as the
+// hand-off wraps a stream's socket.
 type fakeCtl struct {
 	conn  net.Conn
 	ended chan string
 	done  chan struct{}
 	once  sync.Once
-	endMu sync.Mutex
+
+	endMu   sync.Mutex
+	isEnded bool
+	closers []io.Closer
 
 	beforeSend func()
+	// afterRecord, when set, runs in SendWhileOpen after the record
+	// step and before the send.
+	afterRecord func()
 
 	mu     sync.Mutex
 	p      *policy.Policy
@@ -81,11 +91,17 @@ type fakeCtl struct {
 }
 
 func (c *fakeCtl) end(how string) bool {
-	c.endMu.Lock()
-	defer c.endMu.Unlock()
 	did := false
 	c.once.Do(func() {
 		did = true
+		c.endMu.Lock()
+		c.isEnded = true
+		closers := c.closers
+		c.closers = nil
+		c.endMu.Unlock()
+		for _, cl := range closers {
+			_ = cl.Close()
+		}
 		close(c.done)
 		if how != "close" {
 			if tc, ok := c.conn.(*net.TCPConn); ok {
@@ -102,16 +118,33 @@ func (c *fakeCtl) Reset() bool           { return c.end("reset") }
 func (c *fakeCtl) Close() bool           { return c.end("close") }
 func (c *fakeCtl) Done() <-chan struct{} { return c.done }
 
-func (c *fakeCtl) SendWhileOpen(send func() error) error {
+func (c *fakeCtl) CloseOnEnd(cl io.Closer) bool {
+	c.endMu.Lock()
+	if !c.isEnded {
+		c.closers = append(c.closers, cl)
+		c.endMu.Unlock()
+		return true
+	}
+	c.endMu.Unlock()
+	_ = cl.Close()
+	return false
+}
+
+func (c *fakeCtl) SendWhileOpen(record func(), send func() error) error {
 	if c.beforeSend != nil {
 		c.beforeSend()
 	}
 	c.endMu.Lock()
-	defer c.endMu.Unlock()
-	select {
-	case <-c.done:
+	if c.isEnded {
+		c.endMu.Unlock()
 		return handoff.ErrEnded
-	default:
+	}
+	if record != nil {
+		record()
+	}
+	c.endMu.Unlock()
+	if c.afterRecord != nil {
+		c.afterRecord()
 	}
 	return send()
 }
@@ -233,6 +266,9 @@ type harness struct {
 	dialer    *testDialer
 	inspector *fakeInspector
 	ctl       *fakeCtl
+	// beforeSend, when set, is the next stream's fakeCtl.beforeSend, set
+	// before the handler runs.
+	beforeSend func(*fakeCtl)
 	// guest is the guest's end of the stream.
 	guest net.Conn
 	done  chan struct{}
@@ -266,9 +302,14 @@ func (x *harness) start(p *policy.Policy, host string, port uint16) {
 	guest, proxy := tcpPair(x.t)
 	x.guest = guest
 	x.ctl = &fakeCtl{conn: proxy, ended: make(chan string, 1), done: make(chan struct{}), p: p}
+	ctl := x.ctl
+	if x.beforeSend != nil {
+		ctl.beforeSend = func() { x.beforeSend(ctl) }
+	}
 	st := &stream{
 		vm: "vm-1", gen: 3, id: 7, name: mustName(x.t, host), port: port,
-		conn: proxy, ctl: x.ctl, began: time.Now(),
+		conn: handoff.BoundWrites(proxy, handoff.StreamWriteTimeout, func() { ctl.Reset() }),
+		ctl:  ctl, began: time.Now(),
 	}
 	go func() {
 		defer close(x.done)

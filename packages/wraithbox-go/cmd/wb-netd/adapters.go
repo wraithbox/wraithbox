@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"strconv"
+	"sync"
 	"sync/atomic"
 
 	auditv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/audit/v1"
@@ -11,6 +13,7 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/eventchan"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/ratelog"
 )
 
 // policies holds the VM's current effective policy, which the control
@@ -73,6 +76,64 @@ type runEvents struct {
 // field: the attributes go to the rate-limited log only.
 func (e runEvents) Event(d netd.Decision, rule netd.Rule, _ uint64, _ []slog.Attr) {
 	e.s.CountRun(e.vm, auditv1.EventClass_EVENT_CLASS_NETWORK_ACTIVITY, string(d), string(rule))
+}
+
+// lateEvents is the netd.Events of every part of wb-netd, including the
+// ones it makes before the start message names its VM: the hand-off
+// Sender and the control channel. set points it at the VM's event
+// channel once build made it, and end takes it away again before the
+// VM's runs end
+// (S07-20-handoff-sockets, "Audit"). An event before set or after end
+// has no flushed run to go to. The recorder that raised it counted and
+// logged it, and lateEvents logs that it didn't reach the event
+// channel, rate-limited per rule, so the loss isn't silent
+// (SEC10-audit).
+type lateEvents struct {
+	log *slog.Logger
+	// mu makes end wait for an event being counted, so no event goes
+	// into a run after end returns.
+	mu    sync.RWMutex
+	to    *runEvents
+	ended bool
+}
+
+// newLateEvents returns a lateEvents that logs through log, rate-limited
+// per rule, until set.
+func newLateEvents(log *slog.Logger) *lateEvents {
+	return &lateEvents{log: ratelog.New(log)}
+}
+
+// set sends every later event to ev, until end.
+func (e *lateEvents) set(ev runEvents) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.to = &ev
+}
+
+// end logs every later event as not sent. daemon.close calls it right
+// before it ends the VM's runs, so the event of a stream that is still
+// closing isn't counted in a run nothing flushes.
+func (e *lateEvents) end() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.ended = true
+}
+
+// Event passes one event to the event channel between set and end, and
+// logs it as not sent otherwise (netd.Events).
+func (e *lateEvents) Event(d netd.Decision, rule netd.Rule, count uint64, attrs []slog.Attr) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	if e.to != nil && !e.ended {
+		e.to.Event(d, rule, count, attrs)
+		return
+	}
+	msg := "netd event before the event channel, not sent"
+	if e.ended {
+		msg = "netd event after the event channel ended, not sent"
+	}
+	e.log.LogAttrs(context.Background(), slog.LevelError, msg,
+		slog.String("rule", string(rule)), slog.String("decision", string(d)), slog.Uint64("count", count))
 }
 
 // hostState refuses new lookups and connections while the event channel

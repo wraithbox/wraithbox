@@ -83,16 +83,16 @@ says what it does.
 
 - **Stale:** the socket is in a final state. `wb-hostd` logs it with
   `handoff-notice-stale`, rate-limited per VM, and ignores it.
-- **Refused:** `wb-hostd` never offered the socket, or the state
-  doesn't wait for the acknowledgment, such as a second one. From
-  `wb-proxyd` that is a crash of `wb-proxyd`, and from `wb-netd` it
-  ends that `wb-netd` (S04-architecture, "Control channels").
+- **Refused:** the sender wasn't given the socket under that
+  generation, the socket is older than the VM's last 16, or its state
+  doesn't wait for it, as for a second one of its kind even on a
+  final socket (SEC13-bounded-resources). From `wb-proxyd` that is a
+  crash, and it ends a `wb-netd` (S04-architecture, "Control channels").
 
 A notice never fails or ends a socket other than the one it names. So
 an old socket's notice can't end its replacement's `wb-netd`. A socket
-that failed by its deadline holds nothing back, because the next one
-has a new number. `HandoffSocketEnded` is never stale
-(S07-21-vm-end).
+that failed by its deadline holds nothing back, as the next one has a
+new number. `HandoffSocketEnded` is never stale (S07-21-vm-end).
 
 ### `wb-proxyd`'s end
 
@@ -123,10 +123,11 @@ unreported.
 ### `wb-netd`'s end
 
 `wb-netd` checks its `HandoffSocket` as S04-07-supervision ("New
-hand-off sockets") says. Once it holds the end, it sends
-`HandoffSocketHeld` with the generation and number. It sends nothing
-for an end it refuses. A newer end replaces the old one, whose streams
-it resets (`handoff-socket-ended`).
+hand-off sockets") says. Once it holds the end and sent its version
+record on it, it sends `HandoffSocketHeld` with the generation and
+number. It sends nothing for an end it refuses or can't send that
+record on. A newer end replaces the old one, whose streams it resets
+(`handoff-socket-ended`).
 
 ### Isolation between VMs
 
@@ -150,9 +151,10 @@ for one of these rules:
 | Rule | Check | Cause | Charged to |
 |---|---|---|---|
 | `name-report-malformed` | `message-form`, `name-form`, `synthetic-range` | S07-06-name-mapping, "Malformed reports" | `wb-netd` |
-| `stream-reset-unsent` | `buffer-full`, `deadline` | a `StreamReset` it can't send (S07-05-stream-hand-off, "Resets") | `wb-netd` |
-| `handoff-socket-ended` | `peer-closed`, `control-cut` | `wb-netd` closed its end, or sent control data that was cut | `wb-netd` |
+| `stream-reset-unsent` | `buffer-full`, `deadline` | a `StreamReset` it can't send, for want of room (`ENOBUFS`, `EAGAIN`) or by its deadline (S07-05-stream-hand-off, "Resets") | `wb-netd` |
+| `handoff-socket-ended` | `peer-closed`, `control-cut` | `wb-netd` closed or shut down its end, a `StreamReset`'s send failed with an error the other rows don't name (such as `EINVAL` or `EDESTADDRREQ`), or `wb-netd` sent control data that was cut | `wb-netd` |
 | `handoff-socket-ended` | `receive-failed`, `version-record` | a receive failed with an error, or step 3 above failed | `wb-proxyd` |
+| `handoff-socket-ended` | `send-failed` | a `StreamReset`'s send failed with `EBADF`, `ENOMEM`, `ENOTSOCK` or `EFAULT`, faults of `wb-proxyd` or the host | `wb-proxyd` |
 
 For each, it sends one `HandoffSocketClosed` with the rule and the
 check, for the VM, generation and number. `wb-netd` resets every
@@ -235,13 +237,15 @@ is queued before the bytes it allows are forwarded.
 | `wb-proxyd` | `handoff-socket-refused`, `name-report-refused`, `stream-handoff-refused`, `fdchan-fd-table-full`, `address-conflict`, `stream-write-timeout`, `stream-end-unrecorded`, and each rule of "Closing a socket" |
 | `wb-hostd` | `proxyd-setup-failed`, `handoff-netd-ended`, `handoff-proxyd-ended`, `handoff-end-timeout`, `handoff-end-read-timeout`, `proxyd-records-lost` |
 
-`wb-hostd` writes its own decisions to the audit log itself. These go
-only to the daemon log, because they decide nothing about a guest's
-traffic: `handoff-notice-stale`, `stream-hold-expired`,
-`stream-reset-unknown`, `vm-fresh-start` and `active-period-start`.
-`proxyd-descriptor-limit` is a start check of `wb-proxyd`. Its log
-line reaches `wb-hostd` on the log pipe, and the exit counts toward the
-restart limit (S04-07-supervision, "Restarting a daemon").
+`wb-hostd` writes its own decisions to the audit log itself. Some rules
+go only to the daemon log of the process that logs them, because they
+decide nothing about a guest's traffic. `wb-hostd` logs
+`handoff-notice-stale` and `handoff-stop-end-skipped`. `wb-netd` logs
+`stream-hold-expired` and `stream-reset-unknown`. `wb-proxyd` logs
+`handoff-socket-end`, `vm-fresh-start`, `active-period-start` and
+`wildcard-name-rewritten`. `proxyd-descriptor-limit` is a start check
+of `wb-proxyd`. Its log line reaches `wb-hostd` on the log pipe, and
+the exit counts toward the restart limit.
 
 Two processes record `handoff-socket-ended` and
 `handoff-socket-refused`, each with its own meaning. The record's

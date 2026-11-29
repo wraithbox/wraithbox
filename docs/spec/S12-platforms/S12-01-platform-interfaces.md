@@ -82,8 +82,8 @@ The function has no public header. The Swift code looks it up with
 - Claude Code from `downloads.claude.ai`.
 
 It runs with the network part of the `wb-proxyd` Seatbelt profile from
-X23-sandboxed-daemons (I61), limited to port 443. `wb-launcher` sets a
-file size limit for it.
+X23-sandboxed-daemons (I61), limited to port 443. It sets its own
+file size limit first thing (`internal/platform/filelimit`).
 
 ### Rules
 

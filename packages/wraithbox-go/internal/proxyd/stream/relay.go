@@ -24,7 +24,15 @@ func (h *Handler) raw(st *stream) {
 	if !ok {
 		return
 	}
-	h.allowed(st, RuleRawAllowed, ModeNone, entryAttrs(entry.Source, entry.Reason)...)
+	// The allowed record goes in one step with the check that the stream
+	// is open, so it never follows the stream's reset
+	// (S07-15-non-http-streams, "Logging a reset"). A stream that ended
+	// after the dial logs nothing more, and its end closed up.
+	record := func() { h.allowed(st, RuleRawAllowed, ModeNone, entryAttrs(entry.Source, entry.Reason)...) }
+	if err := st.ctl.SendWhileOpen(record, func() error { return nil }); err != nil {
+		_ = up.Close()
+		return
+	}
 	r := &relay{h: h, st: st, up: up}
 	r.run(
 		func() error { return r.pipe(up, st.conn, &r.toUpstream) },

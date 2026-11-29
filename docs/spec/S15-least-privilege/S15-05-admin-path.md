@@ -70,6 +70,8 @@ rule:
 - `admin-sessions` while the VM has a session that is starting,
   running, paused or ending, a debug shell included. The refusal names
   each one;
+- `admin-open` while an admin connection to the VM is open, at most
+  one per VM (SEC13-bounded-resources: host work is capped per VM);
 - `admin-before-rotation` until first contact has rotated `wbadmin`'s
   password, or marked the disk "rotation unknown" (S15-04-guest-admin,
   "Rotation failure"). Rotation relies on nothing else running
@@ -82,6 +84,11 @@ the start lock ("Marked" below). A session start or a VM start
 meanwhile is refused with `vm-admin-used`. After that it asks
 `wb-vmd` for the admin connection. When the mark or its event can't be
 written, it opens no connection.
+
+A dead or wedged `wb-guestd` doesn't hold `admin-sessions` for good.
+A session ends on the host when the person closes its terminal, or a
+starting or ending one at its deadline (S06-09-session-lifecycle).
+Neither waits for `wb-guestd`, so the admin path then opens.
 
 ### Apart from the agent paths
 
@@ -135,7 +142,8 @@ LaunchDaemon gave the host a root shell while `wb-guestd` was booted
 out, stopped, and killed in a loop, and a standard user never bound
 its port.
 
-By default the shell has no Full Disk Access. TCC holds
+The shell has no Full Disk Access, and the image build grants
+`wb-guestroot` none (B448-admin-channel, option A, decided on I614). TCC holds
 `wb-guestroot`, the responsible process, to what a root LaunchDaemon
 may do, so what TCC guards fails in the shell, such as deleting a user
 record or reading TCC's own files. `sudo` over SSH can do both, since
@@ -199,7 +207,8 @@ fresh clone of the image, as break-glass does (S15-04-guest-admin,
 
 The VM can still stop under an open shell: the host shuts down, or
 `wb-hostd` or `wb-vmd` ends. The shell then ends with the VM, and the
-mark stays.
+mark stays. A closed connection ends only the shell's process group,
+so a job in another group runs until the VM stops.
 
 A marked VM starts no project session until its system disk is
 replaced (SEC08-proj-isolation: one project can't persist into

@@ -159,6 +159,41 @@ func TestAuditForceStop(t *testing.T) {
 	}
 }
 
+// ForceStopRun stops the slot's run only while it is the generation the
+// event receiver named (S09-13-event-senders, "The margin"): a stop for
+// another generation leaves the run as it is, and is logged with its
+// rule.
+func TestAuditForceStopRun(t *testing.T) {
+	const cause = "event-budget-ignored"
+	h := newHarness(t)
+	m := h.manager()
+	if err := m.Start(t.Context(), vm.SlotWork); err != nil {
+		t.Fatal(err)
+	}
+	inst := h.provider.Last()
+	generation := m.Status(vm.SlotWork).Generation
+	m.ForceStopRun(string(vm.SlotWork), generation+1, cause)
+	m.ForceStopRun(string(vm.SlotWork), generation-1, cause)
+	if s := m.Status(vm.SlotWork); s.Phase != vm.PhaseRunning || inst.Closed() {
+		t.Fatalf("phase %s, closed %v after a stop of another generation", s.Phase, inst.Closed())
+	}
+	if !strings.Contains(h.logs.String(), `"msg":"vm stop not needed","rule":"`+cause+`","decision":"none"`) {
+		t.Errorf("the stop of another generation isn't logged:\n%s", h.logs.String())
+	}
+	m.ForceStopRun(string(vm.SlotWork), generation, cause)
+	waitStopped(t, m, vm.SlotWork)
+	if !inst.Closed() || len(inst.Stops()) != 0 {
+		t.Errorf("closed %v, stops %v: want closed without a stop request", inst.Closed(), inst.Stops())
+	}
+	waitStopRecord(t, h)
+	checkRecord(t, h, "vm stop", cause, statusSuccess)
+	// A slot without a run is left as it is.
+	m.ForceStopRun(string(vm.SlotIsolated), 1, cause)
+	if n := len(h.provider.Instances()); n != 1 {
+		t.Errorf("%d instances", n)
+	}
+}
+
 // A provider can't pass on a rule of the audit writer's.
 func TestAuditRuleFromProviderRefused(t *testing.T) {
 	h := newHarness(t)

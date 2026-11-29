@@ -25,13 +25,20 @@ import (
 
 // HandoffTarget takes each new hand-off socket: the handoff.Sender.
 type HandoffTarget interface {
-	Replace(conn handoff.Conn, generation uint64)
+	Replace(conn handoff.Conn, generation, number uint64) error
 }
 
 // PolicyTarget takes each new effective policy of the VM. wb-netd's
 // name and port policies read it.
 type PolicyTarget interface {
 	ApplyPolicy(p *policy.Policy)
+}
+
+// PeriodTarget takes each new active period of the VM: the DNS
+// resolver, which clears its wildcard debits (S07-03-dns, "Wildcard
+// budget").
+type PeriodTarget interface {
+	NewActivePeriod()
 }
 
 // ControlConfig is what a Control needs.
@@ -42,9 +49,15 @@ type ControlConfig struct {
 	Own string
 	// Log takes the log records. Nil is slog.Default.
 	Log *slog.Logger
-	// Handoff and Policy take the hand-off sockets and the policies.
+	// Events takes each refused hand-off socket, with its rule, for the
+	// VM's event channel (S07-20-handoff-sockets, "Audit",
+	// SEC10-audit). Nil sends none, for tests.
+	Events netd.Events
+	// Handoff, Policy and Period take the hand-off sockets, the
+	// policies and the new active periods.
 	Handoff HandoffTarget
 	Policy  PolicyTarget
+	Period  PeriodTarget
 	// SocketType reports a descriptor's family and type. Nil is
 	// fdchan.SocketType.
 	SocketType func(syscall.Conn) (family, sockType int, err error)
@@ -71,9 +84,10 @@ type Kept struct {
 }
 
 // Control serves wb-netd's control channel. Start reads the start
-// message, then Serve takes the hand-off sockets and the policy changes
-// until the channel ends. A message of the wrong form or order, or a
-// policy change wb-netd can't apply, ends the channel (control.proto).
+// message, then Serve takes the hand-off sockets, the policy changes
+// and the starts of new active periods until the channel ends. A
+// message of the wrong form or order, or a policy change wb-netd can't
+// apply, ends the channel (control.proto).
 // A hand-off socket that isn't wb-netd's is refused, and the channel
 // goes on (S04-07-supervision, "New hand-off sockets").
 type Control struct {
@@ -82,12 +96,13 @@ type Control struct {
 	order egressmsg.StartOrder
 	kept  Kept
 	seq   uint64 // the last policy change's sequence
+	held  uint64 // the number of the hand-off socket held, 0 for none
 }
 
 // NewControl returns a Control for cfg.
 func NewControl(cfg ControlConfig) (*Control, error) {
-	if cfg.Conn == nil || cfg.Handoff == nil || cfg.Policy == nil {
-		return nil, errors.New("hostlink: a control channel needs Conn, Handoff and Policy")
+	if cfg.Conn == nil || cfg.Handoff == nil || cfg.Policy == nil || cfg.Period == nil {
+		return nil, errors.New("hostlink: a control channel needs Conn, Handoff, Policy and Period")
 	}
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
@@ -103,7 +118,7 @@ func NewControl(cfg ControlConfig) (*Control, error) {
 			return fdchan.New(f, egressmsg.MaxRecord)
 		}
 	}
-	return &Control{cfg: cfg, rec: netd.NewRecorder(cfg.Log, nil)}, nil
+	return &Control{cfg: cfg, rec: netd.NewRecorder(cfg.Log, cfg.Events)}, nil
 }
 
 // Recorder returns the control channel's recorder, for its counts.
@@ -165,8 +180,9 @@ func (c *Control) start(m *egressv1.NetdStart, file *os.File) (Kept, error) {
 	return k, nil
 }
 
-// Serve takes hand-off sockets and policy changes until the channel
-// ends, or ctx does, and returns why. It closes the channel.
+// Serve takes hand-off sockets, policy changes and starts of new active
+// periods until the channel ends, or ctx does, and returns why. It
+// closes the channel.
 func (c *Control) Serve(ctx context.Context) error {
 	stop := context.AfterFunc(ctx, func() { _ = c.cfg.Conn.Close() })
 	defer stop()
@@ -178,20 +194,25 @@ func (c *Control) Serve(ctx context.Context) error {
 		}
 		switch k := msg.GetKind().(type) {
 		case *egressv1.HostdToNetd_HandoffSocket:
-			c.handoffSocket(k.HandoffSocket, file)
+			err = c.handoffSocket(k.HandoffSocket, file)
 		case *egressv1.HostdToNetd_PolicyChange:
 			err = c.policyChange(ctx, k.PolicyChange, file)
+		case *egressv1.HostdToNetd_ActivePeriodStart:
+			err = c.activePeriodStart(k.ActivePeriodStart)
 		}
-		_ = file.Close()
+		if file != nil {
+			_ = file.Close()
+		}
 		if err != nil {
 			return err
 		}
 	}
 }
 
-// next reads and checks the next control message. Every kind carries
-// one descriptor, which the caller closes. A read that fails because
-// wb-hostd closed the channel, or ctx ended, isn't a refusal.
+// next reads and checks the next control message. The caller closes
+// its descriptor, nil for an ActivePeriodStart, which takes none. A
+// read that fails because wb-hostd closed the channel, or ctx ended,
+// isn't a refusal.
 func (c *Control) next(ctx context.Context) (*egressv1.HostdToNetd, *os.File, error) {
 	m, err := c.cfg.Conn.Recv()
 	if refusal, ok := errors.AsType[*fdchan.Refusal](err); ok {
@@ -212,27 +233,40 @@ func (c *Control) next(ctx context.Context) (*egressv1.HostdToNetd, *os.File, er
 	return msg, m.File, nil
 }
 
-// handoffSocket takes a new hand-off socket, or refuses it when its VM
-// or generation isn't wb-netd's own or its descriptor isn't an AF_UNIX
-// SOCK_DGRAM socket (S04-07-supervision, "New hand-off sockets"). A
-// refusal closes the descriptor and is logged with
-// handoff-socket-refused. The channel goes on.
-func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) {
+// handoffSocket takes a new hand-off socket and sends HandoffSocketHeld
+// for it (S07-20-handoff-sockets, "`wb-netd`'s end"), or refuses it
+// when its VM or generation isn't wb-netd's own, its number isn't above
+// the one held, or its descriptor isn't an AF_UNIX SOCK_DGRAM socket
+// (S04-07-supervision, "New hand-off sockets"). A refusal closes the
+// descriptor and is recorded with handoff-socket-refused, on the event
+// channel too, and the channel goes on. A socket the Sender ended
+// because its version record couldn't be sent gets no
+// HandoffSocketHeld. A HandoffSocketHeld that can't be sent ends the
+// channel.
+func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) error {
 	attrs := []slog.Attr{
 		slog.String("vm", m.GetVm()), slog.Uint64("generation", m.GetGeneration()),
+		slog.Uint64("number", m.GetNumber()),
 	}
 	refuse := func(check string, err error) {
-		c.rec.Note(netd.RuleHandoffSocketRefused, append(attrs,
-			slog.String("check", check), slog.String("decision", "refuse"), slog.String("error", err.Error()))...)
+		// Recorded, and queued on the event channel, before the
+		// descriptor is closed (S07-20-handoff-sockets, "Audit").
+		c.rec.Record(netd.Refuse, netd.RuleHandoffSocketRefused, append(attrs,
+			slog.String("check", check), slog.String("error", err.Error()))...)
 		_ = file.Close()
 	}
 	switch {
 	case m.GetVm() != c.kept.VM:
 		refuse("vm", fmt.Errorf("another VM than %s", c.kept.VM))
-		return
+		return nil
 	case m.GetGeneration() != c.kept.Generation:
 		refuse("generation", fmt.Errorf("another generation than %d", c.kept.Generation))
-		return
+		return nil
+	case m.GetNumber() <= c.held:
+		// A socket at or below the one held is an old one, or a repeat
+		// (S04-07-supervision, "New hand-off sockets").
+		refuse("number", fmt.Errorf("number %d isn't above %d, the one held", m.GetNumber(), c.held))
+		return nil
 	}
 	family, sockType, err := c.cfg.SocketType(file)
 	if err == nil && (family != syscall.AF_UNIX || sockType != syscall.SOCK_DGRAM) {
@@ -240,16 +274,35 @@ func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) {
 	}
 	if err != nil {
 		refuse("socket-type", err)
-		return
+		return nil
 	}
 	conn, err := c.cfg.NewHandoffConn(file)
 	if err != nil {
 		refuse("socket", err)
-		return
+		return nil
 	}
-	c.cfg.Handoff.Replace(conn, m.GetGeneration())
+	c.held = m.GetNumber()
+	if err := c.cfg.Handoff.Replace(conn, m.GetGeneration(), m.GetNumber()); err != nil {
+		// The Sender ended the socket and recorded handoff-socket-ended.
+		// No HandoffSocketHeld goes for a socket wb-netd ended
+		// (S07-20-handoff-sockets, "`wb-netd`'s end").
+		c.cfg.Log.LogAttrs(context.Background(), slog.LevelWarn, "netd hand-off socket ended before it was held",
+			append(attrs, slog.String("rule", string(netd.RuleHandoffSocketEnded)), slog.String("decision", "withhold-held"),
+				slog.String("check", "version-record"), slog.String("error", err.Error()))...)
+		return nil
+	}
 	c.cfg.Log.LogAttrs(context.Background(), slog.LevelInfo, "netd hand-off socket accepted",
 		append(attrs, slog.String("decision", "accept"))...)
+	held, err := egressmsg.Marshal(&egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_HandoffSocketHeld{
+		HandoffSocketHeld: &egressv1.HandoffSocketHeld{Generation: m.GetGeneration(), Number: m.GetNumber()},
+	}})
+	if err == nil {
+		err = c.cfg.Conn.Send(held, nil)
+	}
+	if err != nil {
+		return c.fail("send-handoff-held", err)
+	}
+	return nil
 }
 
 // policyChange reads a new effective policy, applies it, and sends the
@@ -282,6 +335,23 @@ func (c *Control) policyChange(ctx context.Context, m *egressv1.PolicyChange, fi
 	if err != nil {
 		return c.fail("send-policy-ack", err)
 	}
+	return nil
+}
+
+// activePeriodStart clears the wildcard budget's debits for the VM's
+// new active period (S07-03-dns, "Wildcard budget"), and logs it with
+// active-period-start. One for another VM than wb-netd's own ends the
+// channel, as a policy change for another VM does. It has no
+// acknowledgment (control.proto): wb-netd decides its control messages
+// in order.
+func (c *Control) activePeriodStart(m *egressv1.ActivePeriodStart) error {
+	if m.GetVm() != c.kept.VM {
+		return c.fail("vm", fmt.Errorf("an active period start for %q, not %s", m.GetVm(), c.kept.VM))
+	}
+	c.cfg.Period.NewActivePeriod()
+	c.cfg.Log.LogAttrs(context.Background(), slog.LevelInfo, "netd new active period",
+		slog.String("rule", string(netd.RuleActivePeriodStart)), slog.String("decision", "clear"),
+		slog.String("vm", m.GetVm()))
 	return nil
 }
 

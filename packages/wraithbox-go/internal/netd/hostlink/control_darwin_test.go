@@ -29,16 +29,31 @@ import (
 
 // targets takes what the control channel passes on.
 type targets struct {
-	replaced chan uint64
+	replaced chan socketID
 	policies chan *policy.Policy
+	periods  chan struct{}
+	// fails holds the errors Replace returns, one per call, nil when
+	// empty.
+	fails chan error
 }
 
-func (tg *targets) Replace(conn handoff.Conn, generation uint64) {
+// socketID is a hand-off socket's generation and number.
+type socketID struct{ gen, num uint64 }
+
+func (tg *targets) Replace(conn handoff.Conn, generation, number uint64) error {
 	_ = conn.Close()
-	tg.replaced <- generation
+	tg.replaced <- socketID{generation, number}
+	select {
+	case err := <-tg.fails:
+		return err
+	default:
+		return nil
+	}
 }
 
 func (tg *targets) ApplyPolicy(p *policy.Policy) { tg.policies <- p }
+
+func (tg *targets) NewActivePeriod() { tg.periods <- struct{}{} }
 
 // control is a Control with a fake wb-hostd at the far end of its
 // channel. raw is a copy of wb-hostd's end, for a send fdchan's Send
@@ -48,6 +63,7 @@ type control struct {
 	hostd *nt.Peer
 	raw   rawEnd
 	tg    *targets
+	ev    *nt.Events
 }
 
 // rawEnd is a copy of wb-hostd's descriptor, for a send fdchan's Send
@@ -100,15 +116,19 @@ func newControl(t *testing.T) *control { return newControlTimeout(t, 0) }
 func newControlTimeout(t *testing.T, d time.Duration) *control {
 	t.Helper()
 	hostd, ours, raw := rawPair(t)
-	tg := &targets{replaced: make(chan uint64, 8), policies: make(chan *policy.Policy, 8)}
+	tg := &targets{
+		replaced: make(chan socketID, 8), policies: make(chan *policy.Policy, 8),
+		periods: make(chan struct{}, 8), fails: make(chan error, 1),
+	}
+	ev := &nt.Events{}
 	c, err := hostlink.NewControl(hostlink.ControlConfig{
-		Conn: ours, Own: nt.Own, Log: slog.New(slog.DiscardHandler), Handoff: tg, Policy: tg,
-		VersionTimeout: d,
+		Conn: ours, Own: nt.Own, Log: slog.New(slog.DiscardHandler), Handoff: tg, Policy: tg, Period: tg,
+		VersionTimeout: d, Events: ev,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &control{c: c, hostd: nt.NewPeer(t, hostd), raw: raw, tg: tg}
+	return &control{c: c, hostd: nt.NewPeer(t, hostd), raw: raw, tg: tg, ev: ev}
 }
 
 // withPayload sends m with the read end of a payload pipe, and writes
@@ -240,9 +260,12 @@ func datagramEnd(t *testing.T) *os.File {
 }
 
 // TestHandoffSocketRefused checks that a hand-off socket with another
-// VM, another generation, or a descriptor that isn't an AF_UNIX
-// SOCK_DGRAM socket is refused and logged, and the channel goes on to
-// take a good one (S04-07-supervision, "New hand-off sockets").
+// VM, another generation, a number not above the one held, or a
+// descriptor that isn't an AF_UNIX SOCK_DGRAM socket is refused, logged
+// and sent on the event channel (S07-20-handoff-sockets, "Audit"), with
+// no HandoffSocketHeld. The channel goes on to take a good one, and
+// sends HandoffSocketHeld for it (S04-07-supervision, "New hand-off
+// sockets").
 func TestHandoffSocketRefused(t *testing.T) {
 	c, _ := started(t, nil)
 	done := c.serve(t)
@@ -251,37 +274,89 @@ func TestHandoffSocketRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close(); _ = other.Close() }()
-	c.hostd.Send(handoffSocket("isolated", gen), datagramEnd(t))
-	c.hostd.Send(handoffSocket(vm, gen+1), datagramEnd(t))
-	c.hostd.Send(handoffSocket(vm, gen), stream)
-	c.hostd.Send(handoffSocket(vm, gen), datagramEnd(t))
-	select {
-	case g := <-c.tg.replaced:
-		if g != gen {
-			t.Fatalf("replaced with generation %d", g)
-		}
-	case err := <-done:
-		t.Fatalf("the channel ended: %v", err)
-	case <-time.After(2 * time.Second):
-		t.Fatal("the good socket wasn't taken")
+	c.hostd.Send(handoffSocket(vm, gen, 3), datagramEnd(t))
+	c.expectHeld(t, done, socketID{gen, 3})
+	c.hostd.Send(handoffSocket("isolated", gen, 4), datagramEnd(t))
+	c.hostd.Send(handoffSocket(vm, gen+1, 4), datagramEnd(t))
+	c.hostd.Send(handoffSocket(vm, gen, 4), stream)
+	c.hostd.Send(handoffSocket(vm, gen, 3), datagramEnd(t))
+	c.hostd.Send(handoffSocket(vm, gen, 2), datagramEnd(t))
+	c.hostd.Send(handoffSocket(vm, gen, 5), datagramEnd(t))
+	c.expectHeld(t, done, socketID{gen, 5})
+	const refused = 5
+	if n := c.c.Recorder().Count(netd.RuleHandoffSocketRefused); n != refused {
+		t.Errorf("handoff-socket-refused counted %d, want %d", n, refused)
 	}
-	if n := c.c.Recorder().Count(netd.RuleHandoffSocketRefused); n != 3 {
-		t.Errorf("handoff-socket-refused counted %d, want 3", n)
+	got := c.ev.List()
+	if len(got) != refused {
+		t.Fatalf("events %+v, want %d", got, refused)
+	}
+	for i, e := range got {
+		if want := (nt.Event{Decision: netd.Refuse, Rule: netd.RuleHandoffSocketRefused, Count: uint64(i + 1)}); e != want {
+			t.Errorf("event %d = %+v, want %+v", i, e, want)
+		}
 	}
 	if len(c.tg.replaced) != 0 {
 		t.Error("a refused socket was taken")
 	}
 }
 
+// TestHandoffSocketEndedBeforeHeld: a socket whose version record
+// can't be sent is taken and ended, and gets no HandoffSocketHeld
+// (S07-20-handoff-sockets, "`wb-netd`'s end"). The next one does.
+func TestHandoffSocketEndedBeforeHeld(t *testing.T) {
+	c, _ := started(t, nil)
+	done := c.serve(t)
+	c.tg.fails <- errors.New("send the version record: broken pipe")
+	c.hostd.Send(handoffSocket(vm, gen, 3), datagramEnd(t))
+	select {
+	case got := <-c.tg.replaced:
+		if got != (socketID{gen, 3}) {
+			t.Fatalf("took socket %+v, want 3", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("socket 3 wasn't taken")
+	}
+	// The next message on the channel is socket 4's Held, not one for 3.
+	c.hostd.Send(handoffSocket(vm, gen, 4), datagramEnd(t))
+	c.expectHeld(t, done, socketID{gen, 4})
+}
+
+// expectHeld waits for the socket want to be taken, and for the
+// HandoffSocketHeld that names it on the control channel.
+func (c *control) expectHeld(t *testing.T, done chan error, want socketID) {
+	t.Helper()
+	select {
+	case got := <-c.tg.replaced:
+		if got != want {
+			t.Fatalf("took socket %+v, want %+v", got, want)
+		}
+	case err := <-done:
+		t.Fatalf("the channel ended: %v", err)
+	case <-time.After(2 * time.Second):
+		t.Fatalf("socket %+v wasn't taken", want)
+	}
+	m := c.hostd.Next(2 * time.Second)
+	msg, ref := egressmsg.DecodeNetdToHostd(m.Record, m.File != nil)
+	if ref != nil {
+		t.Fatal(ref)
+	}
+	h := msg.GetHandoffSocketHeld()
+	if h == nil || h.GetGeneration() != want.gen || h.GetNumber() != want.num {
+		t.Fatalf("sent %v, want HandoffSocketHeld %+v", msg, want)
+	}
+}
+
 // TestControlEnds checks that a control message of the wrong form or
 // order ends the channel, logged with control-message-refused: one with
-// two descriptors, a second NetdStart, and a policy change whose
-// sequence doesn't increase, and a policy that FromProto refuses. No
-// hand-off socket is taken from it.
+// two descriptors, a second NetdStart, a policy change whose sequence
+// doesn't increase, a policy that FromProto refuses, and an
+// ActivePeriodStart for another VM or with a descriptor. No hand-off
+// socket is taken from it, and no active period starts.
 func TestControlEnds(t *testing.T) {
 	for name, send := range map[string]func(t *testing.T, c *control){
 		"two descriptors": func(t *testing.T, c *control) {
-			rec, err := egressmsg.Marshal(handoffSocket(vm, gen))
+			rec, err := egressmsg.Marshal(handoffSocket(vm, gen, 1))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -297,6 +372,12 @@ func TestControlEnds(t *testing.T) {
 		"policy refused": func(t *testing.T, c *control) {
 			withPayload(t, c.hostd, policyChange(1), &policyv1.EffectivePolicy{Endpoints: []*policyv1.Endpoint{{Host: "no host"}}})
 		},
+		"active period of another VM": func(_ *testing.T, c *control) {
+			c.hostd.Send(activePeriodStart("isolated"), nil)
+		},
+		"active period with a descriptor": func(t *testing.T, c *control) {
+			c.hostd.Send(activePeriodStart(vm), datagramEnd(t))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, _ := started(t, nil)
@@ -309,7 +390,40 @@ func TestControlEnds(t *testing.T) {
 			if len(c.tg.replaced) != 0 {
 				t.Error("a hand-off socket was taken")
 			}
+			if len(c.tg.periods) != 0 {
+				t.Error("an active period started")
+			}
 		})
+	}
+}
+
+// TestActivePeriodStart checks that an ActivePeriodStart for wb-netd's
+// VM reaches its PeriodTarget, which clears the wildcard debits
+// (S07-03-dns, "Wildcard budget"), with no acknowledgment, and that the
+// channel goes on: the policy change after it is acknowledged.
+func TestActivePeriodStart(t *testing.T) {
+	c, _ := started(t, nil)
+	done := c.serve(t)
+	c.hostd.Send(activePeriodStart(vm), nil)
+	select {
+	case <-c.tg.periods:
+	case err := <-done:
+		t.Fatalf("the channel ended: %v", err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("the active period didn't start")
+	}
+	withPayload(t, c.hostd, policyChange(1), validPolicy())
+	m := c.hostd.Next(2 * time.Second)
+	defer func() { _ = m.Close() }()
+	msg, ref := egressmsg.DecodeNetdToHostd(m.Record, m.File != nil)
+	if ref != nil {
+		t.Fatal(ref)
+	}
+	if a := msg.GetPolicyAck(); a.GetSequence() != 1 {
+		t.Fatalf("sent %v, want the PolicyAck of 1 and nothing for the active period", msg)
+	}
+	if n := c.c.Recorder().Count(netd.RuleControlMessageRefused); n != 0 {
+		t.Errorf("control-message-refused counted %d, want 0", n)
 	}
 }
 

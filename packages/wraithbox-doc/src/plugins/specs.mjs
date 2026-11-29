@@ -8,8 +8,9 @@
 // frontmatter taken from the document itself: the first `# ` heading
 // becomes the title and the `**Purpose:**` line the description. A
 // review brief is MDX with its own frontmatter, which is kept. Relative
-// links between design documents become site links. Links to other
-// repository files go to GitHub.
+// links between design documents, and to the site's own pages in
+// src/content/docs/, become site links. Links to other repository files
+// go to GitHub.
 //
 // The copy runs whenever Astro loads its config (dev, build, check). The
 // dev server watches the documents and reloads the config when one
@@ -89,6 +90,14 @@ export function toPage(/** @type {string} */ rel, /** @type {string} */ source) 
 		const fromDocs = path.relative('docs', fromRepo);
 		if (designDirs.includes(fromDocs.split(path.sep)[0]) && /\.mdx?$/.test(fromDocs)) {
 			return `](${designUrl(fromDocs)}${anchor})`;
+		}
+		const fromContent = path.relative(contentDir, path.resolve(repoRoot, fromRepo));
+		if (!fromContent.startsWith('..') && /\.mdx?$/.test(fromContent)) {
+			if (!fs.existsSync(path.join(contentDir, fromContent))) {
+				throw new Error(`docs/${rel}: links to ${fromRepo}, which does not exist`);
+			}
+			// A page's index file is served at its directory (index.mdx at /).
+			return `](${designUrl(fromContent).replace(/(^|\/)index\/$/, '$1')}${anchor})`;
 		}
 		return `](${githubBlob}${fromRepo.split(path.sep).join('/')}${anchor})`;
 	});

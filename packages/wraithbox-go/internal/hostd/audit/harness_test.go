@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -153,6 +154,12 @@ func (s *stopper) ForceStop(slot, cause string) {
 	s.stops = append(s.stops, slot+":"+cause)
 	s.mu.Unlock()
 	s.w.Record(VMStopped(slot, 1, cause, cause, true))
+}
+
+func (s *stopper) ForceStopRun(slot string, generation uint64, cause string) {
+	s.mu.Lock()
+	s.stops = append(s.stops, fmt.Sprintf("%s/%d:%s", slot, generation, cause))
+	s.mu.Unlock()
 }
 
 func (s *stopper) got() []string {

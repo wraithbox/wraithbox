@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"io"
 	"log/slog"
 	"math/big"
 	"net"
@@ -123,19 +124,33 @@ func (l *fakeLeaves) calls() []ca.LeafRequest {
 
 // fakeCtl is a stream.Control. Reset and Close close the stream's
 // connection, Reset with no linger so the client sees a TCP reset, and
-// record how the stream ended. Only the first end counts.
+// record how the stream ended. Only the first end counts. As on a
+// handoff.Stream, the end closes what CloseOnEnd holds before done
+// closes.
 type fakeCtl struct {
 	conn  net.Conn
 	p     *policy.Policy
 	ended chan string
 	done  chan struct{}
 	once  sync.Once
+
+	endMu   sync.Mutex
+	isEnded bool
+	closers []io.Closer
 }
 
 func (c *fakeCtl) end(how string) bool {
 	did := false
 	c.once.Do(func() {
 		did = true
+		c.endMu.Lock()
+		c.isEnded = true
+		closers := c.closers
+		c.closers = nil
+		c.endMu.Unlock()
+		for _, cl := range closers {
+			_ = cl.Close()
+		}
 		close(c.done)
 		if tc, ok := c.conn.(*net.TCPConn); ok && how == "reset" {
 			_ = tc.SetLinger(0)
@@ -150,9 +165,23 @@ func (c *fakeCtl) Reset() bool { return c.end("reset") }
 
 func (c *fakeCtl) Close() bool                                                   { return c.end("close") }
 func (c *fakeCtl) Done() <-chan struct{}                                         { return c.done }
-func (c *fakeCtl) SendWhileOpen(send func() error) error                         { return send() }
+func (c *fakeCtl) SendWhileOpen(record func(), send func() error) error          { record(); return send() }
 func (c *fakeCtl) AddCheck(func(*policy.Policy) egressmsg.Check) egressmsg.Check { return "" }
 func (c *fakeCtl) Policy() *policy.Policy                                        { return c.p }
+
+// CloseOnEnd keeps cl until the stream ends, and closes it at once on a
+// stream that ended, as a handoff.Stream does.
+func (c *fakeCtl) CloseOnEnd(cl io.Closer) bool {
+	c.endMu.Lock()
+	if !c.isEnded {
+		c.closers = append(c.closers, cl)
+		c.endMu.Unlock()
+		return true
+	}
+	c.endMu.Unlock()
+	_ = cl.Close()
+	return false
+}
 
 // fakeHTTP takes each stream that reaches the HTTP handler.
 type fakeHTTP struct {

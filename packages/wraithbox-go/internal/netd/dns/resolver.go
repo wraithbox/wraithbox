@@ -95,6 +95,10 @@ type Config struct {
 	Log *slog.Logger
 	// Events gets every refusal and drop with its rule.
 	Events netd.Events
+	// Now is the clock a debit's record is timed on (netd.Within). Nil
+	// means time.Now. Outside tests it must be time.Now, or a monotonic
+	// clock in step with it.
+	Now func() time.Time
 }
 
 // Resolver is the DNS server of one VM. It is safe for concurrent use.
@@ -122,6 +126,9 @@ type Resolver struct {
 func New(cfg Config) (*Resolver, error) {
 	if cfg.Addresses == nil || cfg.Accounting == nil {
 		return nil, errors.New("dns: a resolver needs addresses and accounting")
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
 	}
 	if cfg.HeldQueries == 0 {
 		cfg.HeldQueries = netd.DefaultCaps().HeldQueries
@@ -341,10 +348,9 @@ func (r *Resolver) debit(ctx context.Context, name dnsname.Name) netd.Rule {
 	}
 	ctx, cancel := context.WithTimeout(ctx, DebitTimeout)
 	defer cancel()
-	err := r.cfg.Accounting.Debit(ctx, name)
-	if err == nil {
-		err = ctx.Err()
-	}
+	// A record that returns after DebitTimeout failed, even without an
+	// error (S07-03-dns, "Wildcard budget").
+	err := netd.Within(ctx, r.cfg.Now, func(c context.Context) error { return r.cfg.Accounting.Debit(c, name) })
 	if err != nil {
 		r.rec.Note(netd.RuleAccountingWriteFailed, slog.String("record", "debit"),
 			slog.String("name", name.String()), slog.String("error", err.Error()))

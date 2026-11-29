@@ -30,12 +30,18 @@ final class ServiceFixture {
     /// wb-vmd's end of the hand-off channel, and wb-hostd's, which the
     /// tests read.
     nonisolated let handoff: (vmd: Int32, host: Int32)
+    /// The build slot's password pipe: wb-vmd's read end, and the write
+    /// end, closed already unless the fixture was asked to keep it open.
+    /// Nil in every other slot.
+    nonisolated let passwordPipe: (read: Int32, write: Int32)?
 
     /// A fixture of `slot`, whose bundle holds `files`. In the build slot,
     /// the supervisor gets the fixed restore image path, which the fake
-    /// engine never opens.
+    /// engine never opens, and a password pipe that holds `password`,
+    /// closed at the write end unless `password` is nil.
     init(
         slot: VMSlot = .work, files: [BundleFile] = BundleFile.allCases,
+        password: String? = ServiceFixture.password,
         connectTimeout: Duration = GuestConnector.defaultTimeout,
         handoffDeadline: Duration = HandoffKeeper.defaultDeadline
     ) throws {
@@ -46,12 +52,33 @@ final class ServiceFixture {
         handoff = (pair.0, pair.1)
         keeper = HandoffKeeper(
             channel: HandoffChannel(fd: pair.0), log: recorded.log, deadline: handoffDeadline)
+        passwordPipe = slot == .build ? try Self.passwordPipe(holding: password) : nil
+        let restoreImagePath = bundle.restoreImagePath
+        let build = passwordPipe.map {
+            BuildSlotInputs(
+                restoreImagePath: restoreImagePath, password: ProvisioningInput(fd: $0.read))
+        }
         supervisor = VMSupervisor(
-            engine: engine, slot: slot, bundlePath: bundle.path,
-            restoreImagePath: slot == .build ? bundle.restoreImagePath : nil,
+            engine: engine, slot: slot, bundlePath: bundle.path, build: build,
             handoff: keeper, log: recorded.log)
         connector = GuestConnector(
             supervisor: supervisor, handoff: keeper, log: recorded.log, timeout: connectTimeout)
+    }
+
+    /// The build password the fixture writes unless told otherwise.
+    nonisolated static let password = "build pass ~1"
+
+    /// A pipe that holds `password`, closed at the write end, or an empty
+    /// one whose write end stays open when `password` is nil.
+    private static func passwordPipe(holding password: String?) throws -> (
+        read: Int32, write: Int32
+    ) {
+        let (readEnd, writeEnd) = try makePipe()
+        if let password {
+            writeAll(writeEnd, password)
+            close(writeEnd)
+        }
+        return (readEnd, password == nil ? writeEnd : -1)
     }
 
     /// Whether the test closed wb-hostd's end already.
@@ -63,6 +90,9 @@ final class ServiceFixture {
         keeper.close()
         if !hostClosed.withLock({ $0 }) {
             close(handoff.host)
+        }
+        if let passwordPipe, passwordPipe.write >= 0 {
+            close(passwordPipe.write)
         }
     }
 

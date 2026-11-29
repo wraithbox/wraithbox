@@ -95,6 +95,9 @@ const (
 	SigTstp
 	SigCont
 	SigStop
+	// SigKill ends a group that a hangup left running, as wb-guestroot
+	// does after its kill delay (S15-05-admin-path).
+	SigKill
 )
 
 func (s Signal) String() string {
@@ -113,6 +116,8 @@ func (s Signal) String() string {
 		return "SIGCONT"
 	case SigStop:
 		return "SIGSTOP"
+	case SigKill:
+		return "SIGKILL"
 	}
 	return "unknown"
 }

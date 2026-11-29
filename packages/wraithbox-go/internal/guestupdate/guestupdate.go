@@ -5,6 +5,11 @@
 // differ, it installs the disk's programs and runs the installed
 // wb-guestd in its place.
 //
+// wb-guestroot runs the same update for itself only, with Config.Self
+// and Config.Programs set to its own name (S15-05-admin-path, "Its
+// version"). wb-guestd's Programs leave it out, so each program has one
+// installer.
+//
 // A refusal never stops wb-guestd. It is logged with its rule, and
 // wb-guestd serves as it is: wb-hostd accepts only a wb-guestd of its
 // own build version, so a guest that didn't update gets no session
@@ -36,6 +41,10 @@ const (
 	// SelfName is wb-guestd's name on the disk and in the install
 	// directory.
 	SelfName = "wb-guestd"
+	// RootName is wb-guestroot's name on the disk and in the install
+	// directory. wb-guestd never installs it (S06-12-guest-agent,
+	// "Update at start").
+	RootName = "wb-guestroot"
 )
 
 // The rules of this package, for the log. The rules of
@@ -111,6 +120,9 @@ type Config struct {
 	// Programs are the names of the programs to install. nil takes
 	// Programs().
 	Programs []string
+	// Self is the program that runs the update: it is installed last,
+	// and run in this process's place. "" takes SelfName.
+	Self string
 	// Platform nil takes internal/platform/guesttools.
 	Platform Platform
 	// Wait is how long to wait for the disk. 0 takes DiskWait.
@@ -129,6 +141,9 @@ func (c Config) withDefaults() Config {
 	if c.Programs == nil {
 		c.Programs = Programs()
 	}
+	if c.Self == "" {
+		c.Self = SelfName
+	}
 	if c.Platform == nil {
 		c.Platform = system{}
 	}
@@ -142,11 +157,12 @@ func (c Config) withDefaults() Config {
 }
 
 // Programs returns the names of the programs on the tools disk, from
-// the layout table of internal/appbundle, with wb-guestd last.
+// the layout table of internal/appbundle, with wb-guestd last. It
+// leaves out wb-guestroot, which installs itself.
 func Programs() []string {
 	var names []string
 	for _, p := range appbundle.Programs {
-		if p.Place == appbundle.PlaceToolsDisk && p.Name != SelfName {
+		if p.Place == appbundle.PlaceToolsDisk && p.Name != SelfName && p.Name != RootName {
 			names = append(names, p.Name)
 		}
 	}
@@ -183,7 +199,7 @@ func AtStart(ctx context.Context, cfg Config) error {
 	if !installed {
 		return nil
 	}
-	path := filepath.Join(cfg.Dir, SelfName)
+	path := filepath.Join(cfg.Dir, cfg.Self)
 	err = &Refusal{Rule: RuleExecFailed, err: cfg.Platform.Exec(path)}
 	cfg.Log.LogAttrs(ctx, slog.LevelError, "update not run",
 		slog.String("rule", RuleExecFailed), slog.String("decision", "exit"),

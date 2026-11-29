@@ -102,8 +102,10 @@ It allows:
 
 It denies files, the secret store and starting programs.
 
-`wb-launcher` sets each entry's file size limit (`RLIMIT_FSIZE`) before
-it starts the program. So the host bounds what a run writes.
+`wb-download` sets its entry's file size limit (`RLIMIT_FSIZE`), soft
+and hard, on itself first thing, before it reads anything
+(S17-03-downloads, "Entries"). It can't raise the hard limit again.
+That limit bounds what a run writes.
 
 ### `wb-build-ssh`
 

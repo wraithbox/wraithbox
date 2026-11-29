@@ -6,9 +6,9 @@
 // "Refused outside the path"; SEC12-least-privilege).
 import WraithBoxVM
 
-/// Decides whether an instance's slot takes provisioning options. Nothing
-/// calls it yet: once wb-vmd-install adds provisioning options to a start,
-/// wb-vmd runs it before it sets them on the VM (#629).
+/// Decides whether an instance's slot takes provisioning options.
+/// VMSupervisor.start runs it first for a start with provisioning set,
+/// before it reads the build password or builds a VM.
 public enum ProvisioningCheck {
     /// Accepts provisioning options in `slot`, or throws
     /// `vmd-provisioning-refused`. Both decisions are logged with the slot,

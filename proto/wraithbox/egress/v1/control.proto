@@ -86,6 +86,8 @@ message HostdToProxyd {
     CaRemove ca_remove = 7;
     // No descriptor.
     ActivePeriodStart active_period_start = 8;
+    // No descriptor.
+    HandoffSocketEnd handoff_socket_end = 9;
   }
 }
 
@@ -106,6 +108,8 @@ message ProxydToHostd {
     CaRestoreFailed ca_restore_failed = 6;
     // No descriptor.
     CaRemoved ca_removed = 7;
+    // No descriptor.
+    HandoffSocketEnded handoff_socket_ended = 8;
   }
 }
 
@@ -119,6 +123,9 @@ message HostdToNetd {
     HandoffSocket handoff_socket = 2;
     // One descriptor: a wraithbox.policy.v1.EffectivePolicy.
     PolicyChange policy_change = 3;
+    // No descriptor. A wb-netd refuses one for another VM than its
+    // own, with the check `vm`.
+    ActivePeriodStart active_period_start = 4;
   }
 }
 
@@ -127,6 +134,8 @@ message NetdToHostd {
   oneof kind {
     // No descriptor.
     PolicyAck policy_ack = 1;
+    // No descriptor.
+    HandoffSocketHeld handoff_socket_held = 2;
   }
 }
 
@@ -161,7 +170,9 @@ message NetdStart {
   // The VM slot the wb-netd serves, `work` or `isolated`.
   string vm = 1;
   // The VM generation, at least 1. A HandoffSocket for another VM or
-  // generation is refused.
+  // generation is refused, and so is one whose number isn't above the
+  // one wb-netd holds, with the check `number` (S04-07-supervision,
+  // "New hand-off sockets").
   uint64 generation = 2;
   // The link's addressing (S07-02-packet-path, "Addressing"). The MACs
   // are 6 bytes each, unicast, and differ. The subnet is an IPv4
@@ -195,9 +206,10 @@ message NetdStartPayload {
 
 // HandoffSocket gives a daemon its end of a VM's hand-off socket
 // (S07-05-stream-hand-off, "One hand-off socket per VM", "From
-// `wb-hostd`"). Its descriptor is the end: an AF_UNIX SOCK_DGRAM
-// socket. A newer or equal generation for the VM replaces the old
-// socket.
+// `wb-hostd`"; S07-20-handoff-sockets). Its descriptor is the end: an
+// AF_UNIX SOCK_DGRAM socket. A socket of the VM's generation or a newer
+// one, with a number above the one held, replaces the old socket. A
+// number at or below the one held is refused with the check `number`.
 message HandoffSocket {
   // The VM slot, `work` or `isolated`. The build VM has no hand-off
   // socket (S07-18-build-network).
@@ -215,6 +227,10 @@ message HandoffSocket {
   // with the check `message-form`, as its fresh state comes with
   // NetdStart.
   bool fresh = 3;
+  // The socket number, at least 1 (S07-20-handoff-sockets,
+  // "Identity"). wb-hostd raises it with each socket of the VM and
+  // doesn't reuse it while it runs, also across generations.
+  uint64 number = 4;
 }
 
 // ActivePeriodStart says a VM's new active period began
@@ -222,42 +238,104 @@ message HandoffSocket {
 // wildcard names, the second count of S07-06-name-mapping, "Wildcard
 // budget, second layer", and keeps its copy of the name mapping.
 // wb-hostd clears its own set of the VM's names before it sends it.
-// There is no acknowledgment: wb-proxyd decides its control messages
-// in order, so an acknowledgment of a later message says it applied.
+// A wb-netd clears the names that debited the VM's wildcard budget and
+// its count of them (S07-03-dns, "Wildcard budget"), and keeps its name
+// mapping. wb-hostd clears its own copy of the debits before it sends
+// it.
+// There is no acknowledgment: wb-proxyd decides the messages about one
+// VM in order (S07-21-vm-end, "One VM doesn't wait on another"), and a
+// wb-netd decides its control messages in order, so an acknowledgment
+// of a later message about the VM says it applied.
 message ActivePeriodStart {
   // The VM slot, `work` or `isolated`.
   string vm = 1;
 }
 
-// HandoffSocketAck says wb-proxyd holds its end. wb-proxyd sends it
-// before it reads anything from the socket, so no HandoffSocketClosed
-// for the socket comes before it. wb-hostd keeps its copy of wb-proxyd's
-// end until it, and gives wb-netd the other end only after it
-// (S07-05-stream-hand-off, "Transport", "One hand-off socket per VM").
+// HandoffSocketAck says wb-proxyd holds the end it names. wb-proxyd
+// sends it before it reads anything from the socket, so no
+// HandoffSocketClosed for the socket comes before it. wb-hostd keeps its
+// copy of wb-proxyd's end until it (S04-12-descriptor-passing), and
+// gives wb-netd the other end only after it (S07-20-handoff-sockets,
+// "States", "`wb-proxyd`'s end").
 message HandoffSocketAck {
   // As in the HandoffSocket it acknowledges.
   string vm = 1;
   // As in the HandoffSocket it acknowledges, at least 1.
   uint64 generation = 2;
+  // As in the HandoffSocket it acknowledges, at least 1.
+  uint64 number = 3;
 }
 
-// HandoffSocketClosed says wb-proxyd closed a VM's hand-off socket for
-// a malformed message from wb-netd (S07-06-name-mapping, "Malformed
-// reports"). wb-hostd then ends that VM's wb-netd. One that comes before
-// wb-netd holds its end fails the VM's start with proxyd-setup-failed
-// (S07-05-stream-hand-off, "One hand-off socket per VM").
+// HandoffSocketHeld says a wb-netd holds the end it names
+// (S07-20-handoff-sockets, "`wb-netd`'s end"). Its VM is the channel's.
+// wb-hostd keeps its copy of wb-netd's end until it, and starts or
+// resumes the VM only after it.
+message HandoffSocketHeld {
+  // As in the HandoffSocket it acknowledges, at least 1.
+  uint64 generation = 1;
+  // As in the HandoffSocket it acknowledges, at least 1.
+  uint64 number = 2;
+}
+
+// HandoffSocketClosed says wb-proxyd closed the hand-off socket it
+// names, with every stream that came on it (S07-20-handoff-sockets,
+// "Closing a socket"). wb-hostd charges the failure to the wb-netd the
+// socket was given to, or to wb-proxyd, by the rule and check. One that
+// comes before wb-netd holds its end fails the VM's start with
+// proxyd-setup-failed.
 message HandoffSocketClosed {
   // The VM slot, `work` or `isolated`.
   string vm = 1;
   // The socket's generation, at least 1.
   uint64 generation = 2;
-  // The rule, `name-report-malformed`. Another value is refused with
-  // the check `message-form`.
-  string rule = 3;
-  // The check that failed: `message-form`, `name-form` or
-  // `synthetic-range`. Another value is refused with the check
+  // The rule: `name-report-malformed`, `stream-reset-unsent` or
+  // `handoff-socket-ended`. Another value is refused with the check
   // `message-form`.
+  string rule = 3;
+  // The check that failed, one of the rule's. For
+  // `name-report-malformed`: `message-form`, `name-form` or
+  // `synthetic-range`. For `stream-reset-unsent`: `buffer-full` or
+  // `deadline`. For `handoff-socket-ended`: `peer-closed`,
+  // `control-cut`, `receive-failed`, `version-record` or `send-failed`.
+  // Another value is refused with the check `message-form`.
   string check = 4;
+  // The socket's number, at least 1.
+  uint64 number = 5;
+}
+
+// HandoffSocketEnd tells wb-proxyd to close every socket of the VM and
+// generation whose number is at or below the one named, with every
+// stream that came on them (S07-21-vm-end, "The end exchange").
+// wb-proxyd sends no HandoffSocketClosed for them, and answers with a
+// HandoffSocketEnded, also when it holds none of them.
+message HandoffSocketEnd {
+  // The VM slot, `work` or `isolated`.
+  string vm = 1;
+  // The VM generation, at least 1.
+  uint64 generation = 2;
+  // The highest socket number to close, at least 1.
+  uint64 number = 3;
+  // Set when the VM stops (a stop end). Unset for a socket end, which
+  // closes the sockets only.
+  bool stop = 4;
+}
+
+// HandoffSocketEnded answers a HandoffSocketEnd (S07-21-vm-end). It is
+// never stale: wb-hostd refuses one that matches no end it sent.
+message HandoffSocketEnded {
+  // As in the HandoffSocketEnd.
+  string vm = 1;
+  // As in the HandoffSocketEnd, at least 1.
+  uint64 generation = 2;
+  // As in the HandoffSocketEnd, at least 1.
+  uint64 number = 3;
+  // As in the HandoffSocketEnd.
+  bool stop = 4;
+  // For a stop end, the sequence number of wb-proxyd's last queued
+  // event record that names the VM and generation, or 0 when it sent
+  // none (S07-21-vm-end, "Order at a VM stop", step 4). For a socket
+  // end, 0. Another value is refused with the check `message-form`.
+  uint64 sequence = 5;
 }
 
 // PolicyChange gives a daemon a VM's new effective policy

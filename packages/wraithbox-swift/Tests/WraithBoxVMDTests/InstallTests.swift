@@ -1,7 +1,7 @@
-// C11-host-daemons, "VMService": Install and the provisioning start, with
-// a fake engine. Only the build slot installs, and every refusal before
-// the restore image is read leaves the bundle as it was
-// (S04-10-vmd-install, "`wb-vmd-install`", "The build bundle").
+// C11-host-daemons, "VMService": Install, with a fake engine. Only the
+// build slot installs, and every refusal before the restore image is read
+// leaves the bundle as it was (S04-10-vmd-install, "`wb-vmd-install`",
+// "The build bundle").
 import Foundation
 import GRPCCore
 import Synchronization
@@ -168,24 +168,6 @@ struct InstallTests {
         #expect(last.error.errno == 5)
         #expect(last.error.description_p == "install failed")
         #expect(!stream.percents.contains(100))
-    }
-
-    @Test(
-        "a Start with provisioning is refused with vmd-provisioning-refused in every slot",
-        arguments: VMSlot.allCases)
-    func provisioningRefused(slot: VMSlot) async throws {
-        let fixture = try await ServiceFixture(slot: slot)
-        var request = startRequest(generation: 1)
-        request.provisioning = true
-        let (code, reason) = await refusal {
-            try await fixture.withClient { client in
-                _ = try await client.start(request)
-            }
-        }
-        #expect(code == .permissionDenied)
-        #expect(reason == "vmd-provisioning-refused")
-        #expect(fixture.recorded.rules == ["vmd-provisioning-refused"])
-        #expect(await fixture.engine.requests.isEmpty)
     }
 
     @Test("the reported percent rises by whole percents and stays below 100 until the end")

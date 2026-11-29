@@ -3,6 +3,7 @@ package stream
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -415,16 +416,34 @@ func TestC02ResetBeforeHelloSend(t *testing.T) {
 	}
 }
 
+// TestC02ResetBeforeRawAllowed resets a raw relay's stream after the
+// dial and before its allowed record. The relay logs neither the
+// allowed stream nor its end, and sends nothing upstream
+// (S07-15-non-http-streams, "Logging a reset").
+func TestC02ResetBeforeRawAllowed(t *testing.T) {
+	srv := newServer(t, func(s *server, c net.Conn) { s.readRest(c) })
+	x := newHarness(t, srv.addr())
+	x.beforeSend = (*fakeCtl).handoffReset
+	x.start(testPolicy(t), rawHost, rawPort)
+	x.wantHandoffEnd()
+	if got := srv.received(t); len(got) != 0 {
+		t.Errorf("upstream got %x, want nothing", got)
+	}
+}
+
 // stallDialer opens one end of a net.Pipe whose other end nobody
 // reads, so a write to it blocks until its deadline. writing is closed
 // as the first write starts.
 type stallDialer struct {
 	writing chan struct{}
 	once    sync.Once
+	// peer is the end nobody reads of the last pipe dialed.
+	peer net.Conn
 }
 
 func (d *stallDialer) Dial(context.Context, string, uint16) (net.Conn, error) {
-	a, _ := net.Pipe()
+	a, b := net.Pipe()
+	d.peer = b
 	return &signalConn{Conn: a, d: d}, nil
 }
 
@@ -442,12 +461,12 @@ func (c *signalConn) Write(b []byte) (int, error) {
 // TestC02FirstSendTimeout stalls a pass relay's ClientHello write
 // upstream. The write ends at firstSendTimeout: the relay resets the
 // stream and logs its end as first-send-timeout. A hand-off reset that
-// comes during the stalled write waits for it, and no longer
-// (SEC13-bounded-resources, I598).
+// comes during the stalled write doesn't wait for it: the end closes the
+// upstream connection, which ends the write (SEC13-bounded-resources,
+// S07-20-handoff-sockets, "`wb-proxyd`'s end"; I598).
 func TestC02FirstSendTimeout(t *testing.T) {
-	const timeout = 200 * time.Millisecond
 	hello := tlstest.Hello{ServerName: passHost}.Records()
-	start := func(t *testing.T) (*harness, *stallDialer) {
+	start := func(t *testing.T, timeout time.Duration) (*harness, *stallDialer) {
 		t.Helper()
 		x := newHarness(t, "")
 		x.h.firstSendTimeout = timeout
@@ -458,7 +477,7 @@ func TestC02FirstSendTimeout(t *testing.T) {
 		return x, d
 	}
 	t.Run("deadline", func(t *testing.T) {
-		x, _ := start(t)
+		x, _ := start(t, 200*time.Millisecond)
 		if how := x.ended(); how != "reset" {
 			t.Errorf("stream ended with %q, want a reset", how)
 		}
@@ -468,22 +487,25 @@ func TestC02FirstSendTimeout(t *testing.T) {
 			t.Errorf("the relay's end isn't %s:\n%s", endFirstSendTimeout, x.logs.String())
 		}
 	})
-	t.Run("hand-off reset waits", func(t *testing.T) {
-		x, d := start(t)
+	t.Run("hand-off reset doesn't wait", func(t *testing.T) {
+		x, d := start(t, time.Hour)
 		<-d.writing
-		began := time.Now()
 		reset := make(chan struct{})
 		go func() { x.ctl.handoffReset(); close(reset) }()
 		select {
 		case <-reset:
-		case <-time.After(waitLong):
-			t.Fatalf("the hand-off reset still waits after %v; log:\n%s", waitLong, x.logs.String())
-		}
-		if waited := time.Since(began); waited > timeout+2*time.Second {
-			t.Errorf("the hand-off reset waited %v, want about %v", waited, timeout)
+		case <-time.After(time.Second):
+			t.Fatalf("the hand-off reset waited on the write; log:\n%s", x.logs.String())
 		}
 		x.ended()
-		<-x.done
+		select {
+		case <-x.done:
+		case <-time.After(waitLong):
+			t.Fatal("the handler didn't return")
+		}
+		if n, err := d.peer.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+			t.Errorf("upstream read %d, %v, want EOF: the end didn't close it", n, err)
+		}
 	})
 }
 

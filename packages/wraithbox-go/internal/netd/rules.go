@@ -164,6 +164,10 @@ const (
 	// its version record. A refused control message ends the control
 	// channel.
 	RuleControlMessageRefused Rule = "control-message-refused"
+	// RuleActivePeriodStart: wb-hostd's ActivePeriodStart cleared the
+	// names that debited the wildcard budget, and their count
+	// (S07-03-dns, "Wildcard budget"). It isn't a drop.
+	RuleActivePeriodStart Rule = "active-period-start"
 )
 
 // The rules of the DNS server, after S07-03-dns and S07-04-dns-refusals.
@@ -253,20 +257,24 @@ const (
 	RuleDHCPRelease Rule = "dhcp-release"
 )
 
-// Decision is what happened to a frame, connection or query: a drop, a
-// reset sent to its SYN, a close of a connection whose handshake had
-// finished, or a refusal of a DNS query's name.
+// Decision is what happened to a frame, connection, query or hand-off
+// socket: a drop, a reset sent to its SYN or to a stream, a close of a
+// connection whose handshake had finished, a refusal of a DNS query's
+// name or of a hand-off socket from wb-hostd, or the close of the
+// hand-off socket wb-netd held.
 type Decision string
 
 // The decisions a Recorder counts.
 const (
-	Drop   Decision = "drop"
-	Reset  Decision = "reset"
-	Close  Decision = "close"
-	Refuse Decision = "refuse"
+	Drop        Decision = "drop"
+	Reset       Decision = "reset"
+	Close       Decision = "close"
+	Refuse      Decision = "refuse"
+	CloseSocket Decision = "close-socket"
 )
 
-// Events receives every drop and reset with its rule, the count of the
+// Events receives every recorded decision (drop, reset, close, refuse
+// and close-socket) with its rule, the count of the
 // rule so far, and the fields it was logged with (S07-02-packet-path,
 // "Events and rate limits"). wb-netd's event channel implements it
 // (S04-08-records-and-bounds). It is called on the packet path, so it
@@ -275,7 +283,7 @@ type Events interface {
 	Event(d Decision, rule Rule, count uint64, attrs []slog.Attr)
 }
 
-// Recorder counts every drop and reset per rule, logs it through a
+// Recorder counts every recorded decision per rule, logs it through a
 // ratelog handler, at most one record per rule per window, and passes
 // it to Events (S07-02-packet-path, "Events and rate limits",
 // SEC10-audit, SEC13-bounded-resources). It is safe for concurrent use.
@@ -303,8 +311,9 @@ func NewRecorderWith(log *slog.Logger, events Events) *Recorder {
 	return &Recorder{log: log, events: events, counts: map[Rule]uint64{}}
 }
 
-// Record counts one drop or reset with its rule, logs it with attrs,
-// and passes it to Events.
+// Record counts one decision (drop, reset, close, refuse or
+// close-socket) with its rule, logs it with attrs, and passes it to
+// Events.
 func (r *Recorder) Record(d Decision, rule Rule, attrs ...slog.Attr) {
 	r.mu.Lock()
 	r.counts[rule]++

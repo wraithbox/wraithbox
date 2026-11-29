@@ -9,8 +9,9 @@ import Foundation
 /// `wb-vmd` for that version (`wb-dev-app min-macos`).
 public enum HostRequirement {
     /// The major version: MinMacOS in the Go module's internal/setup.
-    /// `#available` takes only a literal, so the check in wb-dev-bundle's
-    /// Provision.swift names 27 itself. Change all three together.
+    /// `#available` takes only a literal, so the checks in wb-dev-bundle's
+    /// Provision.swift and wb-vmd's VirtualizationEngine.swift name 27
+    /// themselves. Change all four together.
     public static let minimumMacOS = 27
 
     /// Whether a host with this macOS version is supported.

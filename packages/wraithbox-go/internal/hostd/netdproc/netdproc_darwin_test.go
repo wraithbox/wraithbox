@@ -18,7 +18,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/eventchan"
+	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/audit"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/audit/audittest"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/egress"
@@ -105,19 +107,28 @@ func build(pkg, name string, set ...string) (string, error) {
 	return out, nil
 }
 
-// buildNetd builds wb-netd, buildFlood testdata/flood-netd, and
-// buildIgnoreStop flood-netd in the mode that ignores the stop, once per
-// test binary.
+// buildNetd builds wb-netd, buildFlood testdata/flood-netd,
+// buildIgnoreStop flood-netd in the mode that ignores the stop,
+// buildStrayHeld flood-netd in the mode that sends a stray
+// HandoffSocketHeld, and buildCloseControl flood-netd in the mode that
+// closes its control channel, once per test binary.
 var (
 	buildNetd       = sync.OnceValues(func() (string, error) { return build("../../../cmd/wb-netd", "wb-netd") })
 	buildFlood      = sync.OnceValues(func() (string, error) { return build("./testdata/flood-netd", "flood-netd") })
 	buildIgnoreStop = sync.OnceValues(func() (string, error) {
 		return build("./testdata/flood-netd", "flood-netd-ignore-stop", "main.mode=ignore-stop")
 	})
+	buildStrayHeld = sync.OnceValues(func() (string, error) {
+		return build("./testdata/flood-netd", "flood-netd-stray-held", "main.mode=stray-held")
+	})
+	buildCloseControl = sync.OnceValues(func() (string, error) {
+		return build("./testdata/flood-netd", "flood-netd-close-control", "main.mode=close-control")
+	})
 )
 
 type setup struct {
 	starter *netdproc.Starter
+	state   *egress.State
 	log     *syncBuffer
 	netdLog *syncBuffer
 	guest   *os.File
@@ -129,6 +140,7 @@ func newSetup(t *testing.T, program string, edits ...func(*netdproc.Config)) *se
 	t.Helper()
 	s := &setup{log: &syncBuffer{}, netdLog: &syncBuffer{}}
 	logger := slog.New(slog.NewJSONHandler(s.log, nil))
+	s.state = egress.NewState(egress.StateConfig{Log: logger})
 	pol := &policy.Policy{Generation: 1, WildcardBudget: 10, Endpoints: []policy.Endpoint{{
 		Source: policy.Source{Kind: policy.SourceGlobal}, RuleName: "api", Protocol: policy.ProtocolL4,
 		Host: match.ExactHost(nt.Name("api.example.com")), Ports: []uint16{443},
@@ -136,7 +148,7 @@ func newSetup(t *testing.T, program string, edits ...func(*netdproc.Config)) *se
 	cfg := netdproc.Config{
 		Program: program, Own: nt.Own, Log: logger,
 		Logs:       func(string) io.Writer { return s.netdLog },
-		Accounting: egress.NewState(egress.StateConfig{Log: logger}),
+		Accounting: s.state,
 		Events:     events.NewHub(&audittest.Recorder{}, logger),
 		Policy:     func(context.Context) (*policy.Policy, error) { return pol, nil },
 		AckTimeout: 10 * time.Second,
@@ -246,6 +258,36 @@ func TestNetdEndedExits(t *testing.T) {
 	_ = run.Stop()
 	if !strings.Contains(s.log.String(), `"rule":"netd-ended","decision":"end-netd"`) {
 		t.Errorf("the end isn't logged\n%s", s.log)
+	}
+}
+
+// TestStrayHeldEndsNetd: a HandoffSocketHeld for a socket wb-hostd
+// never gave the wb-netd is refused, logged with its rule, decision and
+// check, and ends that wb-netd (S07-20-handoff-sockets, "Notices for
+// another socket").
+func TestStrayHeldEndsNetd(t *testing.T) {
+	program, err := buildStrayHeld()
+	if err != nil {
+		t.Fatalf("build flood-netd: %v", err)
+	}
+	s := newSetup(t, program)
+	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
+	if err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
+	}
+	select {
+	case <-run.Exited():
+	case <-time.After(10 * time.Second):
+		t.Fatalf("wb-netd didn't exit\n%s", s.log)
+	}
+	_ = run.Stop()
+	for _, want := range []string{
+		`"msg":"wb-netd HandoffSocketHeld refused","rule":"control-message-refused","decision":"end-sender","check":"socket-not-offered"`,
+		`"rule":"netd-ended","decision":"end-netd"`,
+	} {
+		if !strings.Contains(s.log.String(), want) {
+			t.Errorf("no log line with %s\n%s", want, s.log)
+		}
 	}
 }
 
@@ -389,8 +431,8 @@ func TestStopReadsPastAFullQueue(t *testing.T) {
 	}
 }
 
-// TestStopBoundsASenderThatIgnoresIt is S09-11-audit, "Telling the
-// senders": a wb-netd that keeps sending after its control channel
+// TestStopBoundsASenderThatIgnoresIt is S09-13-event-senders, "At a
+// VM's stop": a wb-netd that keeps sending after its control channel
 // closed gets no more than the stop allowance read past the hold. Once
 // it has written past the allowance it is killed, the receiver logs the
 // records past the allowance with event-stop-allowance, and the stop
@@ -454,5 +496,79 @@ func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
 	}
 	if n := len(rec.Records()); n > allowance+slack {
 		t.Errorf("%d records read, more than the allowance of %d", n, allowance)
+	}
+}
+
+// TestNewActivePeriodReachesNetd: wb-hostd's new active period reaches
+// the running wb-netd, which clears its wildcard debits and logs it with
+// active-period-start (S07-03-dns, "Wildcard budget"), and goes on
+// running. After the stop, the call fails, ends nothing, and leaves the
+// debits wb-hostd keeps for the slot's next run as they are.
+func TestNewActivePeriodReachesNetd(t *testing.T) {
+	s := newSetup(t, netd(t))
+	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
+	if err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
+	}
+	if err := run.NewActivePeriod(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, s.log, `"rule":"active-period-start","decision":"clear"`)
+	waitFor(t, s.netdLog, `active-period-start`)
+	select {
+	case <-run.Exited():
+		t.Fatalf("wb-netd exited\n%s", s.netdLog)
+	default:
+	}
+	_ = run.Stop()
+	// The slot's next run restores the kept state, and its wb-netd
+	// debits a name.
+	s.state.Start(string(vm.SlotWork), true)
+	debit, err := egressmsg.Marshal(&egressv1.AccountingRecord{Kind: &egressv1.AccountingRecord_WildcardDebit{
+		WildcardDebit: &egressv1.WildcardDebit{Name: "a.example.com"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ref := s.state.Record(egress.NetdSource(string(vm.SlotWork)), debit, false); ref != nil {
+		t.Fatalf("debit refused: %+v", ref)
+	}
+	if err := run.NewActivePeriod(); err == nil {
+		t.Fatal("a new active period after the stop was sent")
+	}
+	if strings.Contains(s.log.String(), `"rule":"netd-ended"`) {
+		t.Errorf("a call after the stop ended wb-netd\n%s", s.log)
+	}
+	if _, debited, _ := s.state.Kept(string(vm.SlotWork)); len(debited) != 1 {
+		t.Errorf("a call after the stop cleared the next run's debits: %d kept, want 1", len(debited))
+	}
+}
+
+// TestNewActivePeriodSendFails: a new active period whose send fails
+// while the VM runs fails closed. It ends wb-netd with netd-ended, and
+// the VM manager sees wb-netd exit (S07-03-dns, "Wildcard budget").
+func TestNewActivePeriodSendFails(t *testing.T) {
+	program, err := buildCloseControl()
+	if err != nil {
+		t.Fatalf("build flood-netd: %v", err)
+	}
+	s := newSetup(t, program)
+	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
+	if err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
+	}
+	waitFor(t, s.netdLog, "flood-netd closed its control channel")
+	if err := run.NewActivePeriod(); err == nil {
+		t.Fatal("a new active period to a closed control channel was sent")
+	}
+	select {
+	case <-run.Exited():
+	case <-time.After(10 * time.Second):
+		t.Fatalf("wb-netd didn't exit\n%s", s.log)
+	}
+	_ = run.Stop()
+	want := `"rule":"netd-ended","decision":"end-netd","check":"send"`
+	if !strings.Contains(s.log.String(), want) {
+		t.Errorf("no log line with %s\n%s", want, s.log)
 	}
 }

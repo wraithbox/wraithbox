@@ -176,7 +176,6 @@ func newCrossVM(t *testing.T) *crossVM {
 	c.reader = c.state.Read(hostdAcct, ProxydSource(), c.proxyd, own)
 	p, err := NewProxyd(ProxydConfig{
 		Conn: hostdCtl, Own: own, Log: log, Proxyd: c.proxyd, State: c.state,
-		Netd: func(vm string) Ender { return c.netd[vm] },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -185,23 +184,29 @@ func newCrossVM(t *testing.T) *crossVM {
 	if err := p.Start(&egressv1.ProxydStartPayload{}); err != nil {
 		t.Fatal(err)
 	}
-	c.a, c.b = setUp(t, p, "work", genA), setUp(t, p, "isolated", genB)
+	c.a, c.b = c.setUp(t, p, "work", genA), c.setUp(t, p, "isolated", genB)
 	return c
 }
 
 // setUp sends the VM's hand-off socket and its policy, which allows
-// *.wild.example.com on 443, and returns wb-netd's end.
-func setUp(t *testing.T, p *Proxyd, vm string, gen uint64) *netdEnd {
+// *.wild.example.com on 443, and returns wb-netd's end. The test holds
+// wb-netd's end in Give, and acknowledges it on wb-netd's behalf.
+func (c *crossVM) setUp(t *testing.T, p *Proxyd, vm string, gen uint64) *netdEnd {
 	t.Helper()
 	ctx := context.Background()
 	wild := &policyv1.EffectivePolicy{Generation: 1, WildcardBudget: 4, Endpoints: []*policyv1.Endpoint{endpoint("*.wild.example.com")}}
+	var f *os.File
+	give := func(end *os.File, number uint64) error {
+		fd, err := syscall.Dup(int(end.Fd()))
+		if err != nil {
+			return err
+		}
+		f = os.NewFile(uintptr(fd), "netd-end")
+		return c.state.Held(vm, c.netd[vm], &egressv1.HandoffSocketHeld{Generation: gen, Number: number})
+	}
 	// The run's first HandoffSocket is fresh and comes before its first
 	// PolicyChange (S07-05-stream-hand-off, "From wb-hostd").
-	f, err := p.Handoff(ctx, vm, gen)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := p.Confirm(vm, gen); err != nil {
+	if err := p.Handoff(ctx, HandoffRequest{VM: vm, Generation: gen, Netd: c.netd[vm], Give: give}); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.Policy(ctx, vm, 1, wild); err != nil {
@@ -213,15 +218,15 @@ func setUp(t *testing.T, p *Proxyd, vm string, gen uint64) *netdEnd {
 // TestMalformedReportEndsOneNetd: VM A's wb-netd sends a name that isn't
 // in canonical form. wb-proxyd closes A's hand-off socket and sends
 // HandoffSocketClosed, and wb-hostd ends A's wb-netd with
-// name-report-malformed. VM B's streams and wb-proxyd's accounting go
+// handoff-netd-ended. VM B's streams and wb-proxyd's accounting go
 // on, and wb-proxyd isn't ended (S07-06-name-mapping, "Malformed
 // reports"; SEC08-proj-isolation).
 func TestMalformedReportEndsOneNetd(t *testing.T) {
 	c := newCrossVM(t)
 	c.a.report("A.wild.example.com", wire(1))
 	c.a.expectEnded()
-	c.netd["work"].expect(t, egressmsg.RuleNameReportMalformed)
-	expectLog(t, c.logs, `"rule":"name-report-malformed"`, `"decision":"end-sender"`, `"vm":"work"`, `"generation":3`)
+	c.netd["work"].expect(t, RuleNetdEnded)
+	expectLog(t, c.logs, `"proxyd_rule":"name-report-malformed"`, `"rule":"handoff-netd-ended"`, `"decision":"end-sender"`, `"vm":"work"`, `"generation":3`)
 
 	c.b.report("b.wild.example.com", wire(2))
 	c.b.stream(genB, wire(2), 1)

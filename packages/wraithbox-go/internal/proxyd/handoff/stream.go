@@ -2,11 +2,13 @@ package handoff
 
 import (
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/netip"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/dnsname"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
@@ -26,15 +28,21 @@ type Stream struct {
 	Name dnsname.Name
 	Addr netip.Addr
 	Port uint16
-	// Conn is the stream's socket, from wb-netd.
+	// Conn is the stream's socket, from wb-netd. Each write to it is
+	// bounded by StreamWriteTimeout (S07-20-handoff-sockets, "Stream
+	// bounds").
 	Conn net.Conn
 
 	sock *socket
-	// endMu makes the end and a SendWhileOpen call one step each: end
-	// sets ended and closes done under it, and SendWhileOpen checks
-	// ended and sends under it.
+	// endMu guards ended's change and closers. It is held only for those
+	// steps, never across a write, so an end never waits on a write in
+	// progress (S07-20-handoff-sockets, "`wb-proxyd`'s end").
 	endMu sync.Mutex
 	ended atomic.Bool
+	// closers are closed when the stream ends, before done closes:
+	// the upstream connection, so a write to it in progress ends at once
+	// and none starts after the end.
+	closers []io.Closer
 	// done is closed when the stream ends. doneOnce makes it, so a
 	// Stream built without it works.
 	doneOnce sync.Once
@@ -127,43 +135,95 @@ func (s *Stream) doneChan() chan struct{} {
 // ErrEnded is SendWhileOpen's error when the stream had ended.
 var ErrEnded = errors.New("handoff: the stream has ended")
 
-// SendWhileOpen runs send unless the stream has ended, and returns
-// ErrEnded without running it otherwise. The check and send are one
-// step under the lock that ends the stream: a Reset or Close that comes
-// while send runs waits for it to return, and once Done is closed no
-// send starts. So a byte that goes upstream through send went before
-// the stream ended, and none after (S07-15-non-http-streams, "Logging a
-// reset": a connection that opens after a reset sends nothing
-// upstream). send must be bounded, by a write deadline, as every end
-// of the stream waits for it.
-func (s *Stream) SendWhileOpen(send func() error) error {
+// CloseOnEnd registers c, the stream's upstream connection, to be
+// closed when the stream ends, before Done closes
+// (S07-20-handoff-sockets, "Stream bounds": when a stream's socket
+// ends, wb-proxyd closes the upstream connection). A write to c in
+// progress at the end then fails at once, and a write after it fails
+// too, so the end never waits on it. c's Close must not block: register
+// the dialed connection, not a TLS connection over it, whose Close
+// writes an alert. When the stream has ended already, CloseOnEnd
+// closes c at once and returns false. Each call keeps c until the
+// stream ends, so a handler registers one connection per stream, not
+// one per request.
+func (s *Stream) CloseOnEnd(c io.Closer) bool {
 	s.endMu.Lock()
-	defer s.endMu.Unlock()
+	if !s.ended.Load() {
+		s.closers = append(s.closers, c)
+		s.endMu.Unlock()
+		return true
+	}
+	s.endMu.Unlock()
+	_ = c.Close()
+	return false
+}
+
+// SendWhileOpen runs record and then send when the stream hasn't ended,
+// and returns ErrEnded and runs neither when it has. It checks the end
+// and runs record in one step under endMu, so an end comes either before
+// the check, and nothing is recorded, or after record: an allowed record
+// never follows the record of the stream's reset (S07-15-non-http-streams,
+// "Logging a reset"). record only logs, with no I/O to a peer, as an end
+// waits for it. It must not wait on the event channel or for room in its
+// queue either (S07-21-vm-end), and it must not end the stream itself:
+// endMu isn't reentrant, so a Reset or Close in it would never return.
+// record may be nil.
+//
+// send runs after that step, with no lock, and writes to a connection
+// registered with CloseOnEnd. An end that comes while send runs doesn't
+// wait for it (S07-20-handoff-sockets, "`wb-proxyd`'s end"): it closes
+// that connection before Done closes, so send's write fails at once and
+// no byte goes upstream through send once Done is closed.
+func (s *Stream) SendWhileOpen(record func(), send func() error) error {
+	s.endMu.Lock()
 	if s.ended.Load() {
+		s.endMu.Unlock()
 		return ErrEnded
 	}
+	if record != nil {
+		record()
+	}
+	s.endMu.Unlock()
 	return send()
 }
 
-// end ends the stream once, and reports whether this call did. The
-// StreamReset goes before Conn closes. Done is closed under endMu, so
-// it waits for a SendWhileOpen that runs.
+// end ends the stream once, and reports whether this call did. It
+// closes the registered upstream connections before Done closes, and
+// sends the StreamReset before Conn closes. It holds endMu only to mark
+// the end and take the closers, so it never waits on a write: closing
+// a connection ends the write in progress on it with an error at once
+// (S07-20-handoff-sockets, "`wb-proxyd`'s end").
 func (s *Stream) end(reset bool) bool {
 	s.endMu.Lock()
 	did := s.ended.CompareAndSwap(false, true)
-	if did {
-		close(s.doneChan())
-	}
+	closers := s.closers
+	s.closers = nil
 	s.endMu.Unlock()
 	if !did {
 		return false
 	}
+	for _, c := range closers {
+		_ = c.Close()
+	}
+	close(s.doneChan())
 	s.sock.remove(s)
 	if reset {
 		s.sock.sendReset(s.ID)
 	}
 	_ = s.Conn.Close()
 	return true
+}
+
+// writeTimedOut ends the stream on whose socket a write didn't finish
+// within the bound, with a reset, and records it with
+// stream-write-timeout (S07-20-handoff-sockets, "Stream bounds" and
+// "Audit"; SEC13-bounded-resources). The end closes the upstream
+// connection. Only the call that ended the stream records it.
+func (s *Stream) writeTimedOut(bound time.Duration) {
+	if s.end(true) {
+		s.sock.r.refused(Event{VM: s.VM, Generation: s.Generation, Rule: RuleStreamWriteTimeout, Check: CheckWriteDeadline},
+			append(streamAttrs(s), slog.Duration("bound", bound))...)
+	}
 }
 
 // streamAttrs are a stream's log attributes. The name is escaped and

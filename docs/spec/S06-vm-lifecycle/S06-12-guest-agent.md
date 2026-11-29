@@ -237,8 +237,8 @@ start for itself only, and in step 6 runs the installed
 
 The two run at one boot without a lock: launchd runs both from the
 install directory, so it exists, and each renames only its own files
-(X31-admin-channel). Where the directory is missing, one of two updates
-at once can refuse with `guestd-install-dir-failed`.
+(X31-admin-channel). When both make a missing directory at once, the
+one that loses the race checks it as an old one, so neither fails.
 
 Each refusal is logged with its rule, and `wb-guestd` then serves as it
 is. The values are in code: the paths and the checks of the mount and

@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -39,18 +40,23 @@ type fakeHandler struct{ streams chan *Stream }
 func (h *fakeHandler) HandleStream(s *Stream) { h.streams <- s }
 
 // fakeWildcard records each name. A gate holds the write until it is
-// closed, and a delay makes it slow.
+// closed, and a delay makes it slow. started, when set, takes a value
+// as each write begins.
 type fakeWildcard struct {
-	mu    sync.Mutex
-	names []string
-	gate  chan struct{}
-	delay time.Duration
+	mu      sync.Mutex
+	names   []string
+	gate    chan struct{}
+	delay   time.Duration
+	started chan struct{}
 }
 
 func (w *fakeWildcard) RecordWildcardName(_ context.Context, vm string, name dnsname.Name) error {
 	w.mu.Lock()
-	gate, delay := w.gate, w.delay
+	gate, delay, started := w.gate, w.delay, w.started
 	w.mu.Unlock()
+	if started != nil {
+		started <- struct{}{}
+	}
 	if gate != nil {
 		<-gate
 	}
@@ -104,6 +110,12 @@ type harness struct {
 // version records.
 func newHarness(t *testing.T, caps Caps) *harness {
 	t.Helper()
+	return newHarnessWith(t, Config{Caps: caps})
+}
+
+// newHarnessWith is newHarness with the caps and the bounds of cfg.
+func newHarnessWith(t *testing.T, cfg Config) *harness {
+	t.Helper()
 	h := &harness{
 		t:       t,
 		handler: &fakeHandler{streams: make(chan *Stream, 64)},
@@ -112,11 +124,10 @@ func newHarness(t *testing.T, caps Caps) *harness {
 		logs:    &syncBuffer{},
 		served:  make(chan error, 1),
 	}
-	r, err := NewReceiver(Config{
-		Version: testVersion, Caps: caps, Handler: h.handler, Wildcard: h.wild, Audit: h.audit,
-		Log:       slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
-		LogWindow: time.Nanosecond,
-	})
+	cfg.Version, cfg.Handler, cfg.Wildcard, cfg.Audit = testVersion, h.handler, h.wild, h.audit
+	cfg.Log = slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	cfg.LogWindow = time.Nanosecond
+	r, err := NewReceiver(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,9 +255,18 @@ func (h *harness) recvHostd() *egressv1.ProxydToHostd {
 	return msg
 }
 
+// lastNumber is the number of the last hand-off socket a test made. Each
+// socket gets the next, so the numbers rise for every VM of every
+// receiver, as wb-hostd's do (S07-20-handoff-sockets, "Identity").
+var lastNumber atomic.Uint64
+
 func handoffSocket(vm string, gen uint64) *egressv1.HostdToProxyd {
+	return numberedSocket(vm, gen, lastNumber.Add(1))
+}
+
+func numberedSocket(vm string, gen, number uint64) *egressv1.HostdToProxyd {
 	return &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{
-		HandoffSocket: &egressv1.HandoffSocket{Vm: vm, Generation: gen},
+		HandoffSocket: &egressv1.HandoffSocket{Vm: vm, Generation: gen, Number: number},
 	}}
 }
 
@@ -280,14 +300,14 @@ func (h *harness) addFreshVM(vm string, gen uint64) *netd {
 // addVMWith is addVM with the HandoffSocket m.
 func (h *harness) addVMWith(m *egressv1.HostdToProxyd) *netd {
 	h.t.Helper()
-	vm, gen := m.GetHandoffSocket().GetVm(), m.GetHandoffSocket().GetGeneration()
+	hs := m.GetHandoffSocket()
 	nd := h.handoffWith(m)
 	if err := nd.ch.Send(hostversion.Record(testVersion), nil); err != nil {
 		h.t.Fatal(err)
 	}
 	ack := h.recvHostd().GetHandoffSocketAck()
-	if ack.GetVm() != vm || ack.GetGeneration() != gen {
-		h.t.Fatalf("HandoffSocketAck = %v, want %s %d", ack, vm, gen)
+	if ack.GetVm() != hs.GetVm() || ack.GetGeneration() != hs.GetGeneration() || ack.GetNumber() != hs.GetNumber() {
+		h.t.Fatalf("HandoffSocketAck = %v, want %s %d number %d", ack, hs.GetVm(), hs.GetGeneration(), hs.GetNumber())
 	}
 	return nd
 }

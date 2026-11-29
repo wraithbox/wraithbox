@@ -70,7 +70,7 @@ func TestTableFullEndsReads(t *testing.T) {
 			tc.conn.closed = make(chan struct{})
 			tc.conn.again = make(chan struct{})
 			st := &vmState{slot: "work", copy: newMapping()}
-			sock := newSocket(r, st, 1, tc.conn)
+			sock := newSocket(r, st, 1, 1, tc.conn)
 			st.sock = sock
 			r.vms["work"] = st
 			if !sock.run() {

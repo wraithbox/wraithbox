@@ -141,15 +141,26 @@ const (
 func FuzzControlMessage(f *testing.F) {
 	add := func(dir byte, m proto.Message, fd bool) { f.Add(append([]byte{dir}, marshal(f, m)...), fd) }
 	add(dirHostdToProxyd, &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_ProxydStart{ProxydStart: &egressv1.ProxydStart{}}}, true)
-	add(dirHostdToProxyd, &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 1}}}, true)
-	add(dirHostdToProxyd, &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2, Fresh: true}}}, true)
+	add(dirHostdToProxyd, &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 1, Number: 1}}}, true)
+	add(dirHostdToProxyd, &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2, Fresh: true, Number: 2}}}, true)
+	add(dirHostdToProxyd, &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_HandoffSocketEnd{HandoffSocketEnd: &egressv1.HandoffSocketEnd{
+		Vm: "work", Generation: 2, Number: 2, Stop: true,
+	}}}, false)
 	add(dirHostdToProxyd, &egressv1.HostdToProxyd{Kind: &egressv1.HostdToProxyd_ActivePeriodStart{ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: "isolated"}}}, false)
-	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2, Fresh: true}}}, true)
+	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2, Number: 3}}}, true)
 	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: NewNetdStart("isolated", 2, testLink())}}, true)
 	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_PolicyChange{PolicyChange: &egressv1.PolicyChange{Vm: "work", Sequence: 3}}}, true)
+	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_ActivePeriodStart{ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: "work"}}}, false)
 	add(dirProxydToHostd, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketClosed{HandoffSocketClosed: &egressv1.HandoffSocketClosed{
-		Vm: "work", Generation: 1, Rule: RuleNameReportMalformed, Check: "name-form",
+		Vm: "work", Generation: 1, Rule: RuleNameReportMalformed, Check: "name-form", Number: 1,
 	}}}, false)
+	add(dirProxydToHostd, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketAck{HandoffSocketAck: &egressv1.HandoffSocketAck{
+		Vm: "isolated", Generation: 1, Number: 4,
+	}}}, false)
+	add(dirProxydToHostd, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketEnded{HandoffSocketEnded: &egressv1.HandoffSocketEnded{
+		Vm: "work", Generation: 2, Number: 2, Stop: true, Sequence: 17,
+	}}}, false)
+	add(dirNetdToHostd, &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_HandoffSocketHeld{HandoffSocketHeld: &egressv1.HandoffSocketHeld{Generation: 2, Number: 3}}}, false)
 	add(dirProxydToHostd, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_PolicyAck{PolicyAck: &egressv1.PolicyAck{Vm: "work", Sequence: 1}}}, false)
 	add(dirNetdToHostd, &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_PolicyAck{PolicyAck: &egressv1.PolicyAck{Vm: "work", Sequence: 1}}}, false)
 	add(dirHostdToProxyd, caIssueMsg("work", caA), false)
@@ -208,29 +219,15 @@ func requireControl(t *testing.T, m proto.Message, hasFD bool) {
 	case *egressv1.HostdToProxyd:
 		wantFD, vm, num = proxydControl(t, k)
 	case *egressv1.HostdToNetd:
-		wantFD = true
-		if k.GetHandoffSocket().GetFresh() {
-			t.Fatal("wb-netd accepted a fresh HandoffSocket")
-		}
-		vm, num = vmNum(
-			vmNumber{k.GetNetdStart().GetVm(), k.GetNetdStart().GetGeneration()},
-			vmNumber{k.GetHandoffSocket().GetVm(), k.GetHandoffSocket().GetGeneration()},
-			vmNumber{k.GetPolicyChange().GetVm(), k.GetPolicyChange().GetSequence()})
+		wantFD, vm, num = netdControl(t, k)
 	case *egressv1.ProxydToHostd:
 		if requireCAReply(t, k) {
 			vm = "work"
 			break
 		}
-		c := k.GetHandoffSocketClosed()
-		if c != nil && (c.GetRule() != RuleNameReportMalformed || !closedChecks[c.GetCheck()]) {
-			t.Fatalf("accepted rule %q and check %q", c.GetRule(), c.GetCheck())
-		}
-		vm, num = vmNum(
-			vmNumber{k.GetHandoffSocketAck().GetVm(), k.GetHandoffSocketAck().GetGeneration()},
-			vmNumber{k.GetPolicyAck().GetVm(), k.GetPolicyAck().GetSequence()},
-			vmNumber{c.GetVm(), c.GetGeneration()})
+		vm, num = proxydReply(t, k)
 	case *egressv1.NetdToHostd:
-		vm, num = k.GetPolicyAck().GetVm(), k.GetPolicyAck().GetSequence()
+		vm, num = netdReply(t, k)
 	}
 	if hasFD != wantFD {
 		t.Fatalf("accepted %T with descriptor %v", m, hasFD)
@@ -239,6 +236,56 @@ func requireControl(t *testing.T, m proto.Message, hasFD bool) {
 	if num == 0 {
 		t.Fatalf("accepted %T with a generation or sequence of 0", m)
 	}
+}
+
+// proxydReply checks the bounds of an accepted hand-off or policy
+// message from wb-proxyd, and returns its VM and its generation or
+// sequence (0 when a socket number is 0).
+func proxydReply(t *testing.T, k *egressv1.ProxydToHostd) (string, uint64) {
+	t.Helper()
+	c := k.GetHandoffSocketClosed()
+	if _, ok := ClosedCharge(c.GetRule(), c.GetCheck()); c != nil && !ok {
+		t.Fatalf("accepted rule %q and check %q", c.GetRule(), c.GetCheck())
+	}
+	e := k.GetHandoffSocketEnded()
+	if e != nil && !e.GetStop() && e.GetSequence() != 0 {
+		t.Fatalf("accepted a socket end's answer with sequence %d", e.GetSequence())
+	}
+	vm, num := vmNum(
+		vmNumber{k.GetHandoffSocketAck().GetVm(), min(k.GetHandoffSocketAck().GetGeneration(), k.GetHandoffSocketAck().GetNumber())},
+		vmNumber{k.GetPolicyAck().GetVm(), k.GetPolicyAck().GetSequence()},
+		vmNumber{c.GetVm(), min(c.GetGeneration(), c.GetNumber())},
+		vmNumber{e.GetVm(), min(e.GetGeneration(), e.GetNumber())})
+	return vm, num
+}
+
+// netdReply checks an accepted message from a wb-netd, and returns its
+// VM ("work" for HandoffSocketHeld, whose VM is the channel's) and the
+// least of its numbers.
+func netdReply(t *testing.T, k *egressv1.NetdToHostd) (string, uint64) {
+	t.Helper()
+	if h := k.GetHandoffSocketHeld(); h != nil {
+		return "work", min(h.GetGeneration(), h.GetNumber())
+	}
+	return k.GetPolicyAck().GetVm(), k.GetPolicyAck().GetSequence()
+}
+
+// netdControl returns whether an accepted message from wb-hostd to a
+// wb-netd holds a descriptor, the VM it names, and its generation or
+// sequence (1 when it has none).
+func netdControl(t *testing.T, k *egressv1.HostdToNetd) (wantFD bool, vm string, num uint64) {
+	t.Helper()
+	if p := k.GetActivePeriodStart(); p != nil {
+		return false, p.GetVm(), 1
+	}
+	if s := k.GetHandoffSocket(); s != nil && (s.GetFresh() || s.GetNumber() == 0) {
+		t.Fatalf("wb-netd accepted HandoffSocket fresh %v number %d", s.GetFresh(), s.GetNumber())
+	}
+	vm, num = vmNum(
+		vmNumber{k.GetNetdStart().GetVm(), k.GetNetdStart().GetGeneration()},
+		vmNumber{k.GetHandoffSocket().GetVm(), k.GetHandoffSocket().GetGeneration()},
+		vmNumber{k.GetPolicyChange().GetVm(), k.GetPolicyChange().GetSequence()})
+	return true, vm, num
 }
 
 // proxydControl returns whether an accepted message from wb-hostd to
@@ -253,7 +300,10 @@ func proxydControl(t *testing.T, k *egressv1.HostdToProxyd) (wantFD bool, vm str
 		return false, p.GetVm(), 1
 	}
 	if s := k.GetHandoffSocket(); s != nil {
-		return true, s.GetVm(), s.GetGeneration()
+		return true, s.GetVm(), min(s.GetGeneration(), s.GetNumber())
+	}
+	if e := k.GetHandoffSocketEnd(); e != nil {
+		return false, e.GetVm(), min(e.GetGeneration(), e.GetNumber())
 	}
 	if c := k.GetPolicyChange(); c != nil {
 		return true, c.GetVm(), c.GetSequence()

@@ -4,7 +4,8 @@
 // creates no device the description doesn't name. Boot and stop use
 // APIs from macOS 12 to 14. The build slot's install uses the restore
 // image and installer APIs of macOS 12 (S04-10-vmd-install,
-// "`wb-vmd-install`").
+// "`wb-vmd-install`"), and its provisioning boot the guest provisioning
+// API of macOS 27.
 import Foundation
 import Virtualization
 import WraithBoxVM
@@ -258,12 +259,46 @@ final class VirtualizationVM: NSObject, EngineVM, VZVirtualMachineDelegate {
         }
     }
 
-    func start() async throws(VMFailure) {
+    func start(provisioning: ProvisioningPassword?) async throws(VMFailure) {
+        guard let provisioning else {
+            do {
+                try await machine.start()
+            } catch {
+                throw VMFailure(error)
+            }
+            return
+        }
+        // The provisioning options are new in macOS 27, which wb-vmd checks
+        // for before it confines itself (HostRequirement). #available takes
+        // only a literal.
+        guard #available(macOS 27, *) else {
+            throw VMFailure(description: "guest provisioning needs macOS 27 or later on the host")
+        }
         do {
-            try await machine.start()
+            try await machine.start(options: try Self.startOptions(provisioning))
         } catch {
             throw VMFailure(error)
         }
+    }
+
+    /// The start options with BuildProvisioning's values and `password`
+    /// (S06-02-image-build, "Provisioning stages"). The framework takes
+    /// the password as a String, which can't be wiped. wb-vmd keeps no
+    /// reference to that copy after the call, and the caller wipes the
+    /// bytes.
+    @available(macOS 27, *)
+    private static func startOptions(_ password: ProvisioningPassword) throws
+        -> VZMacOSVirtualMachineStartOptions
+    {
+        let provisioning = VZMacGuestProvisioningOptions()
+        provisioning.fullName = BuildProvisioning.fullName
+        provisioning.username = BuildProvisioning.username
+        password.withString { provisioning.password = $0 }
+        provisioning.logsInAutomatically = BuildProvisioning.logsInAutomatically
+        provisioning.enablesRemoteLogin = BuildProvisioning.enablesRemoteLogin
+        let options = VZMacOSVirtualMachineStartOptions()
+        try options.setGuestProvisioning(provisioning)
+        return options
     }
 
     func requestStop() throws(VMFailure) {

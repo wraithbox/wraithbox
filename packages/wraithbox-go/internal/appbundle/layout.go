@@ -120,11 +120,13 @@ var Programs = []Program{
 	{Name: "wb-hostd", Source: SourceGo, Place: PlaceMacOS},
 	{Name: "wb-netd", Source: SourceGo, Place: PlaceMacOS},
 	{Name: "wb-diskfmt", Source: SourceGo, Place: PlaceMacOS},
+	{Name: "wb-download", Source: SourceGo, Place: PlaceMacOS},
 	{Name: "wb-vmd", Source: SourceSwiftPM, Place: PlaceMacOS, Virtualization: true},
 	{Name: "wb-proxyd", Source: SourceGo, Place: PlaceHelper, Roles: []string{"binding", "ca"}},
 	{Name: "wb-credset", Source: SourceGo, Place: PlaceHelper, Roles: []string{"binding"}},
 	{Name: "wb-guestadmin", Source: SourceGo, Place: PlaceHelper, Roles: []string{"wbadmin"}},
 	{Name: "wb-guestd", Source: SourceGo, Place: PlaceToolsDisk},
+	{Name: "wb-guestroot", Source: SourceGo, Place: PlaceToolsDisk},
 }
 
 // LayoutLines formats the table for the build script, one program per

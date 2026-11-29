@@ -3,8 +3,9 @@
 // name mapping it keeps from them (S04-08-records-and-bounds,
 // "Accounting and event channels"; S04-07-supervision, "The kept name
 // mapping"), and its end of wb-proxyd's control channel, where it sets
-// up each VM's hand-off socket and reads wb-proxyd's notices
-// (S07-05-stream-hand-off, "One hand-off socket per VM").
+// up each VM's hand-off socket, keeps its state, reads wb-proxyd's
+// notices and runs the end exchange (S07-05-stream-hand-off, "One
+// hand-off socket per VM"; S07-20-handoff-sockets; S07-21-vm-end).
 //
 // Both daemons read guest-shaped input, so every record and message
 // they send is treated as adversarial (SEC08-proj-isolation,
@@ -48,16 +49,34 @@ const (
 	// RuleControlFailed: a send, a read or a payload write on wb-proxyd's
 	// control channel failed. It ends wb-proxyd.
 	RuleControlFailed = "control-channel-failed"
-	// RuleSetupFailed: a VM start's message to wb-proxyd got no
-	// acknowledgment, or couldn't be sent, or wb-proxyd closed the new
-	// hand-off socket before wb-netd held its end. The start fails. A
-	// Handoff that fails closes both ends of the new hand-off socket
-	// (S07-05-stream-hand-off, "One hand-off socket per VM").
+	// RuleSetupFailed: a hand-off socket's setup failed: a message to
+	// wb-proxyd or wb-netd couldn't be sent, an acknowledgment didn't
+	// come within its deadline, or the socket closed before it served. A
+	// start fails. A Handoff that fails closes both ends of the new
+	// hand-off socket (S07-20-handoff-sockets, "States").
 	RuleSetupFailed = "proxyd-setup-failed"
-	// RuleNoticeStale: a HandoffSocketClosed for a socket that isn't the
-	// VM's current one, or one wb-hostd already acted on. It is logged
-	// and ignored (S07-06-name-mapping, "Malformed reports").
+	// RuleNoticeStale: a HandoffSocketAck, HandoffSocketHeld or
+	// HandoffSocketClosed for a socket in a final state. It is logged,
+	// rate-limited per VM, and ignored (S07-20-handoff-sockets, "Notices
+	// for another socket").
 	RuleNoticeStale = "handoff-notice-stale"
+	// RuleNetdEnded: a failure on a running VM's hand-off socket charged
+	// to wb-netd, a HandoffSocketClosed rule or held-timeout, ended the
+	// wb-netd the socket was given to (S07-20-handoff-sockets, "Who a
+	// failure is charged to").
+	RuleNetdEnded = "handoff-netd-ended"
+	// RuleProxydEnded: a failure on a running VM's hand-off socket
+	// charged to wb-proxyd, a HandoffSocketClosed rule or ack-timeout,
+	// ended wb-proxyd (S07-20-handoff-sockets, "Who a failure is charged
+	// to").
+	RuleProxydEnded = "handoff-proxyd-ended"
+	// RuleEndTimeout: wb-proxyd didn't answer a HandoffSocketEnd within
+	// AckTimeout. It ends wb-proxyd (S07-21-vm-end, "Deadline").
+	RuleEndTimeout = "handoff-end-timeout"
+	// RuleNoStopEnd: a VM's stop end wasn't sent to a wb-proxyd that was
+	// given no socket of the generation. It is logged only
+	// (S07-21-vm-end, "When `wb-proxyd` exits").
+	RuleNoStopEnd = "handoff-stop-end-skipped"
 	// RuleNameUnserved: a wb-proxyd wildcard name for a VM that is
 	// stopped, or whose hand-off socket wb-proxyd hasn't acknowledged
 	// since its start. It is logged, rate-limited, and kept, or dropped

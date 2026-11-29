@@ -65,13 +65,25 @@ const (
 	// RuleAddressConflict: an open stream to an address a conflicting
 	// report removed, reset (S07-06-name-mapping, "Address conflicts").
 	RuleAddressConflict = "address-conflict"
-	// RuleStreamResetFailed: a StreamReset that couldn't be sent. The
+	// RuleStreamResetUnsent: a StreamReset that couldn't be sent. The
 	// VM's hand-off socket is closed before the stream's socket
-	// (S07-05-stream-hand-off, "Resets").
-	RuleStreamResetFailed = "stream-reset-failed"
-	// RuleHandoffSocketEnded: wb-netd closed its end, or the socket ended
-	// with a receive error. Every stream that came on it is closed.
-	RuleHandoffSocketEnded = "handoff-socket-ended"
+	// (S07-05-stream-hand-off, "Resets"; S07-20-handoff-sockets,
+	// "Closing a socket").
+	RuleStreamResetUnsent = egressmsg.RuleStreamResetUnsent
+	// RuleHandoffSocketEnded: wb-netd closed its end or sent control data
+	// that was cut, a receive failed, or wb-proxyd's version record on a
+	// new socket couldn't be sent. Every stream that came on it is closed
+	// (S07-20-handoff-sockets, "Closing a socket").
+	RuleHandoffSocketEnded = egressmsg.RuleHandoffSocketEnded
+	// RuleStreamWriteTimeout: a write to a stream's socket didn't finish
+	// within StreamWriteTimeout, because wb-netd stopped reading or the
+	// guest read too slowly. The stream is reset and its upstream
+	// connection closed (S07-20-handoff-sockets, "Stream bounds").
+	RuleStreamWriteTimeout = "stream-write-timeout"
+	// RuleHandoffSocketEnd: a HandoffSocketEnd from wb-hostd closed the
+	// VM's sockets up to its number, with no HandoffSocketClosed
+	// (S07-21-vm-end, "The end exchange").
+	RuleHandoffSocketEnd = "handoff-socket-end"
 	// RuleFreshStart: a fresh HandoffSocket cleared the VM's copy, its
 	// wildcard names and its policy (S07-06-name-mapping, "Lifetime").
 	RuleFreshStart = "vm-fresh-start"
@@ -79,6 +91,11 @@ const (
 	// wildcard names (S07-06-name-mapping, "Wildcard budget, second
 	// layer").
 	RuleActivePeriodStart = "active-period-start"
+	// RuleWildcardNameRewritten: a new active period started while a
+	// report's ProxydWildcardName write was in flight, so the report
+	// writes the name again before it counts it in the new period
+	// (S07-06-name-mapping, "Wildcard budget, second layer").
+	RuleWildcardNameRewritten = "wildcard-name-rewritten"
 )
 
 // The checks this package adds to those of egressmsg (message-form,
@@ -91,6 +108,9 @@ const (
 	// CheckGenerationOlder: a HandoffSocket older than the generation
 	// held for the VM.
 	CheckGenerationOlder egressmsg.Check = "generation-older"
+	// CheckNumber: a HandoffSocket whose number isn't above the one held
+	// for the VM (S07-05-stream-hand-off, "From `wb-hostd`").
+	CheckNumber egressmsg.Check = "number"
 	// CheckGeneration: a stream whose generation isn't its socket's.
 	CheckGeneration egressmsg.Check = "generation"
 	// CheckNoEntry: a stream to an address the copy doesn't hold.
@@ -105,12 +125,16 @@ const (
 	CheckAddressConflict egressmsg.Check = "address-conflict"
 	// CheckWildcardBudget: a new name under a wildcard past the budget,
 	// or whose ProxydWildcardName write failed or took over
-	// WildcardWriteTimeout.
+	// WildcardWriteTimeout, or a name a new active period crossed each of
+	// wildcardWrites writes of.
 	CheckWildcardBudget egressmsg.Check = "wildcard-budget"
 	// CheckVersion: the first record on a hand-off socket isn't
 	// wb-netd's version record of this build. It is reported to wb-hostd
 	// as message-form, the check HandoffSocketClosed takes.
 	CheckVersion egressmsg.Check = "version-record"
+	// CheckWriteDeadline: a write to a stream's socket passed
+	// StreamWriteTimeout.
+	CheckWriteDeadline egressmsg.Check = "write-deadline"
 	// CheckSequence: a PolicyChange whose sequence isn't above the last
 	// one applied for the VM.
 	CheckSequence egressmsg.Check = "sequence"
@@ -230,6 +254,10 @@ type Config struct {
 	Log *slog.Logger
 	// LogWindow is ratelog's window; 0 means ratelog.Window.
 	LogWindow time.Duration
+
+	// streamWriteTimeout is StreamWriteTimeout, which only tests in this
+	// package shorten; 0 means StreamWriteTimeout.
+	streamWriteTimeout time.Duration
 }
 
 func (c *Config) withDefaults() (Config, error) {
@@ -252,6 +280,9 @@ func (c *Config) withDefaults() (Config, error) {
 	}
 	if out.Log == nil {
 		out.Log = slog.Default()
+	}
+	if out.streamWriteTimeout == 0 {
+		out.streamWriteTimeout = StreamWriteTimeout
 	}
 	return out, nil
 }

@@ -56,6 +56,11 @@ type Config struct {
 	// Log takes the Sender's log records. Records with a rule are
 	// rate-limited per rule (netd.Recorder). Nil is slog.Default.
 	Log *slog.Logger
+	// Events takes every refusal, reset and socket end the Sender
+	// records, with its rule, for the VM's event channel
+	// (S07-20-handoff-sockets, "Audit", SEC10-audit). Nil sends none,
+	// for tests.
+	Events netd.Events
 	// StreamPair makes the socketpair of one stream. Nil is
 	// fdchan.StreamPair.
 	StreamPair func() (ours, theirs *os.File, err error)
@@ -65,6 +70,10 @@ type Config struct {
 	// StreamHold bounds how long wb-netd keeps its copy of each
 	// stream's end it sent. Zero is StreamHoldTimeout.
 	StreamHold time.Duration
+	// Now is the clock sends are timed on (netd.Within). Nil is
+	// time.Now. Outside tests it must be time.Now, or a monotonic clock
+	// in step with it.
+	Now func() time.Time
 }
 
 // Sender is wb-netd's end of the hand-off socket. It is safe for
@@ -74,6 +83,7 @@ type Sender struct {
 	log        *slog.Logger
 	rec        *netd.Recorder
 	streamPair func() (ours, theirs *os.File, err error)
+	now        func() time.Time
 	// versionTimeout bounds the wait for the peer's version record
 	// (S04-architecture, "The version record").
 	versionTimeout time.Duration
@@ -90,6 +100,8 @@ type Sender struct {
 
 	mu   sync.Mutex
 	sock *socket // the current socket, or nil
+	// ended is the socket End ended, whose descriptor Close closes.
+	ended *socket
 }
 
 // New returns a Sender that holds no hand-off socket yet. Until Replace
@@ -107,6 +119,10 @@ func New(cfg Config) *Sender {
 	if timeout == 0 {
 		timeout = hostversion.Timeout
 	}
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
 	hold := cfg.StreamHold
 	if hold == 0 {
 		hold = StreamHoldTimeout
@@ -114,8 +130,9 @@ func New(cfg Config) *Sender {
 	return &Sender{
 		own:            cfg.Own,
 		log:            log,
-		rec:            netd.NewRecorder(log, nil),
+		rec:            netd.NewRecorder(log, cfg.Events),
 		streamPair:     pair,
+		now:            now,
 		versionTimeout: timeout,
 		streamHold:     hold,
 		lock:           make(chan struct{}, 1),
@@ -125,38 +142,64 @@ func New(cfg Config) *Sender {
 // Recorder returns the Sender's recorder, for its counts.
 func (s *Sender) Recorder() *netd.Recorder { return s.rec }
 
-// Replace makes conn the hand-off socket for generation, the VM
-// generation it was made for. It sends the version record on it first,
-// and reads wb-proxyd's messages from it until it ends. The old socket
-// is closed and every stream of it reset (S04-07-supervision, "New
-// hand-off sockets"). The caller checked the socket's type and
-// generation.
+// Replace makes conn the hand-off socket with the generation and number
+// wb-hostd gave it (S07-20-handoff-sockets, "Identity"). It sends the
+// version record on it first, and reads wb-proxyd's messages from it
+// until it ends. The old socket is closed and every stream of it reset
+// (S04-07-supervision, "New hand-off sockets"). The caller checked the
+// socket's type, generation and number. A version record that can't be
+// sent ends the new socket, and Replace returns the error, so the
+// caller sends no HandoffSocketHeld for it (S07-20-handoff-sockets,
+// "`wb-netd`'s end").
 //
 // Replay of the live mapping on a new socket (S07-06-name-mapping,
 // "Replay") isn't built here.
-func (s *Sender) Replace(conn Conn, generation uint64) {
-	sock := newSocket(s, conn, generation)
+func (s *Sender) Replace(conn Conn, generation, number uint64) error {
+	sock := newSocket(s, conn, generation, number)
 	s.lock <- struct{}{}
 	s.mu.Lock()
 	old := s.sock
 	s.sock = sock
 	s.mu.Unlock()
-	if err := conn.Send(hostversion.Record(s.own), nil); err != nil {
-		sock.end(fmt.Errorf("send the version record: %w", err))
+	recErr := conn.Send(hostversion.Record(s.own), nil)
+	if recErr != nil {
+		recErr = fmt.Errorf("send the version record: %w", recErr)
+		sock.end(recErr)
 	}
 	<-s.lock
 	if old != nil {
 		old.end(errors.New("replaced by a new hand-off socket"))
 	}
 	go sock.read()
+	return recErr
 }
 
-// Close closes the hand-off socket, if there is one, and resets every
-// stream of it. Later sends fail with ErrNoSocket.
-func (s *Sender) Close() {
+// End ends the hand-off socket, if there is one, and resets every
+// stream of it, but keeps its descriptor open until Close. So wb-proxyd
+// sees no peer close while wb-netd still flushes its last records, and
+// the HandoffSocketClosed for peer-closed that the close causes comes
+// after that flush (S07-21-vm-end, "Order at a VM stop"). Later sends
+// fail with ErrNoSocket.
+func (s *Sender) End() {
 	s.mu.Lock()
 	sock := s.sock
 	s.sock = nil
+	if sock != nil {
+		s.ended = sock
+	}
+	s.mu.Unlock()
+	if sock != nil {
+		sock.finish(errors.New("closed"))
+	}
+}
+
+// Close ends the hand-off socket as End does, and closes its
+// descriptor and that of a socket End ended.
+func (s *Sender) Close() {
+	s.End()
+	s.mu.Lock()
+	sock := s.ended
+	s.ended = nil
 	s.mu.Unlock()
 	if sock != nil {
 		sock.end(errors.New("closed"))

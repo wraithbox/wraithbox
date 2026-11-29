@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 790" role="img" aria-label="The components the train touches. On the host, wb-hostd changed in code to number each VM's hand-off sockets, run the end exchange with wb-proxyd, and stop a VM whose event sender passes its margin. A test of its VM manager failed once on Windows, cause open. wb-netd sends its hand-off refusals to the audit log and fails late writes on the clock. wb-proxyd answers socket ends, writes a wildcard name again, and bounds stream writes to 90 seconds before the upstream hosts. wb-vmd runs the provisioning check first in the build slot. The restore install spec now says the image's own version can't stop a downgrade, and Apple's signing server, which the install reaches outside Wraith Box's controls, signs builds back to macOS 13.0. Open beside the train: wb-download, which fetches from the download hosts, the HTTP/1.1 loop in wb-proxyd, wb-guestroot in the guest, and two held-back guest socket checks. The guest processes and upstream hosts are unchanged.">
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; }
+.box { fill: #ffffff; stroke: #77767b; stroke-width: 1.5; }
+.change-code { fill: #fde7c4; stroke: #c64600; stroke-width: 2.5; }
+.change-spec { fill: #e8eef8; stroke: #1c71d8; stroke-width: 2; }
+.change-open { fill: #f6f5f4; stroke: #77767b; stroke-width: 2; stroke-dasharray: 3 3; }
+.change-bug { fill: #fbe3e4; stroke: #c01c28; stroke-width: 2.5; }
+.region { fill: none; stroke: #9a9996; stroke-width: 1.5; }
+.boundary { fill: none; stroke: #c01c28; stroke-width: 2; stroke-dasharray: 6 4; }
+.edge { fill: none; stroke: #5e5c64; stroke-width: 1.5; }
+.edge-outside { fill: none; stroke: #c01c28; stroke-width: 2; }
+.arrow { fill: #5e5c64; }
+.arrow-outside { fill: #c01c28; }
+.label { fill: #242428; font-weight: 600; }
+.note { fill: #3d3846; font-size: 12.5px; }
+.region-label { fill: #5e5c64; font-size: 13px; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+.box { fill: #343437; stroke: #9a9996; }
+.change-code { fill: #4a3214; stroke: #ffa348; }
+.change-spec { fill: #1f2d42; stroke: #62a0ea; }
+.change-open { fill: #2e2e31; stroke: #9a9996; }
+.change-bug { fill: #4a1e22; stroke: #ff7b7b; }
+.region { stroke: #77767b; }
+.boundary { stroke: #ff7b7b; }
+.edge { stroke: #c0bfbc; }
+.edge-outside { stroke: #ff7b7b; }
+.arrow { fill: #c0bfbc; }
+.arrow-outside { fill: #ff7b7b; }
+.label { fill: #ffffff; }
+.note { fill: #deddda; }
+.region-label { fill: #c0bfbc; }
+}
+</style>
+<defs>
+<marker id="w792-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z" /></marker>
+<marker id="w792-arrow-outside" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-outside" d="M0,0 L10,5 L0,10 z" /></marker>
+</defs>
+<rect class="region" x="15" y="30" width="725" height="530" rx="10" />
+<text class="region-label" x="30" y="52">host, runs as the user</text>
+<rect class="region" x="760" y="30" width="225" height="530" rx="10" />
+<text class="region-label" x="775" y="52">internet</text>
+<rect class="boundary" x="15" y="575" width="725" height="130" rx="10" />
+<text class="region-label" x="30" y="596">macOS guest VM</text>
+<rect class="change-code" x="30" y="66" width="470" height="112" rx="6" />
+<text class="label" x="45" y="90">wb-hostd</text>
+<text class="note" x="45" y="110">code: numbers each VM's hand-off sockets, keeps the last 16,</text>
+<text class="note" x="45" y="126">runs the end exchange with wb-proxyd, and stops the VM</text>
+<text class="note" x="45" y="142">whose event sender passes its margin,</text>
+<text class="note" x="45" y="158">4,051 lines with tests, plus the egress contract</text>
+<rect class="change-spec" x="520" y="66" width="205" height="112" rx="6" />
+<text class="label" x="535" y="90">wb-vmd-install</text>
+<text class="note" x="535" y="110">spec: the image's own</text>
+<text class="note" x="535" y="126">version can't stop a</text>
+<text class="note" x="535" y="142">downgrade, signed builds</text>
+<text class="note" x="535" y="158">back to 13.0 install</text>
+<rect class="change-code" x="30" y="250" width="210" height="104" rx="6" />
+<text class="label" x="45" y="274">wb-vmd</text>
+<text class="note" x="45" y="294">code: provisioning check</text>
+<text class="note" x="45" y="310">first in the build slot,</text>
+<text class="note" x="45" y="326">wipes the password,</text>
+<text class="note" x="45" y="342">541 lines of Swift, tests</text>
+<rect class="change-code" x="272" y="250" width="210" height="104" rx="6" />
+<text class="label" x="287" y="274">wb-netd</text>
+<text class="note" x="287" y="294">code: hand-off refusals</text>
+<text class="note" x="287" y="310">reach the audit log, late</text>
+<text class="note" x="287" y="326">writes fail on the clock,</text>
+<text class="note" x="287" y="342">1,589 lines with tests</text>
+<rect class="change-code" x="515" y="250" width="210" height="104" rx="6" />
+<text class="label" x="530" y="274">wb-proxyd</text>
+<text class="note" x="530" y="294">code: answers socket ends,</text>
+<text class="note" x="530" y="310">writes a wildcard again,</text>
+<text class="note" x="530" y="326">bounds stream writes,</text>
+<text class="note" x="530" y="342">2,687 lines with tests</text>
+<rect class="change-bug" x="30" y="420" width="210" height="104" rx="6" />
+<text class="label" x="45" y="444">VM manager test</text>
+<text class="note" x="45" y="464">found: the stop log test</text>
+<text class="note" x="45" y="480">failed once in 7 Windows</text>
+<text class="note" x="45" y="496">runs on the train, cause</text>
+<text class="note" x="45" y="512">open (I815)</text>
+<rect class="change-open" x="272" y="420" width="210" height="104" rx="6" />
+<text class="label" x="287" y="444">wb-download</text>
+<text class="note" x="287" y="464">new program, not merged:</text>
+<text class="note" x="287" y="480">fetches restore images</text>
+<text class="note" x="287" y="496">and Claude Code, confined,</text>
+<text class="note" x="287" y="512">5,364 lines with tests</text>
+<rect class="change-open" x="515" y="420" width="210" height="104" rx="6" />
+<text class="label" x="530" y="444">HTTP/1.1 loop</text>
+<text class="note" x="530" y="464">in wb-proxyd, not merged,</text>
+<text class="note" x="530" y="480">no second review yet,</text>
+<text class="note" x="530" y="496">2,722 lines with tests</text>
+<rect class="box" x="775" y="66" width="195" height="112" rx="6" />
+<text class="label" x="790" y="90">signing server</text>
+<text class="note" x="790" y="110">Apple's: signed every</text>
+<text class="note" x="790" y="126">VM build tried, back</text>
+<text class="note" x="790" y="142">to macOS 13.0</text>
+<rect class="box" x="775" y="250" width="195" height="104" rx="6" />
+<text class="label" x="790" y="274">upstream hosts</text>
+<text class="note" x="790" y="294">unchanged: a stalled</text>
+<text class="note" x="790" y="310">write ends after 90 s,</text>
+<text class="note" x="790" y="326">a stream's end closes</text>
+<text class="note" x="790" y="342">the connection first</text>
+<rect class="box" x="775" y="420" width="195" height="104" rx="6" />
+<text class="label" x="790" y="444">download hosts</text>
+<text class="note" x="790" y="464">Apple's catalog and</text>
+<text class="note" x="790" y="480">images, Claude Code's</text>
+<text class="note" x="790" y="496">channel and releases</text>
+<rect class="box" x="30" y="605" width="240" height="90" rx="6" />
+<text class="label" x="45" y="629">guest processes</text>
+<text class="note" x="45" y="649">unchanged: packets and</text>
+<text class="note" x="45" y="665">DNS go to wb-netd</text>
+<rect class="change-open" x="290" y="605" width="210" height="90" rx="6" />
+<text class="label" x="305" y="629">wb-guestroot</text>
+<text class="note" x="305" y="649">new root daemon, port</text>
+<text class="note" x="305" y="665">1022, not merged, host</text>
+<text class="note" x="305" y="681">end not built (I811)</text>
+<rect class="change-open" x="515" y="605" width="210" height="90" rx="6" />
+<text class="label" x="530" y="629">guest socket checks</text>
+<text class="note" x="530" y="649">two held back, not</text>
+<text class="note" x="530" y="665">merged: the kernel</text>
+<text class="note" x="530" y="681">stopped on 27.2</text>
+<path class="edge" d="M135,180 L135,248" marker-end="url(#w792-arrow)" />
+<text class="note" x="145" y="210">starts, with</text>
+<text class="note" x="145" y="226">provisioning</text>
+<path class="edge" d="M330,248 L330,180" marker-end="url(#w792-arrow)" />
+<text class="note" x="340" y="210">audit events,</text>
+<text class="note" x="340" y="226">socket held</text>
+<path class="edge" d="M600,248 L600,205 L470,205 L470,180" marker-start="url(#w792-arrow)" marker-end="url(#w792-arrow)" />
+<text class="note" x="612" y="226">socket notices,</text>
+<text class="note" x="612" y="242">end exchange</text>
+<path class="edge" d="M482,300 L513,300" marker-end="url(#w792-arrow)" />
+<text class="note" x="450" y="374">hand-off socket,</text>
+<text class="note" x="450" y="390">numbered</text>
+<path class="edge" d="M256,603 L256,385 L300,385 L300,356" marker-end="url(#w792-arrow)" />
+<text class="note" x="262" y="552">packets and DNS</text>
+<path class="edge" d="M725,300 L773,300" marker-end="url(#w792-arrow)" />
+<path class="edge" d="M377,526 L377,545 L752,545 L752,470 L773,470" marker-end="url(#w792-arrow)" />
+<path class="edge-outside" d="M725,122 L773,122" marker-end="url(#w792-arrow-outside)" />
+<rect class="change-code" x="20" y="722" width="22" height="16" rx="3" />
+<text class="note" x="50" y="735">code changed on the train</text>
+<rect class="change-spec" x="250" y="722" width="22" height="16" rx="3" />
+<text class="note" x="280" y="735">spec changed, no code</text>
+<rect class="change-open" x="480" y="722" width="22" height="16" rx="3" />
+<text class="note" x="510" y="735">open beside the train</text>
+<rect class="change-bug" x="730" y="722" width="22" height="16" rx="3" />
+<text class="note" x="760" y="735">defect found, cause open</text>
+<rect class="box" x="20" y="752" width="22" height="16" rx="3" />
+<text class="note" x="50" y="765">unchanged, for context</text>
+<path class="edge" d="M250,760 L272,760" marker-end="url(#w792-arrow)" />
+<text class="note" x="280" y="765">a flow the changes touch</text>
+<path class="edge-outside" d="M480,760 L502,760" marker-end="url(#w792-arrow-outside)" />
+<text class="note" x="510" y="765">a flow outside Wraith Box's controls</text>
+</svg>
