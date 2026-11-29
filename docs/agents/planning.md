@@ -86,6 +86,33 @@ gh issue edit <n> --milestone 'V1-M1-spikes-closed'
 gh issue list --milestone 'V1-M1-spikes-closed' --label ready-for-agent --state open
 ```
 
+## The prose backlog
+
+Vale prints about 3,200 warnings over the Markdown and MDX files (3,231
+on `main` on 2026-11-29, up from about 2,100 on 2026-11-10), and none
+of them fails `ci`. Agents leave the ones on lines they didn't write,
+because rewording text to quiet a rule costs tokens and often reads
+worse. A builder that changes Markdown runs `mise run prose:lint-changed`
+instead of the full lint. It prints only the alerts on the lines the
+branch changed, and fails on an error anywhere in a changed file.
+
+A periodic pass works the backlog down, one rule at a time:
+
+- **Who starts it:** the maintainer, at triage, once per milestone. The
+  maintainer files one `chore` issue, `area:agents` or `area:doc` by the
+  files it touches, `ready-for-agent`, in that milestone. It names one
+  rule, the count of its warnings (`vale --output=line` over the files
+  that `prose:lint` reads, grouped by rule), and the date of the count.
+  No agent files it on its own.
+- **Which rule:** the one with the most warnings among those where the
+  rule is right for the text. A rule that is wrong for this repository is
+  changed in `.vale.ini` with the reason, which is a harness change
+  against `main`.
+- **What the builder does:** reads each warning in context, fixes the
+  text where the rule is right, and leaves the line where it isn't. It
+  changes no meaning, and touches no file under `docs/spec/` beyond the
+  wording of the flagged sentence. One pull request per pass.
+
 ## Writing a ready-for-agent issue
 
 The builder starts with no context and does not ask questions, so the
