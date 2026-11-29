@@ -13,7 +13,8 @@
 // `before`) against the pushed commit (#827). It runs every job instead
 // when `before` is not a commit ID (a new branch has all zeros), when
 // that commit is not in the checkout (a force push dropped it), when HEAD
-// is not GITHUB_SHA, and on any other error. workflow_dispatch and every
+// is not GITHUB_SHA, when a tracked symbolic link is not on the allowlist
+// or a changed path is a symbolic link (ALLOWED_SYMLINKS), and on any other error. workflow_dispatch and every
 // other event run everything. It prints one line per file with the rule
 // that matched it, and writes `go`, `swift`, `bundle`, `docs`, `actions`,
 // `vuln` and `scripts` (`true` or `false`) to GITHUB_OUTPUT. The Swift job runs when
@@ -42,7 +43,6 @@
 // did not skip. A job skipped by `full` counts as skipped by `detect`.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import path from 'node:path';
 
 /**
  * The outputs of `detect`. `bundle` gates the Swift job's build, sign and
@@ -171,43 +171,47 @@ export function classify(file) {
 }
 
 /**
- * The tracked symbolic links as a map from the link's path to the path it
- * points at, relative to the repository root. A link that points outside
- * the repository, or is absolute, has no entry: no changed path is its
- * target.
- * @param {Git} git
- * @returns {Map<string, string>}
+ * The tracked symbolic links that are allowed, each with the target its
+ * blob must hold. A tool follows a link, so a change to a link's target
+ * is a change to the link's path as well, and chains, linked directories
+ * and targets outside the repository make that hard to follow. So every
+ * other tracked symbolic link runs every job, until it is listed here
+ * with a test that the rules for its own path give no job beyond its
+ * target's (#827).
  */
-export function symlinks(git) {
-	/** @type {Map<string, string>} */
-	const links = new Map();
-	for (const line of git('ls-files', '-s', '-z').split('\0').filter(Boolean)) {
-		const found = /^120000 ([0-9a-f]{40}) \d\t(.+)$/s.exec(line);
-		if (!found) continue;
-		const target = git('cat-file', 'blob', found[1]);
-		if (target.startsWith('/')) continue;
-		const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(found[2]), target));
-		if (resolved === '..' || resolved.startsWith('../')) continue;
-		links.set(found[2], resolved);
-	}
-	return links;
-}
+export const ALLOWED_SYMLINKS = /** @type {Record<string, string>} */ ({ 'CLAUDE.md': 'AGENTS.md' });
+
+/** An error that turns on every job, for a pull request or a push. */
+export class RunAll extends Error {}
 
 /**
- * The changed paths plus the path of each tracked symbolic link that points
- * at a changed path or below it. Go and other tools follow a link, so a
- * change to its target changes what is built at the link's own path, and
- * that path's rules apply too (fail closed).
- * @param {string[]} files
- * @param {Map<string, string>} links from `symlinks`
- * @returns {string[]}
+ * Throws `RunAll` when a tracked symbolic link at HEAD isn't allowed or
+ * has another target, when a path that changed since `base` is or was a
+ * symbolic link (added, deleted or retargeted), and when the links can't
+ * be listed.
+ * @param {Git} git
+ * @param {string} base the commit the changed paths are diffed against
  */
-export function withLinkPaths(files, links) {
-	const found = new Set(files);
-	for (const [link, target] of links) {
-		if (files.some((file) => file === target || file.startsWith(`${target}/`))) found.add(link);
+export function checkSymlinks(git, base) {
+	try {
+		for (const line of git('ls-files', '-s', '-z').split('\0').filter(Boolean)) {
+			const found = /^120000 ([0-9a-f]{40}) \d\t(.+)$/s.exec(line);
+			if (!found) continue;
+			const target = git('cat-file', 'blob', found[1]);
+			if (ALLOWED_SYMLINKS[found[2]] !== target) {
+				throw new RunAll(`tracked symbolic link ${found[2]} -> ${JSON.stringify(target)} is not allowed`);
+			}
+		}
+		// `:<old mode> <new mode> <old id> <new id> <status>`, a NUL, the path, a NUL.
+		const fields = git('diff', '--raw', '--no-renames', '-z', base, 'HEAD').split('\0');
+		for (let i = 0; i + 1 < fields.length; i += 2) {
+			const modes = /^:(\d+) (\d+) /.exec(fields[i]);
+			if (modes?.[1] === '120000' || modes?.[2] === '120000') throw new RunAll(`symbolic link ${fields[i + 1]} changed`);
+		}
+	} catch (error) {
+		if (error instanceof RunAll) throw error;
+		throw new RunAll(`cannot check the symbolic links (${error instanceof Error ? error.message : error})`);
 	}
-	return [...found];
 }
 
 /**
@@ -345,27 +349,38 @@ export function detect(env, listFiles) {
 	let jobs = new Set(ALL);
 	/** @type {string[]} */
 	let log = [`event ${JSON.stringify(event)} is neither pull_request nor push: every job`];
-	if (event === 'pull_request') ({ jobs, log } = decide(listFiles()));
-	if (event === 'push') {
-		try {
-			({ jobs, log } = decide(listFiles()));
-		} catch (error) {
-			log = [`cannot list the files of the push (${error instanceof Error ? error.message : error}): every job`];
-		}
+	try {
+		if (event === 'pull_request' || event === 'push') ({ jobs, log } = decide(listFiles()));
+	} catch (error) {
+		// RunAll is for either event. Any other error fails a pull request.
+		if (event === 'pull_request' && !(error instanceof RunAll)) throw error;
+		const what = error instanceof RunAll ? error.message : `cannot list the files of the push (${error instanceof Error ? error.message : error})`;
+		log = [`${what}: every job`];
 	}
 	const legs = full(env);
 	log = [...log, `full=${legs.full}: ${legs.reason} (fuzz smoke and Windows Go leg, #753)`];
 	return { log, outputs: [...OUTPUTS.map((output) => `${output}=${jobs.has(output)}`), `full=${legs.full}`] };
 }
 
-function runDetect() {
-	const listed = () => (process.env.GITHUB_EVENT_NAME === 'push' ? pushFiles(runGit, process.env) : changedFiles(runGit));
-	// An empty list stays empty: `decide` runs every job for it.
+/**
+ * `detect` as the workflow runs it: the files come from git, and every
+ * job runs when `checkSymlinks` throws.
+ * @param {Record<string, string | undefined>} env
+ * @param {Git} git
+ * @returns {{log: string[], outputs: string[]}}
+ */
+export function detectWithGit(env, git) {
+	const push = env.GITHUB_EVENT_NAME === 'push';
 	const files = () => {
-		const changed = listed();
-		return changed.length === 0 ? changed : withLinkPaths(changed, symlinks(runGit));
+		const changed = push ? pushFiles(git, env) : changedFiles(git);
+		checkSymlinks(git, push ? (env.PUSH_BEFORE ?? '') : 'HEAD^1');
+		return changed;
 	};
-	const { log, outputs } = detect(process.env, files);
+	return detect(env, files);
+}
+
+function runDetect() {
+	const { log, outputs } = detectWithGit(process.env, runGit);
 	for (const line of [...log, ...outputs]) console.log(line);
 	if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${outputs.join('\n')}\n`);
 }
