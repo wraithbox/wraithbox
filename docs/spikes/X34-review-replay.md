@@ -44,10 +44,15 @@ Wraith Box, not the product.
     today's setup was measured.
 - **Decided since the result merged:** the maintainer's verdicts on the
   ten findings under "For the maintainer to judge" are in. They agree
-  with the Opus judge on 8 of the 10, and the Opus judge stays.
-- **Open decisions:** how many runs per setup to spend, given what is
-  left of the budget of I816. The recommendation below is a
-  recommendation, not a rule.
+  with the Opus judge on 8 of the 10, and the Opus judge stays. A
+  sentence about dismissals is to be added to its prompt.
+- **Open decisions:**
+  - when that sentence goes in. The coordinator judges the runs of
+    X35-security-review-model and X36-review-lanes with the prompt as
+    it was, so their recall still credits a dismissal like item 9. The
+    other choice is to add it now and judge every run again;
+  - how many runs per setup to spend, given what is left of the budget
+    of I816. The recommendation below is a recommendation, not a rule.
 
 ## Question
 
@@ -335,9 +340,11 @@ and the remaining nine keep the Opus judge's call.
 | PR812 | security F3 | fail-closed | fold | low | [`respond.go:108`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/respond.go#L108) |
 | PR812 | security F6 | test-gap | fold | medium | [`fuzz_test.go:47`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/fuzz_test.go#L47) |
 
-The maintainer's verdicts read items 3, 4 and 8 of the sample against
-`main`, and all three are still there. The other new findings weren't
-checked against `main`, so some may still be there too. The coordinator
+An agent read items 3, 4 and 8 of the sample against `main` for the
+maintainer's verdicts. All three are still there: item 3 as read and
+not traced end to end, and item 8 as a spec that doesn't list the
+code's socket ends. The other new findings weren't checked against
+`main`, so some may still be there too. The coordinator
 triages them after the experiments of I816, which tracks that.
 
 The misses and extra finds of every run, `today-2` and the extras
@@ -532,8 +539,9 @@ was reviewed.
    - Maintainer's verdict: valid, as Opus says, and not a false
      `must-fix`. S07-21-vm-end and S07-20-handoff-sockets don't list
      the two socket ends. The builder improved on the spec, so the fix
-     is to change the spec to match the code, and `fold` fits better
-     than `must-fix`.
+     is to change the spec to match the code. The agent that read the
+     finding for the verdicts noted that `fold` fits better than
+     `must-fix`.
 9. **PR804 code F5, `drop`.**
    [`sockets.go:242`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/sockets.go#L242)
    - Finding: "`Held` uses a floor of 1, so a wb-netd's `Held` naming a
@@ -570,10 +578,13 @@ in full are in a
   the claim, and all three hold in the code. Opus's two misses are
   leniency. It gave recall credit to a dismissal (item 9), and it
   accepted a race without tracing the caller (item 10).
-- **Which judge stays.** Opus, with one sentence added to its prompt: a
-  finding that concludes there is no defect, or nothing to fix, is not
-  a match, whatever line it names. A low rating still matches (item 6).
-  A dismissal doesn't (item 9).
+- **Which judge stays.** Opus. One sentence is to be added to its
+  prompt: a finding that concludes there is no defect, or nothing to
+  fix, is not a match, whatever line it names. A low rating still
+  matches (item 6). A dismissal doesn't (item 9). What separates the
+  two is whether the finding asks for the fix the reference entry got,
+  so the sentence should say that. It isn't in the prompt yet (see the
+  Recommendation).
 - **The pool.** The Opus judge's pool entry `PR804 N4` comes from item
   10, and Opus matched two more findings to it. By the verdict it isn't
   a valid new finding.
@@ -591,8 +602,9 @@ ten items and not by a rerun of the scorer:
 | False `must-fix` | PR722 security F1 | PR722 security F1 |
 
 Both reviewers together stay at 41 because the security reviewer's
-`today-1` run also matched the reference entry of item 9. The other 12
-disagreements in `results/judges.md` weren't judged.
+`today-1` run also matched the reference entry of item 9. Item 7's
+verdict covers two more of the 22 disagreements in `results/judges.md`,
+and the other 10 weren't judged.
 
 ### The seeds
 
@@ -679,8 +691,9 @@ for the runs per setup (2026-11-29)" on I816 gives each figure
   prompt as it was, so every row of their scorecards comes from the
   same judge, and the sentence goes in before the tool is used after
   them. That timing is the coordinator's choice. Read the new findings
-  a judge calls valid before counting them in a setup's favor: Opus
-  called one of the four sampled ones valid that isn't.
+  a judge calls valid before counting them in a setup's favor: of the
+  five in the sample that Opus alone calls valid (items 2, 3, 4, 8 and
+  10), one isn't.
 - Don't use the comparison with the original reviews to pick a setup.
 - Run the seeds in X35-security-review-model and X36-review-lanes as
   R11-review-overlap plans, as a second signal next to the replay that
