@@ -48,6 +48,11 @@ type ResponseStep interface {
 // sends a request upstream with the guest's credentials or without HTTP
 // policy (SEC04-no-guest-secrets, SEC05-default-deny). The other steps
 // only add checks or credentials, and are skipped when nil.
+//
+// One Steps serves a whole stream. So each step's Apply decides by the
+// stream's Control.Policy() at the moment it runs, the host's current
+// mode included, and never by a policy it kept from the hand-off or an
+// earlier request (S07-01-per-vm-policy, "Open streams").
 type Steps struct {
 	RemoveCredentials Step
 	HeadChecks        []Step

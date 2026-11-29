@@ -39,7 +39,7 @@ func (c *conn) respond(req *httpreq.Request) bool {
 		c.upgrade(req, resp)
 		return false
 	}
-	closeAfter := req.Close || resp.Close || closeDelimited(req, resp)
+	closeAfter := req.Close || resp.Close || closeDelimited(req, resp) || unframed(req, resp)
 	head, ok := c.responseHead(req, resp, closeAfter)
 	if !ok {
 		c.upstreamFailed(errors.New("a response field is outside the form of RFC 9110"), "the upstream response is malformed")
@@ -61,7 +61,11 @@ func (c *conn) respond(req *httpreq.Request) bool {
 // form and framing.
 func (c *conn) readResponse(req *httpreq.Request) (*http.Response, error) {
 	c.ul.left = ResponseHeadCap
-	defer func() { c.ul.left = -1 }()
+	_ = c.up.SetReadDeadline(time.Now().Add(c.h.responseHead))
+	defer func() {
+		c.ul.left = -1
+		_ = c.up.SetReadDeadline(time.Time{})
+	}()
 	for range maxInterim + 1 {
 		resp, err := http.ReadResponse(c.ur, &http.Request{Method: req.Method})
 		if err != nil {
@@ -85,6 +89,13 @@ func bodyAllowed(req *httpreq.Request, resp *http.Response) bool {
 // the upstream connection, so the guest's stream ends after it too.
 func closeDelimited(req *httpreq.Request, resp *http.Response) bool {
 	return bodyAllowed(req, resp) && resp.ContentLength < 0 && !isChunked(resp)
+}
+
+// unframed reports whether the body goes to the guest with no framing:
+// a body of unknown length to an HTTP/1.0 guest, which only the
+// stream's close can end (I498, the code review of PR #812, finding F1).
+func unframed(req *httpreq.Request, resp *http.Response) bool {
+	return bodyAllowed(req, resp) && resp.ContentLength < 0 && !guestChunked(req, resp)
 }
 
 func isChunked(resp *http.Response) bool {
@@ -178,7 +189,8 @@ func (e *guestWriteError) Error() string { return "http1: guest write: " + e.err
 func (e *guestWriteError) Unwrap() error { return e.err }
 
 // toGuest writes the head and the body to the guest, chunked again when
-// guestChunked says so.
+// guestChunked says so. Each wait for the body's next bytes is bounded
+// by ResponsePause (SEC13-bounded-resources).
 func (c *conn) toGuest(head []byte, req *httpreq.Request, resp *http.Response) error {
 	if _, err := c.s.Conn.Write(head); err != nil {
 		return &guestWriteError{err: err}
@@ -187,8 +199,10 @@ func (c *conn) toGuest(head []byte, req *httpreq.Request, resp *http.Response) e
 		return nil
 	}
 	chunked := guestChunked(req, resp)
+	defer func() { _ = c.up.SetReadDeadline(time.Time{}) }()
 	buf := make([]byte, 32<<10)
 	for {
+		_ = c.up.SetReadDeadline(time.Now().Add(c.h.responsePause))
 		n, err := resp.Body.Read(buf)
 		if n > 0 {
 			if _, writeErr := c.s.Conn.Write(chunk(buf[:n], chunked)); writeErr != nil {
@@ -222,23 +236,13 @@ func (c *conn) responseFailed(err error) {
 }
 
 // upgrade handles an upstream 101. Only a WebSocket upgrade that the
-// steps allowed, answered with `Upgrade: websocket`, relays, after it is
-// registered as an open stream that each recompute checks again
+// steps allowed, answered with `Upgrade: websocket`, relays. The
+// request stays in flight, so each recompute checks it again
 // (S07-01-per-vm-policy, "Open streams"). Any other resets the stream
 // with http-tunnel (S07-15-non-http-streams, "Protocol switches").
 func (c *conn) upgrade(req *httpreq.Request, resp *http.Response) {
 	if !req.WebSocket || !isWebSocket(resp.Header.Values("Upgrade")) {
 		c.reset(RuleTunnel, "an upstream 101 to a request that was not a WebSocket upgrade")
-		return
-	}
-	checker, ok := c.steps.Policy.(OpenChecker)
-	if !ok {
-		c.reset(RuleTunnel, "the HTTP policy step gives no open-stream check for a WebSocket")
-		return
-	}
-	// AddCheck resets and logs the stream itself when the check fails at
-	// once.
-	if check := c.ctl.AddCheck(checker.OpenCheck(req)); check != "" {
 		return
 	}
 	h := resp.Header.Clone()
@@ -283,22 +287,26 @@ func isWebSocket(values []string) bool {
 var errResponseHead = errors.New("http1: the response head is over " + strconv.Itoa(ResponseHeadCap) + " bytes")
 
 // headLimit reads from r, at most left bytes while left isn't negative
-// (SEC13-bounded-resources). The bufio.Reader over it may hold up to
-// its buffer's size past the head, so the cap is ResponseHeadCap plus
-// that buffer.
+// (SEC13-bounded-resources), and counts in read every byte it took. The
+// bufio.Reader over it may hold up to its buffer's size past the head,
+// so the cap is ResponseHeadCap plus that buffer.
 type headLimit struct {
 	r    io.Reader
 	left int
+	read int64
 }
 
 func (l *headLimit) Read(p []byte) (int, error) {
-	if l.left < 0 {
-		return l.r.Read(p)
-	}
 	if l.left == 0 {
 		return 0, errResponseHead
 	}
-	n, err := l.r.Read(p[:min(len(p), l.left)])
-	l.left -= n
+	if l.left > 0 {
+		p = p[:min(len(p), l.left)]
+	}
+	n, err := l.r.Read(p)
+	l.read += int64(n)
+	if l.left > 0 {
+		l.left -= n
+	}
 	return n, err
 }

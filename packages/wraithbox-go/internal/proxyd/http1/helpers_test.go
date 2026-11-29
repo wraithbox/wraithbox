@@ -42,9 +42,13 @@ type fakeCtl struct {
 	ended chan string
 	done  chan struct{}
 	once  sync.Once
-	// check is what AddCheck returns; checks counts its calls.
-	check  egressmsg.Check
-	checks atomic.Int32
+	// check is what AddCheck returns; checks counts its calls, and
+	// registered holds what each call registered. policy is what Policy
+	// returns.
+	check      egressmsg.Check
+	checks     atomic.Int32
+	registered []func(*policy.Policy) egressmsg.Check
+	policy     atomic.Pointer[policy.Policy]
 
 	endMu   sync.Mutex
 	isEnded bool
@@ -81,15 +85,43 @@ func (c *fakeCtl) Reset() bool           { return c.end("reset") }
 func (c *fakeCtl) Close() bool           { return c.end("close") }
 func (c *fakeCtl) Done() <-chan struct{} { return c.done }
 func (c *fakeCtl) Policy() *policy.Policy {
-	return nil
+	return c.policy.Load()
 }
 
-func (c *fakeCtl) AddCheck(func(*policy.Policy) egressmsg.Check) egressmsg.Check {
+func (c *fakeCtl) AddCheck(check func(*policy.Policy) egressmsg.Check) egressmsg.Check {
 	c.checks.Add(1)
+	c.endMu.Lock()
+	c.registered = append(c.registered, check)
+	c.endMu.Unlock()
 	if c.check != "" {
 		c.Reset()
 	}
 	return c.check
+}
+
+// recompute applies p as a policy recompute does: it runs each
+// registered check, and resets the stream at the first that fails.
+func (c *fakeCtl) recompute(p *policy.Policy) {
+	c.policy.Store(p)
+	c.endMu.Lock()
+	checks := append([]func(*policy.Policy) egressmsg.Check(nil), c.registered...)
+	c.endMu.Unlock()
+	for _, check := range checks {
+		if check(p) != "" {
+			c.Reset()
+			return
+		}
+	}
+}
+
+// hasEnded reports whether the stream has ended, without waiting.
+func (c *fakeCtl) hasEnded() bool {
+	select {
+	case <-c.done:
+		return true
+	default:
+		return false
+	}
 }
 
 func (c *fakeCtl) SendWhileOpen(record func(), send func() error) error {
@@ -121,19 +153,28 @@ func (c *fakeCtl) CloseOnEnd(cl io.Closer) bool {
 // it refuses them.
 type passStep struct {
 	calls  atomic.Int32
-	refuse *httpreq.Refusal
+	refuse atomic.Pointer[httpreq.Refusal]
 }
 
 func (p *passStep) Apply(*httpreq.Request) *httpreq.Refusal {
 	p.calls.Add(1)
-	return p.refuse
+	return p.refuse.Load()
 }
 
-// policyStep is a policy step that gives an open-stream check.
-type policyStep struct{ passStep }
+// policyStep is a policy step that gives a recompute check, which fails
+// with deny set.
+type policyStep struct {
+	passStep
+	deny atomic.Bool
+}
 
 func (p *policyStep) OpenCheck(*httpreq.Request) func(*policy.Policy) egressmsg.Check {
-	return func(*policy.Policy) egressmsg.Check { return "" }
+	return func(*policy.Policy) egressmsg.Check {
+		if p.deny.Load() {
+			return "policy-recomputed"
+		}
+		return ""
+	}
 }
 
 // dropCookies is a response step that removes Set-Cookie.
