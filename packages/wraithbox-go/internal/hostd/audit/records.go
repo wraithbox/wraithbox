@@ -121,7 +121,7 @@ type Git struct {
 	Reason  string `json:"reason,omitempty"`
 }
 
-// Session is a session: a debug shell in V1-M2.
+// Session is a session: a debug shell, or an agent session.
 type Session struct {
 	ID          string `json:"id"`
 	Kind        string `json:"kind"`
@@ -131,6 +131,11 @@ type Session struct {
 	ExitCode    *int   `json:"exit_code,omitempty"`
 	Signal      *int   `json:"signal,omitempty"`
 	Detail      string `json:"detail,omitempty"`
+	// Agent is an agent session's command name, such as claude.
+	Agent string `json:"agent,omitempty"`
+	// WIP is an agent session's WIP result as wb-hostd recorded it: none,
+	// pushed, commit-failed or push-failed (S08-03-pushes, "Session end").
+	WIP string `json:"wip,omitempty"`
 }
 
 // Kill is a kill of a project user's processes
@@ -170,8 +175,11 @@ func guestText(s string, n int) string {
 	return s
 }
 
-// The session kind of a debug shell.
-const sessionDebugShell = "debug-shell"
+// The session kinds: a debug shell, and an agent session.
+const (
+	sessionDebugShell = "debug-shell"
+	sessionAgent      = "agent-session"
+)
 
 // hostName is the host's name for a record that belongs to no VM.
 var hostName = sync.OnceValue(func() string {
@@ -307,6 +315,45 @@ func (r run) shell(a activity, o outcome, msg string, s Session, f Fields) Recor
 	s.Kind = sessionDebugShell
 	f.Session = &s
 	return r.lifecycle(Product{Name: sessionDebugShell, UID: s.ID}, a, o, msg, f)
+}
+
+// SessionOpened is the 6002 record of an agent session's open, once it
+// is admitted to a run of its VM (S06-09-session-lifecycle). The session
+// starts in the guest only once it is written (S09-11-audit, "Free space
+// and failed writes").
+func SessionOpened(slot string, generation uint64, rule string, s Session, peer *Peer) Record {
+	r := run{slot, generation}
+	f := r.fields("open", rule)
+	f.Peer = peer
+	return r.agentSession(appStart, outcomeOK, "session open", s, f)
+}
+
+// SessionEnded is the 6002 record of an agent session's transition to
+// ended, with the rule that ended it (S06-09-session-lifecycle, "Session
+// states"). decision is end for an end by the guest's report that wb-hostd
+// accepted, and fail for a Wraith Box failure. generation is 0 for a
+// session that ended before its VM run was known.
+func SessionEnded(slot string, generation uint64, decision, rule string, s Session) Record {
+	r := run{slot, generation}
+	o := outcomeOK
+	if decision != "end" {
+		o = outcomeFailed
+	}
+	return r.agentSession(appStop, o, "session "+decision, s, r.fields(decision, rule))
+}
+
+// SessionRefused is the 6002 record of an agent session refused before
+// it had a session record: its form, its flags, its project, or the
+// audit log. It belongs to no VM. s holds what the open named.
+func SessionRefused(rule string, s Session, peer *Peer) Record {
+	f := Fields{Decision: "refuse", Rule: rule, Peer: peer}
+	return run{}.agentSession(appStart, outcomeFailed, "session refused", s, f)
+}
+
+func (r run) agentSession(a activity, o outcome, msg string, s Session, f Fields) Record {
+	s.Kind = sessionAgent
+	f.Session = &s
+	return r.lifecycle(Product{Name: sessionAgent, UID: s.ID}, a, o, msg, f)
 }
 
 // ProcessesLeft is the 2004 record of a kill result of processes left
