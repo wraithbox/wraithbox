@@ -86,7 +86,9 @@ by the rules of S05-04-naming.
 ### `wb project place`
 
 `wb project place` sets the project's `placement`
-(S06-04-vms-and-placement).
+(S06-04-vms-and-placement). It's refused while the project has a
+session that hasn't ended (S06-09-session-lifecycle, "Opening a
+session").
 
 In a repository that isn't a project yet, it first registers one, by
 the rules of S05-04-naming. Those include the moved-project refusal and
