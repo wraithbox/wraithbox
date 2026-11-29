@@ -95,18 +95,35 @@ func prepareDir(dir string, owner uint32) error {
 		return &Refusal{Rule: RuleDirUnsafe, Path: dir, msg: "not an absolute path"}
 	}
 	for _, p := range pathAndParents(dir) {
-		if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
-			if err := os.Mkdir(p, 0o755); err != nil { //nolint:gosec // G301: readable by all as /Library is; only root can write it, which checkDir checks
-				return dirFailed(p, err)
-			}
-			// The umask may have taken bits off.
-			if err := os.Chmod(p, 0o755); err != nil { //nolint:gosec // G302: a directory, readable by all as /Library is
-				return dirFailed(p, err)
-			}
+		if err := makeDir(p); err != nil {
+			return err
 		}
 		if err := checkDir(p, owner); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// makeDir makes the directory p when it is missing. Another installer
+// can make it between the Lstat and the Mkdir: wb-guestd and
+// wb-guestroot update at one boot (S06-12-guest-agent, "Update at
+// start"). Mkdir then fails with EEXIST, and the directory the other
+// made gets the same checkDir as one that was there.
+func makeDir(p string) error {
+	if _, err := os.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	err := os.Mkdir(p, 0o755) //nolint:gosec // G301: readable by all as /Library is; only root can write it, which checkDir checks
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return dirFailed(p, err)
+	}
+	// The umask may have taken bits off.
+	if err := os.Chmod(p, 0o755); err != nil { //nolint:gosec // G302: a directory, readable by all as /Library is
+		return dirFailed(p, err)
 	}
 	return nil
 }

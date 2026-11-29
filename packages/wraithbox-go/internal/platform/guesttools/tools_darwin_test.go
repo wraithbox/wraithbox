@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -144,6 +145,34 @@ func TestPrepareDirRefuses(t *testing.T) {
 	}
 	if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("PrepareDir made %s: %v", dir, err)
+	}
+}
+
+// TestMakeDirRace: installers that make one missing directory at once
+// all go on to its check, none refuses with RuleDirFailed (X31-admin-
+// channel saw 146 of 200 rounds refuse before the EEXIST case). A
+// directory under a missing parent still fails.
+func TestMakeDirRace(t *testing.T) {
+	for round := range 50 {
+		p := filepath.Join(t.TempDir(), "libexec")
+		var wg sync.WaitGroup
+		errs := make([]error, 4)
+		for i := range errs {
+			wg.Go(func() { errs[i] = makeDir(p) })
+		}
+		wg.Wait()
+		for i, err := range errs {
+			if err != nil {
+				t.Fatalf("round %d, installer %d: makeDir = %v", round, i, err)
+			}
+		}
+		if err := checkDir(p, uint32(os.Getuid())); err != nil {
+			t.Fatalf("round %d: checkDir = %v", round, err)
+		}
+	}
+	missing := filepath.Join(t.TempDir(), "missing", "libexec")
+	if err := makeDir(missing); ruleOf(err) != RuleDirFailed {
+		t.Fatalf("makeDir(under a missing parent) = %v, want %s", err, RuleDirFailed)
 	}
 }
 
