@@ -61,7 +61,7 @@ Figure 1. The noise floor of X34-review-replay: today's code and security review
 
 ## Options
 
-How X35-security-review-model and X36-review-lanes use the replay. I816 has about $287 left of its $500 for these two spikes, X37-sonnet-builder and the builders.
+How X35-security-review-model and X36-review-lanes use the replay. I816 has about $287 left of its $500 for these two spikes, X37-sonnet-builder and the builders. The $213 spent is $90.58 of interactive session spend, the maintainer's figure when the batches ended, plus $122.36 of headless runs. The comment "Budget basis for the runs per setup (2026-11-29)" on I816 gives each figure ([comment](https://github.com/wraithbox/wraithbox/issues/816#issuecomment-7253220169)).
 
 <div class="wb-options">
 <div class="wb-option" data-recommended>
@@ -80,7 +80,7 @@ Each setup runs once on all nine pull requests. A setup that finds 7 or more kno
 
 Each setup runs twice on all nine pull requests, and today's setup gets its second run.
 
-- **Cost:** estimated at about $160 for X35-security-review-model and $130 for X36-review-lanes, more than is left beside X37-sonnet-builder and the builders.
+- **Cost:** the coordinator estimated, before any candidate ran, about $160 for X35-security-review-model (about $27 a run for the security reviewer on Opus at high, about $38 on Fable at medium) and $130 for X36-review-lanes (about $13, $7, $25 and $18 a run for its four setups). By that estimate everything still planned comes to about $410 with two runs per setup against about $287 left, and to about $265 with one run per setup before any second run.
 - **Shows:** a difference of 5 or more in the means. A true difference is found 80% of the time from about 7.
 
 </div>
@@ -131,7 +131,7 @@ Confidence in A is medium. The noise was measured on five pull requests, two run
 
 **Why the original reviews can't serve as the bar.** The known defects were collected from the original reviews themselves, so those reviews find most of them by construction. They also ran on an older Claude Code, whose built-in review skill used eight angles where it now uses four. Today's replay finds 25 and 34 of 57 where the originals found 34 and 40, and that gap can't be split between the version, the noise and the key. The key also means a setup that finds other real defects doesn't get recall for them, which works against review lanes.
 
-**What went wrong with the tool.** The check that a reviewer stayed in its clone threw out five valid runs at first, and their retries became extra replicates. A judge once climbed out of its clone and was rerun. And the scorer counted three of the judge's matches as misses, because the judge dropped a rating suffix from a key id. The tool now handles each of these, and the result page describes them.
+**What went wrong with the tool.** The check that a reviewer stayed in its clone threw out five valid runs at first. Four retries became extra replicates, because one of the five was itself the retry of the PR804 code run. A judge once climbed out of its clone and was rerun. And the scorer counted three of the judge's matches as misses, because the judge dropped a rating suffix from a key id. The tool now handles each of these, and the result page describes them.
 
 **Glossary**
 
