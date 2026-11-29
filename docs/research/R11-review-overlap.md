@@ -489,7 +489,7 @@ replay the Specs lane only.
 ## Limits
 
 - Classes, outcomes and duplicate pairs are one reader's judgment.
-  The data branch has every line of `annot.txt` for checking.
+  The data branch has the `annot.txt` line of every finding counted here.
 - Some security findings are left out, so the security counts are
   lower than the reviews show.
 - The source of a code finding is a location match. The strict and
