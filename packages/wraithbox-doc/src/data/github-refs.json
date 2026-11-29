@@ -3841,7 +3841,7 @@
 	},
 	"629": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-vmd: call ProvisioningCheck where provisioning options reach a VM",
 		"summary": "Found in the review of #625 (#463), code review F1."
 	},
@@ -4926,5 +4926,41 @@
 		"state": "open",
 		"title": "wb-hostd: clear a daemon's wildcard set at an in-band marker on its accounting channel",
 		"summary": "Follow-up from the security review of #806 (#627, campaign #792), finding F1 (fold, low, not exploitable)."
+	},
+	"810": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(swift): run ProvisioningCheck in wb-vmd's start path",
+		"summary": "The build VM's wb-vmd now really starts a VM with the macOS provisioning options, the step that creates the guest admin user and turns on remote login for the image build's one SSH session."
+	},
+	"811": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Build the admin path on the host: the admin service, the mark and wb vm admin",
+		"summary": "Split from #614."
+	},
+	"812": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(proxyd): HTTP/1.1 on inspected streams",
+		"summary": "wb-proxyd can now serve HTTP/1.1 on an inspected stream."
+	},
+	"813": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(guestroot): add wb-guestroot, the guest end of the admin path",
+		"summary": "The guest now has a second daemon of its own, wb-guestroot, that gives the host a root login shell on a terminal."
+	},
+	"814": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(download): wb-download, its entries, confinement, fetches and records",
+		"summary": "This adds wb-download, the one program that fetches what an image build needs from the internet: Apple's restore image catalog and a restore image, or the Claude Code channel file and a release."
+	},
+	"815": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: TestC11StoppedUnexpectedly misses the stop log on Windows on train/792",
+		"summary": "TestC11StoppedUnexpectedly (packages/wraithbox-go/internal/hostd/vm/vm_test.go:554) failed on train/792 at 0f9b2314, job Go (windows-2025) of run 46213043888:"
 	}
 }
