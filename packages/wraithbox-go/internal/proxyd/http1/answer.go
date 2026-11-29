@@ -93,9 +93,13 @@ func (c *conn) upstreamFailed(err error, detail string) {
 
 // idleClosed reports whether err is the end of a kept upstream
 // connection before any byte of the response in flight: a response came
-// whole on it before, and nothing was read since. A deadline isn't one.
+// whole on it before, and nothing was read since, nor left unread after
+// it. Bytes the server sent after a response aren't an idle close, so
+// they get the 502 with upstream-request-failed (I498, the code review
+// of PR #812, round 2, finding F11). A deadline isn't one either.
 func (c *conn) idleClosed(err error) bool {
-	return c.responses > 0 && c.ul.read == c.readBefore && !errors.Is(err, os.ErrDeadlineExceeded)
+	return c.responses > 0 && c.bufferedBefore == 0 && c.ul.read == c.readBefore &&
+		!errors.Is(err, os.ErrDeadlineExceeded)
 }
 
 // currentMode is the stream's mode under the policy in effect now,

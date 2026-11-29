@@ -144,11 +144,14 @@ These bounds are fixed in code (SEC13-bounded-resources):
 
 Each recompute checks the request whose response is in flight, a
 WebSocket relay or a server-sent event stream included, and resets the
-stream when the new policy no longer allows it (S07-01-per-vm-policy,
-"Open streams"). The policy step gives this check, and without one every
-request gets `http-step-missing` and none goes upstream. Between
-requests there is nothing to check, because the next request passes
-the steps under the policy in effect when it arrives.
+stream when the new policy no longer allows it, or the request's
+binding is gone or changed (S07-01-per-vm-policy, "Open streams"). The
+policy step gives this check, and without one every request gets
+`http-step-missing` and none goes upstream. Between requests there is
+nothing to check, because the next request passes the steps under the
+policy in effect when it arrives. Once a later request passed the
+steps, the check runs on it once more under the policy in effect, so a
+recompute that landed while the steps ran still resets the stream.
 
 A body has no total cap: it streams through with constant memory. A
 response head, with the interim answers before it, is capped at 1 MiB,
