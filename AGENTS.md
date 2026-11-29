@@ -56,7 +56,9 @@ Fresh clone: `mise trust && mise install`, then `mise run install`.
 | `mise run go:worksum` | Rewrite `go.work.sum` after a Go dependency change. `lint` fails while it's stale |
 | `mise run gha:lint` | actionlint + shellcheck over workflows |
 | `mise run prose:lint` | Vale over Markdown and MDX; errors fail, warnings advise |
-| `mise run prose:spell` | cspell (American English) over every tracked file |
+| `mise run prose:lint-changed` | Vale over the lines changed against `origin/main`, for local work; `ci` runs the full `prose:lint` |
+| `mise run prose:spell` | cspell (American English) over every tracked file that isn't source code |
+| `mise run prose:spell-code` | cspell over source code; only warns, and nothing runs it by default |
 | `mise run audit` | zizmor over `.github/`; needs a GitHub token |
 | `mise run vuln` | osv-scanner + govulncheck; network, no token; govulncheck findings warn |
 | `mise run doc:index` | Rewrite the tables of the indexes in `docs/` (S00-index, …); the build fails when one is stale |
@@ -126,9 +128,12 @@ and the rule that made it.
 links and images root-relative.
 
 **Prose:** Vale lints every Markdown and MDX file (`mise run prose:lint`)
-and cspell spell-checks every tracked file, code included (`mise run
-prose:spell`, American English). Errors fail `ci`. Warnings do not:
-read each one and fix the text where the rule is right. Names and
+and cspell spell-checks every tracked file that isn't source code (`mise
+run prose:spell`, American English). Source code has its own check,
+`mise run prose:spell-code`, which only warns and which nothing runs by
+default. Errors fail `ci`. Warnings do not: while you work, run `mise
+run prose:lint-changed` to see only the ones on lines you changed, and
+fix the text where the rule is right. Names and
 jargon go in `cspell-words.txt`, and the casing of names in
 `.vale/styles/config/vocabularies/wraithbox/accept.txt`. `.vale.ini`
 says which rule runs at which level. Agent prose has tells, and the

@@ -421,9 +421,10 @@ jobs:
 
   docs:
     name: Docs
-    # Runs on every pull request: cspell checks every tracked file, code
-    # included. Only the site check and build steps are skipped when
-    # detection found no docs input changed.
+    # Runs on every pull request: the prose checks (Vale, and cspell over
+    # every tracked file that isn't source code, #760). Only the site check
+    # and build steps are skipped when detection found no docs input
+    # changed.
     needs: changes
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
@@ -454,7 +455,8 @@ jobs:
         run: mise run doc:install-frozen
 
       # Prose checks for the whole repository, not just the site: Vale
-      # over every Markdown/MDX file, cspell over every tracked text file.
+      # over every Markdown/MDX file, cspell over every tracked text file
+      # that isn't source code.
       # They run here because cspell comes from the docs package's
       # bun-locked install above.
       - name: Prose lint (Vale)
