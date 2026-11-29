@@ -194,9 +194,11 @@ export class RunAll extends Error {}
  */
 export function checkSymlinks(git, base) {
 	try {
-		for (const line of git('ls-files', '-s', '-z').split('\0').filter(Boolean)) {
-			const found = /^120000 ([0-9a-f]{40}) \d\t(.+)$/s.exec(line);
-			if (!found) continue;
+		// `<mode> <type> <object ID>`, a tab, the path. The ID has 40 or 64 hex digits.
+		for (const line of git('ls-tree', '-r', '-z', 'HEAD').split('\0').filter(Boolean)) {
+			if (!line.startsWith('120000 ')) continue;
+			const found = /^120000 blob ([0-9a-f]{40}|[0-9a-f]{64})\t(.+)$/s.exec(line);
+			if (!found) throw new RunAll(`cannot read the symbolic link entry ${JSON.stringify(line)}`);
 			const target = git('cat-file', 'blob', found[1]);
 			if (ALLOWED_SYMLINKS[found[2]] !== target) {
 				throw new RunAll(`tracked symbolic link ${found[2]} -> ${JSON.stringify(target)} is not allowed`);

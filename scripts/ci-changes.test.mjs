@@ -131,15 +131,16 @@ describe('symbolic links', () => {
 	/**
 	 * A stand-in for git. `links` are the tracked links at HEAD, and `raw`
 	 * the entries of `git diff --raw -z`.
-	 * @param {{links?: Record<string, string>, raw?: string[], fail?: boolean}} state
+	 * @param {{links?: Record<string, string>, raw?: string[], fail?: boolean, extra?: string[]}} state
 	 */
 	const stubGit =
-		({ links = {}, raw = [], fail = false } = {}) =>
+		({ links = {}, raw = [], fail = false, extra = /** @type {string[]} */ ([]) } = {}) =>
 		(/** @type {string[]} */ ...args) => {
 			if (fail) throw new Error('git failed');
 			const ids = Object.keys(links);
-			if (args[0] === 'ls-files') {
-				return `${[...ids.map((link, i) => `120000 ${zero(i + 1)} 0\t${link}`), `100644 ${'f'.repeat(40)} 0\tREADME.md`].join('\0')}\0`;
+			if (args[0] === 'ls-tree') {
+				const entries = [...ids.map((link, i) => `120000 blob ${zero(i + 1)}\t${link}`), `100644 blob ${'f'.repeat(40)}\tREADME.md`, ...extra];
+				return `${entries.join('\0')}\0`;
 			}
 			if (args[0] === 'cat-file') return links[ids[Number(args[2]) - 1]];
 			if (args[0] === 'diff') return raw.length ? `${raw.join('\0')}\0` : '';
@@ -153,10 +154,37 @@ describe('symbolic links', () => {
 		expect(() => checkSymlinks(git, 'HEAD')).not.toThrow();
 	});
 
-	test.each(Object.entries(ALLOWED_SYMLINKS))('the rules for %s give no job beyond those of %s', (link, target) => {
-		const own = jobsFor([link]);
-		const targets = jobsFor([target]);
-		expect(own.filter((job) => !targets.includes(job))).toEqual([]);
+	/**
+	 * What is wrong with an allowlist entry, or an empty list. The target is
+	 * resolved against the link's directory.
+	 * @param {string} link
+	 * @param {string} target
+	 * @param {string[]} tracked the tracked links
+	 */
+	const guard = (link, target, tracked) => {
+		const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(link), target));
+		/** @type {string[]} */
+		const problems = [];
+		if (target.startsWith('/') || resolved === '..' || resolved.startsWith('../')) problems.push(`${resolved} is outside the repository`);
+		if (tracked.includes(resolved)) problems.push(`${resolved} is itself a link`);
+		if (classify(resolved).rules[0] === 'no rule matches: every job') problems.push(`no rule matches ${resolved}`);
+		const targets = jobsFor([resolved]);
+		const beyond = jobsFor([link]).filter((job) => !targets.includes(job));
+		if (beyond.length) problems.push(`${link} runs ${beyond.join(', ')} beyond ${resolved}`);
+		return problems;
+	};
+
+	test.each(Object.entries(ALLOWED_SYMLINKS))('the allowed link %s -> %s resolves inside the repository to a plain file the rules know, with no job beyond the target\'s', (link, target) => {
+		expect(guard(link, target, Object.keys(ALLOWED_SYMLINKS))).toEqual([]);
+	});
+
+	test.each([
+		['a link out of the repository', 'packages/wraithbox-go/internal/x.go', '../../../../docs/data.go', 'is outside the repository'],
+		['a Go link into docs', 'packages/wraithbox-go/internal/x.go', '../../../docs/data.go', 'runs bundle, go, vuln beyond docs/data.go'],
+		['a link to a link', 'a.md', 'CLAUDE.md', 'is itself a link'],
+		['a target no rule matches', 'a.md', 'LICENSE', 'no rule matches LICENSE'],
+	])('the guard rejects %s', (_name, link, target, problem) => {
+		expect(guard(link, target, ['CLAUDE.md']).join('; ')).toContain(problem);
 	});
 
 	test('an allowed link with its target and no change passes', () => {
@@ -184,6 +212,21 @@ describe('symbolic links', () => {
 
 	test('a changed regular file passes', () => {
 		expect(() => checkSymlinks(stubGit({ raw: [`:100644 100644 ${zero(1)} ${zero(2)} M`, 'AGENTS.md'] }), base)).not.toThrow();
+	});
+
+	test('a mode-120000 entry the parser can not read throws RunAll', () => {
+		expect(() => checkSymlinks(stubGit({ extra: [`120000 tree ${zero(9)}\tbad`] }), base)).toThrow('cannot read the symbolic link entry');
+		expect(() => checkSymlinks(stubGit({ extra: ['120000 blob xyz\tbad'] }), base)).toThrow(RunAll);
+	});
+
+	test('a 64-digit object ID is read, and a link with it is checked', () => {
+		const long = 'a'.repeat(64);
+		const git = (/** @type {string[]} */ ...args) => {
+			if (args[0] === 'ls-tree') return `120000 blob ${long}\tCLAUDE.md\0`;
+			if (args[0] === 'cat-file') return args[2] === long ? 'AGENTS.md' : '';
+			return '';
+		};
+		expect(() => checkSymlinks(git, base)).not.toThrow();
 	});
 
 	test('a failure to list the links throws RunAll', () => {
