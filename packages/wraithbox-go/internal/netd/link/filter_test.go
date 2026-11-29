@@ -130,6 +130,39 @@ func TestFilter(t *testing.T) {
 	}
 }
 
+// TestFilterBuild checks the filter in build mode (S07-18-build-network,
+// SEC05-default-deny): only DHCP passes of UDP, and the rest, DNS
+// included, is dropped with build-egress-refused. TCP still reaches the
+// stack, which resets it, and every other step is as in session mode.
+func TestFilterBuild(t *testing.T) {
+	cfg := nt.Config()
+	cfg.Build = true
+	f := NewFilter(&cfg)
+	dhcp := nt.UDP(68, 67, make([]byte, 300))
+	syn := nt.TCPSyn(40000, 22)
+	cases := []filterCase{
+		{"DNS to the gateway", ip4(nt.Leased, nt.Gateway, udpNum, nt.UDP(5353, 53, []byte("q"))), netd.RuleBuildEgressRefused},
+		{"UDP to a public address", ip4(nt.Leased, public, udpNum, nt.UDP(5353, 123, nil)), netd.RuleBuildEgressRefused},
+		{"DHCP to another host", ip4(nt.Leased, otherHost, udpNum, dhcp), netd.RuleBuildEgressRefused},
+		{"DHCP discover from 0.0.0.0", nt.Ethernet(nt.Broadcast, nt.GuestMAC, ethIPv4, nt.IPv4(zero, limited, udpNum, dhcp)), ""},
+		{"DHCP renew to the gateway", ip4(nt.Leased, nt.Gateway, udpNum, dhcp), ""},
+		{"TCP to a public address", ip4(nt.Leased, public, tcpNum, syn), ""},
+		{"ping to the gateway", ip4(nt.Leased, nt.Gateway, icmpNum, nt.ICMP(header.ICMPv4Echo, 0)), ""},
+		{"broadcast other than DHCP", nt.Ethernet(nt.Broadcast, nt.GuestMAC, ethIPv4, nt.IPv4(nt.Leased, limited, udpNum, nt.UDP(137, 137, nil))), netd.RuleIPBroadcast},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rule, ok := f.Check(tc.frame)
+			if ok != (tc.rule == "") || rule != tc.rule {
+				t.Fatalf("Check = %q, %v; want %q", rule, ok, tc.rule)
+			}
+			if ref := reference(&cfg, tc.frame); (ref == nil) != ok {
+				t.Fatalf("the reference check says %v", ref)
+			}
+		})
+	}
+}
+
 // TestFilterMTU checks the size step at the smallest MTU too.
 func TestFilterMTU(t *testing.T) {
 	cfg := nt.Config()
@@ -150,26 +183,41 @@ func TestFilterMTU(t *testing.T) {
 // "Fuzzing"). The filter and a second check written with gVisor's header
 // package must agree on every frame, and a frame longer than MTU + 14
 // bytes, which is what a truncated read fills the buffer with, never
-// passes.
+// passes. The filter in build mode agrees with the reference too, and
+// passes no frame the session filter drops.
 func FuzzLinkFilter(f *testing.F) {
 	cfg := nt.Config()
 	filter := NewFilter(&cfg)
+	buildCfg := nt.Config()
+	buildCfg.Build = true
+	build := NewFilter(&buildCfg)
 	for _, tc := range filterCases() {
 		f.Add(tc.frame)
 	}
 	f.Add(bytes.Repeat([]byte{0xff}, packetlink.ReadBufferSize(cfg.MTU)))
 	f.Fuzz(func(t *testing.T, frame []byte) {
-		rule, ok := filter.Check(frame)
-		if ok && rule != "" || !ok && rule == "" {
-			t.Fatalf("Check = %q, %v", rule, ok)
-		}
-		if ok && len(frame) > packetlink.MaxFrame(cfg.MTU) {
-			t.Fatalf("a frame of %d bytes passed", len(frame))
-		}
-		if err := reference(&cfg, frame); (err == nil) != ok {
-			t.Fatalf("the filter and the reference check disagree: Check = %q, reference: %v", rule, err)
+		ok := agreeWithReference(t, &cfg, filter, frame)
+		if agreeWithReference(t, &buildCfg, build, frame) && !ok {
+			t.Fatal("build mode passed a frame the session filter drops")
 		}
 	})
+}
+
+// agreeWithReference checks one filter's verdict on frame against the
+// reference check, and returns whether the frame passed.
+func agreeWithReference(t *testing.T, cfg *netd.Config, filter *Filter, frame []byte) bool {
+	t.Helper()
+	rule, ok := filter.Check(frame)
+	if ok && rule != "" || !ok && rule == "" {
+		t.Fatalf("Check = %q, %v", rule, ok)
+	}
+	if ok && len(frame) > packetlink.MaxFrame(cfg.MTU) {
+		t.Fatalf("a frame of %d bytes passed", len(frame))
+	}
+	if err := reference(cfg, frame); (err == nil) != ok {
+		t.Fatalf("the filter (build %v) and the reference check disagree: Check = %q, reference: %v", cfg.Build, rule, err)
+	}
+	return ok
 }
 
 // reference is the link filter written again with gVisor's header
@@ -259,7 +307,7 @@ func referenceProtocol(cfg *netd.Config, proto tcpip.TransportProtocolNumber, ds
 	case header.TCPProtocolNumber:
 		return true
 	case header.UDPProtocolNumber:
-		return dhcpOK || dst == cfg.Gateway && len(body) >= header.UDPMinimumSize && header.UDP(body).DestinationPort() == 53
+		return dhcpOK || !cfg.Build && dst == cfg.Gateway && len(body) >= header.UDPMinimumSize && header.UDP(body).DestinationPort() == 53
 	case header.ICMPv4ProtocolNumber:
 		return dst == cfg.Gateway && len(body) >= header.ICMPv4MinimumSize &&
 			header.ICMPv4(body).Type() == header.ICMPv4Echo && header.ICMPv4(body).Code() == 0
