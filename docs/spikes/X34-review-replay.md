@@ -12,11 +12,17 @@ Wraith Box, not the product.
 
 ## For review
 
+- **Assessed 2026-11-29 (I823), after the spikes that used it:** yes,
+  the replay works and was useful. X35-security-review-model,
+  X36-review-lanes and X37-sonnet-builder each ended in a decision the
+  maintainer could make from its numbers. The replay measures a harness
+  and a model together, and its numbers vary from run to run. The
+  conditions below say by how much.
 - **Decides:** whether X35-security-review-model (I824) and
   X36-review-lanes (I825) can score their setups with this replay, and
   how many runs a setup needs for that.
-- **You are approving:** the answer, yes with conditions, and these
-  conditions:
+- **You are approving:** the answer, yes, and these conditions on how
+  to read a difference:
   - over the nine pull requests, with one run of each of two setups, a
     difference of 7 or more of the 58 reference defects is more than
     chance. With two runs of each, a difference of 5 or more in their
@@ -46,13 +52,14 @@ Wraith Box, not the product.
   ten findings under "For the maintainer to judge" are in. They agree
   with the Opus judge on 8 of the 10, and the Opus judge stays. A
   sentence about dismissals is to be added to its prompt.
-- **Open decisions:**
-  - when that sentence goes in. The coordinator judges the runs of
-    X35-security-review-model and X36-review-lanes with the prompt as
-    it was, so their recall still credits a dismissal like item 9. The
-    other choice is to add it now and judge every run again;
-  - how many runs per setup to spend, given what is left of the budget
-    of I816. The recommendation below is a recommendation, not a rule.
+- **Settled by the runs since:**
+  - the sentence isn't in the judge's prompt yet. The coordinator
+    judged the runs of X35-security-review-model and X36-review-lanes
+    with the prompt as it was, so their recall still credits a
+    dismissal like item 9. It goes in before the replay is used again;
+  - the runs per setup, which was a question while the runs were still
+    ahead. X35-security-review-model and X36-review-lanes record what
+    each setup ran.
 
 ## Question
 
@@ -64,8 +71,9 @@ differences worth acting on.
 
 ## Answer
 
-**Yes, with conditions.** Two runs of today's setup disagree on 18%
-of the reference defects, about one in five or six. Over the nine pull
+**Yes.** The replay can tell two setups apart, and the conditions say
+how large a difference has to be. Two runs of today's setup disagree on
+18% of the reference defects, about one in five or six. Over the nine pull
 requests of the replay set, two setups run once each have to differ by
 7 or more of the 58 reference defects before the difference is more
 than chance, and by 5 or more in the mean of two runs each. Those
@@ -711,4 +719,4 @@ and the method of I816 holds.
 The `results/` directory holds the scored tables of every run and both
 judges. Raw transcripts and review texts stay on the maintainer's disk.
 
-**Status:** Answered 2026-11-29: yes, with conditions. Setups run once each must differ by 7 or more of 58 reference defects to be more than chance, or by 5 or more in the mean of two runs.
+**Status:** Answered 2026-11-29: yes. The replay works and was useful, within the noise of measuring a harness and a model together. Setups run once each must differ by 7 or more of 58 reference defects to be more than chance, or by 5 or more in the mean of two runs. X35-security-review-model, X36-review-lanes and X37-sonnet-builder each reached a decision with it.

@@ -12,6 +12,8 @@ Box, not the product.
 
 ## For review
 
+- **Decided 2026-11-29 (I826):** not an improvement. Builders stay on
+  Opus 5.5.
 - **Decides:** whether builders in the next campaign run on Sonnet 5.5
   at medium, and for which kinds of issue (I816, gate 2).
 - **You are approving:** the answer, no for the one spec issue, no by
@@ -42,8 +44,9 @@ Box, not the product.
 - **Assumed:** that the original's first build, cut at the
   coordinator's first message, is the fair cost to compare. The
   original then ran fix rounds on top: $14.31 over all rounds.
-- **Open decision:** which builders, if any, move to Sonnet. The
-  recommendation keeps them on Opus.
+- **No open decision.** The question was which builders, if any, move
+  to Sonnet. The recommendation keeps them on Opus, and the decision
+  above follows it.
 
 ## Question
 
@@ -55,10 +58,12 @@ for an answer per kind of issue.
 
 ## Answer
 
-**No for the spec issue. No by a small margin for the Swift feature.
-Yes with conditions for the `wb-netd` fix and the test fix. Each kind
-rests on one rebuild, I194 included, so none of these answers moves a
-builder alone.** Sonnet's
+**No, a builder on Sonnet is not an improvement.** That is the
+maintainer's reading (I826) of the answers by kind of issue: no for the
+spec issue, no by a small margin for the Swift feature, and yes with
+conditions for the `wb-netd` fix and the test fix. Each kind rests on
+one rebuild, I194 included, so none of these answers moves a builder
+alone. Sonnet's
 rebuilds cost 9% to 34% of the originals' first builds, and all four
 passed the gate. The grade follows the question: the rounds a rebuild
 would need against the original's, and the money.
@@ -571,4 +576,4 @@ their round 1 reviews, the edit history of their bodies and every
 session's cost. Raw transcripts, review texts and the rebuilt branches
 stay on the maintainer's disk.
 
-**Status:** Answered 2026-11-29: no for the spec issue, no by a small margin for the feature, yes with conditions for the `wb-netd` fix and the test fix, one rebuild each. All four Sonnet rebuilds passed the gate for 18% of the cost, and the blind judge preferred the original on all four.
+**Status:** Answered 2026-11-29: no. All four Sonnet rebuilds passed the gate for 18% of the cost, and the blind judge preferred the original on all four. By kind of issue, one rebuild each: no for the spec issue, no by a small margin for the feature, yes with conditions for the `wb-netd` fix and the test fix. Decided 2026-11-29 (I826): not an improvement, builders stay on Opus 5.5.

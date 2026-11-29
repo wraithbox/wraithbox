@@ -70,28 +70,7 @@ issue, the spike result, or the spec). A brief explains it.
 | B543-project-metrics | Should Wraith Box continue to V1, and at what pace? | Awaiting decision |
 | B618-restore-downgrade | Can a compromised wb-download install an older macOS build? | Answered 2026-11-29: no. Decided 2026-11-29: B, pin the known builds (I658) |
 | B754-handoff-contract | What happens to one VM's hand-off socket, from its creation to its end? | Decided 2026-11-11: A |
-| B823-review-replay | Can a replay of past reviews tell two reviewer setups apart? | Answered 2026-11-29: yes, with conditions |
-| B824-security-review-model | Can the security reviewer run on a cheaper model and find the same defects? | Answered 2026-11-29: no |
-| B825-review-lanes | Can a review recipe of our own, or a set of review lanes, find what today's two reviewers find? | Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, no for the rest, on weaker evidence for the mixed lanes. Decided 2026-11-29: B, today's two reviewers and the built-in skill stay, and no setup of the spike is adopted |
-| B826-sonnet-builder | Can builders run on Sonnet and hand back the same work for less? | Answered 2026-11-29: no for the spec issue, no by a small margin for the feature, yes with conditions for the `wb-netd` fix and the test fix, one rebuild each |
-
-## Order to decide
-
-Open decisions, most impact and risk first: what goes wrong, and for
-whom, when one is decided badly or late. Take a brief off the list once
-it is decided.
-
-The maintainer decided B36-flow-attribution to B52-proto-contracts on
-2026-10-04, B32-dep-gate-registries on 2026-10-04, and
-B17-network-path, B19-fs-benchmark, B29-vsock-handoff,
-B33-no-guest-credentials, B35-openshell-artifacts,
-B37-terminal-boundary and B74-pre-receive-check on 2026-10-06,
-B248-dev-signing on 2026-10-15, B102-git-alloc-limit on 2026-10-16,
-and B228-data-disk-followup on 2026-10-26.
-
-1. B448-admin-channel: whether `wb-guestroot` gets Full Disk Access.
-   A wrong call leaves the admin shell short of a check, or the guest
-   with a broader daemon, and I614 builds on it.
-2. B618-restore-downgrade: what stops a downgrade of the guest's macOS.
-   Until it is decided, a compromised `wb-download` can install any
-   build Apple still signs, back to 13.0, and I658 depends on it.
+| B823-review-replay | Can a replay of past reviews tell two reviewer setups apart? | Answered 2026-11-29: yes. The replay works and was useful, within the noise of measuring a harness and a model together |
+| B824-security-review-model | Can the security reviewer run on a cheaper model and find the same defects? | Answered 2026-11-29: no. Decided 2026-11-29: not an improvement, the security reviewer stays on Fable 5.2 at high |
+| B825-review-lanes | Can a review recipe of our own, or a set of review lanes, find what today's two reviewers find? | Answered 2026-11-29: no. Decided 2026-11-29: not an improvement. B, today's two reviewers and the built-in skill stay, and no setup of the spike is adopted |
+| B826-sonnet-builder | Can builders run on Sonnet and hand back the same work for less? | Answered 2026-11-29: no. Decided 2026-11-29: not an improvement, builders stay on Opus 5.5 |

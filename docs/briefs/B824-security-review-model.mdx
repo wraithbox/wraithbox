@@ -1,14 +1,14 @@
 ---
 title: Can the security reviewer run on a cheaper model and find the same defects?
-description: No. On Opus 5.5 at high it found 26 and on Fable 5.2 at medium 24 of 57 known defects, where today's Fable 5.2 at high found 34 and 40, gaps more than twice the noise.
+description: No. On Opus 5.5 at high it found 26 and on Fable 5.2 at medium 24 of 57 known defects, where today's Fable 5.2 at high found 34 and 40, gaps more than twice the noise. Decided - not an improvement, the security reviewer stays on Fable 5.2 at high.
 ---
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-29: no.** Source: I824, X35-security-review-model. Uses the replay of X34-review-replay, part of I816.
+**Answered 2026-11-29: no. Decided 2026-11-29: not an improvement, the security reviewer stays on Fable 5.2 at high.** Source: I824, X35-security-review-model. Uses the replay of X34-review-replay, part of I816.
 
 <Aside type="tip" title="What we learned">
-**No, for both setups.** Opus 5.5 at high found 26 and Fable 5.2 at medium 24 of the 57 known defects, where today's Fable 5.2 at high found 34 and 40 in two runs. Both gaps are more than twice the run-to-run noise. For Fable at medium the "no" is firm. For Opus it rests mainly on the defects the original security reviewer alone found. The recommendation is to keep Fable 5.2 at high, and to run nothing more for this spike.
+**No, for both setups.** Opus 5.5 at high found 26 and Fable 5.2 at medium 24 of the 57 known defects, where today's Fable 5.2 at high found 34 and 40 in two runs. Both gaps are more than twice the run-to-run noise. For Fable at medium the "no" is firm. For Opus it rests mainly on the defects the original security reviewer alone found. The recommendation, and the decision, is A: keep Fable 5.2 at high, and run nothing more for this spike.
 </Aside>
 
 ## The picture

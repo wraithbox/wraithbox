@@ -13,9 +13,9 @@ Box, not the product.
 
 ## For review
 
-- **Decided 2026-11-29 (I825):** today's two reviewers and the built-in
-  `code-review` skill stay, no setup of this spike is adopted, and I841
-  is closed as not planned. `lanes-opus` stays only as possible input
+- **Decided 2026-11-29 (I825):** not an improvement. Today's two
+  reviewers and the built-in `code-review` skill stay, no setup of this
+  spike is adopted, and I841 is closed as not planned. `lanes-opus` stays only as possible input
   for a later experiment's design.
 - **You are approving:** the answer per setup, and these findings:
   - our own first pass on Opus 5.5 (`fp-opus`) found 22 of 57 reference
@@ -58,10 +58,12 @@ reviewers reported 54 findings twice on 25 pull requests
 
 ## Answer
 
-**Yes with conditions for our own first pass on Opus, and the
+**No. This spike's setups don't improve on today's two reviewers.**
+That is the maintainer's reading (I825) of the answers by
+setup: yes with conditions for our own first pass on Opus, and the
 conditions aren't met. No for the first pass on Sonnet and for the
 lanes on Opus. For the lanes with two lanes on Sonnet, no on weaker
-evidence.**
+evidence.
 
 - **`fp-opus`:** as the code reviewer it found 22 of 57 reference
   defects against today's 25 and 21, and 8 of the 13 `must-fix`
@@ -545,4 +547,4 @@ and the decision changes no agent file.
 The `results/` directory holds the tables and the proofs. Raw
 transcripts and review texts stay on the maintainer's disk.
 
-**Status:** Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, no for the first pass on Sonnet and for the lanes on Opus, and no on weaker evidence for the mixed lanes. Decided 2026-11-29 (I825): today's two reviewers and the built-in skill stay, no setup of this spike is adopted, and I841 is closed as not planned.
+**Status:** Answered 2026-11-29: no. By setup: yes with conditions, not met, for our own first pass on Opus, no for the first pass on Sonnet and for the lanes on Opus, and no on weaker evidence for the mixed lanes. Decided 2026-11-29 (I825): not an improvement, today's two reviewers and the built-in skill stay, no setup of this spike is adopted, and I841 is closed as not planned.
