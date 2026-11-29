@@ -119,7 +119,7 @@ Confidence in A is medium. The noise was measured on five pull requests, two run
 - <Badge text="verified" variant="success" /> The Opus and Sonnet judges name the same known defect for 103 of the 105 findings either one matches. On whether a new finding is valid, they agree on 59 of 74. Opus is the more lenient: it alone calls 11 valid, Sonnet alone 6 (X34-review-replay, "The two judges").
 - <Badge text="verified" variant="success" /> One run of today's setup on the nine pull requests cost $12.78 for the code reviewer and $50.42 for the security reviewer, and $3.43 to judge with Opus, $66.63 in all.
 - <Badge text="verified" variant="success" /> All twelve seeded trees of R11-review-overlap pass its checklist, and seven show their defect by reading only.
-- <Badge text="assumed" variant="caution" /> The judge's calls on new findings are right often enough to count them. Your verdicts on the ten findings in X34-review-replay, "For the maintainer to judge", test this, and decide whether Opus stays the judge.
+- <Badge text="verified" variant="success" /> On ten findings where the two judges disagree, picked for the calls that change a number, the maintainer's verdicts agree with the Opus judge on 8 and with the Sonnet judge on 2 (X34-review-replay, "For the maintainer to judge"). The Opus judge stays. The sample is not an agreement rate over all findings.
 
 ## What this unblocks
 
