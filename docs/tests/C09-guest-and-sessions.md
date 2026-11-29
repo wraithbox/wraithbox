@@ -594,6 +594,10 @@ entry with its rule:
 - `TestSessionReportFailures`: report an exit code of 256, signals 0
   and 65, a push that `receive-pack` didn't confirm, and a failed push.
   See each end as a failure with its rule, so `wb` exits with 255.
+- `TestSessionRelayGuestStopsReading` and `TestSessionRelayAckBounded`:
+  have the guest stop reading. See wb's closed stream still hang up the
+  session, and the stream cancelled at the ending deadline. See the ack
+  give up after 10 seconds and cancel the stream.
 - `TestVMStopNamesSessions`: run `wb vm stop` with a session running,
   and see it refused with `vm-live-sessions`. The refusal gives the
   session's ID, its state, and the way it ends.

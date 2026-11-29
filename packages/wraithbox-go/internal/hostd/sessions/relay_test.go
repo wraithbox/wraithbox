@@ -29,6 +29,9 @@ type fakeGuest struct {
 	cancelled chan struct{}
 	once      sync.Once
 	closed    atomic.Bool
+	// stalled: the guest stopped reading, so a send waits for the cancel,
+	// as one on gRPC flow control does.
+	stalled atomic.Bool
 }
 
 func newFakeGuest() *fakeGuest {
@@ -45,6 +48,10 @@ func (g *fakeGuest) Recv() (*guestv1.SessionResponse, error) {
 }
 
 func (g *fakeGuest) Send(req *guestv1.SessionRequest) error {
+	if g.stalled.Load() {
+		<-g.cancelled
+		return status.Error(codes.Canceled, "context canceled")
+	}
 	g.sent <- req
 	return nil
 }
@@ -86,12 +93,13 @@ func (c *fakeClient) Send(resp *hostdv1.SessionResponse) error {
 	return nil
 }
 
-// fakeAfter holds EndingWait until the test fires it, and fires every
-// other wait at once. It records the waits asked for.
+// fakeAfter holds EndingWait and AckWait until the test fires them, and
+// fires every other wait at once. It records the waits asked for.
 type fakeAfter struct {
 	mu     sync.Mutex
 	asked  []time.Duration
 	ending chan time.Time
+	ack    chan time.Time
 }
 
 func (a *fakeAfter) after(d time.Duration) <-chan time.Time {
@@ -100,6 +108,9 @@ func (a *fakeAfter) after(d time.Duration) <-chan time.Time {
 	a.asked = append(a.asked, d)
 	if d == EndingWait {
 		return a.ending
+	}
+	if d == AckWait {
+		return a.ack
 	}
 	ch := make(chan time.Time, 1)
 	ch <- time.Time{}
@@ -135,24 +146,27 @@ type relayTest struct {
 	client *fakeClient
 	after  *fakeAfter
 	down   chan struct{}
-	logs   *syncBuffer
-	ending atomic.Int32
-	out    chan Outcome
+	// clientDone is wb's stream's context's Done.
+	clientDone chan struct{}
+	logs       *syncBuffer
+	ending     atomic.Int32
+	out        chan Outcome
 }
 
 func startRelay(t *testing.T) *relayTest {
 	t.Helper()
 	rt := &relayTest{
-		guest:  newFakeGuest(),
-		client: &fakeClient{reqs: make(chan *hostdv1.SessionRequest), sent: make(chan *hostdv1.SessionResponse, 64)},
-		after:  &fakeAfter{ending: make(chan time.Time, 1)},
-		down:   make(chan struct{}),
-		logs:   &syncBuffer{},
-		out:    make(chan Outcome, 1),
+		guest:      newFakeGuest(),
+		client:     &fakeClient{reqs: make(chan *hostdv1.SessionRequest), sent: make(chan *hostdv1.SessionResponse, 64)},
+		after:      &fakeAfter{ending: make(chan time.Time, 1), ack: make(chan time.Time, 1)},
+		down:       make(chan struct{}),
+		clientDone: make(chan struct{}),
+		logs:       &syncBuffer{},
+		out:        make(chan Outcome, 1),
 	}
 	rt.relay = &Relay{
 		ID: "s1", Slot: "work", ProjectID: "p", Generation: 1, Client: rt.client, Guest: rt.guest,
-		Cancel: rt.guest.cancel, Down: rt.down, Checker: shells.NewChecker(&terminalv1.Setup{Interactive: true}),
+		Cancel: rt.guest.cancel, Down: rt.down, ClientDone: rt.clientDone, Checker: shells.NewChecker(&terminalv1.Setup{Interactive: true}),
 		OnEnding: func() { rt.ending.Add(1) }, Log: slog.New(slog.NewJSONHandler(rt.logs, nil)), After: rt.after.after,
 	}
 	go func() { rt.out <- rt.relay.Run() }()
@@ -366,4 +380,71 @@ func TestSessionRelayStreamEnds(t *testing.T) {
 			t.Fatal("not lost")
 		}
 	})
+}
+
+// waitAsked waits until the relay asked for a wait of d.
+func (rt *relayTest) waitAsked(t *testing.T, d time.Duration) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); !rt.after.askedFor(d); {
+		if time.Now().After(deadline) {
+			t.Fatalf("the relay didn't start the wait of %s", d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// TestSessionRelayGuestStopsReading (C09 "Session lifecycle"): with a
+// guest that stopped reading, a send of wb's frame waits on flow control,
+// so wb's close shows only in its stream's context. The relay takes it
+// as the hangup, starts the ending wait, and past it cancels the stream,
+// which frees the send.
+func TestSessionRelayGuestStopsReading(t *testing.T) {
+	rt := startRelay(t)
+	rt.guest.stalled.Store(true)
+	rt.client.reqs <- &hostdv1.SessionRequest{Msg: &hostdv1.SessionRequest_Frame{Frame: &terminalv1.ClientFrame{
+		Frame: &terminalv1.ClientFrame_Input{Input: []byte("hi")},
+	}}}
+	close(rt.clientDone)
+	rt.waitAsked(t, EndingWait)
+	if rt.ending.Load() != 1 {
+		t.Fatalf("ending called %d times", rt.ending.Load())
+	}
+	rt.after.ending <- time.Time{}
+	wantRule(t, rt.outcome(t), RuleEndingTimeout)
+}
+
+// TestSessionRelayAckBounded (C09 "Session lifecycle"): an ack to a
+// guest that stopped reading waits at most AckWait. Then the relay
+// cancels the stream, which frees the send, and Ack fails.
+func TestSessionRelayAckBounded(t *testing.T) {
+	rt := startRelay(t)
+	rt.guest.report(report("s1", code(0), wipNone, nil))
+	if o := rt.outcome(t); o.Report == nil {
+		t.Fatalf("outcome %+v", o)
+	}
+	rt.guest.stalled.Store(true)
+	rt.after.ack <- time.Time{}
+	if err := rt.relay.Ack(); err == nil {
+		t.Fatal("the ack to a stalled guest didn't fail")
+	}
+	select {
+	case <-rt.guest.cancelled:
+	default:
+		t.Fatal("the stream wasn't cancelled")
+	}
+}
+
+// TestSessionRelayLostAfterFailure: a link that drops after a failure
+// leaves the failure's rule as the end, and the session lost.
+func TestSessionRelayLostAfterFailure(t *testing.T) {
+	rt := startRelay(t)
+	rt.guest.msgs <- guestRecv{resp: &guestv1.SessionResponse{}}
+	rt.toGuest(t)
+	close(rt.down)
+	rt.guest.end(status.Error(codes.Unavailable, "gone"))
+	o := rt.outcome(t)
+	wantRule(t, o, RuleFrame)
+	if !o.Lost {
+		t.Fatal("not lost")
+	}
 }

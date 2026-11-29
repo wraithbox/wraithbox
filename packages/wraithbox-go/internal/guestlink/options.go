@@ -48,8 +48,9 @@ type limits struct {
 }
 
 // guestLimits are the values (S04-08-records-and-bounds, "RPCs from
-// `wb-guestd`"). wb-hostd sends nothing large to the guest, and the
-// guest's messages are requests and short answers.
+// `wb-guestd`"). The guest's messages are requests and short answers.
+// wb-hostd's one large message to the guest is a session's start, whose
+// send cap the Session call sets (SessionMaxSendMsgSize).
 var guestLimits = limits{
 	maxMsgSize:        64 << 10,
 	maxHeaderListSize: 4 << 10,

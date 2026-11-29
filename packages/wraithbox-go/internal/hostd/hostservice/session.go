@@ -94,8 +94,9 @@ type SessionServer struct {
 	VMs    ShellVMs
 	Links  SessionLinks
 	Shells *shells.Registry
-	// Kills, when set, refuses a session in a VM run that has processes
-	// left (S06-10-leftover-processes) before it is registered.
+	// Kills refuses a session in a VM run that has processes left
+	// (S06-10-leftover-processes) before it is registered. Without it,
+	// every session is refused.
 	Kills SessionKills
 	// Audit records each session's open and end, and each refusal. Every
 	// session is refused without it (SEC10-audit).
@@ -184,6 +185,11 @@ func (s *SessionServer) accept(ctx context.Context, stream hostdv1.SessionServic
 	// and failed writes").
 	if s.Audit == nil {
 		return o, &projectRefusal{code: codes.Internal, rule: RuleInternal, msg: "wb-hostd has no audit log"}
+	}
+	// No session opens unchecked for processes left
+	// (S06-10-leftover-processes; SEC08-proj-isolation).
+	if s.Kills == nil {
+		return o, &projectRefusal{code: codes.Internal, rule: RuleInternal, msg: "wb-hostd has no kill tracker"}
 	}
 	if err := s.Audit.CanOpenSession(); err != nil {
 		return o, err
@@ -285,7 +291,7 @@ func (s *SessionServer) begin(ctx context.Context, o *sessionOpening) (*sessionR
 	// (S06-10-leftover-processes, "A result of processes left";
 	// SEC08-proj-isolation). The guest links check it again after the
 	// VM starts.
-	if st := s.VMs.Status(o.slot); s.Kills != nil && st.Phase == vm.PhaseRunning {
+	if st := s.VMs.Status(o.slot); st.Phase == vm.PhaseRunning {
 		if r := s.Kills.CheckAdmission(o.slot, st.Generation); r != nil {
 			return nil, &projectRefusal{code: codes.FailedPrecondition, rule: r.Rule, msg: r.Message}
 		}
