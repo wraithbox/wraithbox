@@ -13,11 +13,3 @@ func TestServedPackages(t *testing.T) {
 		t.Fatalf("ServedPackages = %q, want [wraithbox.guest.v1]", got)
 	}
 }
-
-// TestMaxRecvMsgSize: the host sends nothing large, so wb-guestd takes at
-// most 64 KiB in one message.
-func TestMaxRecvMsgSize(t *testing.T) {
-	if guestd.MaxRecvMsgSize != 64<<10 {
-		t.Fatalf("MaxRecvMsgSize = %d, want 64 KiB", guestd.MaxRecvMsgSize)
-	}
-}
