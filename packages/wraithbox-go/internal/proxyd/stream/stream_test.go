@@ -416,6 +416,21 @@ func TestC02ResetBeforeHelloSend(t *testing.T) {
 	}
 }
 
+// TestC02ResetBeforeRawAllowed resets a raw relay's stream after the
+// dial and before its allowed record. The relay logs neither the
+// allowed stream nor its end, and sends nothing upstream
+// (S07-15-non-http-streams, "Logging a reset").
+func TestC02ResetBeforeRawAllowed(t *testing.T) {
+	srv := newServer(t, func(s *server, c net.Conn) { s.readRest(c) })
+	x := newHarness(t, srv.addr())
+	x.beforeSend = (*fakeCtl).handoffReset
+	x.start(testPolicy(t), rawHost, rawPort)
+	x.wantHandoffEnd()
+	if got := srv.received(t); len(got) != 0 {
+		t.Errorf("upstream got %x, want nothing", got)
+	}
+}
+
 // stallDialer opens one end of a net.Pipe whose other end nobody
 // reads, so a write to it blocks until its deadline. writing is closed
 // as the first write starts.

@@ -164,7 +164,10 @@ func (s *Stream) CloseOnEnd(c io.Closer) bool {
 // the check, and nothing is recorded, or after record: an allowed record
 // never follows the record of the stream's reset (S07-15-non-http-streams,
 // "Logging a reset"). record only logs, with no I/O to a peer, as an end
-// waits for it. record may be nil.
+// waits for it. It must not wait on the event channel or for room in its
+// queue either (S07-21-vm-end), and it must not end the stream itself:
+// endMu isn't reentrant, so a Reset or Close in it would never return.
+// record may be nil.
 //
 // send runs after that step, with no lock, and writes to a connection
 // registered with CloseOnEnd. An end that comes while send runs doesn't

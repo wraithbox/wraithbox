@@ -25,8 +25,8 @@ import (
 const StreamWriteTimeout = 90 * time.Second
 
 // BoundWrites returns c with each write bounded by bound. When the bound
-// passes before a write finishes, timedOut runs and the write returns
-// the deadline's error. A caller's own write deadline, set with
+// passes before a write finishes, timedOut runs, unless it is nil, and
+// the write returns the deadline's error. A caller's own write deadline, set with
 // SetDeadline or SetWriteDeadline, still holds when it is earlier: a
 // write it ends returns its error and timedOut doesn't run. CloseWrite
 // half-closes c when c can. The receiver wraps each stream's socket
@@ -72,7 +72,7 @@ func (c *boundedConn) Write(b []byte) (int, error) {
 	ownFirst := c.ownFirstLocked()
 	c.own = time.Time{}
 	c.mu.Unlock()
-	if err != nil && ownFirst && errors.Is(err, os.ErrDeadlineExceeded) {
+	if err != nil && ownFirst && errors.Is(err, os.ErrDeadlineExceeded) && c.timedOut != nil {
 		c.timedOut()
 	}
 	return n, err
