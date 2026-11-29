@@ -161,9 +161,7 @@ approved during the build, once spike X14-flow-attribution allows it.
 
 ### Terminfo
 
-Sessions get the host's `TERM` when the image has an entry for it, and
-`xterm-256color` otherwise (S16-03-around-the-stream, "Terminfo"). The
-image describes it with a terminfo database that the
+Sessions get the host's `TERM`, or `xterm-256color` when the image has no entry for it (S16-03-around-the-stream, "Terminfo"). The image describes it with a terminfo database that the
 build compiles into `/usr/local/share/terminfo`. Root owns it, and no
 other user can write to it.
 
