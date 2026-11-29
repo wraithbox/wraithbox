@@ -76,6 +76,13 @@ never sealed out. The parent's `wb-guestd` is then the host's own
 build, which first contact requires (S04-08-records-and-bounds, "With
 `wb-guestd`").
 
+The current version of the Command Line Tools comes from a catalog
+run of S17-06-command-line-tools, which every build does first. It
+fetches the catalog and a few distribution files, and no package. When
+it fails, the build fails. When it reports a newer version, the build
+makes every layer again. That downloads the restore image again,
+because a seal deletes it (S06-02-image-build).
+
 A layer build never changes its parent, and never changes an image
 built earlier. It makes a new image. A VM gets it by an update
 (S06-03-image-updates, "Updates").

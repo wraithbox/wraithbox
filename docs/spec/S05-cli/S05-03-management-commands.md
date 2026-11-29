@@ -78,14 +78,18 @@ rewrite the approval screen (SEC14-no-fake-approvals).
 
 They set or clear the project's `config_trust`, which allows
 repository-supplied configuration (SEC09-host-policy). They don't
-change the VM. `<repo>` defaults to the current directory. It resolves
-to its project by the rules of S05-04-naming.
+change the VM.
+
+`<repo>` defaults to the current directory. It resolves to its project
+by the rules of S05-04-naming.
 
 ### `wb project place`
 
 `wb project place` sets the project's `placement`
-(S06-04-vms-and-placement). In a repository that isn't a project yet,
-it first registers one, by the rules of S05-04-naming. Those include the moved-project refusal and
+(S06-04-vms-and-placement).
+
+In a repository that isn't a project yet, it first registers one, by
+the rules of S05-04-naming. Those include the moved-project refusal and
 the second-clone placement. So a new clone can start isolated.
 
 ### `wb cred`
@@ -93,9 +97,11 @@ the second-clone placement. So a new clone can start isolated.
 `wb cred set <binding>`, `wb cred list` and `wb cred rm <binding>`
 manage the binding credentials in the secret store. `wb-proxyd`
 fetches them when proxying needs them (S09-policy-credentials-audit).
-`wb` itself doesn't have store access. Each command runs `wb-credset`
-for one operation, and `set` passes the value on its standard input
-(S15-06-binding-commands, "`wb cred`").
+
+- `wb` itself doesn't have store access.
+- Each command runs `wb-credset` for one operation.
+- `set` passes the value on `wb-credset`'s standard input
+  (S15-06-binding-commands, "`wb cred`").
 
 ### `wb gate reset go-clock`
 
@@ -226,18 +232,13 @@ borrowed its slot. The refusal names the build (S06-07-slot-admission).
 
 ### `wb image`
 
-`wb image build/list/use/shell` manages the base and the named images
-(S06-vm-lifecycle, S06-17-named-images).
+`wb image build/list/use/shell` manages images (S06-vm-lifecycle, S06-17-named-images).
 
-- `list` shows each image's Claude Code version (S14-01-install), and
-  a named image's parent and recipe hash.
-- `build [<name>]` takes Claude Code's stable channel or
-  `--claude-version`, and can rebuild only its layer (S14-01-install,
-  S06-01-image-layers). Without a name it builds every image.
-- `use <name>` sets a VM's image, and `shell [<name>]` opens a shell
-  that is never sealed, for working out a recipe.
-- `build` and `shell` borrow the isolated VM's slot. It is refused while the
-  isolated VM has a session that is starting, running, paused or
+- `list` shows each image's Claude Code version (S14-01-install).
+- `build` takes Claude Code's stable channel or `--claude-version`,
+  and can rebuild only its layer (S14-01-install, S06-01-image-layers).
+- `build` and `shell` borrow the isolated VM's slot. They're refused
+  while the isolated VM has a session that is starting, running, paused or
   ending, a debug shell (`wb shell`) included (S06-07-slot-admission).
 
 ### `wb shell`

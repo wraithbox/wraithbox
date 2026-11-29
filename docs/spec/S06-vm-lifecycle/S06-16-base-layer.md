@@ -42,12 +42,15 @@ reach the guest over the host-guest socket, never over a network.
 Step 4 of the second stage (S06-02-image-build, "Provisioning stages")
 installs them through the named operation `install-command-line-tools`:
 
-1. `wb-hostd` streams each package file in the product's order, as
-   "The checked bytes" in S14-01-install streams Claude Code. It sends
-   the product's version first.
+1. `wb-hostd` sends the product's version, then streams each package
+   file in the product's order from the descriptor it checked
+   (S17-06-command-line-tools, "The check"). It reads with `pread`,
+   hashes what it sends, and after the last byte sends the SHA-256 it
+   computed in that check.
 2. `wb-guestd` writes each one to a temporary file that only root can
-   read or write. It keeps a file only when both SHA-256 checks of
-   S14-01-install pass.
+   read or write. It keeps a file only when the SHA-256 of what it
+   received equals the one `wb-hostd` sent, and `wb-hostd` reports that
+   its own hash of the sent bytes matched too.
 3. It checks every file's signature with `pkgutil --check-signature`
    ("Apple's signature" below), before it installs any of them.
 4. It installs each file with `installer -pkg <file> -target /`, in
@@ -57,6 +60,10 @@ installs them through the named operation `install-command-line-tools`:
    receipt of `com.apple.pkg.CLTools_Executables` has a version that
    starts with the product's version and a dot.
 6. It deletes the temporary files, on every path.
+
+A file changed between the check and the send fails the build with
+`clt-bytes-changed`, as S14-01-install, "The checked bytes", does for
+Claude Code.
 
 Each tool runs by its absolute path, with a fixed environment and a
 deadline in code. A failure fails the build with its rule:
@@ -77,14 +84,15 @@ accepts a package only when `pkgutil --check-signature` reports:
 - a root whose SHA-256 fingerprint equals the one compiled into
   `wb-guestd`.
 
-This chain was read from a package of Command Line Tools 27.2 on
-2026-11-29 (B150-named-images, "Evidence"). The parser of `pkgutil`'s
+B150-named-images, "Evidence", has the package this chain was read
+from. The parser of `pkgutil`'s
 output has a fuzz target. Anything else it reads is refused.
 
 An older product that Apple signed passes this check. The floor and
-the rollback check of S17-06-command-line-tools, "The floor", read
-the version from the receipt that step 5 checks, which comes from the
-signed package.
+the rollback check of S17-06-command-line-tools, "The floor", run on
+the version the catalog reported, before the download. Step 5 ties
+that version to the signed package's receipt, and `state.db` records
+the receipt's version.
 
 ### The toolchain user
 
@@ -106,9 +114,9 @@ create anything, when the user, the group, either ID or the prefix already
 exists.
 
 UID 440 is below 500, so macOS treats the user as a system account
-and doesn't list a login for it. `_wbtool`, the name and UID that
-X20-shared-homebrew measured, was free on a macOS 27.2 host. The
-nearest system account was `_oahd`, at 441.
+and doesn't list a login for it. `_wbtool` is the name and UID that
+X20-shared-homebrew measured. The operation's refusal covers a later
+macOS that takes either.
 
 #### At sealing
 
@@ -117,8 +125,10 @@ only with every property above. It refuses an image where:
 
 - `_wbtool` has a shell, a password, a secure token, or a group other
   than its own;
-- a file outside the prefix and `_wbtool`'s home belongs to `_wbtool`
-  or its group;
+- a file outside the prefix, `_wbtool`'s home and its temporary
+  folders belongs to `_wbtool` or its group. The temporary folders are
+  its own folder in `/private/var/folders`, and files it owns in
+  `/private/tmp`, as for `wbadmin` (S06-02-image-build, "Sealing");
 - a file in the prefix belongs to another user, can be written by
   others, or has the set-user-ID or set-group-ID bit.
 
@@ -145,7 +155,7 @@ prefix").
   UID. A UID below 500 keeps it out of the accounts macOS lists.
 - **Rejected:** `_wbtools`, the name in I144's decision and I150's
   triage, which no measurement used.
-- **Decided:** I150, this change. The maintainer left the pick to it
-  (I150, 2026-11-10).
+- **Decided:** pending, B150-named-images. The maintainer left the
+  pick to I150 (2026-11-10).
 
 **Status:** Draft

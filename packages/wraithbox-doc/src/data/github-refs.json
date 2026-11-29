@@ -5258,5 +5258,36 @@
 		"state": "open",
 		"title": "wb image shell: an unsealable shell in the recipe VM for working out a recipe",
 		"summary": "- wb image shell [<name] in wb and wb-hostd, on top of #674 (IMG.6c)."
+	},
+	"864": {
+		"kind": "pr",
+		"state": "open",
+		"title": "docs(spec): a minimal base layer and named images from recipes",
+		"summary": "The base image shrinks to macOS, the guest agent, Apple's Command Line Tools and an empty tool prefix, with no network in its build.",
+		"brief": "B150-named-images"
+	},
+	"865": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(go): add wb-release-check and the agent interface",
+		"summary": "Wraith Box can now check a Claude Code release before an image build installs it."
+	},
+	"866": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-netd: send the build VM's events to the audit log",
+		"summary": "The build VM's wb-netd (#659) opens no event channel."
+	},
+	"867": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(netd): build mode, no egress, and the one connection to the build guest's port 22",
+		"summary": "The image build's network process now has a build mode."
+	},
+	"868": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Probe whether installer refuses a CLT package with changed files under a kept signature",
+		"summary": "S17-06-command-line-tools, \"The trust base\" (from #150): wb-guestd checks Apple's signature over a Command Line Tools package's table of contents with pkgutil --check-signature, then installs it with installer."
 	}
 }

@@ -20,8 +20,11 @@ bundle, or in a path from a request.
 Its `wb-vmd` is started through the fixed `wb-launcher` entry
 `wb-vmd-install`. That entry is confined to the build bundle, and is
 the only `wb-vmd` with the install rules (S04-architecture). The same
-instance installs macOS, runs the provisioning boot and the boots of
-the second stage, and exits when its part of the build ends.
+instance:
+
+1. installs macOS;
+2. runs the provisioning boot and the boots of the second stage;
+3. exits when its part of the build ends.
 
 The install reads only the restore image at the fixed path
 `<data>/images/macos-restore.ipsw`.
@@ -38,7 +41,8 @@ A build that seals its image deletes the restore image.
 Each build starts with a new, empty build bundle. Before it starts
 `wb-vmd-install`, `wb-hostd`:
 
-1. deletes what an earlier build left there, without following links;
+1. deletes what an earlier build left there, without following
+   symbolic links;
 2. creates the bundle directory.
 
 When `wb-vmd-install` exits during a build, the build fails.
@@ -195,22 +199,8 @@ escapes it wherever it shows it. It does the same for the version
 `wb-guestd` sets `TERMINFO_DIRS=/usr/local/share/terminfo:` for
 project users. macOS's ncurses also falls back to
 `/usr/share/terminfo` without the empty last entry. The empty entry
-keeps that fallback explicit.
-
-#### macOS's ncurses
-
-`/usr/bin/less`, `vim` and `top` link macOS's own ncurses 6.0. It
-can't read an entry in the extended number format, which `tic` from
-ncurses 6.1 or later writes for an entry with a number above 32767.
-`kitty` and `xterm-kitty` (`pairs#0x10000`) are among them.
-
-- Those programs report an unknown terminal for kitty.
-- Programs that link Homebrew's ncurses read the entry.
-- For a name macOS ships, such as `xterm-256color`, macOS's ncurses
-  skips the file it can't read, and uses its own copy.
-
-This was measured on a macOS 27 host with ncurses 6.6 (I83). I203
-decides whether `xterm-kitty` gets an entry macOS can read.
+keeps that fallback explicit. Which programs can read which entries is
+in S16-03-around-the-stream, "macOS's ncurses".
 
 ### Sealing
 
@@ -238,8 +228,9 @@ project code has run. The host parses no guest filesystem
   doesn't ship, and SSH host keys left in `/etc/ssh`;
 - files outside `/Users` owned by a non-system user ID, other than the
   temporary folders of `wbadmin`;
-- a toolchain user or prefix outside S06-16-base-layer, "At sealing",
-  and a Wraith Box CA (S06-17-named-images, "TLS during a recipe build");
+- a toolchain user, or a file of it, outside S06-16-base-layer, "At
+  sealing", and a Wraith Box CA (S06-17-named-images, "TLS during a
+  recipe build");
 - launchd jobs outside an allowlist: what macOS ships (`com.apple.*` and
   `amsdstat.plist` in `/Library/LaunchDaemons`), `wb-guestd`'s and
   `wb-guestroot`'s (S15-05-admin-path), and, in an image with the Xcode
@@ -263,11 +254,18 @@ The sealing scan accepts `wbadmin` only if all of these hold:
 - Its `~/Library/LaunchAgents` is empty.
 - Its `~/Library/Keychains` is empty.
 
+#### The seal manifest
+
+When the scan passes, `wb-guestd` writes the seal manifest, and
+`wb-hostd` keeps its SHA-256 (S06-17-named-images, "The comparison").
+The base's seal writes one too. A named image's build compares the
+image with the manifest of its parent.
+
 ### Storage and distribution
 
-Images are stored locally, and cloned copy-on-write into VM bundles:
-APFS clones on macOS (S12-platforms). Sharing them between machines as
-OCI artifacts in a registry is a later addition.
+Images are stored locally. They are cloned copy-on-write into VM
+bundles: APFS clones on macOS (S12-platforms). Sharing images between
+machines as OCI artifacts in a registry is a later addition.
 
 ## Decisions
 

@@ -33,7 +33,7 @@ svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 
 <text class="note" x="130" y="218" text-anchor="middle">recipe slot, one network device</text>
 <rect class="box" x="330" y="30" width="200" height="64" rx="10" />
 <text class="label" x="430" y="56" text-anchor="middle">wb-proxyd</text>
-<text class="note" x="430" y="78" text-anchor="middle">build policy, gate, CA</text>
+<text class="note" x="430" y="78" text-anchor="middle">build policy, CA</text>
 <rect class="box" x="330" y="170" width="200" height="64" rx="10" />
 <text class="label" x="430" y="196" text-anchor="middle">wb-netd</text>
 <text class="note" x="430" y="218" text-anchor="middle">the recipe VM's own</text>
