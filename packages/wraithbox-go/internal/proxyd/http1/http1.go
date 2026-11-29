@@ -96,7 +96,13 @@ const (
 	IdleTimeout = 2 * time.Minute
 	// IdleProbe bounds the read of a kept upstream connection before a
 	// later request, after the idle watch stopped without a byte
-	// (checkIdle).
+	// (checkIdle). The usual case is a server that sent nothing, so each
+	// later request on a kept connection waits IdleProbe before it goes
+	// upstream, whether it was pipelined or not. The probe runs for an old
+	// watch too: Go doesn't tell when the watch's goroutine has entered
+	// its read, and a goroutine can wait to run for any time, so the age
+	// of a watch doesn't prove that its read took what was in the socket
+	// (I498, the code review of PR #879, round 2, finding F8).
 	IdleProbe = time.Millisecond
 	// BodyPause bounds each wait for the next bytes of a request body.
 	BodyPause = 30 * time.Second
