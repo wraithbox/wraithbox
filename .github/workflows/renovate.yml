@@ -6,8 +6,8 @@
 #
 # Daily at 01:17 UTC. New update PRs only open on Mondays (renovate.json's
 # schedule); the other days merge what is green and pick up security
-# fixes, which ignore both the schedule and the 7-day wait. A manual run
-# ignores the schedule by default (force).
+# fixes, which ignore the schedule but wait the same 7 days as every other
+# update (#732). A manual run ignores the schedule by default (force).
 #
 # A round:
 #   1. mints an App token for this repository only,
