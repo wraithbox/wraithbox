@@ -133,7 +133,7 @@ rounding.
   (`extract.py`).
 - **Counts in the sibling notes.** The review overlap note (I818)
   counts 54 code and 39 security reviews and 8 security `must-fix` in
-  I792, because it leaves some security findings out by its task. 
+  I792, because it leaves some security findings out by its task.
   R12-model-fit-by-role counts 54 code and 39 security reviews and 35
   `re-checked:` comments over 34 pull requests, or 52 and 38 by the
   highest round per pull request. This note counts 9
