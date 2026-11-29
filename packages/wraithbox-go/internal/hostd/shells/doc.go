@@ -1,6 +1,7 @@
 // Package shells holds wb-hostd's debug shells of V1-M2
 // (S06-09-session-lifecycle): the checks of the frames wb-guestd sends
-// on a shell's stream, the registry of open shells, and the relay
+// on a shell's stream, the registry of open shells and agent sessions
+// of SessionService, which share its cap of 64 per VM, and the relay
 // between wb's ShellService stream and wb-guestd's GuestService.Shell
 // stream.
 //

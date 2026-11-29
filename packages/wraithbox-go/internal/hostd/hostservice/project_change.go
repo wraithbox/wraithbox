@@ -140,7 +140,10 @@ func (s *ProjectServer) PlaceProject(ctx context.Context, req *hostdv1.PlaceProj
 		return nil, s.refuse(ctx, method, err)
 	}
 	row, err := s.update(ctx, method, "wb project place", ruleProjectUnchanged, req.GetId(),
-		func(_ *state.ProjectTx, p state.Project) (state.Project, error) {
+		func(tx *state.ProjectTx, p state.Project) (state.Project, error) {
+			if err := checkNoLiveSession(tx, p); err != nil {
+				return state.Project{}, err
+			}
 			if p.Placement == want {
 				return p, nil
 			}
@@ -155,6 +158,21 @@ func (s *ProjectServer) PlaceProject(ctx context.Context, req *hostdv1.PlaceProj
 		return nil, err
 	}
 	return &hostdv1.PlaceProjectResponse{Project: projectProto(row)}, nil
+}
+
+// checkNoLiveSession refuses a placement while the project has a session
+// that isn't ended, and names one of them: the session's VM would change
+// under it (S06-04-vms-and-placement).
+func checkNoLiveSession(tx *state.ProjectTx, p state.Project) error {
+	live, err := tx.LiveSessions(p.ID)
+	if err != nil || len(live) == 0 {
+		return err
+	}
+	return &projectRefusal{
+		code: codes.FailedPrecondition, rule: RuleProjectPlaceHasSession,
+		msg: fmt.Sprintf("project %s has %d session(s) that haven't ended, such as %s, which is %s in the %s VM. "+
+			"Wait until they have ended, and run wb project place again.", p.Name, len(live), live[0].ID, live[0].State, live[0].Slot),
+	}
 }
 
 // RemoveProject deletes a project's row in one transaction, and records

@@ -52,6 +52,9 @@ const (
 	// RuleProjectPlaceHasHome: a change of a registered project's
 	// placement, which waits for I232.
 	RuleProjectPlaceHasHome = "project-place-has-home"
+	// RuleProjectPlaceHasSession: a placement of a project that has an
+	// agent session that hasn't ended (S06-04-vms-and-placement).
+	RuleProjectPlaceHasSession = "project-place-has-session"
 	// RuleGitUnchecked: a session start when wb-hostd has no result of
 	// its git check.
 	RuleGitUnchecked = "hostd-git-unchecked"
