@@ -112,15 +112,32 @@ func terminalMessages() []proto.Message {
 		&hostdv1.ShellRequest{Msg: &hostdv1.ShellRequest_Open{Open: &hostdv1.ShellOpen{ProjectId: "0123456789abcdef0123456789abcdef", Setup: setup()}}},
 		&hostdv1.ShellResponse{Msg: &hostdv1.ShellResponse_Opened{Opened: &hostdv1.ShellOpened{ShellId: "s", ProjectName: "p", GuestUser: "u"}}},
 	}
+	start := &guestv1.SessionStart{
+		SessionId: "myrepo-20261021-1412-k3f9", User: "wbp1", Agent: "claude",
+		Args: [][]byte{[]byte("-p"), {0xff, 0x00}}, Setup: setup(),
+		AgentEnv: []*guestv1.AgentEnv{{Name: "ANTHROPIC_API_KEY", Value: "wb-placeholder"}},
+	}
+	report := &guestv1.SessionReport{
+		SessionId: "myrepo-20261021-1412-k3f9", Exit: &terminalv1.Exit{Status: &terminalv1.Exit_Signal{Signal: 1}},
+		Wip:     guestv1.WipResult_WIP_RESULT_PUSHED,
+		Cleanup: &guestv1.SessionCleanup{Result: guestv1.KillResult_KILL_RESULT_PROCESSES_LEFT, ProcessesLeft: 1001},
+	}
+	ack := &guestv1.SessionAck{SessionId: "myrepo-20261021-1412-k3f9"}
+	msgs = append(msgs, start, start.GetAgentEnv()[0], report, report.GetCleanup(), ack,
+		&guestv1.SessionRequest{Msg: &guestv1.SessionRequest_Start{Start: start}},
+		&guestv1.SessionRequest{Msg: &guestv1.SessionRequest_Ack{Ack: ack}},
+		&guestv1.SessionResponse{Msg: &guestv1.SessionResponse_Report{Report: report}})
 	for _, f := range clientFrames() {
 		msgs = append(msgs, f,
 			&guestv1.ShellRequest{Msg: &guestv1.ShellRequest_Frame{Frame: f}},
-			&hostdv1.ShellRequest{Msg: &hostdv1.ShellRequest_Frame{Frame: f}})
+			&hostdv1.ShellRequest{Msg: &hostdv1.ShellRequest_Frame{Frame: f}},
+			&guestv1.SessionRequest{Msg: &guestv1.SessionRequest_Frame{Frame: f}})
 	}
 	for _, f := range serverFrames() {
 		msgs = append(msgs, f,
 			&guestv1.ShellResponse{Frame: f},
-			&hostdv1.ShellResponse{Msg: &hostdv1.ShellResponse_Frame{Frame: f}})
+			&hostdv1.ShellResponse{Msg: &hostdv1.ShellResponse_Frame{Frame: f}},
+			&guestv1.SessionResponse{Msg: &guestv1.SessionResponse_Frame{Frame: f}})
 	}
 	return msgs
 }
