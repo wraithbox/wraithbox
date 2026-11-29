@@ -352,6 +352,14 @@ def numstat(repo, a, b):
 
 
 def run_dir(run_id):
+    """A run's directory. A bare issue number names that issue's newest
+    run that counts (not void, with a head)."""
+    if str(run_id).isdigit():
+        for rd in sorted((X37_HOME / "runs").glob(f"{run_id}-*"), reverse=True):
+            r = load_json(rd / "run.json") or {}
+            if r.get("head") and not r.get("void"):
+                return rd
+        raise SystemExit(f"#{run_id} has no run that counts under {X37_HOME / 'runs'}")
     return X37_HOME / "runs" / run_id
 
 
@@ -592,6 +600,8 @@ def prepare_pair(run_id):
 
 
 def judge_pair(run_id, max_usd=4.0, prepare_only=False):
+    if (X37_HOME / "pairs" / run_id / "judge.json").exists():
+        raise SystemExit(f"{run_id} is judged already: {X37_HOME / 'pairs' / run_id / 'judge.json'}")
     clone, pd = prepare_pair(run_id)
     jsetup = json.loads((X34_DIR / "setups" / "judge.json").read_text())
     want = next(iter(jsetup["agents"].values()))
@@ -809,10 +819,10 @@ def main(argv):
     elif cmd == "review":
         label = flag(args, "--label")
         cap = flag(args, "--max-usd", None, float)
-        review(args[0], args[1], label, cap)
+        review(run_dir(args[0]).name, args[1], label, cap)
     elif cmd == "judge-pair":
         cap = flag(args, "--max-usd", 4.0, float)
-        judge_pair(args[0], cap, "--prepare-only" in args)
+        judge_pair(run_dir(args[0]).name, cap, "--prepare-only" in args)
     elif cmd == "originals":
         originals([int(a) for a in args] or None)
     elif cmd == "table":
