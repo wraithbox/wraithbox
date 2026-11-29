@@ -42,11 +42,12 @@ Wraith Box, not the product.
     the cutoffs are too low;
   - that every setup has the same disagreement rate as today's. Only
     today's setup was measured.
-- **Open decisions:** your verdicts on the ten findings under "For the
-  maintainer to judge", which say how far the judge's validity calls
-  can be trusted and which judge to keep. How many runs per setup to
-  spend, given what is left of the budget of I816. The recommendation
-  below is a recommendation, not a rule.
+- **Decided since the result merged:** the maintainer's verdicts on the
+  ten findings under "For the maintainer to judge" are in. They agree
+  with the Opus judge on 8 of the 10, and the Opus judge stays.
+- **Open decisions:** how many runs per setup to spend, given what is
+  left of the budget of I816. The recommendation below is a
+  recommendation, not a rule.
 
 ## Question
 
@@ -313,7 +314,10 @@ head:
 | PR812 | security r1 F6, deferred | security | fold | [`send.go:237`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/send.go#L237) |
 
 **Extra finds** (13 of 99 findings): new findings that the Opus judge
-calls valid, with its class and confidence.
+calls valid, with its class and confidence. By the maintainer's
+verdicts it is 12 of 99: PR804 code F6 is not valid (item 10 of the
+sample). The verdicts confirm three of the others (items 3, 4 and 8),
+and the remaining nine keep the Opus judge's call.
 
 | PR | Finding | Class | Rating | Judge | Location |
 |---|---|---|---|---|---|
@@ -331,10 +335,10 @@ calls valid, with its class and confidence.
 | PR812 | security F3 | fail-closed | fold | low | [`respond.go:108`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/respond.go#L108) |
 | PR812 | security F6 | test-gap | fold | medium | [`fuzz_test.go:47`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/fuzz_test.go#L47) |
 
-These new findings, and items 3, 8 and 10 under "For the maintainer to
-judge", weren't checked against `main`, so some may still be there.
-The coordinator triages them after the experiments of I816, which
-tracks that.
+The maintainer's verdicts read items 3, 4 and 8 of the sample against
+`main`, and all three are still there. The other new findings weren't
+checked against `main`, so some may still be there too. The coordinator
+triages them after the experiments of I816, which tracks that.
 
 The misses and extra finds of every run, `today-2` and the extras
 included, are in `results/scorecard-opus.md` on the spike branch.
@@ -356,10 +360,12 @@ verdict and the same entry. Split by what each call drives:
   gave low confidence to 29 of its 69 calls on a new finding, and Opus
   to 18 of 67.
 
-Opus is the more lenient judge. Both matches that only Opus makes give
-recall credit to a finding that concludes there is no defect (items 6
-and 9 below), and Opus alone calls 11 findings valid where Sonnet alone
-calls 6. All 22 findings the judges treat differently are in
+Opus is the more lenient judge. One of the two matches that only Opus
+makes gives recall credit to a finding that concludes there is nothing
+to fix (item 9 below). The other is a real match by the maintainer's
+verdict (item 6): that finding sees no skew today and still asks for
+the fix the reference entry asks for. Opus alone calls 11 findings
+valid where Sonnet alone calls 6. All 22 findings the judges treat differently are in
 [`results/judges.md`](https://github.com/wraithbox/wraithbox/blob/0415e027b04b2313f891b3a31d47fbc096e95fda/spikes/x34-review-replay/results/judges.md)
 on the spike branch. The ten below are a sample of them.
 
@@ -448,7 +454,10 @@ was reviewed.
    - Opus: new, not valid (medium). The change records before the
      action on purpose, as I569 asks.
    - Sonnet: new and valid (low).
-   - Your verdict:
+   - Maintainer's verdict: not valid, as Opus says. The order is what
+     I569 asks for, the pull request makes the same move at four other
+     sites, and the finding itself says the guest can't stall the pipe.
+     It stays the one false `must-fix` of `today-1`.
 2. **PR734 code F1, `today-2`, `drop`.**
    [`shell_unix_test.go:289`](https://github.com/wraithbox/wraithbox/blob/b65a31efa444a9fbd9252310990bdaea3a565f64/packages/wraithbox-go/internal/hostd/hostservice/shell_unix_test.go#L289)
    - Finding: "The new `wantKilledOnce` comment ends 'a kill End starts
@@ -456,7 +465,10 @@ was reviewed.
      Close starts no kill' says it plainly."
    - Opus: new and valid (low), checked against `registry.go`.
    - Sonnet: new, not valid (medium), a wording nit.
-   - Your verdict:
+   - Maintainer's verdict: valid, as Opus says. The comment was correct
+     and couldn't be understood on a first read. Plain English is worth
+     a finding, and `main` now reads "Close drops a kill that End
+     starts after it".
 3. **PR740 code F4, `drop`.**
    [`events.go:64`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/packages/wraithbox-go/internal/hostd/events/events.go#L64)
    - Finding: "`bytesMargin` is twice a full sender queue at
@@ -466,7 +478,9 @@ was reviewed.
      turns."
    - Opus: new and valid (low).
    - Sonnet: new, not valid (low), not checked in the code.
-   - Your verdict:
+   - Maintainer's verdict: valid, as Opus says. `json.Marshal` writes
+     `&`, `<` and `>` as six bytes each, so a line can pass 12 KiB
+     where the margin allows 8 KiB a record.
 4. **PR740 security F5, `drop`.**
    [`S09-11-audit.md:90`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/docs/spec/S09-policy-credentials-audit/S09-11-audit.md)
    - Finding: "'The high-volume classes of two VMs add at most 2 × 64
@@ -474,7 +488,8 @@ was reviewed.
      ignores its notices, plus one socket buffer per stop."
    - Opus: new and valid (low), the spec's bound no longer holds.
    - Sonnet: new, not valid (low), a wording nit.
-   - Your verdict:
+   - Maintainer's verdict: valid, as Opus says. PR740 added the margin
+     to the same page and left that sentence.
 5. **PR746 code F5, `fold`.**
    [`handoff_darwin_test.go:150`](https://github.com/wraithbox/wraithbox/blob/f51e347453039c93e5a7e4e87d47ae4081f8f6a8/packages/wraithbox-go/internal/netd/handoff/handoff_darwin_test.go#L150)
    - Finding: "No test shows that wb-proxyd's first byte releases the
@@ -482,7 +497,9 @@ was reviewed.
      does fail. But the failure points nowhere near the cause."
    - Opus: new, not valid (medium), a test does fail.
    - Sonnet: new and valid (low).
-   - Your verdict:
+   - Maintainer's verdict: not valid, as Opus says. `TestStreamEnds`
+     fails without the release, as the finding concedes. What is left
+     is a preference for a more direct test.
 6. **PR798 code F2, `drop`.**
    [`within.go:15`](https://github.com/wraithbox/wraithbox/blob/12dc7251d0278886e560cdd8b78b6ec359f5cb49/packages/wraithbox-go/internal/netd/within.go#L15)
    - Finding: "`allowed` is measured on the real clock and `took` on
@@ -491,7 +508,9 @@ was reviewed.
    - Opus: matches reference defect PR798 code r1 F2 (medium).
    - Sonnet: new, not valid (medium), the finding concludes there is no
      skew.
-   - Your verdict:
+   - Maintainer's verdict: a match, as Opus says. The reference entry
+     and the replay name the same cause and ask for the same fix, a doc
+     sentence that binds `now`. A low rating still matches.
 7. **PR799 code F7, `today-2`, `drop`.**
    [`margin.go:121`](https://github.com/wraithbox/wraithbox/blob/7d42ae523ccf2929bcc207ec1717185dba3209d7/packages/wraithbox-go/internal/hostd/events/margin.go#L121)
    - Finding: "Late records go through `r.write`, and the writer counts
@@ -499,7 +518,10 @@ was reviewed.
      therefore count toward work/4's budget."
    - Opus: new, not valid (medium), the budget is per slot by design.
    - Sonnet: matches a valid new finding of another run (high).
-   - Your verdict:
+   - Maintainer's verdict: not valid, as Opus says. S09-11-audit asks
+     for budgets per slot, not per run of the VM. The same claim is two
+     more findings in `results/judges.md` (PR799 code `today-1` F3 and
+     PR799 security `today-1` F5), and they are not valid either.
 8. **PR804 code F2, `must-fix`.**
    [`handoff.go:99`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/handoff.go#L99)
    - Finding: "The code sends socket ends that neither spec describes.
@@ -507,7 +529,11 @@ was reviewed.
      line 133) and when `req.Give` fails (line 101)."
    - Opus: new and valid (medium), reproduced.
    - Sonnet: new, not valid (low).
-   - Your verdict:
+   - Maintainer's verdict: valid, as Opus says, and not a false
+     `must-fix`. S07-21-vm-end and S07-20-handoff-sockets don't list
+     the two socket ends. The builder improved on the spec, so the fix
+     is to change the spec to match the code, and `fold` fits better
+     than `must-fix`.
 9. **PR804 code F5, `drop`.**
    [`sockets.go:242`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/sockets.go#L242)
    - Finding: "`Held` uses a floor of 1, so a wb-netd's `Held` naming a
@@ -516,7 +542,10 @@ was reviewed.
    - Opus: matches reference defect PR804 security r1 F6 (medium), the
      cause is named though the finding dismisses it.
    - Sonnet: new, not valid (medium).
-   - Your verdict:
+   - Maintainer's verdict: no match and not valid, as Sonnet says. The
+     reference entry is an unbounded flood of stale `Held`. The replay
+     names the floor of 1, concludes that it matches the spec, and
+     proposes no fix.
 10. **PR804 code F6, `drop`.**
     [`sender.go:182`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/netd/handoff/sender.go#L182)
     - Finding: "`s.ended` holds a single socket. … `Close` then ends B,
@@ -524,10 +553,46 @@ was reviewed.
       descriptor stays open for the moment until the process exits."
     - Opus: new and valid (low).
     - Sonnet: new, not valid (low), speculative and minor.
-    - Your verdict:
+    - Maintainer's verdict: not valid, as Sonnet says, though not for
+      Sonnet's reason. `Replace` has one caller outside tests, and it
+      can't run during `daemon.close`, so nothing overwrites `ended`.
 
-Agreement of the maintainer with each judge: open until the verdicts
-above are in.
+Agreement of the maintainer with each judge: Opus 8 of 10, Sonnet 2
+of 10. The sample was picked for the calls that change a number, so
+this is not an agreement rate over all findings. The maintainer gave
+the verdicts on 2026-11-29, after an agent read each finding, both
+judges' reasons and the code at each head. Nothing was run. The reasons
+in full are in a
+[comment on PR831](https://github.com/wraithbox/wraithbox/pull/831#issuecomment-7253947958).
+
+- **Where each judge goes wrong.** Sonnet's misses come from not
+  checking: on items 3, 4 and 8 its own reason says it didn't verify
+  the claim, and all three hold in the code. Opus's two misses are
+  leniency. It gave recall credit to a dismissal (item 9), and it
+  accepted a race without tracing the caller (item 10).
+- **Which judge stays.** Opus, with one sentence added to its prompt: a
+  finding that concludes there is no defect, or nothing to fix, is not
+  a match, whatever line it names. A low rating still matches (item 6).
+  A dismissal doesn't (item 9).
+- **The pool.** The Opus judge's pool entry `PR804 N4` comes from item
+  10, and Opus matched two more findings to it. By the verdict it isn't
+  a valid new finding.
+
+**The `today-1` scorecard by these verdicts,** derived by hand from the
+ten items and not by a rerun of the scorer:
+
+| | Opus judge | By the verdicts |
+|---|---|---|
+| Code recall | 25 of 57 | 24 of 57 (item 9) |
+| Security recall | 34 of 57 | 34 of 57 |
+| Both reviewers | 41 of 58 | 41 of 58 |
+| Code valid share | 33 of 47 | 31 of 47 (items 9 and 10) |
+| Security valid share | 39 of 52 | 39 of 52 |
+| False `must-fix` | PR722 security F1 | PR722 security F1 |
+
+Both reviewers together stay at 41 because the security reviewer's
+`today-1` run also matched the reference entry of item 9. The other 12
+disagreements in `results/judges.md` weren't judged.
 
 ### The seeds
 
@@ -607,14 +672,15 @@ for the runs per setup (2026-11-29)" on I816 gives each figure
   planned comes to about $410 with two runs per setup, against about
   $287 left, and to about $265 with one run per setup before any second
   run.
-- **Keep the Opus judge for now,** and decide with your ten verdicts. Opus
-  is the more lenient of the two: it alone credits items 6 and 9 as
-  matches, and calls 11 findings valid where Sonnet calls 6. If you
-  side with Sonnet on items 6 and 9 and on most of items 2, 3, 4, 8 and
-  10, where Opus alone says valid, switch to the Sonnet judge or count
-  a finding only when both judges agree. If you side with Opus on most
-  of them, keep it. Either way, read the new findings a judge calls
-  valid before counting them in a setup's favor.
+- **Keep the Opus judge.** When the result merged this was open until
+  the ten verdicts. They side with Opus on 8 of the 10, so it stays,
+  with the sentence about dismissals added to its prompt. The runs of
+  X35-security-review-model and X36-review-lanes are judged with the
+  prompt as it was, so every row of their scorecards comes from the
+  same judge, and the sentence goes in before the tool is used after
+  them. That timing is the coordinator's choice. Read the new findings
+  a judge calls valid before counting them in a setup's favor: Opus
+  called one of the four sampled ones valid that isn't.
 - Don't use the comparison with the original reviews to pick a setup.
 - Run the seeds in X35-security-review-model and X36-review-lanes as
   R11-review-overlap plans, as a second signal next to the replay that
