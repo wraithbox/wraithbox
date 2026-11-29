@@ -23,7 +23,7 @@
   reach the Keychain services. The profile allows no `mach-lookup` but
   `trustd`'s, so a Keychain call has no service to reach. No probe makes
   one yet: Go's standard library calls the Security framework only to
-  evaluate a server's certificate, through `trustd`, which
+  check a server's certificate, through `trustd`, which
   `TestLiveChannel` covers. A probe needs a Keychain call such as
   `SecItemCopyMatching` through cgo.
 - **Start.** An argument, an unknown entry, a program outside a
