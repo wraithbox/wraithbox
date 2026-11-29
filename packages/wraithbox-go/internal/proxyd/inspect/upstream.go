@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"sync/atomic"
+	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guesttext"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
@@ -48,7 +49,12 @@ func (r *Refusal) Unwrap() error { return r.err }
 // The dialed connection is registered with Control.CloseOnEnd, so every
 // end of the stream closes it (S07-20-handoff-sockets, "Stream bounds").
 // When the stream has ended already, the connection is closed and
-// Upstream returns handoff.ErrEnded. Each call registers one connection
+// Upstream returns handoff.ErrEnded. The first write to the connection,
+// the ClientHello on TLS and the first request head on plain HTTP, goes
+// through Control.SendWhileOpen under stream.FirstSendTimeout, and the
+// end is checked again before the handshake, so a stream reset after
+// the dial sends no byte upstream (S07-01-per-vm-policy, "Open
+// streams"; SEC05-default-deny). Each call registers one connection
 // that the stream keeps until it ends, so the handler calls Upstream
 // once per stream.
 func (t *Terminator) Upstream(ctx context.Context, s *Stream) (net.Conn, error) {
@@ -62,11 +68,19 @@ func (t *Terminator) Upstream(ctx context.Context, s *Stream) (net.Conn, error) 
 	if !s.Inspected.Control.CloseOnEnd(raw) {
 		return nil, handoff.ErrEnded
 	}
+	guarded := &firstSend{Conn: raw, ctl: s.Inspected.Control, timeout: t.firstSendTimeout}
 	if !s.TLS {
-		return raw, nil
+		return guarded, nil
+	}
+	// crypto/tls doesn't check an already cancelled context before its
+	// first write, so the end is checked here (I498, the security review
+	// of I738, finding F6).
+	if ended(ctx, s.Inspected.Control) {
+		_ = raw.Close()
+		return nil, handoff.ErrEnded
 	}
 	asked := &atomic.Bool{}
-	conn := tls.Client(raw, &tls.Config{
+	conn := tls.Client(guarded, &tls.Config{
 		ServerName: host,
 		RootCAs:    t.roots,
 		MinVersion: tls.VersionTLS12,
@@ -83,6 +97,46 @@ func (t *Terminator) Upstream(ctx context.Context, s *Stream) (net.Conn, error) 
 		return nil, t.upstreamRefused(s.Inspected, upstreamRule(err, asked.Load()), err)
 	}
 	return &upstreamConn{Conn: conn, t: t, s: s.Inspected, asked: asked.Load()}, nil
+}
+
+// ended reports whether ctx is done or the stream has ended.
+func ended(ctx context.Context, ctl stream.Control) bool {
+	select {
+	case <-ctx.Done():
+		return true
+	case <-ctl.Done():
+		return true
+	default:
+		return false
+	}
+}
+
+// firstSend is an upstream connection whose first write runs through
+// Control.SendWhileOpen with a write deadline, so it never starts after
+// the stream's end, and never waits on the server past the deadline
+// (SEC13-bounded-resources). Later writes go straight to the
+// connection: the stream's end closes it, which fails them at once.
+type firstSend struct {
+	net.Conn
+	ctl     stream.Control
+	timeout time.Duration
+	sent    bool
+}
+
+func (c *firstSend) Write(b []byte) (int, error) {
+	if c.sent {
+		return c.Conn.Write(b)
+	}
+	c.sent = true
+	var n int
+	err := c.ctl.SendWhileOpen(nil, func() error {
+		_ = c.Conn.SetWriteDeadline(time.Now().Add(c.timeout))
+		var err error
+		n, err = c.Conn.Write(b)
+		_ = c.Conn.SetWriteDeadline(time.Time{})
+		return err
+	})
+	return n, err
 }
 
 // upstreamRule classifies an upstream handshake error. asked reports
