@@ -189,7 +189,9 @@ const (
 	// connection"). wb-hostd gets a BuildConnectFailed.
 	RuleBuildConnectRefused Rule = "build-connect-refused"
 	// RuleBuildConnect: the connection to the guest's port 22 is
-	// established and its socket sent to wb-hostd. It isn't a drop.
+	// established. It is recorded before its socket is sent to wb-hostd,
+	// and a failed send follows it with control-message-refused. It
+	// isn't a drop.
 	RuleBuildConnect Rule = "build-connect"
 	// RuleBuildConnectTimeout: the connect deadline passed before a
 	// connection was established. wb-hostd gets a BuildConnectFailed.
