@@ -725,9 +725,9 @@ loop:
   and the canonicalize step.
 
 Unit tests in `internal/proxyd/http1`, the HTTP/1.1 connection loop.
-Each refusal is checked in `inspect` and in `audit` mode, answered
-with `text/plain` that names the rule and the host and
-`Connection: close`, and logged with its rule:
+Tests check each refusal in `inspect` mode and in `audit` mode. Its
+answer is `text/plain` with `Connection: close` and names the rule and
+the host, and its log record names the rule:
 
 - The transfer codings above get a `400` with `http-transfer-coding`,
   and no upstream connection opens (`TestC02HTTP1TransferCoding`). A
@@ -737,8 +737,8 @@ with `text/plain` that names the rule and the host and
   (`TestC02HTTP1HeadOverCap`).
 - A method that isn't a token, a `Host` other than the stream's name
   (the name its SNI gave), a field name with an `_`, `%2e%2e`,
-  `CONNECT` and `Upgrade: h2c` are refused with their rules, before
-  the HTTP policy step and with no upstream connection
+  `CONNECT` and `Upgrade: h2c` are refused with their rules before
+  the HTTP policy step. No upstream connection opens for them
   (`TestC02HTTP1Refusals`).
 - The request upstream is in origin form with the canonical path,
   userinfo dropped and `Host` from the binding
@@ -746,8 +746,8 @@ with `text/plain` that names the rule and the host and
   (`TestC02HTTP1HopByHop`). Bodies with a length and chunked go whole,
   `Expect: 100-continue` is answered by `wb-proxyd`, and the response
   step removes `Set-Cookie` (`TestC02HTTP1Bodies`).
-- Three requests reach the upstream on one connection, opened once
-  (`TestC02HTTP1KeepAlive`). A refused first request opens none
+- The upstream gets the stream's requests on one connection, which
+  opens once (`TestC02HTTP1KeepAlive`). A refused first request opens none
   (`TestC02HTTP1RefusedOpensNothing`). A missing step, or a policy
   step with no recompute check, gets a `500` with `http-step-missing`
   (`TestC02HTTP1StepMissing`). A request after a policy change that
@@ -756,9 +756,9 @@ with `text/plain` that names the rule and the host and
 - A head past its deadline resets with `http-header-timeout`, on the
   first request and on a later one (`TestC02HTTP1HeaderTimeout`).
 - A refused upstream connection gets a `502` that names its rule, and
-  neither the answer nor the log holds a certificate name from the
-  error (`TestC02HTTP1UpstreamRefused`). An upstream that closes
-  without a response gets a `502` with `upstream-request-failed`
+  the answer and the log leave out the certificate names in the error
+  (`TestC02HTTP1UpstreamRefused`). When the upstream closes without a
+  response, the guest gets a `502` with `upstream-request-failed`
   (`TestC02HTTP1UpstreamBroken`). A kept upstream connection that the
   server closed between requests closes the guest's stream with no
   answer (`TestC02HTTP1UpstreamIdleClose`). A response head past its
@@ -767,8 +767,8 @@ with `text/plain` that names the rule and the host and
 - An HTTP/1.0 guest that asked to keep the stream gets a body of
   unknown length unframed, and the stream closes after it
   (`TestC02HTTP1HTTP10Unframed`). A body that the body step made
-  longer than its length resets with `http-transfer-coding`, and the
-  upstream never gets a whole request (`TestC02HTTP1BodyLength`).
+  longer than its length resets with `http-transfer-coding` before the
+  upstream has a whole request (`TestC02HTTP1BodyLength`).
 - Each stream registers one recompute check. A recompute that no
   longer allows the request in flight resets the stream inside its
   response, and one between requests doesn't (`TestC02HTTP1Recompute`).
@@ -778,6 +778,11 @@ with `text/plain` that names the rule and the host and
   upstream `101` to another request, or one answered with another
   `Upgrade`, resets with `http-tunnel` (`TestC02HTTP1Unexpected101`).
 - `FuzzHTTP1Conn` feeds the loop any guest bytes and any upstream
-  bytes, and checks that it returns with the stream ended.
+  bytes under a policy step that passes or refuses every request. It
+  checks that the loop returns with the stream ended. The upstream
+  connection may open only after a request passed the steps, and no
+  more requests may go upstream than passed. Each of them has the
+  binding's `Host`. A byte after them is a fault unless it belongs to
+  a WebSocket.
 
 **Status:** Draft

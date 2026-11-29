@@ -163,8 +163,8 @@ rule (S07-07-hosts-and-modes). The answer never holds the error's
 text, which can hold names from the server's certificate. When the
 upstream fails before its response began, the guest gets a `502` with the
 rule `upstream-request-failed`. The exception is a kept connection that
-the server closed before any byte of the response: the guest's stream
-closes without an answer, as a server's idle close would. The
+the server closed before any byte of the response: `wb-proxyd` closes
+the stream to the guest without an answer, as a server's idle close would. The
 client then retries on a new stream. A response body that breaks off resets
 the stream, so the guest can't take it for whole.
 
