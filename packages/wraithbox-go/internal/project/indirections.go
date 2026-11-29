@@ -67,10 +67,11 @@ func checkAlternates(common string) *Refusal {
 	}
 }
 
-// checkConfigIncludes refuses a git config file that has an include or
-// includeIf section. A file that doesn't exist has none. One that
-// exists but isn't a regular file that can be read, or is over
-// maxConfigLen, is refused, because it can't be checked.
+// checkConfigIncludes refuses a git config file that has the text of an
+// include or includeIf section header (findInclude). A file that
+// doesn't exist has none. One that exists but isn't a regular file that
+// can be read, or is over maxConfigLen, is refused, because it can't be
+// checked.
 func checkConfigIncludes(file string) *Refusal {
 	present, ref := checkConfigFile(file)
 	if ref != nil || !present {
@@ -86,8 +87,8 @@ func checkConfigIncludes(file string) *Refusal {
 	}
 	return &Refusal{
 		Rule: RuleGitConfigInclude,
-		msg: fmt.Sprintf("the git config file %q has an include or includeIf section on line %d, which makes git read another file, such as another project's config. "+
-			"Copy the settings you need from the included file into %q and remove the section", file, line, file),
+		msg: fmt.Sprintf("the git config file %q has the text of an include or includeIf section header on line %d. Such a section makes git read another file, such as another project's config. "+
+			"Copy the settings you need from the included file into %q and remove the header text, even from a comment or a value, where Wraith Box refuses it too", file, line, file),
 	}
 }
 
