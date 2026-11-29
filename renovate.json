@@ -31,6 +31,10 @@
     ]
   },
   "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "description": "Vulnerability fixes wait the same 7 days as every other update. Renovate's default drops the wait for them, but a release rushed out as a 'security fix' is what a supply-chain attack looks like (S02-03-dependency-updates). They still skip the Monday schedule. A fix that can't wait is applied by hand, after reviewing the release.",
+    "minimumReleaseAge": "7 days"
+  },
   "constraints": {
     "golang": "1.27.4"
   },

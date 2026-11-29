@@ -31,7 +31,11 @@ repository only (`docs/github-settings.md`, "Renovate").
   it has passed, the vulnerability scan included. A red check stops it,
   and the pull request waits for the maintainer.
 - Vulnerability fixes, from GitHub's alerts and OSV, skip the Monday
-  schedule and the 7-day wait.
+  schedule but wait the same 7 days as every other update. A release
+  rushed out as a security fix is what a supply-chain attack looks like,
+  so the wait applies most when an advisory is pushing for speed. A fix
+  that can't wait is applied by hand, after reviewing the release
+  (I732).
 - Once a week, Renovate refreshes `bun.lock` and `mise.lock` (lock
   file maintenance). A refresh has no release date, so it skips the
   7-day wait. Each tool's own cooldown ages the transitive packages it
