@@ -108,8 +108,8 @@ The window size crosses as resize messages.
 ### Terminfo
 
 `TERM` crosses unchanged when the guest has a terminfo entry for it.
-`wb` never maps it to another name, so what Claude Code prints is the
-same as on the host.
+`wb` never maps it to another name. With the entry, what Claude Code
+prints is the same as on the host.
 
 Claude Code doesn't read terminfo. Programs in the session such as
 `less`, `vim` and `top` look `TERM` up in it. `TERMINFO` names a path
@@ -121,16 +121,21 @@ and the names Ghostty and kitty set: `xterm-ghostty` and `xterm-kitty`.
 The `less`, `vim` and `top` that macOS ships can't read the kitty
 entries (S06-02-image-build, "macOS's ncurses").
 
-`wb-guestd` checks `TERM` before it starts a session. When neither the
-image's database nor the one macOS ships has an entry of that exact
-name, the session gets `TERM=xterm-256color` instead (I474). So does a
-`TERM` that isn't a terminfo name: one with a byte other than a letter, a digit,
-`.`, `_`, `+` and `-`, one that doesn't start with a letter or a digit,
-or one over a length bound. `wb-guestd` never looks a value of that kind
-up, and a `TERM` can't name a path. Each replacement is logged with its
-rule, `shell-term-unknown` or `shell-term-malformed`, and the value the
-host sent. It doesn't refuse the session. A session without `TERM`
-gets none.
+`wb-guestd` checks `TERM` before it starts a session of a project
+user. When neither the image's database nor the one macOS ships has an
+entry of that exact name, the session gets `TERM=xterm-256color`
+instead (I474). An entry is a regular file in a directory of the
+database, and a symbolic link doesn't count. A session without `TERM`
+gets none. The root shell of `wb vm admin` isn't a project session,
+and gets the host's `TERM` unchanged.
+
+A `TERM` that isn't a terminfo name gets `xterm-256color` too: one with
+a byte other than a letter, a digit, `.`, `_`, `+` and `-`, one that
+doesn't start with a letter or a digit, or one over 128 bytes.
+`wb-guestd` never looks a value of that kind up, and a `TERM` can't
+name a path. Each replacement is logged with its rule,
+`shell-term-unknown` or `shell-term-malformed`, and the value the host
+sent. It doesn't refuse the session.
 
 ### Guest text elsewhere
 
@@ -190,6 +195,8 @@ editor draws a typed line twice.
 - **Why:** the check runs in the guest, next to the database. The
   host doesn't keep a list of the image's entries. The fallback only
   narrows the value.
+- **Cost:** Claude Code in such a session picks its sequences for
+  `xterm-256color`, not for the host's terminal.
 - **Rejected:** keeping `TERM` unchanged (I83), which leaves those
   programs impaired.
 - **Decided:** I474, 2026-10-31. I669 adds entries for more terminals

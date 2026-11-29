@@ -58,7 +58,7 @@ func alnum(c byte) bool {
 }
 
 // hasTerminfo reports whether a database of dirs has a regular file for
-// name. ncurses files an entry under a directory named for its first
+// name, reached through no link below the database's directory. ncurses files an entry under a directory named for its first
 // byte: the byte itself on most systems, its two hex digits on macOS.
 // The name must match a directory entry exactly: a stat alone would
 // match another case on the guest's case-insensitive volume, which a
@@ -75,19 +75,22 @@ func hasTerminfo(dirs []string, name string) bool {
 	return false
 }
 
-// entryIn reports whether dir lists name, and name there is a regular
-// file or a link to one.
+// entryIn reports whether dir is a directory, not a link to one, and
+// lists name as a regular file, not a link. A link could point out of
+// the database (SEC11-root-gains-nothing), and the database macOS ships
+// has none.
 func entryIn(dir, name string) bool {
+	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() {
+		return false
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return false
 	}
-	listed := slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == name })
-	if !listed {
-		return false
-	}
-	fi, err := os.Stat(filepath.Join(dir, name))
-	return err == nil && fi.Mode().IsRegular()
+	// A DirEntry's type is that of the entry itself, as Lstat gives it.
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		return e.Name() == name && e.Type().IsRegular()
+	})
 }
 
 // guestTerm returns the TERM a session gets for the host's term, and
