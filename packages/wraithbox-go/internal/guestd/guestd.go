@@ -26,10 +26,6 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/version"
 )
 
-// MaxRecvMsgSize is the largest message wb-guestd takes from the host.
-// The host sends nothing large.
-const MaxRecvMsgSize = 64 << 10
-
 // ServedPackages is the full name of each .proto package wb-guestd
 // serves, which wb-hostd checks against its own list
 // (S04-08-records-and-bounds, "With `wb-guestd`"). It comes from the
@@ -76,9 +72,20 @@ func NewServer(own string, log *slog.Logger, opts ...Option) *grpc.Server {
 	}
 	watch := &linkWatch{loops: svc.loops, log: log}
 	svc.shells = newShells(svc, watch, log)
-	srv := grpc.NewServer(grpc.MaxRecvMsgSize(MaxRecvMsgSize), grpc.StatsHandler(watch))
+	srv := grpc.NewServer(append(serverOptions(log), grpc.StatsHandler(watch))...)
 	guestv1.RegisterGuestServiceServer(srv, svc)
 	return srv
+}
+
+// serverOptions are the receive caps of wb-guestd's server: the
+// server's own cap and the log of its refusals, and recvCodec's cap per
+// message.
+func serverOptions(log *slog.Logger) []grpc.ServerOption {
+	return []grpc.ServerOption{
+		grpc.MaxRecvMsgSize(SessionStartMaxRecvMsgSize),
+		grpc.StatsHandler(recvCapLog{log: log}),
+		grpc.ForceServerCodecV2(newRecvCodec(log)),
+	}
 }
 
 type service struct {

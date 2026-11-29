@@ -31,6 +31,8 @@ const (
 	// SessionMaxSendMsgSize is the send cap of a Session stream: a
 	// SessionStart with the 1 MiB of arguments wb-hostd takes
 	// (S04-08-records-and-bounds), and 64 KiB for its other fields.
+	// wb-guestd takes a start of the same size
+	// (guestd.SessionStartMaxRecvMsgSize), and nothing else over 64 KiB.
 	SessionMaxSendMsgSize = 1<<20 + 64<<10
 )
 
