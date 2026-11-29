@@ -130,10 +130,10 @@ func (c *firstSend) Write(b []byte) (int, error) {
 	c.sent = true
 	var n int
 	err := c.ctl.SendWhileOpen(nil, func() error {
-		_ = c.Conn.SetWriteDeadline(time.Now().Add(c.timeout))
+		_ = c.SetWriteDeadline(time.Now().Add(c.timeout))
 		var err error
 		n, err = c.Conn.Write(b)
-		_ = c.Conn.SetWriteDeadline(time.Time{})
+		_ = c.SetWriteDeadline(time.Time{})
 		return err
 	})
 	return n, err

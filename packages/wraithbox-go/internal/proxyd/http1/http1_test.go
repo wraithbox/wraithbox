@@ -129,36 +129,48 @@ func TestC02HTTP1RequestForm(t *testing.T) {
 		{"query as received", get("/s?q=a%2fb&x"), "/s?q=a%2fb&x"},
 		{"absolute form with userinfo", "GET https://user:pw@example.com/x HTTP/1.1\r\nHost: example.com\r\n\r\n", "/x"},
 		{"Host with the stream's port", "GET /p HTTP/1.1\r\nHost: example.com:443\r\n\r\n", "/p"},
-		{"hop-by-hop", "GET /h HTTP/1.1\r\nHost: EXAMPLE.com\r\nConnection: X-Hop\r\nX-Hop: 1\r\nKeep-Alive: 5\r\nTE: trailers\r\nX-Kept: 2\r\n\r\n", "/h"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			o := newOrigin(t, nil)
-			e := newEnv(t, o)
-			g := e.start(stream.ModeInspect)
-			g.send(tc.head)
-			resp := g.response()
-			if got := body(t, resp); resp.StatusCode != 200 || got != "ok" {
-				t.Fatalf("got %d %q, want 200 ok", resp.StatusCode, got)
-			}
-			reqs := o.requests()
-			if len(reqs) != 1 {
-				t.Fatalf("the origin got %d requests", len(reqs))
-			}
-			r := reqs[0]
+			r := forwardOne(t, tc.head)
 			if r.uri != tc.uri || r.host != testName {
 				t.Errorf("upstream got %q with Host %q, want %q with %q", r.uri, r.host, tc.uri, testName)
 			}
-			for _, f := range []string{"X-Hop", "Keep-Alive", "Te", "Connection"} {
-				if v := r.header.Get(f); v != "" {
-					t.Errorf("upstream got %s: %q", f, v)
-				}
-			}
-			if strings.Contains(tc.head, "X-Kept") && r.header.Get("X-Kept") != "2" {
-				t.Errorf("upstream lacks X-Kept")
-			}
 		})
 	}
+}
+
+// TestC02HTTP1HopByHop: no hop-by-hop field and no field a `Connection`
+// names goes upstream, and the other fields do.
+func TestC02HTTP1HopByHop(t *testing.T) {
+	r := forwardOne(t, "GET /h HTTP/1.1\r\nHost: EXAMPLE.com\r\nConnection: X-Hop\r\nX-Hop: 1\r\nKeep-Alive: 5\r\nTE: trailers\r\nX-Kept: 2\r\n\r\n")
+	for _, f := range []string{"X-Hop", "Keep-Alive", "Te", "Connection"} {
+		if v := r.header.Get(f); v != "" {
+			t.Errorf("upstream got %s: %q", f, v)
+		}
+	}
+	if r.host != testName || r.header.Get("X-Kept") != "2" {
+		t.Errorf("upstream got Host %q and X-Kept %q", r.host, r.header.Get("X-Kept"))
+	}
+}
+
+// forwardOne sends head on a new stream, wants the origin's 200, and
+// returns the one request the origin got.
+func forwardOne(t *testing.T, head string) *recorded {
+	t.Helper()
+	o := newOrigin(t, nil)
+	e := newEnv(t, o)
+	g := e.start(stream.ModeInspect)
+	g.send(head)
+	resp := g.response()
+	if resp.StatusCode != 200 || resp.Body != "ok" {
+		t.Fatalf("got %d %q, want 200 ok", resp.StatusCode, resp.Body)
+	}
+	reqs := o.requests()
+	if len(reqs) != 1 {
+		t.Fatalf("the origin got %d requests", len(reqs))
+	}
+	return reqs[0]
 }
 
 // TestC02HTTP1Bodies: a body with a length and a chunked one go upstream
@@ -171,14 +183,14 @@ func TestC02HTTP1Bodies(t *testing.T) {
 		w.Header().Set("X-Server", "yes")
 		w.WriteHeader(http.StatusCreated)
 		_, _ = io.WriteString(w, "part one ")
-		w.(http.Flusher).Flush()
+		http.NewResponseController(w).Flush()
 		_, _ = io.WriteString(w, "part two")
 	})
 	e := newEnv(t, o)
 	g := e.start(stream.ModeInspect)
 	g.send("POST /l HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello")
 	resp := g.response()
-	if got := body(t, resp); resp.StatusCode != 201 || got != "part one part two" {
+	if got := resp.Body; resp.StatusCode != 201 || got != "part one part two" {
 		t.Fatalf("got %d %q", resp.StatusCode, got)
 	}
 	if resp.Header.Get("Set-Cookie") != "" || resp.Header.Get("X-Server") != "yes" {
@@ -194,8 +206,7 @@ func TestC02HTTP1Bodies(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.send("3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n")
-	resp = g.response()
-	_ = body(t, resp)
+	_ = g.response()
 	reqs := o.requests()
 	if len(reqs) != 2 || reqs[0].body != "hello" || reqs[1].body != "abcde" || len(reqs[1].te) != 1 {
 		t.Fatalf("the origin got %d requests: %+v", len(reqs), reqs)
@@ -214,7 +225,7 @@ func TestC02HTTP1KeepAlive(t *testing.T) {
 	for i := range 3 {
 		g.send(get("/" + string(rune('a'+i))))
 		resp := g.response()
-		if got := body(t, resp); got != "ok" {
+		if got := resp.Body; got != "ok" {
 			t.Fatalf("request %d got %q", i, got)
 		}
 	}
@@ -226,7 +237,6 @@ func TestC02HTTP1KeepAlive(t *testing.T) {
 	}
 	g.send("GET /last HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n")
 	resp := g.response()
-	_ = body(t, resp)
 	if !resp.Close {
 		t.Error("the last response doesn't close")
 	}
@@ -287,7 +297,7 @@ func TestC02HTTP1HeaderTimeout(t *testing.T) {
 				g := e.start(mode)
 				if later {
 					g.send(get("/"))
-					_ = body(t, g.response())
+					_ = g.response().Body
 				}
 				g.send("GET / HTTP/1.1\r\nHost: exam")
 				g.wantEnd("reset")
@@ -305,7 +315,7 @@ func TestHTTP1IdleTimeout(t *testing.T) {
 	e.h.idleTimeout = 200 * time.Millisecond
 	g := e.start(stream.ModeInspect)
 	g.send(get("/"))
-	_ = body(t, g.response())
+	_ = g.response().Body
 	g.wantEnd("close")
 	e.wantLog("rule=" + RuleIdleTimeout + " decision=" + decisionClose)
 }
@@ -351,7 +361,7 @@ func TestC02HTTP1UpstreamRefused(t *testing.T) {
 			g := e.start(stream.ModeInspect)
 			g.send(get("/"))
 			resp := g.response()
-			text := body(t, resp)
+			text := resp.Body
 			if resp.StatusCode != http.StatusBadGateway || !strings.Contains(text, tc.rule) {
 				t.Fatalf("got %d %q, want a 502 naming %s", resp.StatusCode, text, tc.rule)
 			}

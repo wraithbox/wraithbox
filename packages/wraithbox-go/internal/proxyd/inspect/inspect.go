@@ -92,8 +92,8 @@ type Leaves interface {
 
 var _ Leaves = (*ca.Authority)(nil)
 
-// HTTPHandler takes each stream whose first request line arrived: M3.6b
-// serves HTTP/1.1 on it. It owns the stream, and ends it through
+// HTTPHandler takes each stream whose first request line arrived:
+// internal/proxyd/http1 serves HTTP/1.1 on it. It owns the stream, and ends it through
 // s.Inspected.Control. Its contract:
 //
 //   - It applies http-header-timeout to the first request's headers too:

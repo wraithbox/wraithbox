@@ -317,25 +317,28 @@ func (g *guest) send(s string) {
 	}
 }
 
-// response reads one response.
-func (g *guest) response() *http.Response {
+// reply is a response the guest read whole.
+type reply struct {
+	StatusCode int
+	Header     http.Header
+	Close      bool
+	Body       string
+}
+
+// response reads one response and its body.
+func (g *guest) response() *reply {
 	g.t.Helper()
 	_ = g.conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	resp, err := http.ReadResponse(g.r, nil)
 	if err != nil {
 		g.t.Fatalf("reading the response: %v", err)
 	}
-	return resp
-}
-
-// body reads a response's body whole.
-func body(t *testing.T, resp *http.Response) string {
-	t.Helper()
+	defer resp.Body.Close()
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		t.Fatalf("reading the body: %v", err)
+		g.t.Fatalf("reading the body: %v", err)
 	}
-	return string(b)
+	return &reply{StatusCode: resp.StatusCode, Header: resp.Header, Close: resp.Close, Body: string(b)}
 }
 
 // wantEnd waits for Serve to return, and fails the test unless the
@@ -363,7 +366,7 @@ func (g *guest) wantEnd(how string) {
 func (e *env) wantRefusal(g *guest, mode stream.Mode, status int, rule string) {
 	e.t.Helper()
 	resp := g.response()
-	text := body(e.t, resp)
+	text := resp.Body
 	if resp.StatusCode != status {
 		e.t.Errorf("status %d, want %d (%q)", resp.StatusCode, status, text)
 	}
