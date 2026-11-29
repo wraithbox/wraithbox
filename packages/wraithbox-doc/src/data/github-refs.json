@@ -946,7 +946,7 @@
 	},
 	"150": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "S06-vm-lifecycle: minimal base image and named derived images built from recipes",
 		"summary": "S06-vm-lifecycle \"Images\" puts Homebrew, the Xcode command line tools and wb-guestd in the base image.",
 		"brief": "B150-named-images"
@@ -3050,7 +3050,7 @@
 	},
 	"498": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: HTTP/1.1 on inspected streams: the request form, caps, transfer coding, tunnels and the request steps",
 		"summary": "Package M3.6 of docs/implementation-plan.md, part 2 of 4 (M3.6b)."
 	},
@@ -3296,7 +3296,7 @@
 	},
 	"539": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Secret store: which program deletes a wbadmin build item when its build ends",
 		"summary": "S15-03-access-rules says wraithbox/wbadmin/build/<build is removed when the build ends."
 	},
@@ -4022,7 +4022,7 @@
 	},
 	"659": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-netd: build mode, no egress, and the one connection to the build guest's port 22",
 		"summary": "Package IMG.3 of docs/implementation-plan.md, part 1 of 3 (IMG.3a)."
 	},
@@ -4942,7 +4942,7 @@
 	},
 	"812": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(proxyd): HTTP/1.1 on inspected streams",
 		"summary": "wb-proxyd can now serve HTTP/1.1 on an inspected stream."
 	},
@@ -5237,7 +5237,7 @@
 	},
 	"860": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "docs(spec): run wb-guestadmin-cleanup when each build ends",
 		"summary": "The password Wraith Box generates for a build's admin account now has a stated deletion point: the end of that build."
 	},
@@ -5261,7 +5261,7 @@
 	},
 	"864": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "docs(spec): a minimal base layer and named images from recipes",
 		"summary": "The base image shrinks to macOS, the guest agent, Apple's Command Line Tools and an empty tool prefix, with no network in its build.",
 		"brief": "B150-named-images"
@@ -5280,7 +5280,7 @@
 	},
 	"867": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(netd): build mode, no egress, and the one connection to the build guest's port 22",
 		"summary": "The image build's network process now has a build mode."
 	},
@@ -5289,5 +5289,11 @@
 		"state": "open",
 		"title": "Probe whether installer refuses a CLT package with changed files under a kept signature",
 		"summary": "S17-06-command-line-tools, \"The trust base\" (from #150): wb-guestd checks Apple's signature over a Command Line Tools package's table of contents with pkgutil --check-signature, then installs it with installer."
+	},
+	"869": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: watch a kept upstream connection while an inspected stream is idle",
+		"summary": "Follow-up of #498 from the reviews of PR #812."
 	}
 }

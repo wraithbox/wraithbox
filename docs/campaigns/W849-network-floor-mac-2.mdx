@@ -7,26 +7,30 @@ description: "A campaign of waves of six on the dedicated Mac, from V1-M3-networ
 
 ## Summary
 
-The campaign runs waves of six issues, lane mac, two VM slots, from V1-M3-network-floor and then V1-M7-image-build and V1-M4-claude-end-to-end in the order of the implementation plan, as the maintainer asked. Wave 1 merged four pull requests into the train: the terminfo fallback (PR851), the project resolution checks (PR852), a flaky netd test (PR854) and host-side agent sessions (PR855). PR812, HTTP/1.1 on inspected streams, is out of review rounds with one must-fix race left, and I414 waits for a decision.
+The campaign runs waves of six issues, lane mac, two VM slots, from V1-M3-network-floor and then V1-M7-image-build and V1-M4-claude-end-to-end in the order of the implementation plan, as the maintainer asked. Wave 1 merged four pull requests into the train: the terminfo fallback (PR851), the project resolution checks (PR852), a flaky netd test (PR854) and host-side agent sessions (PR855). PR812, HTTP/1.1 on inspected streams, merged after two more review rounds run outside the waves. Wave 2 took V1-M7 and merged PR860 (I539), the spec of I150 (PR864) and PR867 (I659), and PR865 (I676) waits for a rebase after a conflict with PR864. B150 and I866 wait for decisions, and so does I414.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 1.5 | 6 |
-| Dollars | $67.94 | $300.00 |
-| Issues | 6 | 40 |
-| Pull requests | 5 | 40 |
+| Hours | 3.3 | 6 |
+| Dollars | $145.38 | $300.00 |
+| Issues | 10 | 40 |
+| Pull requests | 9 | 40 |
 
 ## Pull requests
 
 | Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
 |---|---|---|---|---|---|---|
-| PR812 | I498 | feat(proxyd): HTTP/1.1 on inspected streams | open | 2 | S04-08, S07-08, S07-15, S07-16 | 23 |
+| PR812 | I498 | feat(proxyd): HTTP/1.1 on inspected streams | on the train | 4 | S04-08, S07-08, S07-15, S07-16 | 26 |
 | PR851 | I474 | fix(guestd): replace a TERM the guest has no terminfo entry for | on the train | 1 | S06-02, S16-03 | 11 |
 | PR852 | I616 | feat(wb): refuse alternates and config includes in project resolution | on the train | 1 | S05-04 | 9 |
 | PR854 | I797 | test(netd): tie TestAnswerBlocked's refusal to SendTimeout by its cause | on the train | 1 | none | 1 |
 | PR855 | I699 | feat(hostd): agent sessions from open to end with a fake guest | on the train | 2 | S04-08, S06-09, `guest.proto`, `session.proto` | 35 |
+| PR860 | I539 | docs(spec): run wb-guestadmin-cleanup when each build ends | on the train | 1 | S04-05, S15-03 | 3 |
+| PR864 | I150 | docs(spec): a minimal base layer and named images from recipes | on the train | 2 | S00, S04, S04-04, S04-05, S05-03, S06, S06-01, S06-02, S06-06, S06-07, S06-14, S06-16, S06-17, S07-01, S07-05, S07-14, S09-03, S09-08, S16-03, S17, S17-03, S17-06 | 29 |
+| PR865 | I676 | feat(go): add wb-release-check and the agent interface | open | 2 | S04, S04-05, S10-01, S14-01, S17-04 | 43 |
+| PR867 | I659 | feat(netd): build mode, no egress, and the one connection to the build guest's port 22 | on the train | 2 | S07-18, `control.proto` | 32 |
 
 ## Choices to veto
 
@@ -34,15 +38,25 @@ To veto a pull request on the train, comment `veto #<pr>` on PR850.
 
 - PR851: I474 took option 1, a fallback to xterm-256color in wb-guestd, and the terminfo lookup follows no symbolic links. Terminfo in the image is left to V1-M7.
 - PR854: I797's test passes when the fastest of three attempts refuses within 1 s.
+- PR864: the spec is written with the options B150 recommends (wb-vmd-recipe over a network flag, the build CA made at runtime, formulae only, the newest Command Line Tools with a floor, the `_wbtool` UID), and its Decisions say pending B150.
+- PR864: moved `wb gate reset go-clock` from S05-03 into the Recovery section of S07-14-go-lookups, and macOS ncurses into S16-03.
+- PR865: wb-release-check reads a connected Unix socket on descriptor 3 instead of a pipe (S04-05, S14-01, S04-00).
+- PR865: a hand-written OpenPGP subset in `internal/releasecheck/pgpsig` instead of a new module, so `go.mod` is unchanged.
+- PR865: the Claude Code version check of wb-download refuses leading zeros, so 2.01.7 is now refused.
 
 ## Waiting for you
 
-- PR812 (I498): allow a third review round for code F9 and security F11, the same race: a policy recompute between `Steps.Run` and `watch` on a later request of a kept stream lets a newly forbidden request go upstream (`http1.go:251-303`). Also decide whether three additions beyond I498 stay: the `http-trace` rule, a recompute check on every request (decision 7 asked for WebSocket only), and refusing `_` in field names.
+- PR812 (I498) merged into the train after rounds 3 and 4, which the maintainer allowed and which ran from the manager session outside the waves. That session cost about 25 dollars by the maintainer's count, which the ledger does not see. Decide whether three additions beyond I498 stay: the `http-trace` rule, a recompute check on every request (decision 7 asked for WebSocket only), and refusing `_` in field names.
 - I414: pick A (a Shutdown RPC in wb-guestd, still forced after the timeout, recommended), B (wb-guestd watches the power button) or C (accept the forced stop without the 30 s wait). The issue is `ready-for-human`.
-- I858: method-override headers bypass the method rules, a decision that blocks I512.
-- I859: a hangup frame behind a send to a guest that stopped reading, a decision that blocks I713.
-- The shell relay's `readClient` likely has the blind spot for a guest that stops reading that PR855 fixed in sessions. It predates the wave and wasn't reproduced. Choose an advisory or an issue.
+- I858: method-override headers bypass the method rules. The decision blocks I512.
+- I859: a hangup frame waits behind a send to a guest that stopped reading. The decision blocks I713.
+- The shell relay's `readClient` likely misses a guest that stops reading, the case PR855 fixed in sessions. It predates the wave and wasn't reproduced. Choose an advisory or an issue.
 - Refused commands in wave 1: the worktree guard refused reviewers' scratch test files written by heredoc and a `find -exec` over `/usr/share/terminfo`, and the harness once pinned the lead to a builder worktree and refused a `cd` to the main checkout.
+- B150-named-images: choose A (wb-vmd-recipe) or B (a network flag), and answer four yes-or-no questions: the build CA made at runtime, formulae only, the newest Command Line Tools with a floor, the `_wbtool` UID.
+- I866: decide whether the build VM events must reach the audit log (SEC10-audit). The security review of PR867 recommends recording that I866 blocks I661, so no build VM runs first. That relationship isn't set.
+- PR865 (I676): approved and green at b800ca6a, but in conflict with the train after PR864 merged. The next wave rebases it.
+- Wave 2 reran `TestPlaceRefusedWithSession` in `internal/hostd/hostservice` on PR865, a TempDir cleanup race with no `flaky` issue. The rerun passed. Decide whether it gets a `flaky` issue.
+- I869: watch a kept upstream connection while an inspected stream is idle, so a response the server sends later never becomes the next request's answer. Follow-up of PR812.
 
 ## Attended queue
 
@@ -50,12 +64,13 @@ Nothing.
 
 ## Health
 
-- First code review approved: 3 of 5 pull requests.
-- Code review rounds per reviewed pull request: 1.4.
-- Follow-ups filed: 5.
+- First code review approved: 4 of 9 pull requests.
+- Code review rounds per reviewed pull request: 1.8.
+- Follow-ups filed: 11.
 - Flaky tests filed: I853, I856.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
 | Wave | Length | Cost | Issues | Pull requests | Session ended |
 |---|---|---|---|---|---|
 | 1 | 86 min | $67.94 | 6 | 5 | success |
+| 2 | 106 min | $77.44 | 4 | 4 | success |
