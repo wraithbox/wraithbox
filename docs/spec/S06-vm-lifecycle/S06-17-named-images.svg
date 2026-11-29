@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" role="img" aria-label="A recipe build. wb-hostd clones the sealed base into the build bundle and starts wb-vmd-recipe, which boots it with one network device. wb-hostd sends the recipe's steps to wb-guestd over the host-guest socket, and wb-guestd runs them as the toolchain user. Their fetches go through the recipe VM's own wb-netd and wb-proxyd, under the compiled-in build policy, to Homebrew's hosts, and wb-hostd audits each one. Before sealing, wb-guestd removes the build CA and compares the image with its parent. After wb-vmd-recipe exits, wb-hostd takes the sealed image.">
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; }
+.box { fill: #ffffff; stroke: #77767b; stroke-width: 1.5; }
+.guest { fill: #e8eef8; }
+.boundary { fill: none; stroke: #c01c28; stroke-width: 2; stroke-dasharray: 6 4; }
+.edge { fill: none; stroke: #5e5c64; stroke-width: 1.5; }
+.arrow { fill: #5e5c64; }
+.label { fill: #242428; font-weight: 600; }
+.note { fill: #5e5c64; font-size: 12.5px; }
+.boundary-label { fill: #c01c28; font-size: 12.5px; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+.box { fill: #343437; stroke: #9a9996; }
+.guest { fill: #2b3340; }
+.boundary { stroke: #ff7b7b; }
+.edge { stroke: #c0bfbc; }
+.arrow { fill: #c0bfbc; }
+.label { fill: #ffffff; }
+.note { fill: #c0bfbc; }
+.boundary-label { fill: #ff7b7b; }
+}
+</style>
+<defs>
+<marker id="f0617-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z" /></marker>
+</defs>
+<text class="note" x="20" y="18" text-anchor="start">host: trusted</text>
+<rect class="box" x="20" y="30" width="220" height="80" rx="10" />
+<text class="label" x="130" y="56" text-anchor="middle">wb-hostd</text>
+<text class="note" x="130" y="76" text-anchor="middle">recipe from user settings,</text>
+<text class="note" x="130" y="94" text-anchor="middle">clone, steps, audit, take</text>
+<rect class="box" x="20" y="170" width="220" height="64" rx="10" />
+<text class="label" x="130" y="196" text-anchor="middle">wb-vmd-recipe</text>
+<text class="note" x="130" y="218" text-anchor="middle">recipe slot, one network device</text>
+<rect class="box" x="330" y="30" width="200" height="64" rx="10" />
+<text class="label" x="430" y="56" text-anchor="middle">wb-proxyd</text>
+<text class="note" x="430" y="78" text-anchor="middle">build policy, gate, CA</text>
+<rect class="box" x="330" y="170" width="200" height="64" rx="10" />
+<text class="label" x="430" y="196" text-anchor="middle">wb-netd</text>
+<text class="note" x="430" y="218" text-anchor="middle">the recipe VM's own</text>
+<rect class="box" x="640" y="30" width="220" height="64" rx="10" />
+<text class="label" x="750" y="56" text-anchor="middle">Homebrew's hosts</text>
+<text class="note" x="750" y="78" text-anchor="middle">github.com, ghcr.io, formulae</text>
+<line class="edge" x1="130" y1="110" x2="130" y2="168" marker-end="url(#f0617-arrow)" />
+<text class="note" x="138" y="145">start</text>
+<line class="edge" x1="430" y1="168" x2="430" y2="96" marker-end="url(#f0617-arrow)" />
+<text class="note" x="438" y="138">streams</text>
+<line class="edge" x1="530" y1="62" x2="638" y2="62" marker-end="url(#f0617-arrow)" />
+<text class="note" x="545" y="54">allowed only</text>
+<line class="edge" x1="328" y1="62" x2="242" y2="62" marker-end="url(#f0617-arrow)" />
+<text class="note" x="250" y="54">audit records</text>
+<rect class="boundary" x="20" y="270" width="840" height="115" rx="12" />
+<text class="boundary-label" x="32" y="290">recipe VM: a clone of the sealed base</text>
+<rect class="box guest" x="40" y="300" width="300" height="70" rx="10" />
+<text class="label" x="190" y="326" text-anchor="middle">wb-guestd</text>
+<text class="note" x="190" y="346" text-anchor="middle">named operations, CA removal,</text>
+<text class="note" x="190" y="362" text-anchor="middle">comparison and sealing scan</text>
+<rect class="box guest" x="420" y="300" width="300" height="70" rx="10" />
+<text class="label" x="570" y="326" text-anchor="middle">_wbtool</text>
+<text class="note" x="570" y="346" text-anchor="middle">Homebrew, formula snapshot,</text>
+<text class="note" x="570" y="362" text-anchor="middle">bottles into /opt/homebrew</text>
+<line class="edge" x1="340" y1="335" x2="418" y2="335" marker-end="url(#f0617-arrow)" />
+<line class="edge" x1="250" y1="110" x2="250" y2="298" marker-end="url(#f0617-arrow)" />
+<text class="note" x="258" y="255">host-guest socket</text>
+<line class="edge" x1="570" y1="298" x2="470" y2="236" marker-end="url(#f0617-arrow)" />
+<text class="note" x="530" y="262">frames</text>
+<line class="edge" x1="130" y1="234" x2="130" y2="298" marker-end="url(#f0617-arrow)" />
+<text class="note" x="138" y="262">boots</text>
+</svg>

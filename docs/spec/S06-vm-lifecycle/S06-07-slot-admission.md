@@ -20,10 +20,12 @@ These take a slot:
 - a *maintenance VM*: one that `wb-hostd` starts for an image rather
   than for a session.
 
-Today the only maintenance VM is the build VM of `wb image build`. It
-runs in the build bundle `<data>/images/macos-build.noindex`, under
-the `wb-vmd` of the `wb-launcher` entry `wb-vmd-install`
-(S06-02-image-build, "Built by Wraith Box", and S04-architecture).
+The maintenance VMs of `wb image build` are the build VM, under the
+`wb-launcher` entry `wb-vmd-install` (S06-02-image-build, "Built by
+Wraith Box"), the Claude Code layer's VM under `wb-vmd-layer`, and a
+recipe's VM under `wb-vmd-recipe` (S06-17-named-images). All three run
+in the build bundle `<data>/images/macos-build.noindex`
+(S04-04-vm-processes).
 
 S06-03-image-updates has no boot that checks a new image before it
 replaces a system disk. Such a boot would be a maintenance VM too.

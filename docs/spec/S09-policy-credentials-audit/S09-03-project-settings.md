@@ -12,6 +12,8 @@ A project's settings hold:
 - the project toolchain manifest (Brewfile on macOS guests);
 - extra writable repositories;
 - the guest OS;
+- `image`, the named image its sessions need (S06-17-named-images, "The
+  image a VM runs");
 - `placement`;
 - `shared`;
 - `config_trust`;
@@ -94,7 +96,9 @@ or a raw TCP entry. An approved rule can't be in `audit` either
 #### Closed keys
 
 It is parsed against a closed list of those keys. Any other key is a
-load error, so it can't set `placement` or `config_trust`.
+load error, so it can't set `placement`, `config_trust` or `image`,
+and never defines a recipe (S06-17-named-images, "Only from user
+settings").
 
 A rule on a built-in host whose profile part is off is a load error too
 (S07-11-http-policy, "Profile parts").

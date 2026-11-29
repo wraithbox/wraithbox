@@ -17,17 +17,17 @@ Brief: B194-xcode-image
 ### Where Xcode comes from
 
 Full Xcode isn't in the base image (S06-01-image-layers, "Layers"). A
-named image whose recipe asks for Xcode (I150) gets it in an *Xcode
+named image whose recipe asks for Xcode (S06-17-named-images) gets it in an *Xcode
 step*. The recipe holds only a flag that asks for Xcode, never a path.
 Recipes come from user settings only, never from a repository's
-`.wraithbox/` (I150, SEC09-host-policy).
+`.wraithbox/` (S06-17-named-images, SEC09-host-policy).
 
 The Xcode step clones the sealed base image, installs Xcode and the
 runtimes, and is sealed. After `wb-vmd-layer` exits, `wb-hostd` takes
 that sealed result into a new, empty build bundle as in
 S06-02-image-build, "Taking the sealed image". It is never listed as an
-image. The recipe's own steps then run on it, in a VM started without
-the Xcode flag, so they can use Xcode. The image they seal is the
+image. The recipe's own steps then run on it, in `wb-vmd-recipe`,
+which has no Xcode flag, so they can use Xcode. The image they seal is the
 parent that the Claude Code layer clones (S06-01-image-layers, "The
 Claude Code layer"). When the recipe has no other step, the Xcode
 step's sealed result is that parent.
