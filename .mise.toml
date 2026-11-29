@@ -271,10 +271,13 @@ run = "go test -c -tags conformance -o .build/conformance/ ./conformance/..."
 # go:lint/go:vet/go:test natively on all three instead (S02-04-go). Unix
 # shell only; not run on Windows.
 #
-# golangci-lint refuses to run while another instance holds its lock
-# ("parallel golangci-lint is running"), so under `ci` this task waits
-# for go:lint instead of racing it. wait_for orders without depending:
-# `mise run go:cross` alone does not pull in go:lint.
+# golangci-lint runs without its machine-wide lock
+# (`allow-parallel-runners` in .golangci.yml), so this task could run
+# beside go:lint. Under `ci` it still waits for go:lint, so its leg for
+# the native OS finds the lint cache go:lint has just filled instead of
+# linting the same packages a second time at the same moment. wait_for
+# orders without depending: `mise run go:cross` alone does not pull in
+# go:lint.
 [tasks."go:cross"]
 description = "go vet + golangci-lint + go build for darwin, linux and windows"
 dir = "packages/wraithbox-go"
