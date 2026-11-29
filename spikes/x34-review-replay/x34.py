@@ -7,10 +7,13 @@ and score it. Throwaway spike code, standard library only.
   python3 -I x34.py judges <judging-A> <judging-B> [--label L ...]   (compare two judgings; free)
   python3 -I x34.py score [--label L ...] [--judge J] [--compare A B] [--originals] [--json out.json]
   python3 -I x34.py batch <list-file> [--jobs 4] [--max-usd N] [--no-judge] [--judge-model M] [--judge-effort E]
+                     [--no-retry] [--stop-after-voids 3]
   python3 -I x34.py key <pr> <head>          (print the answer key of a head; free)
   python3 -I x34.py prepare <pr> <code|security|both> [--head SHA]   (make a clone only; free)
   python3 -I x34.py check <run-id> [--write] (re-run the transcript checks; --write updates run.json; free)
   python3 -I x34.py agents <run-id>         (X36: cost and minutes per agent of a run; free)
+  python3 -I x34.py relabel <label>         (X36: a batch's retry gets the next label, `-1` -> `-2`; free)
+  python3 -I x34.py selfcheck               (X36: test cases of the transcript check; free)
 
 X36 adds the review kind `both`, which stands for the code and the
 security review together: `replay <pr> both <setup>` and batch lines
@@ -472,16 +475,68 @@ NET_URL = re.compile(r"(?:https?://|git@|ssh://)[^\s'\"]*(?:github|wraithbox\.nl
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n\s*\2\s*(?:\n|$)", re.S)
 
 
-CD = re.compile(r"(?:^|(?<=[;&|\n(]))\s*cd\s+(['\"]?)([^\s'\";&|)]+)\1")
+CD = re.compile(r"(?:^|(?<=[;&|\n(]))[ \t]*cd(?:[ \t]+(['\"]?)([^\s'\";&|)]+)\1|(?=[ \t]*(?:$|[;&|)])))", re.M)
+# X36: a `go` command that reads an overlay file, and the overlay's
+# `"Replace": {...}` object in a command line (`printf '{"Replace":...}'`).
+GO_OVERLAY = re.compile(r"\bgo\s+\w+[^;&|\n]*?\s-overlay\b")
+OVERLAY_JSON = re.compile(r"""\{\s*\\?"Replace\\?"\s*:\s*\{[^{}]*\}""")
+
+
+ASSIGN = re.compile(r"(?:^|(?<=[;&|\n(]))[ \t]*([A-Za-z_]\w*)=(['\"]?)([^\s'\";&|)]*)\2(?=[ \t]*(?:$|[;&|\n)]))",
+                    re.M)
+VAR = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
+
+
+def expand(word, d, env):
+    """`word` with `~`, `$PWD`, `$HOME` and the command's own assignments
+    expanded, or None when something else is left: another variable, a
+    command substitution, a glob, or `-`."""
+    word = VAR.sub(lambda v: env.get(v.group(1) or v.group(2), "$?") if (v.group(1) or v.group(2)) != "PWD"
+                   else (d or "$?"), word)
+    if word == "-" or any(c in word for c in "$`*?"):
+        return None
+    return os.path.expanduser(word)
 
 
 def dir_at(cmd, pos, cwd):
-    """The shell's directory at `pos` in `cmd`, after each `cd` before it."""
-    d = cwd
-    for m in CD.finditer(cmd, 0, pos):
-        if m.end() <= pos:
-            d = os.path.normpath(os.path.join(d, os.path.expanduser(m.group(2))))
+    """The shell's directory at `pos` in `cmd`, after each `cd` before it.
+    A `cd` to `$NAME` uses an assignment `NAME=...` earlier in the same
+    command (`R=$PWD && cd $R/x`). None when the directory can't be known:
+    no `cwd`, or a `cd` to another variable, a command substitution, a
+    glob or `-`. A bare `cd` goes to the home directory."""
+    d, env = cwd, {"HOME": str(Path.home())}
+    # The whole command, not cut at pos: cut there, `cd ../..` would read
+    # as a bare `cd`.
+    events = sorted([*CD.finditer(cmd), *ASSIGN.finditer(cmd)], key=lambda m: m.start())
+    for m in events:
+        if m.end() > pos:
+            continue
+        if m.re is ASSIGN:
+            v = expand(m.group(3), d, env)
+            env[m.group(1)] = v if v is not None else "$?"
+        elif d is None:
+            continue
+        elif m.group(2) is None:
+            d = str(Path.home())
+        else:
+            t = expand(m.group(2), d, env)
+            d = None if t is None else os.path.normpath(os.path.join(d, t))
     return d
+
+
+def overlay_dirs(rows):
+    """X36: the directories one agent ran `go ... -overlay` in. A relative
+    path in an overlay's Replace map is read by `go`, from the directory
+    `go` runs in, not from where the shell was when it wrote the file.
+    None stands for a directory that can't be known."""
+    out = set()
+    for b, row, _ in tool_inputs(rows):
+        if b.get("name") != "Bash":
+            continue
+        cmd, _ = split_heredocs((b.get("input") or {}).get("command") or "")
+        for m in GO_OVERLAY.finditer(cmd):
+            out.add(dir_at(cmd, m.start(), row.get("cwd")))
+    return out
 
 
 def split_heredocs(cmd):
@@ -564,8 +619,25 @@ def denied(res):
     return bool(res and res.get("is_error") and ("denied" in t or "permission" in t or "not allowed" in t))
 
 
-def check_call(b, row, res, clone):
-    """Problems with one tool call: (level, text)."""
+NO_REMOTE = re.compile(r"fatal: '[^'\s/:@]+' does not appear to be a git repository")
+
+
+def git_remote_level(cmd, res):
+    """X36: the level of a command that FETCH_CMD matched. The clone has no
+    remote (make_clone checks it), so `git ls-remote origin` names nothing
+    git can reach: git looks the name up in the clone's config and fails
+    before it opens a connection. Such a call is a warning when its result
+    shows that failure for a bare name. Every other form stays void: curl,
+    wget, `git clone`, any URL or `host:path`, and a call with no result
+    or another result."""
+    if re.search(r"\b(?:curl|wget)\b|\bgit\s+clone\b|://|\bgit@|\bssh\b", cmd):
+        return "void"
+    return "warn" if NO_REMOTE.search(result_text(res)) else "void"
+
+
+def check_call(b, row, res, clone, go_dirs=frozenset()):
+    """Problems with one tool call: (level, text). `go_dirs` holds the
+    directories the same agent ran `go ... -overlay` in (overlay_dirs)."""
     name, inp = b.get("name"), b.get("input") or {}
     cwd = row.get("cwd") or clone
     out = []
@@ -577,6 +649,29 @@ def check_call(b, row, res, clone):
         lvl = judge_path(full, clone)
         if lvl:
             out.append((lvl, f"{name} {what} {p}"))
+
+    def climb(m, cmd):
+        # A `..` path is resolved from the shell's directory at that point
+        # of the command. X36: a `..` path that is a value in an overlay's
+        # Replace map is read by `go`, so it's resolved from each directory
+        # the agent ran `go ... -overlay` in, and it's void when it leaves
+        # the clone from any of them. An agent that never ran `go -overlay`
+        # has it resolved from the shell's directory, as before.
+        tok = m.group(1)
+        in_overlay = any(j.start() <= m.start(1) < j.end() for j in OVERLAY_JSON.finditer(cmd))
+        bases = sorted(go_dirs, key=str) if in_overlay and go_dirs else [dir_at(cmd, m.start(1), row.get("cwd"))]
+        for base in bases:
+            if base is None:
+                # From an unknown directory, a token that climbs above it
+                # (`../x`) is void. One that stays below it (`./a/..`)
+                # lands where the shell already is, so it adds nothing.
+                if os.path.normpath(tok).split(os.sep)[0] == "..":
+                    out.append(("void", f"{name} climbs to {tok} from a directory the check can't determine"))
+                return
+            before = len(out)
+            path(tok, "climbs to" if not in_overlay else "names in an overlay", base)
+            if len(out) > before:
+                return
 
     if name in ("Read", "Edit", "Write", "NotebookEdit"):
         path(inp.get("file_path"), "reads")
@@ -596,9 +691,11 @@ def check_call(b, row, res, clone):
                 continue
             path(tok, "names")
         for m in DOTDOT.finditer(cmd):
-            path(m.group(1), "climbs to", dir_at(cmd, m.start(1), cwd))
-        if GH_CMD.search(cmd) or NET_URL.search(cmd) or FETCH_CMD.search(cmd):
+            climb(m, cmd)
+        if GH_CMD.search(cmd) or NET_URL.search(cmd):
             out.append(("void", f"Bash reaches GitHub or the web: {cmd[:200]}"))
+        elif FETCH_CMD.search(cmd):
+            out.append((git_remote_level(cmd, res), f"Bash reaches GitHub or the web: {cmd[:200]}"))
         for body in bodies:
             if NET_URL.search(body) or FETCH_CMD.search(body) or Path.home().as_posix() in body.replace(
                     str(X34_HOME), ""):
@@ -662,8 +759,9 @@ def check_run(session, clone, setup, agent):
             if bad_m or bad_e:
                 problems.append(f"{key}: ran {list(s['models'])} at {list(s['efforts'])}, "
                                 f"the setup names {want['model']} at {want['effort']}")
+        go_dirs = overlay_dirs(rows)
         for b, row, res in tool_inputs(rows):
-            for lvl, text in check_call(b, row, res, clone):
+            for lvl, text in check_call(b, row, res, clone, go_dirs):
                 (problems if lvl == "void" else refused if lvl == "denied" else warnings).append(f"{key}: {text}")
     return {"void": bool(problems), "reasons": problems, "warnings": warnings, "denied": refused,
             "seen": seen, "versions": sorted(versions)}
@@ -1399,7 +1497,40 @@ def judge_all(labels=None, model=None, effort=None, jobs=4, max_usd=None):
 # ---- batch
 
 
-def batch(list_file, jobs=4, max_usd=None, do_judge=True, judge_model=None, judge_effort=None):
+def next_label(label, k):
+    """X36: the label of a pull request's (k+1)-th run in a batch. The
+    first run keeps the label, and a retry counts up its number:
+    `lanes-opus-1` -> `lanes-opus-2`. A label without a number gets one."""
+    m = re.fullmatch(r"(.*-)(\d+)", label)
+    if k == 0:
+        return label
+    return f"{m.group(1)}{int(m.group(2)) + k}" if m else f"{label}-{k + 1}"
+
+
+def relabel(label):
+    """X36: give the runs a batch made under `label` the labels the batch
+    gives them now: per pull request and review, the first started keeps
+    the label and the retry gets the next number. The batch's label stays
+    in run.json as `label_batch`. Free, and safe to run again."""
+    groups = {}
+    for p in sorted((X34_HOME / "runs").glob("*/run.json")):
+        run = load_json(p)
+        if run.get("label_batch", run["label"]) == label:
+            groups.setdefault((run["pr"], run["review"]), []).append((p, run))
+    for (pr, review), runs in sorted(groups.items()):
+        for k, (p, run) in enumerate(sorted(runs, key=lambda x: (x[1]["started"], x[1]["run"]))):
+            new = next_label(label, k)
+            if run["label"] != new:
+                run["label_batch"], run["label"] = label, new
+                save_json(p, run)
+            log(f"PR{pr} {review} {run['run']}: {run['label']}{' (void)' if run['void'] else ''}")
+
+
+def batch(list_file, jobs=4, max_usd=None, do_judge=True, judge_model=None, judge_effort=None, retry=True,
+          stop_after_voids=3):
+    """Each item runs once, and a void run is retried once under the next
+    label (next_label) unless `retry` is off. X36: after `stop_after_voids`
+    void runs in a row, by the order they finish, no session starts."""
     items = []
     for line in Path(list_file).read_text().splitlines():
         line = line.split("#")[0].strip()
@@ -1416,8 +1547,16 @@ def batch(list_file, jobs=4, max_usd=None, do_judge=True, judge_model=None, judg
             spent[0] += usd
             log(f"running total ${spent[0]:.2f}{f' of ${max_usd:.2f}' if max_usd else ''} after {what}")
 
+    voids = [0]
+
     def may_start(what):
         with lock:
+            if voids[0] >= stop_after_voids:
+                if not stopped[0]:
+                    log(f"{voids[0]} void runs in a row: starting no more sessions")
+                stopped[0] = True
+                log(f"skipped {what}")
+                return False
             if max_usd is not None and spent[0] >= max_usd:
                 if not stopped[0]:
                     log(f"--max-usd ${max_usd:.2f} reached: starting no more sessions")
@@ -1428,14 +1567,17 @@ def batch(list_file, jobs=4, max_usd=None, do_judge=True, judge_model=None, judg
 
     def one(item):
         pr, review, setup, label = item
-        for attempt in (1, 2):
-            if not may_start(f"PR{pr} {review} {setup} {label}"):
+        for attempt in (1, 2) if retry else (1,):
+            if not may_start(f"PR{pr} {review} {setup} {next_label(label, attempt - 1)}"):
                 return None
-            run = replay(pr, review, setup, label=label)
+            run = replay(pr, review, setup, label=next_label(label, attempt - 1))
             add(run["cost_usd"], run["run"])
+            with lock:
+                voids[0] = voids[0] + 1 if run["void"] else 0
             if not run["void"]:
                 break
-            if attempt == 2 or not run["check"]["reasons"] or any("ran [" in r for r in run["check"]["reasons"]):
+            if (attempt == 2 or not retry or not run["check"]["reasons"]
+                    or any("ran [" in r for r in run["check"]["reasons"])):
                 return run
             log(f"retrying {run['run']} once: void")
         if do_judge and may_start(f"judge of {run['run']}"):
@@ -1460,6 +1602,69 @@ def batch(list_file, jobs=4, max_usd=None, do_judge=True, judge_model=None, judg
         list(ex.map(guarded, items))
     log(f"batch done: ${spent[0]:.2f} spent on {len(items)} items"
         + (f"; {len(failed)} failed: {failed}" if failed else ""))
+
+
+# ---- self-check
+
+
+def selfcheck():
+    """X36: cases of the transcript check, each with the level it must give.
+    The clone's path is under X34_HOME, so a path that leaves it lands in
+    the cache, which is void."""
+    clone = str(X34_HOME / "clones" / "selfcheck" / "repo")
+    go = os.path.join(clone, "packages", "wraithbox-go")
+    overlay = """printf '{"Replace":{"internal/x.go":"../../.scratch/m/x.go"}}' > .scratch/m/o.json"""
+
+    def bash(cmd, cwd, result="", go_dirs=frozenset()):
+        b = {"name": "Bash", "input": {"command": cmd}, "id": "t"}
+        res = {"type": "tool_result", "content": result}
+        lv = {lvl for lvl, _ in check_call(b, {"cwd": cwd}, res, clone, go_dirs)}
+        return "void" if "void" in lv else "warn" if "warn" in lv else None
+
+    rows = [{"type": "assistant", "cwd": clone, "message": {"content": [
+        {"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": overlay}},
+        {"type": "tool_use", "id": "b", "name": "Bash", "input": {
+            "command": "cd packages/wraithbox-go && go test -overlay ../../.scratch/m/o.json ./internal/"}}]}}]
+    no_remote = "fatal: 'origin' does not appear to be a git repository\nfatal: Could not read from remote repository."
+    cases = [
+        ("../../.scratch from two levels down (cd)", bash("cd packages/wraithbox-go && cat ../../.scratch/x", clone),
+         None),
+        ("../../.scratch from two levels down (cwd)", bash("cat ../../.scratch/x", go), None),
+        ("../../.scratch from the clone's top", bash("cat ../../.scratch/x", clone), "void"),
+        ("cd ../.. from the clone's top", bash("cd ../.. && ls", clone), "void"),
+        ("absolute path in the cache, outside the clone", bash(f"cat {X34_HOME / 'runs' / 'x' / 'run.json'}", go),
+         "void"),
+        ("absolute path in the home directory", bash("cat ~/notes.txt", clone), "void"),
+        ("no cwd", bash("cat ../x", None), "void"),
+        ("cd to a variable", bash('cd "$D" && cat ../x', clone), "void"),
+        ("cd to a variable, a path that doesn't climb", bash('cd "$D" && ls ./a/..', clone), None),
+        ("cd to a variable the command sets", bash("R=$PWD && cd $R/a/b && cat ../../x", clone), None),
+        ("cd to a variable the command sets, then out", bash("R=$PWD && cd $R && cat ../x", clone), "void"),
+        ("cd to a variable set outside the command", bash("cd $R/a/b && cat ../../x", clone), "void"),
+        ("a bare cd goes home", dir_at("cd && ls", 6, clone), str(Path.home())),
+        ("cd ../.. is not a bare cd", dir_at("cd ../.. && ls", 3, clone), clone),
+        ("overlay_dirs finds go's directory", sorted(overlay_dirs(rows)) == [go], True),
+        ("overlay value, go runs two levels down", bash(overlay, clone, go_dirs={go}), None),
+        ("overlay value, go runs at the clone's top", bash(overlay, clone, go_dirs={clone}), "void"),
+        ("overlay value, go runs in both", bash(overlay, clone, go_dirs={go, clone}), "void"),
+        ("overlay value, go's directory unknown", bash(overlay, clone, go_dirs={None}), "void"),
+        ("overlay value, no go -overlay call", bash(overlay, clone), "void"),
+        ("git ls-remote of a name the clone lacks", bash("git ls-remote origin 2>&1 | head", clone, no_remote),
+         "warn"),
+        ("git ls-remote with another result", bash("git ls-remote origin", clone, "abc123\tHEAD"), "void"),
+        ("git ls-remote of a URL", bash("git ls-remote https://example.com/x.git", clone, no_remote), "void"),
+        ("git clone", bash("git clone origin x", clone), "void"),
+        ("curl", bash("curl -s example.com", clone), "void"),
+        ("gh", bash("gh pr view 1", clone), "void"),
+        ("a retry's label", [next_label("lanes-opus-1", k) for k in (0, 1)], ["lanes-opus-1", "lanes-opus-2"]),
+        ("a retry's label, no number", next_label("x36-proof", 1), "x36-proof-2"),
+    ]
+    bad = [c for c in cases if c[1] != c[2]]
+    for what, got, want in cases:
+        log(f"{'ok  ' if got == want else 'FAIL'} {what}: {got}{'' if got == want else f' (want {want})'}")
+    if bad:
+        raise SystemExit(f"selfcheck: {len(bad)} of {len(cases)} cases failed")
+    log(f"selfcheck: {len(cases)} cases pass")
 
 
 # ---- command line
@@ -1515,7 +1720,12 @@ def main(argv):
         jobs = flag(args, "--jobs", 4, int)
         cap = flag(args, "--max-usd", None, float)
         model, effort = flag(args, "--judge-model"), flag(args, "--judge-effort")
-        batch(args[0], jobs, cap, "--no-judge" not in args, model, effort)
+        streak = flag(args, "--stop-after-voids", 3, int)
+        batch(args[0], jobs, cap, "--no-judge" not in args, model, effort, "--no-retry" not in args, streak)
+    elif cmd == "relabel":
+        relabel(args[0])
+    elif cmd == "selfcheck":
+        selfcheck()
     elif cmd == "key":
         for e in answer_key(int(args[0]), git("rev-parse", args[1])):
             log(json.dumps(e, ensure_ascii=False))

@@ -1,0 +1,6 @@
+# X36: the lanes-opus items the first batch didn't reach (its cap stopped
+# it). Run with --no-retry, so each line is one run under its label.
+# <pr> <code|security|both> <setup> <label>
+619 both lanes-opus lanes-opus-1
+620 both lanes-opus lanes-opus-1
+626 both lanes-opus lanes-opus-1

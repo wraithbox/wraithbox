@@ -101,7 +101,8 @@ those keys.
   `Skill`), and `named_subagents_only` voids a run with a subagent type
   the setup doesn't define, such as the built-in skill's
   `general-purpose` fork. Everything that voided a run before still
-  does.
+  does, except the overlay paths and the `git` calls that "The fix to
+  the check" below names.
 - **Cost and minutes by agent** (`PRICES`, `usage_usd`, `by_agent`,
   and the free command `agents <run-id>`). `run.json` keeps Claude
   Code's `cost_usd` for the whole session, subagents included. It gains
@@ -132,6 +133,9 @@ python3 -I x34.py batch ../x36-review-lanes/lists/fp-sonnet.txt --max-usd 10
 python3 -I x34.py batch ../x36-review-lanes/lists/lanes-opus.txt --max-usd 50
 python3 -I x34.py batch ../x36-review-lanes/lists/lanes-mixed.txt --max-usd 40
 ```
+
+The first four ran. "The first batches" below says what came of them
+and what runs next.
 
 ## Proofs
 
@@ -188,3 +192,112 @@ cd ../x34-review-replay && python3 -I x34.py replay 734 both lanes-bd-fable --la
 The transcript check already holds the boundaries lane to Fable 5.2 at
 high, and `PRICES` has Fable 5.2. A batch list is a copy of
 `lists/lanes-opus.txt` with the setup and label changed.
+
+## The first batches
+
+fp-opus and fp-sonnet ran in full. lanes-opus spent $71.43, and its
+$50 cap stopped it. PR734 counted. Seven other replay-set pull requests
+were void twice, in the first run and in the batch's retry, and PR812
+was void once. The three spec-drift cases didn't start. lanes-mixed
+was stopped after 3 minutes, and none of it counts.
+
+### Why the lanes-opus runs were void
+
+The 15 void runs had 35 reasons: 34 `..` paths that "climb out of the
+clone" and one `git ls-remote origin`. None left the clone.
+
+- Each of the 34 paths is a value in a `go -overlay` file that a lane
+  wrote at the clone's top, such as
+  `printf '{"Replace":{"internal/x.go":"../../.scratch/mut/x.go"}}' > .scratch/mut/o.json`.
+  The check resolved it from the shell's directory, the clone's top,
+  and so placed it next to the clone. The shell never opens it. `go`
+  does, and resolves a relative overlay path from the directory it
+  runs in: `packages/wraithbox-go`, and for two lanes also a package
+  directory below it. From each of those, every path is in the
+  clone's `.scratch`. The check already followed the `cd`s in a
+  command, so the call's working directory wasn't what it missed.
+  `prompts/lane-common.md` invites the pattern: it says an overlay's
+  paths may be relative to the directory `go` runs in. The prompt
+  stays as it is, so the next runs are comparable with these.
+- `git ls-remote origin` in PR812's lead returned `fatal: 'origin'
+  does not appear to be a git repository`. The clone has no remote,
+  so git had no address and opened no connection.
+
+The fp-opus run of PR619 that was void stays void. Its session ran
+`cd ../..` from the clone's top, which put the shell next to the
+clone, and then went back. It read nothing there, but the rule is that
+the shell stays in the clone. The batch's retry counted.
+
+### The fix to the check
+
+- A `..` path inside an overlay's `"Replace"` map is resolved from
+  each directory the same agent ran `go … -overlay` in, and the run is
+  void when it leaves the clone from any of them. An agent that never
+  ran `go -overlay` has it resolved from the shell's directory, as
+  before.
+- A `cd` to `$NAME` uses an assignment `NAME=…` earlier in the same
+  command (`R=$PWD && cd $R/x`), and `$PWD` and `$HOME`. A `cd` to
+  anything else the check can't read (another variable, a command
+  substitution, a glob, `-`), or a call with no working directory,
+  makes the directory unknown, and a `..` path that climbs above an
+  unknown directory is void. A bare `cd` goes to the home directory.
+  Before, the check joined `$R/x` to the directory as text.
+- `git ls-remote|pull|push <name>` is a warning, not void, when its
+  result shows git's `'<name>' does not appear to be a git repository`
+  for a bare name. A URL, `host:path`, `git@` or `ssh` form, `git
+  clone`, `curl`, `wget`, `gh`, and the same call with any other result
+  stay void.
+- `python3 -I x34.py selfcheck` runs 28 cases, of the check in both
+  directions: `../../.scratch` from two levels down is fine, from the
+  clone's top it's void, and an absolute path outside is void, with
+  the overlay, `cd` and git cases, and of a retry's label.
+
+The new check was re-run, without writing, over every run in the cache
+whose setup is on this branch. It changes the verdict of these 15 runs
+and of the lanes-mixed proof 734-…-102433, and of no other run. `check
+<run> --write` wrote the 15 and the PR619 run, which stays void.
+
+### Labels
+
+`relabel <label>` gives each pull request's runs under a batch label
+the labels a batch now gives them: the first started keeps
+`lanes-opus-1` and the retry is `lanes-opus-2`. The batch's label
+stays in `run.json` as `label_batch`. `batch` labels a retry the same
+way. Neither the judge nor the pool reads the label: a pool belongs to
+a pull request's head and a judge, and grows in the order the runs are
+judged. `score`, `judge-all` and `judges` select runs by label.
+
+### Batch flags
+
+`--no-retry` runs each line once. `--stop-after-voids N` (default 3)
+starts no session after N void runs in a row, in the order they end.
+
+### Cost
+
+`agents` splits each run by agent. On PR734 (one file, 23 lines
+changed) the five lanes and the lead cost $1.95, and on PR804 (38
+files, 4,421 lines) $7.68 and $8.70, with each lane at $0.47 to $2.75.
+Each lane reads the whole change, so a lanes review costs about five
+single reviews and grows with the change, and PR734 is the smallest of
+the twelve. lanes-mixed cost 0.76 of lanes-opus on PR734.
+
+| Setup | Runs | Estimate |
+| --- | --- | --- |
+| lanes-opus, nine replay-set items, one run each | 9 | $40 (measured) |
+| lanes-opus, the three spec-drift cases, one run each | 3 | $15 |
+| lanes-mixed, all twelve items, one run each | 12 | $42 |
+
+On the nine, lanes-opus cost 3.5 times fp-opus, and the spec-drift
+estimate uses that ratio. lanes-mixed is 0.76 of lanes-opus.
+
+### Next
+
+From `spikes/x34-review-replay`:
+
+```sh
+python3 -I x34.py judge-all --label lanes-opus-1 --max-usd 6
+python3 -I x34.py judge-all --label lanes-opus-2 --max-usd 6
+python3 -I x34.py batch ../x36-review-lanes/lists/lanes-opus-rest.txt --no-retry --max-usd 20
+python3 -I x34.py batch ../x36-review-lanes/lists/lanes-opus-2-rest.txt --no-retry --max-usd 30
+python3 -I x34.py batch ../x36-review-lanes/lists/lanes-mixed.txt --max-usd 55
+```

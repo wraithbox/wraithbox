@@ -1,0 +1,8 @@
+# X36: the second lanes-opus run of the items that have one run, so each
+# item has two (lanes-opus-1 and lanes-opus-2). Run with --no-retry.
+# <pr> <code|security|both> <setup> <label>
+734 both lanes-opus lanes-opus-2
+812 both lanes-opus lanes-opus-2
+619 both lanes-opus lanes-opus-2
+620 both lanes-opus lanes-opus-2
+626 both lanes-opus lanes-opus-2
