@@ -38,6 +38,7 @@ termsetup
 localipc
 hostversion
 getifaddrs
+GOCOVERDIR
 OSIPSW
 alives
 hostlink
