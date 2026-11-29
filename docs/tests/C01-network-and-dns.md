@@ -16,6 +16,10 @@ S04-02-vm-provider ("The device set is fixed and checked")
   stack must send frames only to the guest's MAC or broadcast, answer
   ARP only for the gateway, and send no SYN-ACK. A DHCP reply goes to
   the guest's MAC, with the leased address or zero as `yiaddr`.
+  `FuzzLinkEndpointBuild` feeds frames to the build VM's stack while
+  its connection to the guest's port 22 is opening, with frames to
+  port 0 sent to the connection's port. It must send a SYN-ACK only on
+  that connection's addresses and ports.
 - The DHCP server. `FuzzDHCP` (`internal/netd/dhcp`) feeds messages
   through the parser, the reply and the server loop, with seeds from
   the macOS client's DISCOVER and REQUEST. The parser must fail only
@@ -217,6 +221,13 @@ These run as Go tests:
   `TestFilterBuild` (`internal/netd/link`): TCP from the build guest
   is reset and UDP from it dropped, DNS included, with
   `build-egress-refused`.
+- `TestChildSessionRefusesBuild` (`cmd/wb-netd`) runs the confined
+  process with no mode and with an unknown one. Its refusal of the
+  connection, with `build-connect-refused`, reaches the event channel,
+  and `wb-netd` doesn't send the guest a SYN.
+- `TestStrayBuildSocketRefused` (`internal/hostd/netdproc`):
+  `wb-hostd` refuses a `BuildSocket` from a session VM's `wb-netd` and
+  closes its descriptor.
 - `TestChildBuild` (`cmd/wb-netd`) runs the confined process in build
   mode through a refused connect, a reset, and a SYN to port 22.
 
