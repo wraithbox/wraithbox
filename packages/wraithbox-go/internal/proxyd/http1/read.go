@@ -48,7 +48,9 @@ func (c *conn) waitIdle() bool {
 	_ = c.s.Conn.SetReadDeadline(time.Time{})
 	switch {
 	case err == nil:
-		return true
+		// From the first byte only this request's handling ends the
+		// stream for the server's close (startIdleWatch).
+		return c.claimIdle()
 	case errors.Is(err, os.ErrDeadlineExceeded):
 		if c.ctl.Close() {
 			c.h.closedIdle(c.s.Inspected, c.requests)

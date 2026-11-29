@@ -154,7 +154,7 @@ func TestC02HTTP1UpstreamIdleClose(t *testing.T) {
 	if strings.Contains(e.logs.String(), RuleUpstreamRequestFailed) {
 		t.Errorf("the idle close was refused:\n%s", e.logs.String())
 	}
-	e.wantLog("the server closed the kept upstream connection while the stream was idle")
+	e.wantLog("rule=" + RuleUpstreamIdleClose + " decision=" + decisionClose)
 }
 
 // TestC02HTTP1LateUnsolicitedResponse: a whole response the server sends

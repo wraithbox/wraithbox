@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"io"
 	"log/slog"
 	"net"
@@ -310,6 +312,28 @@ func newEnv(t *testing.T, o *origin) *env {
 		return c, nil
 	}
 	return e
+}
+
+// upstreamTLS makes the stream's upstream connection a TLS connection
+// to o, an origin on TLS, as inspect.Terminator.Upstream opens it.
+func (e *env) upstreamTLS(o *origin) {
+	e.upstream = func(ctx context.Context, ctl *fakeCtl) (net.Conn, error) {
+		var d net.Dialer
+		raw, err := d.DialContext(ctx, "tcp", o.srv.Listener.Addr().String())
+		if err != nil {
+			return nil, err
+		}
+		if !ctl.CloseOnEnd(raw) {
+			return nil, handoff.ErrEnded
+		}
+		roots := x509.NewCertPool()
+		roots.AddCert(o.srv.Certificate())
+		c := tls.Client(raw, &tls.Config{ServerName: testName, RootCAs: roots, MinVersion: tls.VersionTLS12})
+		if err := c.HandshakeContext(ctx); err != nil {
+			return nil, err
+		}
+		return c, nil
+	}
 }
 
 // guest is the client side of a stream under the Handler.
