@@ -129,6 +129,8 @@ def main():
             "outcome": "fixed" if applied else best["outcome"],
             "fix": full(fix) if fix and re.fullmatch(r"[0-9a-f]{7,40}", fix) else fix,
             "found_by": sorted({g["reviewer"] for g in group}),
+            # each reviewer's own rating: a lower one is not counted wrong
+            "ratings": {g["reviewer"]: g["rating"] for g in group},
         })
     for e in later:
         entries.append(e | {"kind": "later-found"})

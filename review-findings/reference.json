@@ -22,6 +22,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix"
   }
  },
  {
@@ -46,6 +49,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -70,6 +76,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -95,6 +104,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -120,6 +132,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -144,6 +159,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -171,6 +189,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "fold"
   }
  },
  {
@@ -198,6 +220,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "fold"
   }
  },
  {
@@ -222,6 +248,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -246,6 +275,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -270,6 +302,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -294,6 +329,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -318,6 +356,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -342,6 +383,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -367,6 +411,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix"
   }
  },
  {
@@ -391,6 +438,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -415,6 +465,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -439,6 +492,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -463,6 +519,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -487,6 +546,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -511,6 +573,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -535,6 +600,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -559,6 +627,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -583,6 +654,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -607,6 +681,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -632,6 +709,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix"
   }
  },
  {
@@ -657,6 +737,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix"
   }
  },
  {
@@ -683,6 +766,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -707,6 +794,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -733,6 +823,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -759,6 +853,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -783,6 +881,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -807,6 +908,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -831,6 +935,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -855,6 +962,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -879,6 +989,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -903,6 +1016,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -927,6 +1043,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -951,6 +1070,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -977,6 +1099,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "drop",
+   "security": "fold"
   }
  },
  {
@@ -1001,6 +1127,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1025,6 +1154,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1049,6 +1181,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1073,6 +1208,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1099,6 +1237,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -1125,6 +1267,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -1149,6 +1295,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1173,6 +1322,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1197,6 +1349,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1221,6 +1376,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1245,6 +1403,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1269,6 +1430,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1294,6 +1458,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix"
   }
  },
  {
@@ -1318,6 +1485,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1342,6 +1512,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1366,6 +1539,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1390,6 +1566,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1414,6 +1593,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1441,6 +1623,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "fold"
   }
  },
  {
@@ -1467,6 +1653,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -1493,6 +1683,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -1517,6 +1711,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1541,6 +1738,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1566,6 +1766,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "must-fix"
   }
  },
  {
@@ -1593,6 +1796,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "fold"
   }
  },
  {
@@ -1617,6 +1824,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1643,6 +1853,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -1667,6 +1881,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1691,6 +1908,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1717,6 +1937,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -1741,6 +1965,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1765,6 +1992,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -1790,6 +2020,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix"
   }
  },
  {
@@ -1814,6 +2047,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1841,6 +2077,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "fold"
   }
  },
  {
@@ -1867,6 +2107,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -1891,6 +2135,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1917,6 +2164,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -1943,6 +2194,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -1967,6 +2222,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -1991,6 +2249,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2015,6 +2276,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2040,6 +2304,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2064,6 +2331,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2088,6 +2358,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2112,6 +2385,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2136,6 +2412,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2162,6 +2441,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -2188,6 +2471,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -2212,6 +2499,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2236,6 +2526,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2260,6 +2553,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2275,7 +2571,7 @@
   "coarse": "correctness",
   "rating": "must-fix",
   "location": "packages/wraithbox-go/internal/netd/handoff/socket.go:74",
-  "description": "`end` sets `k.ended = true` and unlocks `k.mu` before it calls `k.s.rec.Note(RuleHandoffSocketEnded, \u2026)`.",
+  "description": "`end` sets `k.ended = true` and unlocks `k.mu` before it calls `k.s.rec.Note(RuleHandoffSocketEnded, …)`.",
   "outcome": "fixed",
   "fix": "32771b32003a70447bb2a4360779779ff15406c3",
   "found_by": [
@@ -2287,6 +2583,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "fold"
   }
  },
  {
@@ -2311,6 +2611,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2335,6 +2638,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2359,6 +2665,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2383,6 +2692,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2407,6 +2719,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2433,6 +2748,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -2458,6 +2777,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "must-fix"
   }
  },
  {
@@ -2482,6 +2804,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2506,6 +2831,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2530,6 +2858,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2557,6 +2888,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "fold"
   }
  },
  {
@@ -2581,6 +2916,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2608,6 +2946,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": false
+  },
+  "ratings": {
+   "code": "drop",
+   "security": "fold"
   }
  },
  {
@@ -2632,6 +2974,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2656,6 +3001,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2683,6 +3031,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "fold"
   }
  },
  {
@@ -2708,6 +3060,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix"
   }
  },
  {
@@ -2732,6 +3087,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2758,6 +3116,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -2782,6 +3144,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2807,6 +3172,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": false
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2832,6 +3200,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "must-fix"
   }
  },
  {
@@ -2856,6 +3227,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2880,6 +3254,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2904,6 +3281,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -2928,6 +3308,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -2955,6 +3338,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "must-fix"
   }
  },
  {
@@ -2982,6 +3369,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "fold"
   }
  },
  {
@@ -3008,6 +3399,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -3034,6 +3429,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -3058,6 +3457,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3082,6 +3484,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3106,6 +3511,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3132,6 +3540,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "drop"
   }
  },
  {
@@ -3158,6 +3570,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -3183,6 +3599,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": false
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3207,6 +3626,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3234,6 +3656,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "must-fix"
   }
  },
  {
@@ -3258,6 +3684,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3282,6 +3711,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3306,6 +3738,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3330,6 +3765,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3354,6 +3792,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3378,6 +3819,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3402,6 +3846,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3427,6 +3874,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "must-fix"
   }
  },
  {
@@ -3451,6 +3901,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3475,6 +3928,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3499,6 +3955,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3523,6 +3982,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3547,6 +4009,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3571,6 +4036,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": null
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3595,6 +4063,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3619,6 +4090,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3643,6 +4117,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3667,6 +4144,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3691,6 +4171,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3715,6 +4198,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3739,6 +4225,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3763,6 +4252,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3790,6 +4282,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix",
+   "security": "must-fix"
   }
  },
  {
@@ -3816,6 +4312,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -3840,6 +4340,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -3866,6 +4369,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -3891,6 +4398,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "must-fix"
   }
  },
  {
@@ -3915,6 +4425,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3939,6 +4452,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3963,6 +4479,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -3989,6 +4508,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold",
+   "code": "fold"
   }
  },
  {
@@ -4013,6 +4536,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -4038,6 +4564,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "must-fix"
   }
  },
  {
@@ -4062,6 +4591,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -4089,6 +4621,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "must-fix"
   }
  },
  {
@@ -4113,6 +4649,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -4137,6 +4676,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -4161,6 +4703,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -4175,7 +4720,7 @@
   "coarse": "docs",
   "rating": "fold",
   "location": "docs/spec/S07-egress-gateway/S07-20-handoff-sockets.md:239",
-  "description": "`wildcard-name-rewritten` is a wb-proxyd rule (logged only in `internal/proxyd/handoff/socket.go:444`), but the PR adds it to a sentence that starts \"`wb-hostd` writes its own decisions\u2026\".",
+  "description": "`wildcard-name-rewritten` is a wb-proxyd rule (logged only in `internal/proxyd/handoff/socket.go:444`), but the PR adds it to a sentence that starts \"`wb-hostd` writes its own decisions…\".",
   "outcome": "fixed",
   "fix": "adf7b3b3fd69b4ea00734f6f706d1d885f970977",
   "found_by": [
@@ -4185,6 +4730,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -4211,6 +4759,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "drop"
   }
  },
  {
@@ -4235,6 +4787,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -4259,6 +4814,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold"
   }
  },
  {
@@ -4283,6 +4841,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -4307,6 +4868,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -4333,6 +4897,10 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "code": "fold",
+   "security": "fold"
   }
  },
  {
@@ -4357,6 +4925,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
@@ -4381,6 +4952,9 @@
    "head": true,
    "file_at_head": true,
    "fix_touches_file": true
+  },
+  "ratings": {
+   "security": "fold"
   }
  },
  {
