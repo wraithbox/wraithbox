@@ -111,6 +111,14 @@ Spec: S15-02-secret-store, "Keychain".
   team name, or of another team name. See each refused with `keychain-team-mixed` after
   the install, and a nonzero exit (`TestC05SetupTeamMixed`).
 
+### Cleanup of generated items
+
+- End a build that passed and one that failed, and see `wb-hostd` start
+  `wb-guestadmin-cleanup`, which deletes that build's
+  `wbadmin/build/<build>` item and logs it (S15-03-access-rules, rule
+  8). The test comes with the end of a build in `wb-hostd`, which no
+  code has yet.
+
 ### wb-credset
 
 Spec: S15-06-binding-commands.

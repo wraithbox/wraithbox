@@ -57,10 +57,14 @@ item.
    or a locked 1Password after V1. It holds for a CA item too (S09-06-ca-keys, "Valid CA").
 8. **Generated items are named and removed.** A secret Wraith Box
    generates is random, from the OS's cryptographic random source. It
-   is named for what it belongs to, and removed with it. At start, and
-   when a system disk is replaced, `wb-hostd` starts
-   `wb-guestadmin-cleanup`. That removes the items of builds, images
-   and disks that are gone, and logs each.
+   is named for what it belongs to, and removed with it. At start,
+   when each build ends, and when a system disk is replaced,
+   `wb-hostd` starts `wb-guestadmin-cleanup`. That removes the items of
+   builds, images and disks that are gone, and logs each. The run at
+   the end of a build removes that build's `wbadmin/build/<build>`
+   item after a passed build and after a failed one. The item lasts no longer
+   than its build (SEC12-least-privilege). The run at start removes what
+   a crash left.
 9. **Into a guest only before project code.** A credential that opens
    anything outside one VM never enters a guest, which gets a
    placeholder. A `wbadmin` password opens nothing outside its own VM,
