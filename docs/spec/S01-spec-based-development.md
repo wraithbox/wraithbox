@@ -31,8 +31,12 @@ out how to implement it.
 | `PR<NN>` | GitHub pull request | GitHub | |
 
 - **Numbers** have two digits, `01` to `99`, and grow a third past
-  that (`S100`). Versions and milestones are few, so they are not
-  padded: `V1`, `V1-M2`.
+  that (`S100`), and a fourth past `999`. Versions and milestones are
+  few, so they are not padded: `V1`, `V1-M2`. Briefs, campaign reports,
+  issues and pull requests take a GitHub number, so they reach four
+  digits first (`B1024`, `I1024`). They are not padded to four. A
+  number reads the same as `#1024` on GitHub. The docs site sorts IDs
+  by number, `B15` before `B101`.
 - **`00` is the index** of its kind: `S00-index`, `T00-index`. Its
   table (`| ID | Description | Status |`) lists every item of the kind,
   and is generated: `mise run doc:index` rewrites it, and the docs site
