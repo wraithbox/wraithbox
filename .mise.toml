@@ -866,15 +866,14 @@ if [ ! -f "$cspell" ]; then
 fi
 rc=0
 # shellcheck disable=SC2086 # word splitting is the point: one argument per file
-bun "$cspell" --no-progress --no-summary $files || rc=$?
-# cspell exits 1 when it finds words. Any other status is a crash or a
-# configuration error, which must not pass as a finding.
-if [ "$rc" -eq 1 ]; then
-  echo "WARNING: prose:spell-code found the words above. It only warns." >&2
-elif [ "$rc" -ne 0 ]; then
+bun "$cspell" --no-progress --no-summary --no-exit-code $files || rc=$?
+# --no-exit-code makes a run with findings exit 0. A crash, a
+# configuration error or no files to check exits nonzero, and that fails.
+if [ "$rc" -ne 0 ]; then
   echo "prose:spell-code: cspell failed with exit status $rc, which isn't a finding" >&2
   exit "$rc"
 fi
+echo "prose:spell-code: done. It only warns: any words above are findings." >&2
 exit 0
 """
 
