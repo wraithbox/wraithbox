@@ -92,16 +92,13 @@ func (st *stream) resetWith(rule netd.Rule, err error) {
 }
 
 // release closes our copy of wb-proxyd's end, once wb-proxyd holds it
-// or when the stream ends. It reports whether this call closed it. The
-// hold deadline in relay takes the copy the same way, with a Swap, so
-// only the path that comes first closes it.
-func (st *stream) release() bool {
-	f := st.theirs.Swap(nil)
-	if f == nil {
-		return false
+// or when the stream ends. The hold deadline in relay takes the copy
+// the same way, with a Swap, so only the path that comes first closes
+// it.
+func (st *stream) release() {
+	if f := st.theirs.Swap(nil); f != nil {
+		_ = f.Close()
 	}
-	_ = f.Close()
-	return true
 }
 
 // HandOffStream hands a guest connection to wb-proxyd
