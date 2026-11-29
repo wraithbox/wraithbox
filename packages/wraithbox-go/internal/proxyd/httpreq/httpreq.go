@@ -56,6 +56,10 @@ const (
 	// request, credentials injected upstream included
 	// (S07-16-tls-and-tunnels, "`TRACE` and `TRACK`").
 	RuleTrace = "http-trace"
+	// RuleMethodOverride: a request with a method-override header field,
+	// which a server may read as the method in place of the one the
+	// method rules matched (S07-16-tls-and-tunnels, "Method overrides").
+	RuleMethodOverride = "http-method-override"
 	// RuleStepMissing: the credential removal step or the HTTP policy
 	// step isn't provided, so no request may go upstream
 	// (S07-08-requests-and-credentials, "Order of the steps").

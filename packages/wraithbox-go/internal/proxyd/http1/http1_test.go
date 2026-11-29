@@ -103,6 +103,13 @@ func TestC02HTTP1Refusals(t *testing.T) {
 		{"TRACK", "TRACK / HTTP/1.1\r\nHost: example.com\r\n\r\n", httpreq.RuleTrace, 403},
 		{"CONNECT", "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com\r\n\r\n", httpreq.RuleTunnel, 403},
 		{"Upgrade h2c", "GET / HTTP/1.1\r\nHost: example.com\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n\r\n", httpreq.RuleTunnel, 403},
+		{"X-HTTP-Method-Override", post("X-HTTP-Method-Override: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
+		{"X-HTTP-Method", post("X-HTTP-Method: PUT\r\n"), httpreq.RuleMethodOverride, 403},
+		{"X-Method-Override", post("X-Method-Override: PATCH\r\n"), httpreq.RuleMethodOverride, 403},
+		{"method override in lower case", post("x-http-method-override: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
+		{"method override in upper case", post("X-METHOD-OVERRIDE: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
+		{"method override repeated", post("X-HTTP-Method: GET\r\nX-HTTP-Method: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
+		{"method override named in Connection", post("Connection: X-HTTP-Method\r\nX-HTTP-Method: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
 	}
 	for _, tc := range cases {
 		for _, mode := range modes {

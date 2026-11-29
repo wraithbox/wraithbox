@@ -159,15 +159,18 @@ func parseField(line string) (string, string, *Refusal) {
 }
 
 // checkFields checks the fields the request form and the framing read:
-// one `Host` bound to the stream, at most one `Content-Length` of
-// digits, the `Upgrade` and the `Expect`. The transfer coding step
-// checks `Transfer-Encoding`, which this records.
+// one `Host` bound to the stream, no method-override field, at most one
+// `Content-Length` of digits, the `Upgrade` and the `Expect`. The
+// transfer coding step checks `Transfer-Encoding`, which this records.
 func checkFields(req *Request) *Refusal {
 	hosts := req.Header.Values("Host")
 	if len(hosts) != 1 {
 		return formError("the request has " + strconv.Itoa(len(hosts)) + " Host fields, not one")
 	}
 	if ref := checkAuthority(hosts[0], req.Binding, "the Host field"); ref != nil {
+		return ref
+	}
+	if ref := checkMethodOverride(req.Header); ref != nil {
 		return ref
 	}
 	if ref := parseContentLength(req); ref != nil {
@@ -204,6 +207,33 @@ func removeRecorded(h http.Header) {
 	for _, name := range recorded {
 		h.Del(name)
 	}
+}
+
+// methodOverrides are the header fields that some servers and
+// frameworks read as the request's method in place of the request
+// line's, under their canonical names (S07-16-tls-and-tunnels, "Method
+// overrides").
+var methodOverrides = []string{"X-Http-Method-Override", "X-Http-Method", "X-Method-Override"}
+
+// checkMethodOverride refuses a request that carries a method-override
+// field, with any value, an empty one included, and in any case of its
+// name, which parseField made canonical. An upstream that honors the
+// field would turn a `POST` the method rules allowed into a `DELETE`
+// on the same path, so the request is refused with a 403 and
+// http-method-override before any step, the HTTP policy among them,
+// and before anything goes upstream (S07-16-tls-and-tunnels, "Method
+// overrides"; SEC05-default-deny). It runs before removeRecorded drops
+// the fields a `Connection` names, so naming the field there doesn't
+// hide it from the check.
+func checkMethodOverride(h http.Header) *Refusal {
+	for _, name := range methodOverrides {
+		if _, ok := h[name]; ok {
+			// The detail names the field from the list above, never the
+			// guest's bytes.
+			return refuse(http.StatusForbidden, RuleMethodOverride, "the request has a "+name+" field")
+		}
+	}
+	return nil
 }
 
 // maxLengthDigits keeps a Content-Length within an int64.

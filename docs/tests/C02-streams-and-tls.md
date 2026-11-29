@@ -7,7 +7,8 @@ rotation, and keys.
 
 **Verifies:** S07-05-stream-hand-off, S07-07-hosts-and-modes
 ("Upstream address"), S07-15-non-http-streams,
-S07-08-requests-and-credentials ("Request form"), S09-06-ca-keys ("Valid CA"),
+S07-08-requests-and-credentials ("Request form"),
+S07-16-tls-and-tunnels ("Method overrides"), S09-06-ca-keys ("Valid CA"),
 S09-07-ca-certificates ("Lifetimes"), S09-08-guest-trust
 
 ## Unit tests
@@ -702,6 +703,11 @@ Spec: S07-08-requests-and-credentials, "Request form".
 - Send a request head over 64 KiB over HTTP/1.1, and a header list over
   the announced `SETTINGS_MAX_HEADER_LIST_SIZE` over HTTP/2, and see a
   `431` with `http-header-size` and nothing sent upstream.
+- To a path whose policy allows `POST` and not `DELETE`, send a `POST`
+  with `X-HTTP-Method-Override: DELETE`, then with `X-HTTP-Method` and
+  `X-Method-Override`, and see each get a `403` with
+  `http-method-override` and nothing sent upstream
+  (S07-16-tls-and-tunnels, "Method overrides").
 
 Unit tests in `internal/proxyd/httpreq`, below the HTTP/1.1 connection
 loop:
@@ -725,8 +731,13 @@ loop:
   (`TestC02Trace`). Without the credential removal step or
   the HTTP policy step, a request gets `http-step-missing`
   (`TestC02StepMissing`).
+- Each method-override field, in any case, empty, repeated, and named
+  in `Connection`, gets a `403` with `http-method-override` before any
+  step, and a field whose name only resembles one passes
+  (`TestC02MethodOverride`).
 - `FuzzHTTP1RequestHead` and `FuzzCanonicalPath` fuzz the head parser
-  and the canonicalize step.
+  and the canonicalize step. A head the parser accepts has no
+  method-override field that net/http reads.
 
 Unit tests in `internal/proxyd/http1`, the HTTP/1.1 connection loop.
 Tests check each refusal in `inspect` mode and in `audit` mode. Its
@@ -741,8 +752,9 @@ the host, and its log record names the rule:
   (`TestC02HTTP1HeadOverCap`).
 - A method that isn't a token, a `Host` other than the stream's name
   (the name its SNI gave), a field name with an `_`, `%2e%2e`,
-  `TRACE`, `TRACK`, `CONNECT` and `Upgrade: h2c` are refused with their rules before
-  the HTTP policy step. No upstream connection opens for them
+  `TRACE`, `TRACK`, `CONNECT`, `Upgrade: h2c` and each method-override
+  field, in lower and upper case, repeated and named in `Connection`,
+  are refused with their rules before the HTTP policy step. No upstream connection opens for them
   (`TestC02HTTP1Refusals`).
 - The request upstream is in origin form with the canonical path,
   userinfo dropped and `Host` from the binding
