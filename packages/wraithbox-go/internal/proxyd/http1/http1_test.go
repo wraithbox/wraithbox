@@ -109,6 +109,11 @@ func TestC02HTTP1Refusals(t *testing.T) {
 		{"method override in lower case", post("x-http-method-override: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
 		{"method override in upper case", post("X-METHOD-OVERRIDE: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
 		{"method override repeated", post("X-HTTP-Method: GET\r\nX-HTTP-Method: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
+		{"method override with dots", post("X.HTTP.Method.Override: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
+		{"method override with plus signs", post("X+HTTP+Method: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
+		{"method override with tildes", post("X~Method~Override: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
+		{"method override with asterisks", post("x*http*method*override: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
+		{"method override with mixed separators", post("X-HTTP-Method.Override: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
 		{"method override named in Connection", post("Connection: X-HTTP-Method\r\nX-HTTP-Method: DELETE\r\n"), httpreq.RuleMethodOverride, 403},
 	}
 	for _, tc := range cases {

@@ -144,10 +144,16 @@ frameworks take the method from a header field instead, so an allowed
 `POST` could reach them as a `DELETE` on the same path. A request with
 an `X-HTTP-Method-Override`, `X-HTTP-Method` or
 `X-Method-Override` field is refused with a `403` and the rule
-`http-method-override`, whatever policy allows. The check matches the
-field name without case, refuses any value, an empty one included, and
-runs before HTTP policy and before anything goes upstream. A field that
-a `Connection` names is refused too, though it would never go upstream.
+`http-method-override`, whatever policy allows. The check runs before
+HTTP policy and before anything goes upstream.
+
+The check matches the field name without case, and with any byte other
+than a letter or a digit read as `-`, since some servers map each such
+byte to `_` before the application sees the field. So
+`X.HTTP.Method.Override` matches too. Any value is refused, an empty
+one included. A field that a `Connection` names is refused too, though
+it would never go upstream. A `_method` parameter in the query or the
+body isn't checked (I876).
 
 ### Not relaxed by audit mode or approvals
 
