@@ -77,8 +77,8 @@ with `vmd-provisioning-password-invalid`.
 
 `wb-vmd` keeps the password as bytes until the framework call that sets
 the provisioning options, and wipes them once the call returns. The
-framework takes the password as a string, which can't be wiped, so that
-copy lives only for the call. The password never reaches a log, an
+framework takes the password as a string, which can't be wiped, and
+`wb-vmd` keeps no reference to that copy after the call. The password never reaches a log, an
 error, or a file (SEC04-no-guest-secrets).
 
 ### The install call
