@@ -20,7 +20,6 @@ Beside the train, an approved change of 1,709 lines gives `wb-proxyd` a strict H
 
 - **Approve the installer exception** (B262-installer-trust). The installer's check works only through those requests. The brief has one option. Approving amends the decision "Only `wb-download` fetches" from I49.
 - **Full Disk Access for the admin shell** (B448-admin-channel). The spec now takes the stricter option, none. Without it the shell can't delete a user record or read TCC's files, and you'd use `sudo` over SSH for those.
-- **The guest kernel panic is described in a public issue** (I615). It's kernel memory corruption, which may be an Apple security bug. Decide whether to make it private and report it to Apple first.
 - **The open proxy change** (PR613) targets `train/604`. Merge it later with the connection loop, or retarget it to `main` after the train is merged.
 
 ## What changed where
@@ -118,7 +117,7 @@ The must-fix findings were fixed before merge. These remain, most serious first.
 
 **Security:**
 
-- **Guest kernel panic** on a self-CID vsock connect, reachable from toolchain steps. A VM-wide denial of service, and memory corruption that may be an Apple security bug (I615).
+- **Guest kernel panic** on a self-CID vsock connect, reachable from toolchain steps. A VM-wide denial of service, and memory corruption in the guest kernel (I615).
 - **`.git` file contents** can still point into another project, through `alternates` or a config `include` (I616, I606).
 - **A `Connection` header can drop a credential header** before the audited credential removal step sees it. The credential never goes upstream, but the audit log misses the removal. In the open proxy change, for I500.
 - **An older Apple-signed restore image passes** the installer's check (I618).

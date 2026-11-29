@@ -171,7 +171,7 @@ tools disk held version `0.0.0-x31.2` of both.
   boot need no lock, and why (changed in this pull request).
 - **S13-02-filesystem-profile**: unchanged. The `AF_VSOCK` deny there
   also keeps project users off the kernel panic of item 3. I615
-  asks for a threat entry and a report to Apple.
+  asks for a threat entry.
 - **Drift, left to I615:** S04-02-vm-provider, "Guest ports below
   1024", says a connect to the guest's own CID makes `wb-guestd`'s
   `accept` fail and that `wb-guestd` skips it. The header of
