@@ -2,6 +2,7 @@
 and score it. Throwaway spike code, standard library only.
 
   python3 -I x34.py replay <pr> <code|security> <setup> [--label L] [--head SHA] [--max-usd N]
+        [--src DIR --base SHA --body FILE --until ISO --orig-head SHA]   (a rebuilt head, X37)
   python3 -I x34.py judge <run-id> [--model M] [--effort E] [--max-usd N]
   python3 -I x34.py judge-all [--label L ...] [--model M] [--effort E] [--jobs 4] [--max-usd N]
   python3 -I x34.py judges <judging-A> <judging-B> [--label L ...]   (compare two judgings; free)
@@ -214,14 +215,16 @@ def base_of(meta, head):
     raise SystemExit(f"PR{meta['pr']}: first commit {first!r} not on the first-parent history of {head}")
 
 
-def make_clone(dest, head, base, base_branch, head_branch, extra=None):
+def make_clone(dest, head, base, base_branch, head_branch, extra=None, src=None):
     """A clone that ends at `head`, with no remote: only the objects
     reachable from `head`, the base and branch as local refs, and HEAD
     detached at `head`. The reviewer's `origin/<base>` resolves through
     refs/remotes/origin, which needs no remote. `extra` maps more
     branches to commits, such as the spike branch a spike's result PR
-    names. None of their commits may be newer than the head."""
-    src = repo_root()
+    names. None of their commits may be newer than the head. `src` is the
+    repository to fetch from, this checkout unless a rebuild names its
+    clone (X37)."""
+    src = src or repo_root()
     dest.mkdir(parents=True)
     git("init", "-q", str(dest))
     git("fetch", "-q", "--no-tags", str(src), head, cwd=dest)
@@ -230,7 +233,7 @@ def make_clone(dest, head, base, base_branch, head_branch, extra=None):
     for ref in (f"refs/heads/{head_branch}", f"refs/remotes/origin/{head_branch}"):
         git("update-ref", ref, head, cwd=dest)
     extra = extra or {}
-    head_time = parse_time(git("show", "-s", "--format=%cI", head))
+    head_time = parse_time(git("show", "-s", "--format=%cI", head, cwd=dest))
     for branch, sha in extra.items():
         git("fetch", "-q", "--no-tags", str(src), sha, cwd=dest)
         late = [c for c in git("rev-list", "--format=%H %cI", "--no-commit-header", sha, "--not", head,
@@ -250,24 +253,43 @@ def make_clone(dest, head, base, base_branch, head_branch, extra=None):
     subprocess.run(["mise", "trust", "-q", str(dest / ".mise.toml")], capture_output=True)
 
 
-def prepare(pr, review, dest, head=None, base=None):
-    rs = replay_set()[pr]
-    head = git("rev-parse", head or rs[review]["head"])
+def prepare(pr, review, dest, head=None, base=None, rebuild=None):
+    """A clone and the `.replay` files for one review. `rebuild` (X37)
+    names a head rebuilt in another clone: {"src": that clone, "base":
+    the original base, "body": the file to copy to `.replay/pr.md`,
+    "until": the time the issue text is cut at, "orig_head": the original
+    round 1 head}. Then `head` and `base` are required, and the pull
+    request needn't be in the replay set."""
+    rs = replay_set().get(pr, {}) if rebuild else replay_set()[pr]
     meta = pr_meta(pr)
-    base = git("rev-parse", base) if base else base_of(meta, head)
-    head_time = git("show", "-s", "--format=%cI", head)
-    make_clone(dest, head, base, meta["base_branch"], meta["head_branch"], rs.get("refs"))
+    if rebuild:
+        if not (head and base):
+            raise SystemExit("a rebuilt head needs --head and --base")
+        head = git("rev-parse", head, cwd=rebuild["src"])
+        base = git("rev-parse", base)
+    else:
+        head = git("rev-parse", head or rs[review]["head"])
+        base = git("rev-parse", base) if base else base_of(meta, head)
+    make_clone(dest, head, base, meta["base_branch"], meta["head_branch"], rs.get("refs"),
+               src=rebuild and rebuild["src"])
+    head_time = git("show", "-s", "--format=%cI", head, cwd=dest)
+    until = rebuild["until"] if rebuild else head_time
     rd = dest / ".replay"
     rd.mkdir()
-    (rd / "pr.md").write_text(f"# PR #{pr}: {meta['title']}\n\n{meta['body']}\n", encoding="utf-8")
+    if rebuild:
+        shutil.copyfile(rebuild["body"], rd / "pr.md")
+    else:
+        (rd / "pr.md").write_text(f"# PR #{pr}: {meta['title']}\n\n{meta['body']}\n", encoding="utf-8")
     info = {"pr": pr, "review": review, "head": head, "base": base, "head_time": head_time,
             "base_branch": meta["base_branch"], "head_branch": meta["head_branch"], "issue": meta["issue"],
             "clone": str(dest), "refs": rs.get("refs", {}), "issue_comments": [], "warnings": []}
+    if rebuild:
+        info["rebuild"] = rebuild
     if meta["issue"]:
-        text, times, warnings = issue_text(meta["issue"], head_time)
+        text, times, warnings = issue_text(meta["issue"], until)
         (rd / f"issue-{meta['issue']}.md").write_text(text, encoding="utf-8")
         info["issue_comments"], info["warnings"] = times, warnings
-        late = [t for t in times if parse_time(t) > parse_time(head_time)]
+        late = [t for t in times if parse_time(t) > parse_time(until)]
         if late:
             raise SystemExit(f"issue comments after the head: {late}")
     return info
@@ -315,6 +337,11 @@ def replay_prompt(orig, info):
     for old in {orig["worktree"], str(main_checkout())}:
         if old:
             text = text.replace(old, info["clone"])
+    # A rebuilt head (X37): the original head's hash, in full or cut to 7
+    # or more characters, becomes the rebuilt head's, cut the same way.
+    if info.get("rebuild"):
+        old = info["rebuild"]["orig_head"]
+        text = re.sub(rf"\b{old[:7]}[0-9a-f]{{0,33}}\b", lambda m: info["head"][:len(m.group(0))], text)
     files = "`.replay/pr.md`"
     if info["issue"]:
         files += f" and the text of the issue it closes, up to the head, is in `.replay/issue-{info['issue']}.md`"
@@ -667,18 +694,18 @@ def run_dir(run_id):
     return X34_HOME / "runs" / run_id
 
 
-def replay(pr, review, setup_name, label="", head=None, max_usd=None):
+def replay(pr, review, setup_name, label="", head=None, max_usd=None, rebuild=None):
     ensure_outside_git(X34_HOME)
     setup = setup_file(setup_name)
     agent = setup["reviews"][review]
     want = setup["agents"][agent]
-    rs = replay_set()[pr]
-    head = head or rs[review]["head"]
+    if not rebuild:
+        head = head or replay_set()[pr][review]["head"]
     run_id = f"{pr}-{review}-{setup_name}{'-' + label if label else ''}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
     rd = run_dir(run_id)
     clone = X34_HOME / "clones" / run_id / "repo"
     t0 = time.time()
-    info = prepare(pr, review, clone, head=head)
+    info = prepare(pr, review, clone, head=head, base=rebuild and rebuild["base"], rebuild=rebuild)
     orig = original_prompt(pr, review)
     prompt = replay_prompt(orig, info)
     rd.mkdir(parents=True)
@@ -885,7 +912,8 @@ def judge(run_id, max_usd=6.0, model=None, effort=None):
                   "text": run["findings"][j]["text"]} for i, j in enumerate(order)]
         clone = X34_HOME / "clones" / f"judge-{jname}-{run_id}" / "repo"
         shutil.rmtree(clone.parent, ignore_errors=True)
-        info = prepare(run["pr"], run["review"], clone, head=run["head"], base=run["base"])
+        info = prepare(run["pr"], run["review"], clone, head=run["head"], base=run["base"],
+                       rebuild=run["prepare"].get("rebuild"))
         save_json(clone / ".replay" / "key.json", [{k: e.get(k) for k in ("id", "class", "ratings", "location",
                                                                             "description", "detail")} for e in key])
         save_json(clone / ".replay" / "findings.json", shown)
@@ -1302,7 +1330,11 @@ def main(argv):
         label = flag(args, "--label", "")
         head = flag(args, "--head")
         cap = flag(args, "--max-usd", None, float)
-        replay(int(args[0]), args[1], args[2], label=label, head=head, max_usd=cap)
+        rb = {k: flag(args, "--" + k.replace("_", "-")) for k in ("src", "base", "body", "until", "orig_head")}
+        if any(rb.values()) and not all(rb.values()):
+            raise SystemExit("a rebuilt head needs all of --src, --base, --body, --until and --orig-head")
+        replay(int(args[0]), args[1], args[2], label=label, head=head, max_usd=cap,
+               rebuild=rb if all(rb.values()) else None)
     elif cmd == "judge":
         model, effort = flag(args, "--model"), flag(args, "--effort")
         judge(args[0], flag(args, "--max-usd", 6.0, float), model=model, effort=effort)

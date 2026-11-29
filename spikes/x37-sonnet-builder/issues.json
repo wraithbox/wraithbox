@@ -1,0 +1,14 @@
+[
+ {"issue": 589, "pr": 733, "kind": "test", "cap": 6,
+  "heads": {"code": "dac4248e715cd981aa68bd81c0279744371c2cfd", "security": "dac4248e715cd981aa68bd81c0279744371c2cfd"},
+  "why": "Go flake fix, +76/-17 in one file. The smaller test fixes don't fit: #547 (PR726) has to read CI runs with gh, and #580 (PR725) had no security review to pair with."},
+ {"issue": 194, "pr": 626, "kind": "spec", "cap": 15,
+  "heads": {"code": "4cf5f1de13a9fd200a63c67a094b1516a044bec0", "security": "4cf5f1de13a9fd200a63c67a094b1516a044bec0"},
+  "why": "The spec issue the issue names: 2 code must-fix findings, spec drift."},
+ {"issue": 569, "pr": 722, "kind": "security-sensitive", "cap": 15,
+  "heads": {"code": "202f204d79da76a65366652fccd09b089bb5fd21", "security": "202f204d79da76a65366652fccd09b089bb5fd21"},
+  "why": "wb-netd production change, +113/-14, the smaller of the two wb-netd issues in the set (#736 is +535/-20). Code must-fix, an ordering race."},
+ {"issue": 629, "pr": 810, "kind": "feature", "cap": 20,
+  "heads": {"code": "e4ff56c2d4cf873ea5044bfb128d696eafb871ca"},
+  "why": "The only feature in the set that isn't security-sensitive (Swift wb-vmd, +494/-98). Code review only."}
+]

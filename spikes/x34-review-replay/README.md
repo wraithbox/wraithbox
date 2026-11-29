@@ -12,6 +12,7 @@ no GitHub.
 | Command | What it does | Cost |
 |---|---|---|
 | `x34.py replay <pr> <code\|security> <setup> [--label L]` | one review at the round 1 head | one session |
+| `x34.py replay ... --head SHA --src DIR --base SHA --body FILE --until ISO --orig-head SHA` | one review of a head rebuilt in another clone, for X37-sonnet-builder (`spikes/x37-sonnet-builder`) | one session |
 | `x34.py judge <run> [--model M] [--effort E]` | one judging of a run | one session |
 | `x34.py judge-all [--label L] [--model M]` | judge every run without that judging | sessions |
 | `x34.py batch <list> [--jobs 4] [--max-usd N]` | replay and judge a list, at most 4 at a time | sessions |

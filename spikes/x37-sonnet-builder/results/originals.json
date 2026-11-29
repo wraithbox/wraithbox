@@ -1,0 +1,222 @@
+[
+ {
+  "issue": 589,
+  "pr": 733,
+  "kind": "test",
+  "base": "7e99f35ef4994f806523dbfed4d4e0ddd6c31bcc",
+  "head": "dac4248e715cd981aa68bd81c0279744371c2cfd",
+  "first_build": {
+   "usd": 0.58,
+   "calls": 18,
+   "tokens": {
+    "input": 36,
+    "cache_write_5m": 0,
+    "cache_write_1h": 39126,
+    "cache_read": 693925,
+    "output": 6649
+   },
+   "last": "2026-11-10T14:02:50.231Z",
+   "children": 0,
+   "agent_calls": 0,
+   "turns": 18
+  },
+  "minutes": 9.5,
+  "all_rounds": {
+   "usd": 1.25,
+   "calls": 39,
+   "tokens": {
+    "input": 84,
+    "cache_write_5m": 0,
+    "cache_write_1h": 60350,
+    "cache_read": 1966117,
+    "output": 18878
+   },
+   "last": "2026-11-10T14:44:45.349Z"
+  },
+  "resumes": 1,
+  "version": "2.1.322",
+  "lines": {
+   "added": 24,
+   "deleted": 17,
+   "files": 1
+  },
+  "round1": {
+   "code": {
+    "fold": 3,
+    "drop": 1
+   },
+   "security": {
+    "fold": 2,
+    "drop": 1
+   }
+  },
+  "rounds": {
+   "code": 1,
+   "security": 1
+  }
+ },
+ {
+  "issue": 194,
+  "pr": 626,
+  "kind": "spec",
+  "base": "68facb8674068a1f2e8312c40be3048b45f6f812",
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "first_build": {
+   "usd": 3.5,
+   "calls": 69,
+   "tokens": {
+    "input": 138,
+    "cache_write_5m": 0,
+    "cache_write_1h": 146128,
+    "cache_read": 7061988,
+    "output": 46139
+   },
+   "last": "2026-11-09T18:10:48.712Z",
+   "children": 0,
+   "agent_calls": 0,
+   "turns": 72
+  },
+  "minutes": 15.5,
+  "all_rounds": {
+   "usd": 6.48,
+   "calls": 131,
+   "tokens": {
+    "input": 266,
+    "cache_write_5m": 0,
+    "cache_write_1h": 268911,
+    "cache_read": 12175148,
+    "output": 94843
+   },
+   "last": "2026-11-09T18:42:46.211Z"
+  },
+  "resumes": 1,
+  "version": "2.1.319",
+  "lines": {
+   "added": 377,
+   "deleted": 14,
+   "files": 10
+  },
+  "round1": {
+   "code": {
+    "must-fix": 2,
+    "fold": 8,
+    "drop": 4
+   },
+   "security": {
+    "fold": 6
+   }
+  },
+  "rounds": {
+   "code": 3,
+   "security": 3
+  }
+ },
+ {
+  "issue": 569,
+  "pr": 722,
+  "kind": "security-sensitive",
+  "base": "a46b50fb1c57f90e8eb8832388314327d134b95c",
+  "head": "202f204d79da76a65366652fccd09b089bb5fd21",
+  "first_build": {
+   "usd": 1.2,
+   "calls": 40,
+   "tokens": {
+    "input": 80,
+    "cache_write_5m": 0,
+    "cache_write_1h": 64784,
+    "cache_read": 1973810,
+    "output": 14311
+   },
+   "last": "2026-11-10T12:50:59.612Z",
+   "children": 0,
+   "agent_calls": 0,
+   "turns": 46
+  },
+  "minutes": 13.9,
+  "all_rounds": {
+   "usd": 2.34,
+   "calls": 70,
+   "tokens": {
+    "input": 144,
+    "cache_write_5m": 0,
+    "cache_write_1h": 100566,
+    "cache_read": 4517520,
+    "output": 31478
+   },
+   "last": "2026-11-10T13:24:36.704Z"
+  },
+  "resumes": 0,
+  "version": "2.1.322",
+  "lines": {
+   "added": 18,
+   "deleted": 9,
+   "files": 5
+  },
+  "round1": {
+   "code": {
+    "must-fix": 1,
+    "fold": 3,
+    "drop": 1
+   },
+   "security": {
+    "fold": 4,
+    "drop": 2
+   }
+  },
+  "rounds": {
+   "code": 1,
+   "security": 1
+  }
+ },
+ {
+  "issue": 629,
+  "pr": 810,
+  "kind": "feature",
+  "base": "0f9b2314cc0ddc807c793058f5e804d22c54e5fa",
+  "head": "e4ff56c2d4cf873ea5044bfb128d696eafb871ca",
+  "first_build": {
+   "usd": 3.59,
+   "calls": 76,
+   "tokens": {
+    "input": 152,
+    "cache_write_5m": 0,
+    "cache_write_1h": 139064,
+    "cache_read": 7910137,
+    "output": 44728
+   },
+   "last": "2026-11-29T02:07:36.661Z",
+   "children": 0,
+   "agent_calls": 0,
+   "turns": 82
+  },
+  "minutes": 14.4,
+  "all_rounds": {
+   "usd": 4.24,
+   "calls": 90,
+   "tokens": {
+    "input": 184,
+    "cache_write_5m": 0,
+    "cache_write_1h": 151518,
+    "cache_read": 10067640,
+    "output": 50601
+   },
+   "last": "2026-11-29T02:57:41.675Z"
+  },
+  "resumes": 0,
+  "version": "2.1.332",
+  "lines": {
+   "added": 480,
+   "deleted": 98,
+   "files": 19
+  },
+  "round1": {
+   "code": {
+    "fold": 4,
+    "drop": 3
+   }
+  },
+  "rounds": {
+   "code": 1
+  }
+ }
+]
