@@ -139,14 +139,17 @@ func (e *lateEvents) Event(d netd.Decision, rule netd.Rule, count uint64, attrs 
 		e.to.Event(d, rule, count, attrs)
 		return
 	}
-	msg := "netd event before the event channel, not sent"
+	msg, level := "netd event before the event channel, not sent", slog.LevelError
 	switch {
 	case e.noAudit:
-		msg = "netd event of the build VM, which has no event channel, not sent"
+		// The build VM has no event channel (S07-18-build-network): the
+		// recorder's own line already logged the decision, so this is
+		// no loss and no error.
+		msg, level = "netd event of the build VM, which has no event channel, not sent", slog.LevelInfo
 	case e.ended:
 		msg = "netd event after the event channel ended, not sent"
 	}
-	e.log.LogAttrs(context.Background(), slog.LevelError, msg,
+	e.log.LogAttrs(context.Background(), level, msg,
 		slog.String("rule", string(rule)), slog.String("decision", string(d)), slog.Uint64("count", count))
 }
 
