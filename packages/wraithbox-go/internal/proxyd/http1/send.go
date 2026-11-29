@@ -65,7 +65,7 @@ func (c *conn) send(req *httpreq.Request) bool {
 		})
 		return false
 	}
-	c.readBefore = c.ul.read
+	c.readBefore, c.bufferedBefore = c.ul.read, c.ur.Buffered()
 	err := c.ctl.SendWhileOpen(c.h.forwarded(c.s.Inspected, req), func() error { return c.write(head) })
 	if err != nil {
 		c.upstreamFailed(err, "the request head could not be sent upstream")

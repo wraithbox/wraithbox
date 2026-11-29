@@ -24,7 +24,12 @@ type Refusal struct {
 	err  error
 }
 
-func (r *Refusal) Error() string { return r.Rule + ": " + r.err.Error() }
+func (r *Refusal) Error() string {
+	if r.err == nil {
+		return r.Rule
+	}
+	return r.Rule + ": " + r.err.Error()
+}
 
 // Unwrap returns the TLS error.
 func (r *Refusal) Unwrap() error { return r.err }

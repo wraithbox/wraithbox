@@ -219,6 +219,40 @@ func TestC02UpstreamEndBeforeHandshake(t *testing.T) {
 	}
 }
 
+// TestC02UpstreamEndDuringHandshake: a stream that ends while the
+// upstream handshake waits on the server gives handoff.ErrEnded, and no
+// refusal is logged (I498, the code review of PR #812, finding F5).
+func TestC02UpstreamEndDuringHandshake(t *testing.T) {
+	e := newEnv(t)
+	ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	s := e.tlsStream(stream.ModeInspect)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		// The ClientHello came: the handshake now waits on this server,
+		// which never answers, until the stream ends.
+		_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+		if _, err := c.Read(make([]byte, 1)); err == nil {
+			s.Inspected.Control.Reset()
+		}
+		_, _ = io.Copy(io.Discard, c)
+	}()
+	e.dialer.addr = ln.Addr().String()
+	if _, err := e.term.Upstream(t.Context(), s); !errors.Is(err, handoff.ErrEnded) {
+		t.Errorf("Upstream = %v, want handoff.ErrEnded", err)
+	}
+	if strings.Contains(e.logs.String(), RuleUpstreamFailed) {
+		t.Errorf("the end was logged as a refusal:\n%s", e.logs)
+	}
+}
+
 // countingServer listens on loopback, and sends on the channel how many
 // bytes its first connection got before it closed.
 func countingServer(t *testing.T) (string, <-chan int) {

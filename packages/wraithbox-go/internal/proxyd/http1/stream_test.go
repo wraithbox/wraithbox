@@ -1,14 +1,20 @@
 package http1
 
 import (
+	"context"
 	"io"
+	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/httpreq"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/inspect"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
 )
 
@@ -193,6 +199,159 @@ func TestC02HTTP1BodyLength(t *testing.T) {
 	for _, r := range o.requests() {
 		if r.bodyErr == nil {
 			t.Errorf("the origin got a whole request with the body %q", r.body)
+		}
+	}
+}
+
+// gateStep is a step after the policy step. Its hook, when set, runs
+// at each Apply.
+type gateStep struct {
+	hook atomic.Pointer[func()]
+}
+
+func (s *gateStep) Apply(*httpreq.Request) *httpreq.Refusal {
+	if f := s.hook.Load(); f != nil {
+		(*f)()
+	}
+	return nil
+}
+
+// TestC02HTTP1RecomputeBeforeWatch: a recompute that lands after the
+// policy step passed a later request of a kept stream, and before the
+// request is in flight, still resets the stream, and the request never
+// reaches the origin (S07-01-per-vm-policy, "Open streams"; I498, the
+// code review of PR #812, round 2, finding F9).
+func TestC02HTTP1RecomputeBeforeWatch(t *testing.T) {
+	o := newOrigin(t, nil)
+	e := newEnv(t, o)
+	gate := &gateStep{}
+	e.steps.DependencyGate = gate
+	g := e.start(stream.ModeInspect)
+	g.send(get("/a"))
+	if got := g.response().Body; got != "ok" {
+		t.Fatalf("got %q", got)
+	}
+	recompute := func() {
+		e.policy.deny.Store(true)
+		g.ctl.recompute(&policy.Policy{Generation: 2})
+	}
+	gate.hook.Store(&recompute)
+	g.send(get("/b"))
+	g.wantEnd("reset")
+	e.wantLog("rule="+handoff.RulePolicyRecomputed+" decision="+decisionReset, "check policy-recomputed")
+	if reqs := o.requests(); len(reqs) != 1 || reqs[0].uri != "/a" {
+		t.Errorf("the origin got %d requests, want /a only", len(reqs))
+	}
+}
+
+// nilCheckStep is a policy step whose OpenCheck gives no check.
+type nilCheckStep struct{ passStep }
+
+func (*nilCheckStep) OpenCheck(*httpreq.Request) func(*policy.Policy) egressmsg.Check { return nil }
+
+// TestC02HTTP1NilOpenCheck: a policy step that gives a nil check fails
+// the check, so the stream is reset rather than the hand-off's worker
+// panicking, and the request never reaches the origin.
+func TestC02HTTP1NilOpenCheck(t *testing.T) {
+	o := newOrigin(t, nil)
+	e := newEnv(t, o)
+	e.steps.Policy = &nilCheckStep{}
+	g := e.start(stream.ModeInspect)
+	g.send(get("/a"))
+	if got := g.response().Body; got != "ok" {
+		t.Fatalf("got %q", got)
+	}
+	g.send(get("/b"))
+	g.wantEnd("reset")
+	e.wantLog("rule="+handoff.RulePolicyRecomputed+" decision="+decisionReset, string(checkOpenCheckMissing))
+	if n := len(o.requests()); n != 1 {
+		t.Errorf("the origin got %d requests, want 1", n)
+	}
+}
+
+// TestC02HTTP1UpstreamJunkAfterResponse: bytes a server sent after a
+// whole response, and then a close, aren't an idle close: the next
+// request gets a 502 with upstream-request-failed (I498, the code
+// review of PR #812, round 2, finding F11).
+func TestC02HTTP1UpstreamJunkAfterResponse(t *testing.T) {
+	o := newOrigin(t, func(w http.ResponseWriter, _ *http.Request) {
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			return
+		}
+		c, rw, err := hj.Hijack()
+		if err != nil {
+			return
+		}
+		_, _ = rw.WriteString("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nokJUNK")
+		_ = rw.Flush()
+		_ = c.Close()
+	})
+	e := newEnv(t, o)
+	g := e.start(stream.ModeInspect)
+	g.send(get("/a"))
+	if got := g.response().Body; got != "ok" {
+		t.Fatalf("got %q", got)
+	}
+	g.send(get("/b"))
+	e.wantRefusal(g, stream.ModeInspect, http.StatusBadGateway, RuleUpstreamRequestFailed)
+}
+
+// refusingConn is an upstream connection whose reads fail with an
+// inspect.Refusal, as an upstream TLS connection's first read does when
+// the server refused the missing client certificate.
+type refusingConn struct{ net.Conn }
+
+func (refusingConn) Read([]byte) (int, error) {
+	return 0, &inspect.Refusal{Rule: inspect.RuleClientCertUnsupported}
+}
+
+// TestC02HTTP1UpstreamReadRefusal: a refusal on the response's first
+// read gets a 502 with the refusal's own rule, not
+// upstream-request-failed (I498, the code review of PR #812, finding F3).
+func TestC02HTTP1UpstreamReadRefusal(t *testing.T) {
+	o := newOrigin(t, nil)
+	e := newEnv(t, o)
+	dial := e.upstream
+	e.upstream = func(ctx context.Context, ctl *fakeCtl) (net.Conn, error) {
+		c, err := dial(ctx, ctl)
+		if err != nil {
+			return nil, err
+		}
+		return refusingConn{c}, nil
+	}
+	g := e.start(stream.ModeInspect)
+	g.send(get("/"))
+	e.wantRefusal(g, stream.ModeInspect, http.StatusBadGateway, inspect.RuleClientCertUnsupported)
+}
+
+// leakBody is a body step whose read returns bytes together with a
+// refusal.
+type leakBody struct{}
+
+func (leakBody) Body(*httpreq.Request, io.Reader) io.Reader { return leakReader{} }
+
+type leakReader struct{}
+
+func (leakReader) Read(p []byte) (int, error) {
+	return copy(p, "LEAK"), &httpreq.Refusal{Status: http.StatusForbidden, Rule: "test-body-refused", Detail: "test"}
+}
+
+// TestC02HTTP1BodyRefusalSendsNothing: a body step's read that returns
+// bytes and a refusal sends none of those bytes upstream, and the guest
+// gets the refusal (I498, the security review of PR #812, finding F4).
+func TestC02HTTP1BodyRefusalSendsNothing(t *testing.T) {
+	for _, framing := range []string{"Content-Length: 5\r\n\r\nhello", "Transfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"} {
+		o := newOrigin(t, nil)
+		e := newEnv(t, o)
+		e.steps.Body = leakBody{}
+		g := e.start(stream.ModeInspect)
+		g.send("POST / HTTP/1.1\r\nHost: example.com\r\n" + framing)
+		e.wantRefusal(g, stream.ModeInspect, http.StatusForbidden, "test-body-refused")
+		for _, r := range o.requests() {
+			if strings.Contains(r.body, "LEAK") || r.bodyErr == nil {
+				t.Errorf("the origin got the body %q (error %v)", r.body, r.bodyErr)
+			}
 		}
 	}
 }

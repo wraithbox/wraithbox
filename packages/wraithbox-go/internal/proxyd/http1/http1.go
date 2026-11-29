@@ -74,6 +74,11 @@ const (
 	RuleTunnel = httpreq.RuleTunnel
 )
 
+// checkOpenCheckMissing is the check that fails when the policy step's
+// OpenCheck gave no check for a request, so a recompute resets the
+// stream rather than panic on a nil check (SEC05-default-deny).
+const checkOpenCheckMissing egressmsg.Check = "http-open-check-missing"
+
 // Bounds fixed in code (SEC13-bounded-resources; S07-15-non-http-streams,
 // "HTTP/1.1 connections"; S04-08-records-and-bounds).
 const (
@@ -107,7 +112,9 @@ const (
 // OpenChecker is what the HTTP policy step implements so that each
 // recompute checks the request in flight again (S07-01-per-vm-policy,
 // "Open streams"). OpenCheck returns the check for req: it returns a
-// check name when the new policy no longer allows req. The stream
+// check name when the new policy no longer allows req, or when req's
+// binding is gone or changed under it. A nil check fails as
+// http-open-check-missing (SEC05-default-deny). The stream
 // registers one check at its first request that passed the steps, and
 // it checks the request whose response is in flight, a WebSocket relay
 // included, and passes between requests. Without it no request goes
@@ -200,11 +207,13 @@ type conn struct {
 	// inFlight is the request whose response is in flight, which each
 	// recompute checks, or nil between requests.
 	inFlight atomic.Pointer[httpreq.Request]
-	// responses counts the responses read whole on up, and readBefore
-	// is ul.read when the request in flight began to go upstream.
-	responses  int
-	readBefore int64
-	requests   int
+	// responses counts the responses read whole on up. readBefore is
+	// ul.read, and bufferedBefore the bytes ur held unread, when the
+	// request in flight began to go upstream.
+	responses      int
+	readBefore     int64
+	bufferedBefore int
+	requests       int
 }
 
 // Serve serves the stream's requests until it ends. It ends the stream
@@ -276,6 +285,14 @@ func (c *conn) next() bool {
 // check, so the request is refused with http-step-missing
 // (SEC05-default-deny). AddCheck resets and logs the stream itself
 // when the check fails at once.
+//
+// On a later request the check runs here once more, on req under the
+// policy now in effect. A recompute that ran between Steps.Run and the
+// store of req saw no request in flight and passed (I498, the code
+// review of PR #812, round 2, finding F9). A recompute stores its policy
+// before it runs the checks (handoff.Stream.recheck), so either
+// Control.Policy() here is that policy, or the recompute runs after the
+// store and checks req itself.
 func (c *conn) watch(req *httpreq.Request) bool {
 	if c.checker == nil {
 		c.refuse(&httpreq.Refusal{
@@ -286,7 +303,7 @@ func (c *conn) watch(req *httpreq.Request) bool {
 	}
 	c.inFlight.Store(req)
 	if c.watched {
-		return true
+		return c.checkNow()
 	}
 	c.watched = true
 	return c.ctl.AddCheck(c.recheck) == ""
@@ -300,5 +317,22 @@ func (c *conn) recheck(p *policy.Policy) egressmsg.Check {
 	if req == nil {
 		return ""
 	}
-	return c.checker.OpenCheck(req)(p)
+	check := c.checker.OpenCheck(req)
+	if check == nil {
+		return checkOpenCheckMissing
+	}
+	return check(p)
+}
+
+// checkNow runs the stream's recompute check on the request in flight
+// under the policy in effect now. When it fails, the stream is reset
+// with policy-recomputed and the check is logged (S07-01-per-vm-policy,
+// "Open streams"; SEC05-default-deny).
+func (c *conn) checkNow() bool {
+	check := c.recheck(c.ctl.Policy())
+	if check == "" {
+		return true
+	}
+	c.reset(handoff.RulePolicyRecomputed, "the policy in effect no longer allows the request, check "+string(check))
+	return false
 }
