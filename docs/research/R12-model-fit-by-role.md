@@ -420,9 +420,10 @@ review history.
   security-sensitive rebuilds: if both match, the next step is a
   campaign with Sonnet builders on half its security-sensitive issues,
   with the ledger recording the model.
-- **Where the bases are.** The bases of PR626, PR722, PR725, PR726 and
-  PR733 are on `main`. Those of PR801, PR810 and PR798 are only on
-  `train/792` until PR793 merges it into `main`. The judge must not see
+- **Where the bases are.** All eight bases are reachable from `main`.
+  Those of PR801, PR810 and PR798 came in through PR793, the merge of
+  `train/792` (`git branch -r --contains dc880619` lists `origin/main`).
+  The judge must not see
   which arm built which branch.
 
 ### Reviewers: replay at fixed heads
