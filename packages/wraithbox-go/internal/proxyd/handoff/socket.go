@@ -542,22 +542,26 @@ func (s *socket) sendReset(id uint64) {
 
 // resetUnsent sorts the error of a StreamReset that couldn't be sent
 // into a rule and check of S07-20-handoff-sockets, "Closing a socket".
-// ENOBUFS and EAGAIN are buffer-full, a passed write deadline is
-// deadline, and a peer that closed its end is handoff-socket-ended with
-// peer-closed: wb-netd is charged with each. Any other error, such as
-// EBADF or ENOMEM, is handoff-socket-ended with send-failed, a fault of
-// wb-proxyd or the host that wb-proxyd is charged with
-// (S07-20-handoff-sockets, "Who a failure is charged to").
+// ENOBUFS and EAGAIN are buffer-full and a passed write deadline is
+// deadline. EBADF, ENOMEM, ENOTSOCK and EFAULT are faults of wb-proxyd
+// or the host: handoff-socket-ended with send-failed, charged to
+// wb-proxyd. Any other error is handoff-socket-ended with peer-closed,
+// charged to wb-netd, because wb-netd controls its end of the socket and
+// can cause errors no list names, such as EINVAL after it shuts down
+// its read side or EDESTADDRREQ after it closes (S07-20-handoff-sockets,
+// "Who a failure is charged to"). Only the named faults of wb-proxyd
+// charge wb-proxyd, so a compromised wb-netd can't end the wb-proxyd
+// every VM shares (SEC08-proj-isolation).
 func resetUnsent(err error) closing {
-	rule, check := RuleHandoffSocketEnded, egressmsg.CheckSendFailed
+	rule, check := RuleHandoffSocketEnded, egressmsg.CheckPeerClosed
 	switch {
 	case errors.Is(err, syscall.ENOBUFS), errors.Is(err, syscall.EAGAIN):
 		rule, check = RuleStreamResetUnsent, egressmsg.CheckBufferFull
 	case errors.Is(err, os.ErrDeadlineExceeded):
 		rule, check = RuleStreamResetUnsent, egressmsg.CheckDeadline
-	case errors.Is(err, syscall.EPIPE), errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.ENOTCONN),
-		errors.Is(err, syscall.ECONNREFUSED):
-		rule, check = RuleHandoffSocketEnded, egressmsg.CheckPeerClosed
+	case errors.Is(err, syscall.EBADF), errors.Is(err, syscall.ENOMEM), errors.Is(err, syscall.ENOTSOCK),
+		errors.Is(err, syscall.EFAULT):
+		check = egressmsg.CheckSendFailed
 	}
 	return closing{rule: rule, check: check, reported: check}
 }
