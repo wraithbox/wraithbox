@@ -95,8 +95,8 @@ func (c *conn) upstreamFailed(err error, detail string) {
 // idleClosed reports whether err is the end of a kept upstream
 // connection before any byte of the response in flight: a response came
 // whole on it before, and nothing was read since. send refuses a
-// request when the server left bytes unread after its last response, so
-// none are left here. A deadline isn't an idle close.
+// request when bytes read with the last response were left over, so
+// none are buffered here. A deadline isn't an idle close.
 func (c *conn) idleClosed(err error) bool {
 	return c.responses > 0 && c.ul.read == c.readBefore && !errors.Is(err, os.ErrDeadlineExceeded)
 }
