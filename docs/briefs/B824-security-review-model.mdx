@@ -8,7 +8,7 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 **Answered 2026-11-29: no.** Source: I824, X35-security-review-model. Uses the replay of X34-review-replay, part of I816.
 
 <Aside type="tip" title="What we learned">
-**No, for both setups.** Opus 5.5 at high found 26 and Fable 5.2 at medium 24 of the 57 known defects, where today's Fable 5.2 at high found 34 and 40 in two runs. Both gaps are more than twice the run-to-run noise. The recommendation is to keep Fable 5.2 at high, and to run nothing more for this spike.
+**No, for both setups.** Opus 5.5 at high found 26 and Fable 5.2 at medium 24 of the 57 known defects, where today's Fable 5.2 at high found 34 and 40 in two runs. Both gaps are more than twice the run-to-run noise. For Fable at medium the "no" is firm. For Opus it rests mainly on the defects the original security reviewer alone found. The recommendation is to keep Fable 5.2 at high, and to run nothing more for this spike.
 </Aside>
 
 ## The picture
@@ -66,7 +66,7 @@ The security reviewer stays as it is. Nothing more runs for this spike.
 The same agent file at medium effort.
 
 - **Cost:** about $2.49 a pull request, saving $3.19 (56%), in about half the minutes.
-- **Loses:** about 1.4 known defects a pull request, mostly `fold` findings and test gaps. `must-fix` recall, 10 of 13, is within the noise of today's.
+- **Loses:** about 1.4 known defects a pull request alone, and 0.9 with today's code reviewer next to it, mostly `fold` findings and test gaps. On the 13 `must-fix` defects it found 10, no difference seen, but 13 defects can't show a loss smaller than about 4.
 
 </div>
 <div class="wb-option">
@@ -76,7 +76,7 @@ The same agent file at medium effort.
 The same agent file on Opus at high effort.
 
 - **Cost:** about $1.76 a pull request, saving $3.92 (69%), in about half the minutes.
-- **Loses:** about 1.2 known defects a pull request, and 8 of 13 `must-fix` defects found, just past the noise. Two of its 26 matches conclude there is nothing to fix.
+- **Loses:** about 1.2 known defects a pull request alone, and 0.9 with today's code reviewer next to it. It found 8 of 13 `must-fix` defects, just past the noise. Two of its 26 matches conclude there is nothing to fix. Outside the entries the original security reviewer alone found, it is behind only at the edge of the noise.
 
 </div>
 <div class="wb-option">
@@ -91,9 +91,9 @@ A second run of either setup, and the seeded trees, as the staged plan of X34-re
 </div>
 </div>
 
-**The case for B.** If the budget of I816 has to come down, Fable 5.2 at medium is the cheaper setup that keeps the `must-fix` defects: its recall of them is within the noise of today's, it writes fewer findings that aren't valid, and it costs 44% as much. The defects it misses are mostly `fold` findings and test gaps, which the code reviewer or a later round can still catch. That is a choice to spend less, though, not evidence that it reviews as well.
+**The case for B.** If the budget of I816 has to come down, Fable 5.2 at medium is the cheaper setup with no difference seen on the `must-fix` defects, though 13 entries can't show a loss smaller than about 4. It writes fewer findings that aren't valid, and it costs 44% as much. The defects it misses are mostly `fold` findings and test gaps, which the code reviewer or a later round can still catch. That is a choice to spend less, though, not evidence that it reviews as well.
 
-Confidence in A is high. Each cheaper setup ran once, but its gap is more than twice the cutoff. A second run of Fable at medium that found as many as today's mean of 37, which would halve its gap in the mean of two runs, would make B a candidate again.
+Confidence in A over B is high: Fable at medium is 7 behind outside the original security reviewer's own entries too, past the noise. Confidence in A over C is lower. Opus's gap is more than twice the cutoff, and its pairings miss 3 more `must-fix` defects, past the noise, but outside the original security reviewer's own entries it is behind only at the edge of the noise. The recommendation stays A. Every headline reading also holds under the older cutoffs of X34-review-replay, 7 and 5. A second run of Fable at medium that found as many as today's mean of 37, which would halve its gap in the mean of two runs, would make B a candidate again.
 
 ## Impact
 
@@ -115,12 +115,11 @@ No `SEC*` control or spec describes the review harness, so no control is touched
 
 - <Badge text="verified" variant="success" /> Opus 5.5 at high found 26 and Fable 5.2 at medium 24 of 57, where today's two runs found 34 and 40, by the Opus judge (X35-security-review-model, "The scorecard"). The Sonnet judge, a cross-check, gives 25 and 24 against `today-1`'s 34.
 - <Badge text="verified" variant="success" /> Today's two runs disagree on 8 of 57 entries over all nine pull requests. That puts the cutoff at 5.7 for one run against one and 4.9 for one run against the mean of two (X35-security-review-model, "The noise").
-- <Badge text="verified" variant="success" /> Outside the 23 entries only the original security reviewer found, which favor today's setup, Opus is 4 and Fable at medium 7 short of today's mean, against a cutoff of 3.5.
-- <Badge text="verified" variant="success" /> With today's code reviewer next to it, each cheaper setup finds about 8 of 58 fewer than today's pairings, against a cutoff of 4.6.
+- <Badge text="verified" variant="success" /> Outside the 23 entries only the original security reviewer found, which favor today's setup, Fable at medium is 7 short of today's mean, past the cutoff of 3.5 and the 4.6 that X34-review-replay's rate of disagreement gives. Opus is 4 short, at the edge of the noise: 7 of its gap of 11 is on the key's own entries.
+- <Badge text="verified" variant="success" /> With today's code reviewer next to it, each cheaper setup finds about 8 of 58 fewer than today's pairings, against a cutoff of 4.6. That view uses the same key, so it favors today's setup too.
 - <Badge text="verified" variant="success" /> Of the 13 `must-fix` defects, Opus missed 5 that today found and Fable at medium 3. Two of them, on PR746 and PR812, Opus came near without naming the defect.
 - <Badge text="verified" variant="success" /> Two of Opus's 26 matches conclude there is nothing to fix, which the judge still credits. Without them Opus's recall is 24.
 - <Badge text="assumed" variant="caution" /> A cheaper setup varies from run to run as much as today's. Each ran once. A second run of each would settle it, and the recommendation doesn't depend on it, because the gaps are more than twice the cutoff.
-- <Badge text="verified" variant="success" /> One finding of the Opus run is withheld from the page and its tables because its reviewer asked for private handling. It is with the coordinator for triage outside this repository.
 
 ## What this unblocks
 
@@ -129,7 +128,7 @@ No `SEC*` control or spec describes the review harness, so no control is touched
 <details>
 <summary>Details and glossary</summary>
 
-**Why the key favors today's setup.** The answer key was built from the original reviews of the campaign, and the original security reviewer was Fable 5.2 at high. Of the 57 entries, 23 were found only by it. A setup that finds other real defects gets pool credit for them, not recall. The result page splits recall by where each entry came from, and the cheaper setups are behind outside those 23 too.
+**Why the key favors today's setup.** The answer key was built from the original reviews of the campaign, and the original security reviewer was Fable 5.2 at high. Of the 57 entries, 23 were found only by it. A setup that finds other real defects gets pool credit for them, not recall. The result page splits recall by where each entry came from. Fable at medium is behind outside those 23 too, and Opus at the edge of the noise there. On valid findings outside the key, the cheaper setups found 6 each, where today's runs found 5 and 3.
 
 **What the cheaper setups write less of.** About a third fewer findings, half as many `fold` findings, fewer test gaps, and almost none of the findings about dependency pins outside the diff that the judge calls not valid. So more of what they write is valid, but less is found.
 
