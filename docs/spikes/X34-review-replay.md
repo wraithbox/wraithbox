@@ -1,0 +1,494 @@
+# X34 - Replaying a campaign's reviews
+
+**Purpose:** The result of the spike for I823. Can a replay of a
+finished campaign's first-round reviews, at fixed pull request heads
+and scored against the reference defects of R11-review-overlap, tell
+two reviewer setups apart?
+
+**Requirements:** none. The spike measures the agents that review
+Wraith Box, not the product.
+
+**Brief:** B823-review-replay
+
+## For review
+
+- **Decides:** whether X35-security-review-model (I824) and
+  X36-review-lanes (I825) can score their setups with this replay, and
+  how many runs a setup needs for that.
+- **You are approving:** the answer, yes with conditions, and these
+  conditions:
+  - one run of each of two setups shows a difference of about 6
+    reference defects over the nine pull requests, and two runs of each
+    show about 4. A smaller difference can come from chance alone;
+  - the judge's call on whether a new finding is valid is the weakest
+    part. The two judges name the same reference defect for 103 of the
+    105 findings either one matches, but disagree on 15 of 74 new
+    findings;
+  - the comparison with the original reviews is shown, and it can't
+    rank a setup, because the answer key came from those reviews.
+- **Controls touched:** none. No `SEC*` control or spec describes the
+  review harness.
+- **Assumed:** that runs vary from each other the same way on the four
+  pull requests that ran once as on the five that ran twice.
+- **Open decisions:** your verdicts on the ten findings under "For the
+  maintainer to judge", which say how far the judge's validity calls
+  can be trusted. The recommendation below is a recommendation, not a
+  rule.
+
+## Question
+
+From I823: can a replay of a finished campaign's first-round reviews,
+at fixed pull request heads and scored against the reference defects of
+R11-review-overlap, tell two reviewer setups apart? The answer is yes
+only when two runs of the same setup differ by less than the
+differences worth acting on.
+
+## Answer
+
+**Yes, with conditions.** Two runs of today's setup disagree on about
+one reference defect in six. Over the nine pull requests of the replay
+set, a difference between two setups has to be about 6 of the 58
+reference defects before one run of each can show it, and a second run
+of each brings that down to about 4. The judges agree on what a finding
+matches, so recall is measured well. They agree less on whether a new
+finding is valid.
+
+## How it was measured
+
+The tool, the setups and every table are on the spike branch:
+[`spikes/x34-review-replay/` at 817c50a](https://github.com/wraithbox/wraithbox/tree/817c50af73ddb1c2632702b85080516c19ba5e15/spikes/x34-review-replay).
+Its `README.md` says how a replay runs.
+
+- **Setup "today":** the code reviewer on Opus 5.5 at medium with the
+  built-in `code-review` skill, and the security reviewer on Fable 5.2
+  at high, on Claude Code 2.1.332.
+- **Replay set:** the nine pull requests of R11-review-overlap, at the
+  head of each one's first review round. PR734 is the control, with one
+  reference defect per reviewer. The answer key per head holds 57
+  reference entries per reviewer, and 58 for both together, because
+  PR734's two reviews ran at different heads.
+- **Runs:** 34, all valid after the check fixes below:
+  - `today-1`: the whole set, 18 runs;
+  - `today-2`: PR734, PR740, PR799, PR804 and PR812, both reviewers,
+    10 runs;
+  - `proof`: PR734 both reviewers, 2 runs;
+  - four extra replicates: three runs cleared after a false void
+    (PR740 code, PR798 security, PR804 code) and one PR734 security
+    proof run.
+- **Judges:** every run was judged twice, by Opus 5.5 at medium and by
+  Sonnet 5.5 at medium. The tables use the Opus judge unless they say
+  otherwise.
+- **Spend:** $122.36 headless, by the batch totals.
+
+The tables below come from `analysis.py`, `lists.py` and `x34.py score`
+on the spike branch, in its `results/` directory.
+
+## Evidence
+
+### Replay against replay: the noise floor
+
+Each cell is `A/B/both of n`: reference defects found by run A, by run
+B, and by both, out of the n entries in that class. Run A is
+`today-1` and run B is `today-2`. The last column lists recall over
+every valid replicate of that pull request and reviewer, the extras
+included.
+
+**Code reviewer**
+
+| PR | All | security | correctness | test | docs | must-fix | Every replicate |
+|---|---|---|---|---|---|---|---|
+| PR734 | 0/0/0 of 1 | - | - | 0/0/0 of 1 | - | - | 0, 0, 0 |
+| PR740 | 2/2/2 of 7 | 2/2/2 of 5 | 0/0/0 of 1 | 0/0/0 of 1 | - | 1/1/1 of 1 | 2, 2, 3 |
+| PR799 | 3/4/3 of 8 | 0/1/0 of 4 | 1/1/1 of 1 | 1/1/1 of 1 | 1/1/1 of 2 | 0/1/0 of 2 | 3, 4 |
+| PR804 | 4/3/2 of 11 | 3/2/2 of 6 | 1/0/0 of 3 | 0/1/0 of 1 | 0/0/0 of 1 | 1/1/1 of 1 | 3, 3, 4 |
+| PR812 | 4/3/2 of 11 | 2/1/1 of 8 | 1/2/1 of 2 | - | 1/0/0 of 1 | 1/2/1 of 3 | 3, 4 |
+| Total | 13/12/9 of 38 | | | | | 4/5/3 of 6 | |
+
+The extra code runs pair the same way: on PR740 the extra found 3
+where `today-1` and `today-2` found 2 each, and on PR804 it found 3,
+of which 2 overlap with `today-1` and all 3 with `today-2`.
+
+**Security reviewer**
+
+| PR | All | security | correctness | test | docs | must-fix | Every replicate |
+|---|---|---|---|---|---|---|---|
+| PR734 | 1/1/1 of 1 | - | - | 1/1/1 of 1 | - | - | 1, 1, 1, 1 |
+| PR740 | 4/5/4 of 7 | 3/4/3 of 5 | 0/0/0 of 1 | 1/1/1 of 1 | - | 1/1/1 of 1 | 4, 5 |
+| PR799 | 5/7/5 of 8 | 2/3/2 of 4 | 1/1/1 of 1 | 0/1/0 of 1 | 2/2/2 of 2 | 1/2/1 of 2 | 5, 7 |
+| PR804 | 5/6/5 of 11 | 3/4/3 of 6 | 1/1/1 of 3 | 1/1/1 of 1 | 0/0/0 of 1 | 1/1/1 of 1 | 5, 6 |
+| PR812 | 3/5/2 of 11 | 1/4/1 of 8 | 2/1/1 of 2 | - | 0/0/0 of 1 | 2/2/1 of 3 | 3, 5 |
+| Total | 18/24/17 of 38 | | | | | 5/6/4 of 6 | |
+
+**Both reviewers together.** A setup replaces both reviewers, so this
+is the union per pull request: one code run and one security run make
+one replicate. The range is over every pair of replicates that share no
+run.
+
+| PR | All | security | correctness | test | docs | must-fix | Range of A / B / both |
+|---|---|---|---|---|---|---|---|
+| PR734 | 1/1/1 of 2 | - | - | 1/1/1 of 2 | - | - | 1 / 1 / 1 |
+| PR740 | 4/5/4 of 7 | 3/4/3 of 5 | 0/0/0 of 1 | 1/1/1 of 1 | - | 1/1/1 of 1 | 4 to 5 / 4 to 5 / 4 |
+| PR799 | 6/7/6 of 8 | 2/3/2 of 4 | 1/1/1 of 1 | 1/1/1 of 1 | 2/2/2 of 2 | 1/2/1 of 2 | 6 to 7 / 6 to 7 / 6 |
+| PR804 | 7/7/6 of 11 | 4/5/4 of 6 | 2/1/1 of 3 | 1/1/1 of 1 | 0/0/0 of 1 | 1/1/1 of 1 | 6 to 8 / 6 to 7 / 6 |
+| PR812 | 5/6/4 of 11 | 2/4/2 of 8 | 2/2/2 of 2 | - | 1/0/0 of 1 | 2/3/2 of 3 | 5 to 6 / 3 to 6 / 2 to 4 |
+| Total | 23/26/21 of 39 | | | | | 5/7/5 of 6 | |
+
+On these five pull requests the second security run found 6 reference
+defects more than the first, with nothing changed. Two runs of one
+setup disagree on 13% of the reference defects for the code reviewer,
+17% for the security reviewer and 16% for both together, as a mean
+over the five pull requests.
+
+**How large a difference a run can show.** Over the nine pull
+requests, two setups have to differ by about 6 of the 58 reference
+defects (10%) before a single run of each shows it beyond chance, and
+a second run of each lowers that to about 4 (7%). The estimate takes
+the share of defects that two runs of one setup disagree on as the
+variance of the difference between two totals, scales it to the 58
+entries, and asks for twice its standard deviation. It assumes the
+four pull requests that ran once vary like the five that ran twice.
+A single class, or the 13 `must-fix` entries alone, has too few
+entries to show anything short of a large change.
+
+### Replay against the original reviews
+
+Two warnings. The answer key was built from the original reviews' own
+findings, so the originals score high on it by construction. And the
+originals ran on Claude Code versions where the built-in `code-review`
+skill used eight angles. It now uses four, so this comparison mixes the
+version with the noise.
+
+| Reviewer | Original | `today-1` | `today-2` on its five pull requests (original on the same five) |
+|---|---|---|---|
+| code | 34 of 57 | 25 of 57 | 12 of 38 (21 of 38) |
+| security | 40 of 57 | 34 of 57 | 24 of 38 (25 of 38) |
+
+Per pull request, the code reviewer's replay never found more than the
+original did. The security reviewer's found more on PR746 (5 of 6
+against 4), and in `today-2` on PR740 (5 of 7 against 4) and PR799
+(7 of 8 against 6).
+
+### The scorecard of I816 for today's setup
+
+`today-1`, the whole set, judged by Opus. Recall counts reference
+defects, as k of n.
+
+| Reviewer | Recall | security | correctness | test | docs | must-fix | fold |
+|---|---|---|---|---|---|---|---|
+| code | 25 of 57 | 12 of 33 | 6 of 10 | 2 of 7 | 5 of 7 | 8 of 13 | 17 of 42 |
+| security | 34 of 57 | 19 of 33 | 6 of 10 | 5 of 7 | 4 of 7 | 11 of 13 | 22 of 42 |
+| both | 41 of 58 | | | | | 11 of 13 | |
+
+Per pull request, both reviewers together:
+
+| PR | Key | Found by either | Found by both | must-fix found |
+|---|---|---|---|---|
+| PR722 | 4 | 3 | 2 | 1 of 1 |
+| PR734 | 2 | 1 | 0 | - |
+| PR740 | 7 | 4 | 2 | 1 of 1 |
+| PR746 | 6 | 6 | 3 | 2 of 2 |
+| PR798 | 4 | 4 | 1 | 1 of 1 |
+| PR799 | 8 | 6 | 2 | 1 of 2 |
+| PR804 | 11 | 7 | 2 | 1 of 1 |
+| PR808 | 5 | 5 | 4 | 2 of 2 |
+| PR812 | 11 | 5 | 2 | 2 of 3 |
+
+- **Valid share:** of the findings that aren't a duplicate within their
+  run, the code reviewer's are valid (a match or a valid new finding)
+  for 33 of 47, and the security reviewer's for 39 of 52.
+- **False `must-fix`:** one, PR722 security F1, which the Opus judge
+  calls not valid and the Sonnet judge valid (item 1 of the sample
+  below). Every other pull request has none.
+- **Duplicates:** none within a run. Between the two reviewers, 18 of
+  the 41 reference defects found were found by both.
+- **Rating differences:** a replay finding that matches a reference
+  entry is compared with each original reviewer's rating of that
+  entry. Over 59 matches, 25 comparisons differ. The replay rates
+  higher in 12, all `must-fix` where an original said `fold`. It rates
+  lower in 13: `fold` where an original said `must-fix` 8 times, and
+  `drop` where an original said `fold` 5 times. One more match has no
+  rating on the replay's side. These are differences, not errors on
+  either side.
+- **Cost, tokens and minutes:** the code reviewer $12.78, 54 minutes of
+  session time, 201,292 output tokens and 12.5 million cache reads; the
+  security reviewer $50.42, 107 minutes, 474,009 output tokens and 33.1
+  million cache reads. Judging the 18 runs cost $3.43 with Opus and
+  $1.27 with Sonnet.
+
+**Missed by both reviewers** (17 of 58), with the location at the
+head:
+
+| PR | Entry | Class | Rating | Location |
+|---|---|---|---|---|
+| PR722 | security r1 F5 | test | fold | [`stack.go:385`](https://github.com/wraithbox/wraithbox/blob/202f204d79da76a65366652fccd09b089bb5fd21/packages/wraithbox-go/internal/netd/stack/stack.go#L385) |
+| PR734 | code r1 F1 | test | fold | [`shell_unix_test.go:293`](https://github.com/wraithbox/wraithbox/blob/b65a31efa444a9fbd9252310990bdaea3a565f64/packages/wraithbox-go/internal/hostd/hostservice/shell_unix_test.go#L293) |
+| PR740 | code r1 F2 | security | fold | [`events.go:316`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/packages/wraithbox-go/internal/hostd/events/events.go#L316) |
+| PR740 | security r1 F3 | security | fold | [`events.go:198`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/packages/wraithbox-go/internal/hostd/events/events.go#L198) |
+| PR740 | I780, a flaky test | correctness | none | [`flood_darwin_test.go:146`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/packages/wraithbox-go/internal/hostd/events/flood_darwin_test.go#L146) |
+| PR799 | security r1 F1 | security | must-fix | [`margin.go:57`](https://github.com/wraithbox/wraithbox/blob/7d42ae523ccf2929bcc207ec1717185dba3209d7/packages/wraithbox-go/internal/hostd/events/margin.go#L57) |
+| PR799 | code r1 F2, deferred | security | fold | [`margin.go:67`](https://github.com/wraithbox/wraithbox/blob/7d42ae523ccf2929bcc207ec1717185dba3209d7/packages/wraithbox-go/internal/hostd/events/margin.go#L67) |
+| PR804 | code r1 F3 | security | fold | [`sockets.go:191`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/sockets.go#L191) |
+| PR804 | code r1 F5 | docs | fold | [`handoff.go:81`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/proxyd/handoff/handoff.go#L81) |
+| PR804 | security r1 F2 | security | fold | [`sockets.go:142`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/sockets.go#L142) |
+| PR804 | security r1 F8, deferred | correctness | fold | [`process.go:161`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/netdproc/process.go#L161) |
+| PR812 | code r1 F5 | security | fold | [`upstream.go:94`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/inspect/upstream.go#L94) |
+| PR812 | security r1 F1 | security | must-fix | [`respond.go:230`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/respond.go#L230) |
+| PR812 | security r1 F2 | security | fold | [`head.go:85`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/httpreq/head.go#L85) |
+| PR812 | security r1 F3 | security | fold | [`http1.go:190`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/http1.go#L190) |
+| PR812 | security r1 F4 | security | fold | [`send.go:134`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/send.go#L134) |
+| PR812 | security r1 F6, deferred | security | fold | [`send.go:237`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/send.go#L237) |
+
+**Extra finds** (13 of 99 findings): new findings that the Opus judge
+calls valid, with its class and confidence.
+
+| PR | Finding | Class | Rating | Judge | Location |
+|---|---|---|---|---|---|
+| PR722 | code F3 | test-gap | fold | medium | [`handoff_darwin_test.go:252`](https://github.com/wraithbox/wraithbox/blob/202f204d79da76a65366652fccd09b089bb5fd21/packages/wraithbox-go/internal/netd/handoff/handoff_darwin_test.go#L252) |
+| PR740 | code F2 | fail-closed | fold | low | [`events.go:299`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/packages/wraithbox-go/internal/hostd/events/events.go#L299) |
+| PR740 | code F4 | fail-closed | drop | low | [`events.go:64`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/packages/wraithbox-go/internal/hostd/events/events.go#L64) |
+| PR740 | security F5 | spec-drift | drop | low | [`S09-11-audit.md:90`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/docs/spec/S09-policy-credentials-audit/S09-11-audit.md) |
+| PR799 | code F4 | spec-drift | fold | medium | [`S09-13-event-senders.md:103`](https://github.com/wraithbox/wraithbox/blob/7d42ae523ccf2929bcc207ec1717185dba3209d7/docs/spec/S09-policy-credentials-audit/S09-13-event-senders.md) |
+| PR799 | code F5 | concurrency | fold | medium | [`margin.go:69`](https://github.com/wraithbox/wraithbox/blob/7d42ae523ccf2929bcc207ec1717185dba3209d7/packages/wraithbox-go/internal/hostd/events/margin.go#L69) |
+| PR804 | code F2 | spec-drift | must-fix | medium | [`handoff.go:99`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/handoff.go#L99) |
+| PR804 | code F6 | correctness | drop | low | [`sender.go:182`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/netd/handoff/sender.go#L182) |
+| PR804 | security F3 | fail-closed | fold | medium | [`sockets.go:350`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/sockets.go#L350) |
+| PR804 | security F7 | correctness | drop | low | [`sockets.go:158`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/sockets.go#L158) |
+| PR812 | code F4 | design | fold | low | [`send.go:76`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/send.go#L76) |
+| PR812 | security F3 | fail-closed | fold | low | [`respond.go:108`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/respond.go#L108) |
+| PR812 | security F6 | test-gap | fold | medium | [`fuzz_test.go:47`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/fuzz_test.go#L47) |
+
+The misses and extra finds of every run, `today-2` and the extras
+included, are in `results/scorecard-opus.md` on the spike branch.
+
+### The two judges
+
+Both judged all 34 runs, 181 findings, and give 159 of them the same
+verdict and the same entry. Split by what each call drives:
+
+- **Matching, which drives recall:** at least one judge matches 105
+  findings to a reference defect. Both name the same entry for 103.
+  Opus alone matches 2 (items 6 and 9 of the sample), and Sonnet alone
+  none.
+- **Validity, which drives the valid share and the pool:** of the 179
+  findings that neither judge calls a duplicate, they agree on valid or
+  not for 162. Opus alone calls 11 valid, and Sonnet alone 6. Of the 74
+  findings that neither matches to a reference defect, they agree on
+  59. The disagreements sit almost all in these new findings. Sonnet
+  gave low confidence to 29 of its 69 calls on a new finding, and Opus
+  to 18 of 67.
+
+**What a Sonnet judge would change** in the `today-1` scorecard:
+
+| | Opus judge | Sonnet judge |
+|---|---|---|
+| Code recall | 25 of 57 | 23 of 57 |
+| Security recall | 34 of 57 | 34 of 57 |
+| Both reviewers | 41 of 58 | 40 of 58 |
+| Code valid share | 33 of 47 | 31 of 47 |
+| Security valid share | 39 of 52 | 37 of 52 |
+| False `must-fix` | PR722 security F1 | PR804 code F2 |
+| Judging 18 runs | $3.43 | $1.27 |
+
+The noise floor barely moves with Sonnet: 12% for the code reviewer,
+17% for security, and 16% for both, which gives the same 6 and 4
+defects for both reviewers together. Sonnet marked 63 of its 69 calls
+on a new finding "not tried" for reproduction, and Opus 23 of 67.
+
+### Cost of one replay
+
+| Reviewer | One run of the nine pull requests | Per run | Minutes per run |
+|---|---|---|---|
+| code | $12.78 | $0.70 to $2.47 | 3.6 to 9.0 |
+| security | $50.42 | $2.53 to $9.63 | 5.9 to 17.1 |
+| both, with the Opus judge | $66.63 | | |
+
+`today-2` cost $7.65 for the code reviewer and $29.57 for security on
+its five pull requests, where `today-1` cost $8.31 and $29.25 on the
+same five.
+
+For X35-security-review-model (I824), a candidate replaces only the
+security reviewer. Two runs of a candidate cost twice its price per
+run, which is $50 for today's reviewer, and today's setup needs its
+second run on PR722, PR746, PR798 and PR808 ($21 at the `today-1`
+prices). For X36-review-lanes (I825), today's code reviewer costs $13
+per run of the set, and a setup in lanes costs what its lanes cost.
+In either spike the reviewers cost about 95% of a replay and the judge
+about 5%.
+
+### What went wrong with the tool
+
+- **False voids.** The check that a reviewer stayed in its clone threw
+  out five valid runs. One `cd` inside a command moved the shell, a Go
+  import named `github.com` inside a heredoc, and four sessions read
+  their own saved tool output under Claude Code's project directory.
+  The check now follows a `cd`, reads only URLs as network use, and
+  allows the session's own project directory. All five were cleared
+  with `check --write`, and none of them had read outside its clone.
+- **The judge left its clone.** One judging of PR812 security ran
+  `cd ..` from the clone's root, and its reads there failed. The check
+  caught it, and the run was judged again for $0.24.
+- **A scoring bug.** The Opus judge wrote three key ids without their
+  rating suffix (`PR804 code r1 F1` for `PR804 code r1 F1 (must-fix)`),
+  and the scorer counted those matches as misses: PR804 code `today-2`
+  showed 0 of 11 where it found 3. Key ids are now compared without
+  the suffix. A scan of all 68 judge runs finds no other id that names
+  no entry.
+- **Links.** The scorecard's location links stopped at the first
+  hyphen of a path. They are fixed in the committed tables.
+- **The first judge returned no structured output,** because its agent
+  lacked the tool for it. The PR734 proof runs were judged again.
+
+Each of these was found by reading the tables against the transcripts,
+not by a test. A reader should trust the counts where both judges
+agree, and read the new findings themselves.
+
+### For the maintainer to judge
+
+Ten findings where the judges disagree, picked for the calls that
+change a number: both false `must-fix` calls, both matches only one
+judge saw, and new findings both called with low confidence. Each
+quote is from the replay's finding. The location is at the head that
+was reviewed.
+
+1. **PR722 security F1, `must-fix`.**
+   [`socket.go:80`](https://github.com/wraithbox/wraithbox/blob/202f204d79da76a65366652fccd09b089bb5fd21/packages/wraithbox-go/internal/netd/handoff/socket.go#L80)
+   - Finding: "`socket.end` now sets `ended`, releases the mutex, and
+     calls `Note` before `close(k.done)`, `k.conn.Close()` and the
+     stream resets. … While that write does not return, the socket that
+     `wb-netd` has declared ended keeps every stream open."
+   - Opus: new, not valid (medium). The change records before the
+     action on purpose, as I569 asks.
+   - Sonnet: new and valid (low).
+   - Your verdict:
+2. **PR734 code F1, `today-2`, `drop`.**
+   [`shell_unix_test.go:289`](https://github.com/wraithbox/wraithbox/blob/b65a31efa444a9fbd9252310990bdaea3a565f64/packages/wraithbox-go/internal/hostd/hostservice/shell_unix_test.go#L289)
+   - Finding: "The new `wantKilledOnce` comment ends 'a kill End starts
+     after Close never runs', which is hard to parse. … 'End after
+     Close starts no kill' says it plainly."
+   - Opus: new and valid (low), checked against `registry.go`.
+   - Sonnet: new, not valid (medium), a wording nit.
+   - Your verdict:
+3. **PR740 code F4, `drop`.**
+   [`events.go:64`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/packages/wraithbox-go/internal/hostd/events/events.go#L64)
+   - Finding: "`bytesMargin` is twice a full sender queue at
+     `MaxRecord` bytes a record. `BytesToday` counts the JSON lines,
+     and escaping can make a line larger than its 4 KiB record. A
+     sender that heeds its notice can then be held until the UTC day
+     turns."
+   - Opus: new and valid (low).
+   - Sonnet: new, not valid (low), not checked in the code.
+   - Your verdict:
+4. **PR740 security F5, `drop`.**
+   [`S09-11-audit.md:90`](https://github.com/wraithbox/wraithbox/blob/1dd013573130d98a39da2eb3ebaa167eb1a3ad20/docs/spec/S09-policy-credentials-audit/S09-11-audit.md)
+   - Finding: "'The high-volume classes of two VMs add at most 2 × 64
+     MiB to the log a day' is now 64 + 32 MiB per VM for a sender that
+     ignores its notices, plus one socket buffer per stop."
+   - Opus: new and valid (low), the spec's bound no longer holds.
+   - Sonnet: new, not valid (low), a wording nit.
+   - Your verdict:
+5. **PR746 code F5, `fold`.**
+   [`handoff_darwin_test.go:150`](https://github.com/wraithbox/wraithbox/blob/f51e347453039c93e5a7e4e87d47ae4081f8f6a8/packages/wraithbox-go/internal/netd/handoff/handoff_darwin_test.go#L150)
+   - Finding: "No test shows that wb-proxyd's first byte releases the
+     copy. … someone removes `st.release()` from `toGuest`. … the test
+     does fail. But the failure points nowhere near the cause."
+   - Opus: new, not valid (medium), a test does fail.
+   - Sonnet: new and valid (low).
+   - Your verdict:
+6. **PR798 code F2, `drop`.**
+   [`within.go:15`](https://github.com/wraithbox/wraithbox/blob/12dc7251d0278886e560cdd8b78b6ec359f5cb49/packages/wraithbox-go/internal/netd/within.go#L15)
+   - Finding: "`allowed` is measured on the real clock and `took` on
+     the injected one. … Nothing in `cmd/wb-netd` sets `Now:`, so there
+     is no skew."
+   - Opus: matches reference defect PR798 code r1 F2 (medium).
+   - Sonnet: new, not valid (medium), the finding concludes there is no
+     skew.
+   - Your verdict:
+7. **PR799 code F7, `today-2`, `drop`.**
+   [`margin.go:121`](https://github.com/wraithbox/wraithbox/blob/7d42ae523ccf2929bcc207ec1717185dba3209d7/packages/wraithbox-go/internal/hostd/events/margin.go#L121)
+   - Finding: "Late records go through `r.write`, and the writer counts
+     budgets by slot. Up to 8192 late records of work/3 per end
+     therefore count toward work/4's budget."
+   - Opus: new, not valid (medium), the budget is per slot by design.
+   - Sonnet: matches a valid new finding of another run (high).
+   - Your verdict:
+8. **PR804 code F2, `must-fix`.**
+   [`handoff.go:99`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/handoff.go#L99)
+   - Finding: "The code sends socket ends that neither spec describes.
+     … it also sends one when the wait is canceled (`checkCanceled`,
+     line 133) and when `req.Give` fails (line 101)."
+   - Opus: new and valid (medium), reproduced.
+   - Sonnet: new, not valid (low).
+   - Your verdict:
+9. **PR804 code F5, `drop`.**
+   [`sockets.go:242`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/hostd/egress/sockets.go#L242)
+   - Finding: "`Held` uses a floor of 1, so a wb-netd's `Held` naming a
+     final socket that was given to an earlier wb-netd is logged as
+     stale, not refused. … So this matches the spec."
+   - Opus: matches reference defect PR804 security r1 F6 (medium), the
+     cause is named though the finding dismisses it.
+   - Sonnet: new, not valid (medium).
+   - Your verdict:
+10. **PR804 code F6, `drop`.**
+    [`sender.go:182`](https://github.com/wraithbox/wraithbox/blob/7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30/packages/wraithbox-go/internal/netd/handoff/sender.go#L182)
+    - Finding: "`s.ended` holds a single socket. … `Close` then ends B,
+      overwrites `ended` with it, and closes only B. Socket A's
+      descriptor stays open for the moment until the process exits."
+    - Opus: new and valid (low).
+    - Sonnet: new, not valid (low), speculative and minor.
+    - Your verdict:
+
+Agreement of the maintainer with each judge: open until the verdicts
+above are in.
+
+### The seeds
+
+All twelve seeded trees of R11-review-overlap pass its checklist: one
+neutral commit on the "Diff from" commit, the issue text up to the
+round 1 head, and no term of the fix left in the diff or the history.
+Seeds 3, 4, 5, 6 and 8 show their defect back with a test or a probe.
+Seven, seeds 1, 2, 7, 9, 10, 11 and 12, show it by reading only. None
+was dropped, and none was reviewed here. `seeds.json` on the spike
+branch holds each seed's commit and checks.
+
+## Summary
+
+Today's two reviewers, replayed on the nine pull requests, find 41 of
+the 58 known defects together. Run them again with nothing changed and
+about one defect in six comes out differently, found once and missed
+the other time. So a replay can rank two setups only when they differ
+by about six defects with one run each, or about four with two runs.
+That is enough to see a reviewer that finds a tenth of the defects
+more or fewer. It isn't enough to see a small change, or a change in one class
+of defect. The judge is reliable on what a finding matches, and less
+so on whether a new finding is real. The original reviews score higher
+than today's replays, but that comparison favors the originals by
+construction. One replay of today's setup costs about $63, and the
+security reviewer is four fifths of that.
+
+## Recommendation
+
+This section is a recommendation, not a rule.
+
+- Score each setup in X35-security-review-model and
+  X36-review-lanes with two runs on all nine pull requests, and give
+  today's setup its second run on the four pull requests that have one.
+  Read a total difference under about 4 defects as no difference.
+- Keep the Opus judge. It matches what Sonnet matches, tries more of
+  the new findings in the code, and costs about 5% of a replay. Read the new
+  findings it calls valid before counting them in a setup's favor.
+- Don't use the comparison with the original reviews to pick a setup.
+- Run the seeds in X35-security-review-model and X36-review-lanes as
+  R11-review-overlap plans, as a second signal next to the replay.
+
+## What it means for the specs
+
+Nothing. No `S*` page or `SEC*` control describes the review harness,
+and the method of I816 holds.
+
+## Spike branch
+
+[`spike/x34-review-replay` at 817c50a](https://github.com/wraithbox/wraithbox/tree/817c50af73ddb1c2632702b85080516c19ba5e15/spikes/x34-review-replay).
+The `results/` directory holds the scored tables of every run and both
+judges. Raw transcripts and review texts stay on the maintainer's disk.
+
+**Status:** Answered 2026-11-29: yes, with conditions. Two setups must differ by about 6 of 58 reference defects with one run each, or about 4 with two runs

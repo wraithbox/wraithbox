@@ -1,0 +1,133 @@
+---
+title: Can a replay of past reviews tell two reviewer setups apart?
+description: Yes, with conditions. Two runs of today's reviewers differ on about one known defect in six, so two setups must differ by about 6 of 58 known defects with one run each, or about 4 with two runs, before the replay shows it.
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components';
+
+**Answered 2026-11-29: yes, with conditions.** Source: I823, X34-review-replay. Informs X35-security-review-model (I824) and X36-review-lanes (I825), part of I816.
+
+<Aside type="tip" title="What we learned">
+**Yes, with conditions.** Replaying today's two reviewers twice on the same pull requests changes about one found defect in six. The replay therefore shows a difference between two setups of about 6 of the 58 known defects with one run each, or about 4 with two. The recommendation is two runs per setup in I824 and I825, about $63 per run of today's setup, and your verdicts on ten findings to check the judge.
+</Aside>
+
+## The picture
+
+<figure class="wb-figure">
+<svg viewBox="0 0 760 330" role="img" aria-label="Known defects found by both reviewers together, in two runs of the same setup, on five pull requests. PR734: 1 and 1 of 2. PR740: 4 and 5 of 7. PR799: 6 and 7 of 8. PR804: 7 and 7 of 11. PR812: 5 and 6 of 11, with only 4 found by both runs.">
+  <text class="label" x="20" y="24">Known defects found by both reviewers together: run 1 (upper bar) and run 2 (lower bar)</text>
+
+  <text class="label" x="20" y="64">PR734</text>
+  <rect class="track" x="110" y="48" width="80" height="14" rx="3" />
+  <rect class="bar" x="110" y="48" width="40" height="14" rx="3" />
+  <rect class="track" x="110" y="66" width="80" height="14" rx="3" />
+  <rect class="bar" x="110" y="66" width="40" height="14" rx="3" />
+  <text class="note" x="560" y="68">1 and 1 of 2, same defect</text>
+
+  <text class="label" x="20" y="114">PR740</text>
+  <rect class="track" x="110" y="98" width="280" height="14" rx="3" />
+  <rect class="bar" x="110" y="98" width="160" height="14" rx="3" />
+  <rect class="track" x="110" y="116" width="280" height="14" rx="3" />
+  <rect class="bar" x="110" y="116" width="200" height="14" rx="3" />
+  <text class="note" x="560" y="118">4 and 5 of 7, 4 by both</text>
+
+  <text class="label" x="20" y="164">PR799</text>
+  <rect class="track" x="110" y="148" width="320" height="14" rx="3" />
+  <rect class="bar" x="110" y="148" width="240" height="14" rx="3" />
+  <rect class="track" x="110" y="166" width="320" height="14" rx="3" />
+  <rect class="bar" x="110" y="166" width="280" height="14" rx="3" />
+  <text class="note" x="560" y="168">6 and 7 of 8, 6 by both</text>
+
+  <text class="label" x="20" y="214">PR804</text>
+  <rect class="track" x="110" y="198" width="440" height="14" rx="3" />
+  <rect class="bar" x="110" y="198" width="280" height="14" rx="3" />
+  <rect class="track" x="110" y="216" width="440" height="14" rx="3" />
+  <rect class="bar" x="110" y="216" width="280" height="14" rx="3" />
+  <text class="note" x="560" y="218">7 and 7 of 11, 6 by both</text>
+
+  <text class="label" x="20" y="264">PR812</text>
+  <rect class="track" x="110" y="248" width="440" height="14" rx="3" />
+  <rect class="bar" x="110" y="248" width="200" height="14" rx="3" />
+  <rect class="track" x="110" y="266" width="440" height="14" rx="3" />
+  <rect class="bar" x="110" y="266" width="240" height="14" rx="3" />
+  <text class="note" x="560" y="268">5 and 6 of 11, 4 by both</text>
+
+  <text class="note" x="20" y="312">The two runs used the same setup and heads. Over these five, run 2 found 26 and run 1 found 23.</text>
+</svg>
+<figcaption>
+Figure 1. The noise floor of X34-review-replay: today's code and security reviewers, run twice at the same pull request heads, scored against the known defects of R11-review-overlap by the same judge. The differences come from the runs alone.
+</figcaption>
+</figure>
+
+## Options
+
+How X35-security-review-model and X36-review-lanes use the replay.
+
+<div class="wb-options">
+<div class="wb-option" data-recommended>
+
+### A. Two runs per setup
+
+Each setup runs twice on all nine pull requests. Today's setup gets its second run on the four pull requests that have one. A total difference under about 4 known defects reads as no difference.
+
+- **Cost:** twice a setup's price per run. Today's setup costs about $63 a run with its judge, $50 of it the security reviewer. Its missing second run costs about $26.
+- **Shows:** a difference of about 4 of 58 defects, 7%.
+
+</div>
+<div class="wb-option">
+
+### B. One run per setup
+
+Each setup runs once. Today's setup keeps its single `today-1` run.
+
+- **Cost:** half of A.
+- **Shows:** a difference of about 6 of 58, 10%. A smaller one can't be told from chance.
+
+</div>
+<div class="wb-option">
+
+### C. No replay
+
+A reviewer setup is judged only in a live campaign, as before X34-review-replay.
+
+- **Cost:** no replay spend, but a campaign's reviews on a setup that may be worse.
+- **Shows:** nothing that compares setups on the same code.
+
+</div>
+</div>
+
+**The case for B.** If X35-security-review-model's candidate finds 6 or more defects fewer, or about as many at a much lower price, one run already says so, and the money saved pays for a seed review or a third setup. A second run changes the reading only when the first difference is between about 4 and 6.
+
+Confidence in A is medium. The noise was measured on five pull requests, two runs each. If the four that ran once vary much more or much less, the 4 and 6 move with them.
+
+## Evidence
+
+- <Badge text="verified" variant="success" /> Two runs of today's setup disagree on 13% of the known defects for the code reviewer, 17% for the security reviewer and 16% for both together, over PR734, PR740, PR799, PR804 and PR812 (X34-review-replay, "Replay against replay").
+- <Badge text="inferred" variant="note" /> The 6 and 4 defects follow from those shares scaled to the 58 defects, at twice the standard deviation of the difference between two totals. They assume the other four pull requests vary the same way.
+- <Badge text="verified" variant="success" /> The Opus and Sonnet judges name the same known defect for 103 of the 105 findings either one matches. On whether a new finding is valid, they agree on 59 of 74 (X34-review-replay, "The two judges").
+- <Badge text="verified" variant="success" /> One run of today's setup on the nine pull requests cost $12.78 for the code reviewer and $50.42 for the security reviewer, and $3.43 to judge with Opus.
+- <Badge text="verified" variant="success" /> All twelve seeded trees of R11-review-overlap pass its checklist, and seven show their defect by reading only.
+- <Badge text="assumed" variant="caution" /> The judge's calls on new findings are right often enough to count them. Your verdicts on the ten findings in X34-review-replay, "For the maintainer to judge", test this.
+
+## What this unblocks
+
+- X35-security-review-model (I824) and X36-review-lanes (I825) can score their setups with the replay and the seeds.
+- X37-sonnet-builder (I826) can use it for its review step.
+
+<details>
+<summary>Details and glossary</summary>
+
+**Why the original reviews can't serve as the bar.** The known defects were collected from the original reviews themselves, so those reviews find most of them by construction. They also ran on an older Claude Code, whose built-in review skill used eight angles where it now uses four. Today's replay finds 25 and 34 of 57 where the originals found 34 and 40, and that gap can't be split between the version, the noise and the key.
+
+**What went wrong with the tool.** The check that a reviewer stayed in its clone threw out five valid runs at first. A judge once climbed out of its clone and was rerun. And the scorer counted three of the judge's matches as misses, because the judge dropped a rating suffix from a key id. The tool now handles each of these, and the result page describes them.
+
+**Glossary**
+
+- **Replay:** a reviewer run headless on a copy of the repository that ends at the head the original review saw, with no access to GitHub.
+- **Known defects (answer key):** the reference list of R11-review-overlap for that head, plus findings deferred to issues.
+- **Judge:** a separate model session that decides, for each finding of a replay, which known defect it matches, or whether it is new and valid.
+- **Recall:** known defects found, out of the key.
+- **Valid share:** findings that match a known defect or are new and valid, out of all findings.
+- **Seeded tree:** a commit that puts a fixed defect back, for a review to find.
+
+</details>

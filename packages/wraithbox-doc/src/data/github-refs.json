@@ -5040,5 +5040,17 @@
 		"state": "open",
 		"title": "docs(campaigns): W792 drops the Apple report and records PR803's merge",
 		"summary": "Follow-up to #803."
+	},
+	"829": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spikes): add the harness questions X34 to X37 to X00-index",
+		"summary": "Adds four open questions about the agent harness to the spike index, X34 to X37."
+	},
+	"830": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Harness: lessons from campaign 792 (train CI after report pushes, fewer maintainer holds, no reviews of unwritten code)",
+		"summary": "Lessons from campaign #792 (train #793, report /campaigns/w792-network-floor-mac/) that need harness changes."
 	}
 }
