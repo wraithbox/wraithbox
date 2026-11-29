@@ -176,12 +176,15 @@ the stream, so the guest can't take it for whole.
 The exception to that `502` is a kept connection that the server closed before any
 byte of the response: `wb-proxyd` closes the stream to the guest
 without an answer, as a server's idle close would, and logs it with
-`upstream-idle-close`. The client then retries on a new stream. While
-the stream waits for the next request, `wb-proxyd` reads the kept
+`upstream-idle-close`. The client then retries on a new stream.
+
+While the stream waits for the next request, `wb-proxyd` reads the kept
 connection. The server's close then closes the stream to the guest at
 once, unless the next request's first byte has arrived. From that byte
 only the request's own handling ends the stream, and a refusal keeps
-its answer and its record. Before a later request goes upstream,
+its answer and its record.
+
+Before a later request goes upstream,
 `wb-proxyd` reads the connection once more, briefly, which also covers
 a request the guest sent before the last answer. Bytes the server sent
 after its last response that are in the socket by then aren't an idle
