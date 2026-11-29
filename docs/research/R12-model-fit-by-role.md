@@ -17,8 +17,10 @@ security reviewer (Fable 5.2 at high) and the wave lead and train
 reporter (Opus 5.5 at high). The agent files in `.claude/agents/` set
 this, and `docs/agents/orchestration.md` ("Effort") says a spawn
 doesn't set its own. The same section lets the security review run "on
-Opus when Fable has no credits", and PR747's round 2 security review
-ran on Opus 5.5 (I818). That one review is the only data point on a
+Opus when Fable has no credits". That fallback never ran: every
+security reviewer call in the four campaigns went to Fable, PR747's
+round 2 re-review included (40 calls to `claude-fable-5-2`), although
+its posted attribution line names Opus. No review measured a
 cheaper security reviewer. R02-builder-effort moved builders and code
 reviewers from high to medium. R03-fix-rounds-compaction measured what
 a fix round costs. Nobody has measured a cheaper model for any role.
@@ -61,10 +63,10 @@ simple cost share and leaves both of those to them.
   every review comment whose first line starts `Code review` or
   `Security review`, a re-review after a rebase included, and the
   rating of each finding (`F1 · must-fix · …` for code,
-  `F1 · medium · must-fix · …` for security). The I604 and I622 reviews
-  list their `must-fix` findings under a `### must-fix` heading or in
-  numbered items, which were counted by reading them. Their folds and
-  drops aren't counted. The findings lists in
+  `F1 · medium · must-fix · …` for security). The I604 reviews and some
+  I622 reviews list their `must-fix` findings under a `### must-fix`
+  heading or in numbered items instead, which were counted by reading
+  them. The folds and drops of those reviews aren't counted. The findings lists in
   the I720 and I792 wave files give the outcome of each folded or dropped
   finding.
 - **Mistakes.** The campaign narratives and wave files under
@@ -205,7 +207,7 @@ round number per pull request gives 52 and 38.
 | Security | 10, and 1 rated in private | 8 | 117 | 23 |
 
 Folds and drops are counted only where the review used the `F1 · …`
-format (I622 to I792).
+format: every review of I720 and I792, and some of I622 (Method).
 
 - **Where.** 14 code `must-fix` findings are on pull requests that
   change the daemons, the hand-off path or the guest's admin channel,
@@ -446,9 +448,13 @@ the reference defect list I818 builds. At most 5 combinations:
 - **Cost.** About 1.07 dollars a code review: about 64 for the three
   code combinations on 20 pull requests. Security reviews cost 3.96 on
   average at Fable high, so about 2 to 4 at the cheaper settings: about
-  80 for two combinations on the 13 that had a security review (the 8
-  with a security `must-fix`, PR619, PR626, PR733, PR735 and PR795),
-  plus 16 to rerun Fable at high on 4. About 160 dollars.
+  110 for two combinations on the 18 that had a security review (all
+  but PR620 and PR801), plus 16 to rerun Fable at high on 4. About 190
+  dollars. The 18 include PR722, PR739, PR740, PR747 and PR813, whose
+  security reviews rated nothing `must-fix`. Dropping them would save
+  about 30 dollars, but the replay would no longer count false alarms,
+  the `must-fix` ratings a cheaper setting gives where Fable at high
+  gave none.
 - **Noise.** I816 puts the noise at one or two findings for about 14
   pull requests. The 20 here don't change that much. The recorded
   Fable-at-high reviews ran once, so a rerun of that setting on 4 pull
@@ -462,7 +468,7 @@ the reference defect list I818 builds. At most 5 combinations:
   from their ledgers on Sonnet at medium and Opus at medium, about 5
   dollars per report and setting, 30 in all. Compare with the merged
   pages, and run `prose:spell` and `doc:build` on each. With the rebuild
-  and the replays, the tests come to about 280 dollars.
+  and the replays, the tests come to about 310 dollars.
 - **Wave lead: no test of its own.** A wave can't be replayed
   without rerunning its builders. Run the next campaign's leads at Opus
   medium, recorded in the ledger, and compare the mistakes listed above.
