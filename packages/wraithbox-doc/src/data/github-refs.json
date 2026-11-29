@@ -4826,7 +4826,7 @@
 	},
 	"793": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "Train 792: network floor, lane mac",
 		"summary": "Train for campaign #792 (V1-M3-network-floor, lane mac)."
 	},
