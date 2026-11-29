@@ -401,26 +401,36 @@ func (s *State) NetdEnded(vm string, netd Ender) {
 	}
 }
 
-// stopEnd marks the stop end of vm's generation gen as sent to p and
-// returns the socket it names: the latest of the generation, which
-// becomes ended. It returns errNoSocket when p was given no socket of the
-// generation, so it gets no end for a socket it wasn't given
-// (S07-21-vm-end, "When `wb-proxyd` exits"). A second stop end for the
-// generation is refused.
-func (s *State) stopEnd(p *Proxyd, vm string, gen uint64) (*socket, error) {
+// stopEnd marks vm's generation gen as stopped, so no socket of it
+// follows, and returns the number the stop end to p names: the highest
+// offered for the generation (S07-21-vm-end, "The end exchange"). The
+// latest socket of the generation becomes ended. It returns errNoSocket
+// when none of the kept sockets of the generation was given to p, so p
+// gets no end for a socket it wasn't given (S07-21-vm-end, "When
+// `wb-proxyd` exits"). The generation is stopped either way. A second
+// stop end for the generation is refused.
+func (s *State) stopEnd(p *Proxyd, vm string, gen uint64) (uint64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	vs := s.sockets(vm)
 	if vs.stopEnded >= gen {
-		return nil, fmt.Errorf("egress: the stop end of %s generation %d was sent", vm, gen)
-	}
-	cur := vs.latest
-	if cur == nil || cur.gen != gen || cur.owner != p {
-		return nil, errNoSocket
+		return 0, fmt.Errorf("egress: the stop end of %s generation %d was sent", vm, gen)
 	}
 	vs.stopEnded = gen
-	if !cur.state.final() {
-		cur.move(sockEnded, checkVMStopped)
+	var number uint64
+	given := false
+	for _, k := range vs.kept {
+		if k.gen != gen {
+			continue
+		}
+		number = k.number
+		given = given || k.owner == p
+		if !k.state.final() {
+			k.move(sockEnded, checkVMStopped)
+		}
 	}
-	return cur, nil
+	if !given {
+		return 0, errNoSocket
+	}
+	return number, nil
 }

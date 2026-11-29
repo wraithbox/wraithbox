@@ -44,19 +44,21 @@ func (p *Proxyd) endSocket(sk *socket) {
 }
 
 // End sends wb-proxyd the stop end of vm's generation gen and waits for
-// its answer (S07-21-vm-end, "The end exchange"). It names the latest
-// socket of the generation, which becomes ended, and returns the answer's
+// its answer (S07-21-vm-end, "The end exchange"). It names the highest
+// number offered for the generation, whose socket becomes ended, and
+// returns the answer's
 // sequence: that of wb-proxyd's last queued event record that names the
 // VM and generation, or 0.
 //
 // The caller calls it once per generation, when the VM stops, is saved,
 // or its start is refused, and before it stops the VM's wb-netd. A second
-// call for the generation is refused. When this wb-proxyd was given no
-// socket of the generation, End sends nothing and returns 0: it holds
-// nothing of the VM to close (S07-21-vm-end, "When `wb-proxyd` exits").
+// call for the generation is refused. When this wb-proxyd was given none
+// of the kept sockets of the generation, End sends nothing and returns 0:
+// it holds nothing of the VM to close (S07-21-vm-end, "When `wb-proxyd`
+// exits"). The generation is stopped either way.
 // A missing answer ends wb-proxyd.
 func (p *Proxyd) End(ctx context.Context, vm string, gen uint64) (uint64, error) {
-	sk, err := p.cfg.State.stopEnd(p, vm, gen)
+	number, err := p.cfg.State.stopEnd(p, vm, gen)
 	if errors.Is(err, errNoSocket) {
 		p.log.LogAttrs(context.Background(), slog.LevelInfo, "stop end not sent",
 			slog.String("rule", RuleNoStopEnd), slog.String("decision", "skip-end"),
@@ -67,7 +69,7 @@ func (p *Proxyd) End(ctx context.Context, vm string, gen uint64) (uint64, error)
 	if err != nil {
 		return 0, err
 	}
-	k := endKey{vm: vm, gen: gen, number: sk.number, stop: true}
+	k := endKey{vm: vm, gen: gen, number: number, stop: true}
 	w, err := p.sendEnd(k)
 	if err != nil {
 		return 0, err

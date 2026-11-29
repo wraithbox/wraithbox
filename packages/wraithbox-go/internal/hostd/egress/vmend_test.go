@@ -213,3 +213,40 @@ func TestHandoffAfterStopEnd(t *testing.T) {
 	h.serve("work", 2, false)
 	h.expectNotEnded()
 }
+
+// TestStopEndAfterSocketpairFailed: the latest socket of the generation
+// failed before wb-hostd gave it to anyone, so it has no owner. The
+// stop end still goes to the wb-proxyd that holds an earlier socket of
+// the generation, and names the highest number offered for it
+// (S07-21-vm-end, "The end exchange").
+func TestStopEndAfterSocketpairFailed(t *testing.T) {
+	h := newProxyd(t, wait)
+	n := h.serve("work", 1, false)
+	h.pipes.err = errors.New("no descriptors")
+	expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 1, true)), checkSocketpair)
+	res := h.stopEnd("work", 1)
+	h.answerEnd("work", 1, n+1, true)
+	if r := endOf(t, res); r.err != nil {
+		t.Fatal(r.err)
+	}
+	h.expectNotEnded()
+}
+
+// TestSkippedStopEndStops: a stop end that wb-hostd doesn't send, because
+// this wb-proxyd holds no socket of the generation, still stops the
+// generation: no socket of it follows, and a second stop end is refused
+// (S07-21-vm-end, "Order at a VM stop").
+func TestSkippedStopEndStops(t *testing.T) {
+	h := newProxyd(t, wait)
+	h.pipes.err = errors.New("no descriptors")
+	expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 1, false)), checkSocketpair)
+	if seq, err := h.p.End(context.Background(), "work", 1); err != nil || seq != 0 {
+		t.Fatalf("End = %d, %v; want 0", seq, err)
+	}
+	expectLog(t, h.logs, `"rule":"handoff-stop-end-skipped"`)
+	h.pipes.err = nil
+	expectSetupError(t, h.p.Handoff(context.Background(), h.req("work", 1, false)), checkVMStopped)
+	if _, err := h.p.End(context.Background(), "work", 1); err == nil {
+		t.Fatal("a second stop end passed")
+	}
+}
