@@ -266,6 +266,9 @@ type harness struct {
 	dialer    *testDialer
 	inspector *fakeInspector
 	ctl       *fakeCtl
+	// beforeSend, when set, is the next stream's fakeCtl.beforeSend, set
+	// before the handler runs.
+	beforeSend func(*fakeCtl)
 	// guest is the guest's end of the stream.
 	guest net.Conn
 	done  chan struct{}
@@ -300,6 +303,9 @@ func (x *harness) start(p *policy.Policy, host string, port uint16) {
 	x.guest = guest
 	x.ctl = &fakeCtl{conn: proxy, ended: make(chan string, 1), done: make(chan struct{}), p: p}
 	ctl := x.ctl
+	if x.beforeSend != nil {
+		ctl.beforeSend = func() { x.beforeSend(ctl) }
+	}
 	st := &stream{
 		vm: "vm-1", gen: 3, id: 7, name: mustName(x.t, host), port: port,
 		conn: handoff.BoundWrites(proxy, handoff.StreamWriteTimeout, func() { ctl.Reset() }),

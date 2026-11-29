@@ -179,6 +179,9 @@ type Dialer interface {
 // step and then a send unless the stream has ended, and returns
 // handoff.ErrEnded otherwise. It checks the end and runs the record step
 // in one step, so an allowed record never follows the stream's reset.
+// The record step only logs: no I/O to a peer, no wait on the event
+// channel or for room in its queue (S07-21-vm-end), and no end of the
+// stream, as it runs under the lock an end takes.
 // An end during the send doesn't wait for it, and the send's write to
 // a connection CloseOnEnd holds fails. AddCheck resets the stream
 // itself, and logs it, when the check fails at once.
