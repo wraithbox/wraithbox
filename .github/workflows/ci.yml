@@ -14,10 +14,17 @@ on:
 permissions:
   contents: read
 
-# Supersede in-flight runs for the same branch/PR; never cancel main, so
-# the main-branch CI history stays complete.
+# Supersede in-flight runs for the same pull request or branch. Each push
+# to main has its own group, the commit, and is never cancelled. A group
+# holds one running and one pending run, and a newer run cancels the
+# pending one, even with cancel-in-progress false. A push to main diffs
+# only its own commits (scripts/ci-changes.mjs), so a cancelled push's
+# changes would be skipped by the next push's diff and never tested
+# (#827). Every change is tested at least once, and two runs at once are
+# fine: the cache saves below tolerate a key that exists, which only logs
+# a warning.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Every job has a timeout-minutes of at least about three times its
@@ -133,9 +140,10 @@ jobs:
       # save step at the end), so a pull request never writes a cache that
       # main restores. The key is the go.sum files and go.work.sum, and a
       # run with no exact match restores the newest cache of the same OS
-      # and architecture (restore-keys). Go checks a module against go.sum
-      # when it downloads it and not when it reads it from the cache, so
-      # `go:modverify` checks what was restored. A miss or a stale cache
+      # and architecture (restore-keys). Go checks the .mod and .ziphash
+      # files of the cache against go.sum when it downloads and reads a
+      # module, but it doesn't hash the extracted files and the zip again.
+      # `go:modverify` does, on what was restored. A miss or a stale cache
       # costs time only: Go downloads what is missing. No step retries a
       # fetch.
       - name: Find the Go module cache

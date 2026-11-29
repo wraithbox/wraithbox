@@ -15,7 +15,7 @@
 // that commit is not in the checkout (a force push dropped it), when HEAD
 // is not GITHUB_SHA, and on any other error. workflow_dispatch and every
 // other event run everything. It prints one line per file with the rule
-// that matched it, and writes `go`, `swift`, `bundle`, `docs`, `actions`
+// that matched it, and writes `go`, `swift`, `bundle`, `docs`, `actions`,
 // `vuln` and `scripts` (`true` or `false`) to GITHUB_OUTPUT. The Swift job runs when
 // `swift` or `bundle` is true. `swift` runs all of it, and `bundle` alone
 // runs only the build, sign and bundle steps (#354). `actions` runs the
@@ -42,6 +42,7 @@
 // did not skip. A job skipped by `full` counts as skipped by `detect`.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 
 /**
  * The outputs of `detect`. `bundle` gates the Swift job's build, sign and
@@ -105,6 +106,12 @@ export const RULES = [
 	// and mise.lock runs everything.
 	{ glob: '**/Package.resolved', jobs: ['swift', 'bundle', 'vuln'] },
 	{ glob: '**/bun.lock', jobs: ['docs', 'vuln'] },
+	// `vuln:osv` scans every tracked file that matches `*bun.lock`,
+	// `*go.mod` and `*Package.resolved`, wherever it is. A test ties these
+	// globs to the task's patterns.
+	{ glob: '**/*bun.lock', jobs: ['vuln'] },
+	{ glob: '**/*go.mod', jobs: ['vuln'] },
+	{ glob: '**/*Package.resolved', jobs: ['vuln'] },
 	{ glob: 'osv-scanner.toml', jobs: ['vuln'] },
 	{ glob: '.swiftlint.yml', jobs: ['swift', 'bundle'] },
 	{ glob: '.swift-format', jobs: ['swift', 'bundle'] },
@@ -161,6 +168,46 @@ export function classify(file) {
 	const hits = MATCHERS.filter((rule) => rule.re.test(file));
 	if (hits.length === 0) return { jobs: new Set(ALL), rules: ['no rule matches: every job'] };
 	return { jobs: new Set(hits.flatMap((rule) => rule.jobs)), rules: hits.map((rule) => rule.glob) };
+}
+
+/**
+ * The tracked symbolic links as a map from the link's path to the path it
+ * points at, relative to the repository root. A link that points outside
+ * the repository, or is absolute, has no entry: no changed path is its
+ * target.
+ * @param {Git} git
+ * @returns {Map<string, string>}
+ */
+export function symlinks(git) {
+	/** @type {Map<string, string>} */
+	const links = new Map();
+	for (const line of git('ls-files', '-s', '-z').split('\0').filter(Boolean)) {
+		const found = /^120000 ([0-9a-f]{40}) \d\t(.+)$/s.exec(line);
+		if (!found) continue;
+		const target = git('cat-file', 'blob', found[1]);
+		if (target.startsWith('/')) continue;
+		const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(found[2]), target));
+		if (resolved === '..' || resolved.startsWith('../')) continue;
+		links.set(found[2], resolved);
+	}
+	return links;
+}
+
+/**
+ * The changed paths plus the path of each tracked symbolic link that points
+ * at a changed path or below it. Go and other tools follow a link, so a
+ * change to its target changes what is built at the link's own path, and
+ * that path's rules apply too (fail closed).
+ * @param {string[]} files
+ * @param {Map<string, string>} links from `symlinks`
+ * @returns {string[]}
+ */
+export function withLinkPaths(files, links) {
+	const found = new Set(files);
+	for (const [link, target] of links) {
+		if (files.some((file) => file === target || file.startsWith(`${target}/`))) found.add(link);
+	}
+	return [...found];
 }
 
 /**
@@ -312,7 +359,12 @@ export function detect(env, listFiles) {
 }
 
 function runDetect() {
-	const files = () => (process.env.GITHUB_EVENT_NAME === 'push' ? pushFiles(runGit, process.env) : changedFiles(runGit));
+	const listed = () => (process.env.GITHUB_EVENT_NAME === 'push' ? pushFiles(runGit, process.env) : changedFiles(runGit));
+	// An empty list stays empty: `decide` runs every job for it.
+	const files = () => {
+		const changed = listed();
+		return changed.length === 0 ? changed : withLinkPaths(changed, symlinks(runGit));
+	};
 	const { log, outputs } = detect(process.env, files);
 	for (const line of [...log, ...outputs]) console.log(line);
 	if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${outputs.join('\n')}\n`);
