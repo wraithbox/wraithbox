@@ -718,9 +718,11 @@ def table():
             continue
         o = orig.get(run["issue"])
         if o:
+            o1 = o["round1"]
             lines.append(f"| #{o['issue']} | original | passed | {o['first_build']['usd']:.2f} | {o['minutes']} | "
                          f"{o['first_build']['calls']} | +{o['lines']['added']}/-{o['lines']['deleted']} | "
-                         f"{ratings(o['round1'].get('code', {}))} | {ratings(o['round1'].get('security', {}))} | |")
+                         f"{ratings(o1['code']) if 'code' in o1 else '-'} | "
+                         f"{ratings(o1['security']) if 'security' in o1 else '-'} | |")
         revs = load_json(rd.parent / "reviews.json", {})
         r1 = {}
         for kind, rid in revs.items():
@@ -740,6 +742,28 @@ def table():
     text = "\n".join(lines)
     log(text)
     (SPIKE / "results" / "paired.md").write_text(text + "\n", encoding="utf-8")
+    sessions()
+
+
+def sessions():
+    """results/sessions.json: every headless session the spike started, void ones included."""
+    out = []
+    for p in sorted((X37_HOME / "runs").glob("*/run.json")):
+        r = load_json(p)
+        if r.get("session"):
+            out.append({"kind": "rebuild", "run": r["run"], "usd": round(r["cost_usd"], 4),
+                        "minutes": r["minutes"], "started": r["started"], "void": bool(r.get("void"))})
+    for p in sorted((X37_HOME / "x34" / "runs").glob("*/run.json")):
+        r = load_json(p)
+        out.append({"kind": "review", "run": r["run"], "usd": round(r["cost_usd"], 4),
+                    "minutes": r["minutes"], "started": r["started"], "void": bool(r.get("void"))})
+    for p in sorted((X37_HOME / "pairs").glob("*/judge.json")):
+        r = load_json(p)
+        out.append({"kind": "pair judge", "run": r["run"], "usd": round(r["cost_usd"], 4),
+                    "minutes": r["minutes"], "void": bool(r.get("void"))})
+    total = round(sum(s["usd"] for s in out), 2)
+    log(f"{len(out)} sessions, ${total}")
+    save_json(SPIKE / "results" / "sessions.json", {"total_usd": total, "sessions": out})
 
 
 # ---- setups

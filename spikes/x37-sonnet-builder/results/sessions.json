@@ -1,0 +1,129 @@
+{
+ "total_usd": 15.73,
+ "sessions": [
+  {
+   "kind": "rebuild",
+   "run": "194-sonnet-20261129111855",
+   "usd": 0.3203,
+   "minutes": 5.0,
+   "started": "2026-11-29T10:18:55Z",
+   "void": false
+  },
+  {
+   "kind": "rebuild",
+   "run": "569-sonnet-20261129105113",
+   "usd": 0.1595,
+   "minutes": 6.3,
+   "started": "2026-11-29T09:51:13Z",
+   "void": false
+  },
+  {
+   "kind": "rebuild",
+   "run": "589-sonnet-20261129102808",
+   "usd": 0.1975,
+   "minutes": 3.5,
+   "started": "2026-11-29T09:28:08Z",
+   "void": false
+  },
+  {
+   "kind": "rebuild",
+   "run": "629-sonnet-20261129113219",
+   "usd": 0.8976,
+   "minutes": 21.1,
+   "started": "2026-11-29T10:32:19Z",
+   "void": false
+  },
+  {
+   "kind": "review",
+   "run": "626-code-today-x37-sonnet-20261129120635",
+   "usd": 1.0335,
+   "minutes": 3.9,
+   "started": "2026-11-29T11:06:35Z",
+   "void": false
+  },
+  {
+   "kind": "review",
+   "run": "626-security-today-x37-sonnet-20261129121032",
+   "usd": 3.043,
+   "minutes": 6.0,
+   "started": "2026-11-29T11:10:32Z",
+   "void": false
+  },
+  {
+   "kind": "review",
+   "run": "722-code-today-x37-sonnet-20261129110519",
+   "usd": 0.9143,
+   "minutes": 4.9,
+   "started": "2026-11-29T10:05:19Z",
+   "void": true
+  },
+  {
+   "kind": "review",
+   "run": "722-code-today-x37-sonnet-20261129120024",
+   "usd": 0.8529,
+   "minutes": 6.2,
+   "started": "2026-11-29T11:00:24Z",
+   "void": false
+  },
+  {
+   "kind": "review",
+   "run": "722-security-today-x37-sonnet-20261129111014",
+   "usd": 3.4279,
+   "minutes": 6.8,
+   "started": "2026-11-29T10:10:14Z",
+   "void": false
+  },
+  {
+   "kind": "review",
+   "run": "733-code-today-x37-sonnet-20261129103916",
+   "usd": 0.5504,
+   "minutes": 3.4,
+   "started": "2026-11-29T09:39:16Z",
+   "void": false
+  },
+  {
+   "kind": "review",
+   "run": "733-security-today-x37-sonnet-20261129103916",
+   "usd": 1.8904,
+   "minutes": 5.6,
+   "started": "2026-11-29T09:39:16Z",
+   "void": false
+  },
+  {
+   "kind": "review",
+   "run": "810-code-today-x37-sonnet-20261129121705",
+   "usd": 0.9843,
+   "minutes": 3.7,
+   "started": "2026-11-29T11:17:05Z",
+   "void": false
+  },
+  {
+   "kind": "pair judge",
+   "run": "194-sonnet-20261129111855",
+   "usd": 0.3409,
+   "minutes": 0.6,
+   "void": false
+  },
+  {
+   "kind": "pair judge",
+   "run": "569-sonnet-20261129105113",
+   "usd": 0.2717,
+   "minutes": 1.7,
+   "void": false
+  },
+  {
+   "kind": "pair judge",
+   "run": "589-sonnet-20261129102808",
+   "usd": 0.2579,
+   "minutes": 1.7,
+   "void": false
+  },
+  {
+   "kind": "pair judge",
+   "run": "629-sonnet-20261129113219",
+   "usd": 0.5891,
+   "minutes": 5.6,
+   "void": false
+  }
+ ]
+}
