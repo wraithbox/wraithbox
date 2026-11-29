@@ -380,8 +380,10 @@ python3 -I x36.py > results/tables.md
 `x36.py` reads the runs and their judgings in `X34_HOME` and prints
 the tables of the result page: the scorecard of both reviewers
 together, the code reviewer alone, recall per pull request, the noise
-of today's two runs and of the second lanes runs, the lanes' candidates
-and cost per agent, and cost against the size of the change. It starts
+of today's two runs and of the second lanes runs, the two-against-two
+cutoff with its range and 80% value, the `must-fix` entries each review
+missed, the reference matches by findings rated `drop`, the lanes'
+candidates and cost per agent, and cost against the size of the change. It starts
 no session and writes nothing to the cache. A setup's run 1 on a pull
 request is its first valid run by start time, and run 2 the next, so
 PR746's lanes-mixed run 1 is the retry. `results/tables.md` holds no
@@ -414,3 +416,28 @@ replays $173.57, judgings $17.63, total $191.20
 The judgings after the second fix cost $3.18: the five runs it made
 countable, PR812's lanes-opus-1 run again, and PR619's lanes-opus-1
 run a second time.
+
+## Review round 1
+
+- **The `printf` rule (F12).** A `..` token counts as an overlay value
+  given to `printf` only when the format holds the key `"Replace":`, not
+  just the word, and the token isn't inside a command substitution
+  (`$(…)` or backquotes), which the shell runs from its own directory.
+  `printf 'Replace %s' "$(cat ../../x)"` from the clone's top is void
+  again. `selfcheck` runs 41 cases. The re-check without writing, over
+  every run whose setup is on this branch, changes no verdict but the
+  superseded proof's, as before. The X35 runs can't be re-checked here,
+  because their setups aren't on this branch.
+- **New tables.** `x36.py` prints the two-against-two cutoff, the
+  `must-fix` misses and the `drop`-rated matches, which the result page
+  quotes.
+- **No seeded trees.** I825's approach runs the seeded trees of
+  X34-review-replay for a setup that lost nothing large. They didn't
+  run. X34 built and checked the twelve seeds but reviewed none, so
+  there is no run of today's reviewers on them to compare with, and
+  `x34.py` has no mode that replays a review on a seed's ref. The step
+  would need that mode and a scorer for planted defects (a few hours of
+  agent work), a run of today's code reviewer on the twelve seeds (about
+  $17 at today's $1.38 a review), the same for `fp-opus` (about $15), and
+  judging (about $5): about $40, or about $55 with a second run of
+  today's. The result page records the decision to skip the step.

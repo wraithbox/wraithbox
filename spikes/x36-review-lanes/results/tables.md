@@ -93,6 +93,39 @@ By group, both together, today 1 against 2 (D, entries, cutoff one against the m
 - origin later: D = 0 of 1, cutoff 0.0 (range 0.0 to 1.7)
 - all but security origin: D = 3 of 35, cutoff 3.0 (range 1.4 to 4.9)
 
+## Two runs against two, on the pull requests a lanes setup ran twice
+
+Cutoff 2 sqrt((D today + D setup) / 4). The range takes both D at the low or the high end of their exact 95% ranges. The 80% value uses 2.84 in place of 2.
+
+| Setup | PRs | Entries | D today | D setup | Today's runs | Setup's runs | Mean difference | Cutoff | Range | 80% |
+|---|---|---|---|---|---|---|---|---|---|---|
+| lanes-opus | PR722, PR740, PR746, PR798, PR799, PR804, PR808 | 45 | 4 | 6 | 35, 37 | 33, 29 | -5.0 | 3.2 | 1.8 to 4.6 | 4.5 |
+| lanes-mixed | PR799, PR812 | 19 | 4 | 6 | 11, 13 | 13, 15 | +2.0 | 3.2 | 1.9 to 4.4 | 4.5 |
+
+## `must-fix` entries each review missed, both reviewers together
+
+- today-1, 9 PRs: 11 of 13. Missed: PR799 security r1 F1 (must-fix); PR812 security r1 F1 (must-fix)
+- today-2, 9 PRs: 13 of 13. Missed: none
+- spec-1, spec cases, 3 PRs: 4 of 5. Missed: PR626 code r1 F1 (must-fix)
+- fp-opus run 1, 9 PRs: 11 of 13. Missed: PR799 security r1 F1 (must-fix); PR812 security r1 F1 (must-fix)
+- fp-opus run 1, spec cases, 3 PRs: 5 of 5. Missed: none
+- lanes-opus run 1, 9 PRs: 11 of 13. Missed: PR746 security r1 F1 (must-fix); PR812 security r1 F1 (must-fix)
+- lanes-opus run 1, spec cases, 3 PRs: 5 of 5. Missed: none
+- lanes-opus run 2, 7 PRs: 8 of 10. Missed: PR746 security r1 F1 (must-fix); PR799 security r1 F1 (must-fix)
+- lanes-mixed run 1, 9 PRs: 10 of 13. Missed: PR746 security r1 F1 (must-fix); PR799 security r1 F1 (must-fix); PR812 security r1 F1 (must-fix)
+- lanes-mixed run 1, spec cases, 3 PRs: 5 of 5. Missed: none
+- lanes-mixed run 2, 2 PRs: 4 of 5. Missed: PR799 code r1 F1 (must-fix)
+
+## Reference matches by findings rated `drop`, both reviewers together
+
+| Review | Matches | Code run | Security run | Lanes run | Entries |
+|---|---|---|---|---|---|
+| today-1 | 4 | 3 | 1 |  | PR746 code r1 F5 (fold); PR798 code r1 F2 (fold); PR804 security r1 F6 (fold); PR808 code r1 F3 (fold) |
+| today-2 | 6 | 3 | 3 |  | PR746 code r1 F4 (fold); PR746 code r1 F5 (fold); PR799 code r1 F5 (fold); PR804 code r1 F4 (fold); PR804 security r1 F6 (fold); PR808 security r1 F4 (deferred) |
+| fp-opus run 1, code alone | 3 | 3 |  |  | PR746 code r1 F2 (fold); PR799 code r1 F5 (fold); PR812 code r1 F6 (fold) |
+| lanes-opus run 1 | 6 |  |  | 6 | PR722 code r1 F3 (deferred); PR722 security r1 F5 (fold); PR746 code r1 F4 (fold); PR746 code r1 F5 (fold); PR798 code r1 F2 (fold); PR812 code r1 F4 (fold) |
+| lanes-mixed run 1 | 4 |  |  | 4 | PR722 security r1 F5 (fold); PR740 code r1 F2 (fold); PR746 code r1 F5 (fold); PR812 code r1 F6 (fold) |
+
 ## Lanes: candidates, merging and cost per agent
 
 From the synthesis map of each run (`run.json` `synthesis`): the lanes' candidates, the findings, and the candidates merged into another lane's finding. Cost per agent is the estimate from tokens at list price (`by_agent`).

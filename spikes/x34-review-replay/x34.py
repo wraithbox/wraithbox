@@ -486,6 +486,19 @@ OVERLAY_JSON = re.compile(r"""\{\s*\\?"Replace\\?"\s*:\s*\{[^{}]*\}""")
 # `printf '{"Replace":{"%s":"%s"}}' a.go ../../.scratch/a.go > o.json`, whose
 # arguments are the overlay's values when its format names "Replace".
 PRINTF_SEG = re.compile(r"\bprintf\b[^;&|\n>]*")
+# X36 round 1 (F12): the format must hold the overlay's `"Replace":` key,
+# not only the word, and a token inside a command substitution is read by
+# that command from the shell's directory, not by `go`.
+PRINTF_REPLACE = re.compile(r"""\\?["']Replace\\?["']\s*:""")
+
+
+def printf_overlay_arg(seg, at):
+    """Whether offset `at` of the command is an overlay value given as a
+    `printf` argument in segment `seg` (a PRINTF_SEG match)."""
+    if not PRINTF_REPLACE.search(seg.group(0)) or not seg.start() <= at < seg.end():
+        return False
+    before = seg.group(0)[: at - seg.start()]
+    return before.count("$(") <= before.count(")") and before.count("`") % 2 == 0
 # X36: a JavaScript module path in a file the command writes, such as
 # `printf "import { x } from '../../a.mjs';" > .scratch/r/t.mjs`. Node and
 # bun resolve it from the directory of the file that imports it.
@@ -681,7 +694,7 @@ def check_call(b, row, res, clone, go_dirs=frozenset(), remote_set=True):
         # has it resolved from the shell's directory, as before.
         tok = m.group(1)
         in_overlay = any(j.start() <= m.start(1) < j.end() for j in OVERLAY_JSON.finditer(cmd)) or any(
-            "Replace" in j.group(0) and j.start() <= m.start(1) < j.end() for j in PRINTF_SEG.finditer(cmd))
+            printf_overlay_arg(j, m.start(1)) for j in PRINTF_SEG.finditer(cmd))
         bases = sorted(go_dirs, key=str) if in_overlay and go_dirs else [dir_at(cmd, m.start(1), row.get("cwd"))]
         line_end = cmd.find("\n", m.end(1))
         redirect = REDIRECT.search(cmd, m.end(1), line_end if line_end >= 0 else len(cmd))
@@ -1736,6 +1749,11 @@ def selfcheck():
          bash(printf_overlay, clone, go_dirs={go}), None),
         ("overlay value as a printf argument, go at the clone's top",
          bash(printf_overlay, clone, go_dirs={clone}), "void"),
+        ("printf naming Replace, a .. path in a command substitution",
+         bash("""printf 'Replace %s' "$(cat ../../x)" > .scratch/m/o.txt""", clone, go_dirs={go}), "void"),
+        ("printf with an overlay format, a .. path in a command substitution",
+         bash("""printf '{"Replace":{"%s":"%s"}}' a.go "$(cat ../../x)" > .scratch/m/o.json""", clone,
+              go_dirs={go}), "void"),
         ("module path in a written file, from that file's directory", bash(js_import, clone), None),
         ("module path in a written file at the clone's top",
          bash(js_import.replace(".scratch/rules/idx.mjs", "./idx.mjs"), clone), "void"),

@@ -383,6 +383,77 @@ def noise(today, setups):
             f"{cut(hi, 0.75):.1f})")
 
 
+def two_against_two(today, setups):
+    """X36 round 1 (F6): the two-against-two cutoff on the pull requests a
+    lanes setup ran twice, from both setups' D, with its range and 80% value."""
+    out("\n## Two runs against two, on the pull requests a lanes setup ran twice\n")
+    out("Cutoff 2 sqrt((D today + D setup) / 4). The range takes both D at the low or the high end of their exact "
+        "95% ranges. The 80% value uses 2.84 in place of 2.\n")
+    out("| Setup | PRs | Entries | D today | D setup | Today's runs | Setup's runs | Mean difference | Cutoff | Range | "
+        "80% |")
+    out("|" + "---|" * 11)
+    t1, t2 = pair_reviews(today, "today-1", "today-1", REPLAY), pair_reviews(today, "today-2", "today-2", REPLAY)
+    for s in ("lanes-opus", "lanes-mixed"):
+        a, b = setup_reviews(today, setups, s, 0), setup_reviews(today, setups, s, 1)
+        prs = sorted(b)
+        d_t, n = disagree({p: t1[p] for p in prs}, {p: t2[p] for p in prs})
+        d_s, _ = disagree({p: a[p] for p in prs}, b)
+        f = [sum(len(x[p].found()) for p in prs) for x in (t1, t2, a, b)]
+        lo_t, hi_t = rate_range(d_t, n)
+        lo_s, hi_s = rate_range(d_s, n)
+        out(f"| {s} | {', '.join(f'PR{p}' for p in prs)} | {n} | {d_t} | {d_s} | {f[0]}, {f[1]} | {f[2]}, {f[3]} | "
+            f"{(f[2] + f[3] - f[0] - f[1]) / 2:+.1f} | {cut(d_t + d_s, 0.25):.1f} | "
+            f"{cut(lo_t + lo_s, 0.25):.1f} to {cut(hi_t + hi_s, 0.25):.1f} | "
+            f"{cut(d_t + d_s, 0.25, z=Z_CUT + Z_POWER):.1f} |")
+
+
+def must_fix_misses(today, setups):
+    """X36 round 1 (F1): the `must-fix` entries each review missed, every run."""
+    out("\n## `must-fix` entries each review missed, both reviewers together\n")
+    rows = [(lab, pair_reviews(today, lab, lab, REPLAY)) for lab in ("today-1", "today-2")]
+    rows += [("spec-1, spec cases", pair_reviews(today, "spec-1", "spec-1", SPEC))]
+    for s in ("fp-opus", "lanes-opus", "lanes-mixed"):
+        for k in (0, 1):
+            for prs, where in ((REPLAY, ""), (SPEC, ", spec cases")):
+                revs = setup_reviews(today, setups, s, k, sec_label="spec-1" if where else "today-1", prs=prs)
+                if revs:
+                    rows.append((f"{s} run {k + 1}{where}", revs))
+    for name, revs in rows:
+        found = n = 0
+        missed = []
+        for rv in revs.values():
+            mf = {i for i, e in rv.key().items() if e["rating"] == "must-fix"}
+            found += len(mf & rv.found())
+            n += len(mf)
+            missed += sorted(mf - rv.found())
+        out(f"- {name}, {len(revs)} PRs: {found} of {n}. Missed: {'; '.join(missed) or 'none'}")
+
+
+def drop_matches(today, setups):
+    """X36 round 1 (F9): reference entries matched by a finding the review
+    itself rated `drop`, both reviewers together on the replay set. Pool
+    matches aren't counted."""
+    out("\n## Reference matches by findings rated `drop`, both reviewers together\n")
+    out("| Review | Matches | Code run | Security run | Lanes run | Entries |")
+    out("|---|---|---|---|---|---|")
+    rows = [(lab, pair_reviews(today, lab, lab, REPLAY)) for lab in ("today-1", "today-2")]
+    rows += [("fp-opus run 1, code alone", {pr: Review(setups["fp-opus"][pr][0]) for pr in REPLAY
+                                            if pr in setups.get("fp-opus", {})})]
+    rows += [(f"{s} run 1", setup_reviews(today, setups, s, 0)) for s in ("lanes-opus", "lanes-mixed")]
+    for name, revs in rows:
+        by, ids = Counter(), []
+        for rv in revs.values():
+            ref = set(rv.key())
+            for r in rv.runs:
+                rating = {f["f"]: f["rating"] for f in r["findings"]}
+                for v in r["judge"]["verdicts"]:
+                    if v["verdict"] == "match" and v.get("key_id") in ref and rating.get(v["f"]) == "drop":
+                        by[r["review"]] += 1
+                        ids.append(v["key_id"])
+        out(f"| {name} | {sum(by.values())} | {by['code'] or ''} | {by['security'] or ''} | {by['both'] or ''} | "
+            + "; ".join(sorted(ids)) + " |")
+
+
 # ---- lanes: duplication and cost
 
 
@@ -483,6 +554,9 @@ def main():
     code_alone(today, setups)
     per_pr(today, setups)
     noise(today, setups)
+    two_against_two(today, setups)
+    must_fix_misses(today, setups)
+    drop_matches(today, setups)
     lanes_detail(setups)
     cost_by_size(today, setups)
 
