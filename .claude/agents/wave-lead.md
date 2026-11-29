@@ -63,9 +63,12 @@ Write scratch files only to `.scratch/`.
    Its first line is `Code review, round <k>` or
    `Security review, round <k>`: the dispatcher's merge check reads
    them.
-   A finding about code the pull request doesn't contain is rated
-   `drop`, or becomes one note on the issue that will write that code.
-   It is no `must-fix` and starts no round.
+   A finding about code that does not exist yet is rated `drop`, or
+   becomes one note on the issue that will write that code. It is no
+   `must-fix` and starts no round. A finding in existing code that the
+   pull request newly calls, reaches or exposes counts as the pull
+   request's own, and one marked exploitable never becomes an issue
+   note: it goes to the advisory path.
    Send the builder one message: the `must-fix` findings, the cheap
    `fold` findings, the findings to skip, and each failed check with
    its run link and the failing job. A check that fails before the
