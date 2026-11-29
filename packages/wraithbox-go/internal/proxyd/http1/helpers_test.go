@@ -88,15 +88,22 @@ func (c *fakeCtl) Policy() *policy.Policy {
 	return c.policy.Load()
 }
 
+// AddCheck registers check and, as a handoff.Stream does, runs it at
+// once against Policy, resetting the stream when it fails. A check set
+// on the fake fails it whatever check returns.
 func (c *fakeCtl) AddCheck(check func(*policy.Policy) egressmsg.Check) egressmsg.Check {
 	c.checks.Add(1)
 	c.endMu.Lock()
 	c.registered = append(c.registered, check)
 	c.endMu.Unlock()
-	if c.check != "" {
+	failed := c.check
+	if failed == "" {
+		failed = check(c.policy.Load())
+	}
+	if failed != "" {
 		c.Reset()
 	}
-	return c.check
+	return failed
 }
 
 // recompute applies p as a policy recompute does: it runs each

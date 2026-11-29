@@ -195,6 +195,17 @@ type Control interface {
 	Policy() *policy.Policy
 }
 
+// Ended reports whether the stream behind ctl has ended. It asks
+// SendWhileOpen, which reads the end's flag: an end sets that flag
+// before it closes the connections CloseOnEnd holds, and Done closes
+// only after them. So a read or write that failed because the end
+// closed its connection sees the end here, where a look at Done could
+// still miss it and blame the server (I498, the security review of PR
+// #812, round 3, finding F15).
+func Ended(ctl Control) bool {
+	return errors.Is(ctl.SendWhileOpen(nil, func() error { return nil }), handoff.ErrEnded)
+}
+
 // Inspected is a stream that passed its first-byte checks on an
 // inspected host and port.
 type Inspected struct {

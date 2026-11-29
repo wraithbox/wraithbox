@@ -238,7 +238,7 @@ func TestC02HTTP1RecomputeBeforeWatch(t *testing.T) {
 	gate.hook.Store(&recompute)
 	g.send(get("/b"))
 	g.wantEnd("reset")
-	e.wantLog("rule="+handoff.RulePolicyRecomputed+" decision="+decisionReset, "check policy-recomputed")
+	e.wantLog("rule=" + handoff.RulePolicyRecomputed + " decision=" + decisionReset + " check=policy-recomputed")
 	if reqs := o.requests(); len(reqs) != 1 || reqs[0].uri != "/a" {
 		t.Errorf("the origin got %d requests, want /a only", len(reqs))
 	}
@@ -250,22 +250,117 @@ type nilCheckStep struct{ passStep }
 func (*nilCheckStep) OpenCheck(*httpreq.Request) func(*policy.Policy) egressmsg.Check { return nil }
 
 // TestC02HTTP1NilOpenCheck: a policy step that gives a nil check fails
-// the check, so the stream is reset rather than the hand-off's worker
-// panicking, and the request never reaches the origin.
+// the check when AddCheck runs it at the first request, so the stream
+// is reset rather than the hand-off's worker panicking, and nothing goes
+// upstream.
 func TestC02HTTP1NilOpenCheck(t *testing.T) {
 	o := newOrigin(t, nil)
 	e := newEnv(t, o)
 	e.steps.Policy = &nilCheckStep{}
 	g := e.start(stream.ModeInspect)
 	g.send(get("/a"))
-	if got := g.response().Body; got != "ok" {
-		t.Fatalf("got %q", got)
-	}
-	g.send(get("/b"))
 	g.wantEnd("reset")
-	e.wantLog("rule="+handoff.RulePolicyRecomputed+" decision="+decisionReset, string(checkOpenCheckMissing))
-	if n := len(o.requests()); n != 1 {
-		t.Errorf("the origin got %d requests, want 1", n)
+	e.wantNoUpstream(o)
+	var c conn
+	c.checker = &nilCheckStep{}
+	c.inFlight.Store(&httpreq.Request{})
+	if got := c.recheck(nil); got != checkOpenCheckMissing {
+		t.Errorf("recheck = %q, want %s", got, checkOpenCheckMissing)
+	}
+}
+
+// TestC02HTTP1RecomputeBeforeAddCheck: a recompute that lands after the
+// policy step passed a stream's first request, and before its check is
+// registered, still resets the stream, since AddCheck runs the check at
+// once against the policy in effect, and nothing goes upstream.
+func TestC02HTTP1RecomputeBeforeAddCheck(t *testing.T) {
+	o := newOrigin(t, nil)
+	e := newEnv(t, o)
+	gate := &gateStep{}
+	e.steps.DependencyGate = gate
+	g := e.start(stream.ModeInspect)
+	recompute := func() {
+		e.policy.deny.Store(true)
+		g.ctl.recompute(&policy.Policy{Generation: 2})
+	}
+	gate.hook.Store(&recompute)
+	g.send(get("/a"))
+	g.wantEnd("reset")
+	e.wantNoUpstream(o)
+}
+
+// TestC02HTTP1ResetWaitingForHead: a stream reset while its request
+// waits for the response head ends with the reset alone: the guest gets
+// no 502 and no upstream-request-failed is logged, though the reset
+// closed the upstream connection before Done closed (I498, the security
+// review of PR #812, round 3, finding F15).
+func TestC02HTTP1ResetWaitingForHead(t *testing.T) {
+	arrived := make(chan struct{}, 1)
+	o := newOrigin(t, func(_ http.ResponseWriter, r *http.Request) {
+		arrived <- struct{}{}
+		<-r.Context().Done()
+	})
+	e := newEnv(t, o)
+	g := e.start(stream.ModeInspect)
+	g.send(get("/slow"))
+	select {
+	case <-arrived:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request didn't reach the origin")
+	}
+	e.policy.deny.Store(true)
+	g.ctl.recompute(&policy.Policy{Generation: 2})
+	g.wantEnd("reset")
+	_ = g.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if b, _ := io.ReadAll(g.r); len(b) != 0 {
+		t.Errorf("the guest got %q", b)
+	}
+	if strings.Contains(e.logs.String(), RuleUpstreamRequestFailed) {
+		t.Errorf("the reset was logged as a failed request:\n%s", e.logs.String())
+	}
+}
+
+// TestC02HTTP1UnsolicitedResponse: a whole response the server sent
+// after a HEAD's response, which keeps the stream open, isn't the
+// answer to the next request. That request gets a 502 with
+// upstream-request-failed and never goes upstream (I498, the code
+// review of PR #812, round 3, finding F19).
+func TestC02HTTP1UnsolicitedResponse(t *testing.T) {
+	upstreamGot := make(chan string, 4)
+	o := newOrigin(t, func(w http.ResponseWriter, _ *http.Request) {
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			return
+		}
+		c, rw, err := hj.Hijack()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = rw.WriteString("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n" +
+			"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi")
+		_ = rw.Flush()
+		b, _ := io.ReadAll(rw)
+		upstreamGot <- string(b)
+	})
+	e := newEnv(t, o)
+	g := e.start(stream.ModeInspect)
+	g.send("HEAD /a HTTP/1.1\r\nHost: example.com\r\n\r\n")
+	_ = g.conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	resp, err := http.ReadResponse(g.r, &http.Request{Method: http.MethodHead})
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("the HEAD's response: %v, %v", resp, err)
+	}
+	_ = resp.Body.Close()
+	g.send(get("/b"))
+	e.wantRefusal(g, stream.ModeInspect, http.StatusBadGateway, RuleUpstreamRequestFailed)
+	select {
+	case got := <-upstreamGot:
+		if got != "" {
+			t.Errorf("the origin got %q after the HEAD", got)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the upstream connection wasn't closed")
 	}
 }
 

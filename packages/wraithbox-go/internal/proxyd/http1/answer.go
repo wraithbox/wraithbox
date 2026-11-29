@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guesttext"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
@@ -50,7 +51,7 @@ func (c *conn) refuse(ref *httpreq.Refusal) {
 	_ = c.s.Conn.SetWriteDeadline(time.Now().Add(AnswerTimeout))
 	_, _ = io.WriteString(c.s.Conn, head+body)
 	if c.ctl.Close() {
-		c.h.refused(c.s.Inspected, decisionRefuse, ref.Rule,
+		c.h.refused(c.s.Inspected, decisionRefuse, ref.Rule, "",
 			slog.Int("status", ref.Status), slog.String("detail", ref.Detail))
 	}
 }
@@ -59,7 +60,7 @@ func (c *conn) refuse(ref *httpreq.Refusal) {
 // stream.
 func (c *conn) reset(rule, detail string) {
 	if c.ctl.Reset() {
-		c.h.refused(c.s.Inspected, decisionReset, rule, slog.String("detail", detail))
+		c.h.refused(c.s.Inspected, decisionReset, rule, "", slog.String("detail", detail))
 	}
 }
 
@@ -73,7 +74,7 @@ func (c *conn) reset(rule, detail string) {
 // server's own idle close (I498, the code review of PR #812, finding
 // F2).
 func (c *conn) upstreamFailed(err error, detail string) {
-	if errors.Is(err, handoff.ErrEnded) || isEnded(c.ctl) {
+	if errors.Is(err, handoff.ErrEnded) || stream.Ended(c.ctl) {
 		c.closeQuietly("the stream ended while a request was upstream")
 		return
 	}
@@ -93,13 +94,11 @@ func (c *conn) upstreamFailed(err error, detail string) {
 
 // idleClosed reports whether err is the end of a kept upstream
 // connection before any byte of the response in flight: a response came
-// whole on it before, and nothing was read since, nor left unread after
-// it. Bytes the server sent after a response aren't an idle close, so
-// they get the 502 with upstream-request-failed (I498, the code review
-// of PR #812, round 2, finding F11). A deadline isn't one either.
+// whole on it before, and nothing was read since. send refuses a
+// request when the server left bytes unread after its last response, so
+// none are left here. A deadline isn't an idle close.
 func (c *conn) idleClosed(err error) bool {
-	return c.responses > 0 && c.bufferedBefore == 0 && c.ul.read == c.readBefore &&
-		!errors.Is(err, os.ErrDeadlineExceeded)
+	return c.responses > 0 && c.ul.read == c.readBefore && !errors.Is(err, os.ErrDeadlineExceeded)
 }
 
 // currentMode is the stream's mode under the policy in effect now,
@@ -116,16 +115,6 @@ func currentMode(s *stream.Inspected) stream.Mode {
 	return stream.ModeInspect
 }
 
-// isEnded reports whether the stream has ended.
-func isEnded(ctl stream.Control) bool {
-	select {
-	case <-ctl.Done():
-		return true
-	default:
-		return false
-	}
-}
-
 // closeQuietly closes the stream when the guest ended it, or the stream
 // had ended: no request was refused, so no refusal is logged.
 func (c *conn) closeQuietly(why string) {
@@ -136,13 +125,18 @@ func (c *conn) closeQuietly(why string) {
 }
 
 // refused logs a refusal through ratelog, per rule, with the stream, the
-// rule and the decision (SEC10-audit), and gives it to the audit hook.
-// It never logs the request's bytes.
-func (h *Handler) refused(s *stream.Inspected, decision, rule string, attrs ...slog.Attr) {
-	all := append([]slog.Attr{slog.String("rule", rule), slog.String("decision", decision)}, streamAttrs(s, attrs...)...)
+// rule, the decision and the failed check when there is one
+// (SEC10-audit), and gives it to the audit hook. It never logs the
+// request's bytes.
+func (h *Handler) refused(s *stream.Inspected, decision, rule string, check egressmsg.Check, attrs ...slog.Attr) {
+	all := []slog.Attr{slog.String("rule", rule), slog.String("decision", decision)}
+	if check != "" {
+		all = append(all, slog.String("check", string(check)))
+	}
+	all = append(all, streamAttrs(s, attrs...)...)
 	h.refusals.LogAttrs(context.Background(), slog.LevelWarn, "egress request refused", all...)
 	if h.audit != nil {
-		h.audit.Refused(handoff.Event{VM: s.VM, Generation: s.Generation, Rule: rule})
+		h.audit.Refused(handoff.Event{VM: s.VM, Generation: s.Generation, Rule: rule, Check: check})
 	}
 }
 

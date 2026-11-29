@@ -112,13 +112,15 @@ const (
 // OpenChecker is what the HTTP policy step implements so that each
 // recompute checks the request in flight again (S07-01-per-vm-policy,
 // "Open streams"). OpenCheck returns the check for req: it returns a
-// check name when the new policy no longer allows req, or when req's
-// binding is gone or changed under it. A nil check fails as
-// http-open-check-missing (SEC05-default-deny). The stream
-// registers one check at its first request that passed the steps, and
-// it checks the request whose response is in flight, a WebSocket relay
-// included, and passes between requests. Without it no request goes
-// upstream: each is refused with http-step-missing (SEC05-default-deny).
+// check name when the new policy no longer allows req. The step that
+// holds req's binding, the injection step (I710), must also fail it
+// when that binding is gone or changed. Nothing in this package does
+// that yet. A nil check fails as http-open-check-missing
+// (SEC05-default-deny). The stream registers one check at its first
+// request that passed the steps, and it checks the request whose
+// response is in flight, a WebSocket relay included, and passes between
+// requests. Without it no request goes upstream: each is refused with
+// http-step-missing (SEC05-default-deny).
 type OpenChecker interface {
 	OpenCheck(req *httpreq.Request) func(*policy.Policy) egressmsg.Check
 }
@@ -207,13 +209,11 @@ type conn struct {
 	// inFlight is the request whose response is in flight, which each
 	// recompute checks, or nil between requests.
 	inFlight atomic.Pointer[httpreq.Request]
-	// responses counts the responses read whole on up. readBefore is
-	// ul.read, and bufferedBefore the bytes ur held unread, when the
-	// request in flight began to go upstream.
-	responses      int
-	readBefore     int64
-	bufferedBefore int
-	requests       int
+	// responses counts the responses read whole on up, and readBefore
+	// is ul.read when the request in flight began to go upstream.
+	responses  int
+	readBefore int64
+	requests   int
 }
 
 // Serve serves the stream's requests until it ends. It ends the stream
@@ -333,6 +333,12 @@ func (c *conn) checkNow() bool {
 	if check == "" {
 		return true
 	}
-	c.reset(handoff.RulePolicyRecomputed, "the policy in effect no longer allows the request, check "+string(check))
+	// The check goes in the record and the audit event, as a recompute's
+	// reset in handoff gives it (I498, the security review of PR #812,
+	// round 3, finding F16).
+	if c.ctl.Reset() {
+		c.h.refused(c.s.Inspected, decisionReset, handoff.RulePolicyRecomputed, check,
+			slog.String("detail", "the policy in effect no longer allows the request"))
+	}
 	return false
 }

@@ -109,16 +109,10 @@ func (t *Terminator) Upstream(ctx context.Context, s *Stream) (net.Conn, error) 
 	return &upstreamConn{Conn: conn, t: t, s: s.Inspected, asked: asked.Load()}, nil
 }
 
-// ended reports whether ctx is done or the stream has ended.
+// ended reports whether ctx is done or the stream has ended
+// (stream.Ended).
 func ended(ctx context.Context, ctl stream.Control) bool {
-	select {
-	case <-ctx.Done():
-		return true
-	case <-ctl.Done():
-		return true
-	default:
-		return false
-	}
+	return ctx.Err() != nil || stream.Ended(ctl)
 }
 
 // firstSend is an upstream connection whose first write runs through
