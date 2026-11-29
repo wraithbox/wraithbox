@@ -5295,5 +5295,11 @@
 		"state": "open",
 		"title": "wb-proxyd: watch a kept upstream connection while an inspected stream is idle",
 		"summary": "Follow-up of #498 from the reviews of PR #812."
+	},
+	"870": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-netd: TestBuildConnectRefused/a_connect_runs fails with 0 tries on a loaded runner",
+		"summary": "TestBuildConnectRefused/a_connect_runs (packages/wraithbox-go/internal/netd/hostlink/build_darwin_test.go) failed once on train/849 at d768caf7, in the Go (xcode-27) job of run 46294772001:"
 	}
 }
