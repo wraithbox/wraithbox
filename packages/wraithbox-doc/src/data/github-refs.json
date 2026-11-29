@@ -1977,7 +1977,7 @@
 	},
 	"320": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "CI: run scripts:test in mise run ci and the CI workflow",
 		"summary": "Follow-up from the review of #315 (#120)."
 	},
@@ -2905,7 +2905,7 @@
 	},
 	"474": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb shell: the host's TERM has no terminfo in the guest (xterm-ghostty)",
 		"summary": "wb shell passes the host's TERM to the guest unchanged (#471, S06-09-session-lifecycle)."
 	},
@@ -3759,7 +3759,7 @@
 	},
 	"616": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Project resolution: alternates and config includes in a .git that point into another project",
 		"summary": "Found in the code review of #612 (#388), finding 1."
 	},
@@ -4261,7 +4261,7 @@
 	},
 	"699": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd sessions: the session contract, the session record in state.db, admission, and the start-to-end path with a fake guest",
 		"summary": "Package M4.6 of docs/implementation-plan.md, part 1 of 3 (M4.6a)."
 	},
@@ -4405,7 +4405,7 @@
 	},
 	"723": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "ci: Go jobs fetch every module from proxy.golang.org on each run, and a fetch timeout failed go:lint",
 		"summary": "Follow-up of #547 (flaky CI runs of the week of 2026-10-26)."
 	},
@@ -4459,7 +4459,7 @@
 	},
 	"732": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Renovate: vulnerability fixes skip the 7-day release-age wait",
 		"summary": "Renovate's built-in vulnerabilityAlerts config sets minimumReleaseAge: null."
 	},
@@ -4796,7 +4796,7 @@
 	},
 	"788": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Renovate: tools in the token-holding run float at latest (gomodUpdateImportPaths' mod@latest, mise and Containerbase tools)",
 		"summary": "From the security review of #784 (F2)."
 	},
@@ -4850,7 +4850,7 @@
 	},
 	"797": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-netd: TestAnswerBlocked/report_blocked refused after 1 s instead of 100 ms on CI (flaky)",
 		"summary": "TestAnswerBlocked/report_blocked (packages/wraithbox-go/internal/netd/hostlink/order_darwin_test.go:236) failed once on train/792 at 4e66afcfa132e52e76b5277ff4cd000299d82fb7, job Go (xcode-27) of run 46187520268:"
 	},
@@ -4965,7 +4965,7 @@
 	},
 	"816": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Harness experiments: review lanes, cheaper models, and a campaign efficiency baseline",
 		"summary": "Tracks a set of experiments on the agent harness."
 	},
@@ -5021,9 +5021,10 @@
 	},
 	"825": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "X36-review-lanes: A review skill of our own, in lanes",
-		"summary": "Does a first pass with a fixed recipe of our own, in place of the built-in code-review skill, or a set of review lanes with a synthesis step, find what today's two reviewers find, with fewer duplicates and in fewer…"
+		"summary": "Does a first pass with a fixed recipe of our own, in place of the built-in code-review skill, or a set of review lanes with a synthesis step, find what today's two reviewers find, with fewer duplicates and in fewer…",
+		"brief": "B825-review-lanes"
 	},
 	"826": {
 		"kind": "issue",
@@ -5034,13 +5035,13 @@
 	},
 	"827": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "CI: skip actions, vuln and CodeQL when their inputs didn't change, and apply change detection to pushes to main",
 		"summary": "scripts/ci-changes.mjs (#58, #753) skips the Go, Swift and docs site work on a pull request whose inputs did not change."
 	},
 	"828": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "docs(campaigns): W792 drops the Apple report and records PR803's merge",
 		"summary": "Follow-up to #803."
 	},
@@ -5096,7 +5097,7 @@
 	},
 	"837": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "docs(site): sort the sidebar by ID number, B15 before B101",
 		"summary": "Brief and campaign report IDs take their issue's number, so the sidebar on wraithbox.nl listed B101 before B15."
 	},
@@ -5109,7 +5110,7 @@
 	},
 	"839": {
 		"kind": "pr",
-		"state": "open",
+		"state": "closed",
 		"title": "chore(ci): CI, Renovate and harness chores (#827, #732, #788, #830, #723, #320, #760)",
 		"summary": "Seven chores, one commit per issue, in dependency order, plus one commit that splits S02-02-ci into sections (the page went over the structure.mjs limits once #827, #320 and #723 each added text to it)."
 	},
@@ -5121,8 +5122,116 @@
 	},
 	"841": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Code reviewer: our own first pass in place of the built-in code-review skill",
 		"summary": "X36-review-lanes (#825) measured a first pass of our own, written as a prompt, in place of the built-in code-review skill in step 2 of .claude/agents/code-reviewer.md."
+	},
+	"842": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spikes): X36 result, review lanes",
+		"summary": "We replayed four new review setups on twelve finished pull requests and scored them with the same blind judge and answer key as the last two review experiments."
+	},
+	"843": {
+		"kind": "issue",
+		"state": "open",
+		"title": "CI: a schedule for the online zizmor audit, and verdict reading the vuln job's skip (#839 review F4, F7)",
+		"summary": "Follow-up of the review of #839 (findings F4 and F7, https://github.com/wraithbox/wraithbox/pull/839#pullrequestreview-6103055475)."
+	},
+	"844": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "chore(ci): CI and Renovate chores with push detection from the last passed run (#827, #732, #788, #723, #320, #760)",
+		"summary": "CI now runs only the checks whose inputs changed, on pull requests and on pushes to the main branch, and a push compares itself with the last commit whose full run passed, so a change that a cancelled or failed run…"
+	},
+	"845": {
+		"kind": "pr",
+		"state": "closed",
+		"title": "docs(agents): harness lessons from campaign 792, the prose backlog, and the advisory path (#830, #760)",
+		"summary": "Two questions this pull request doesn't decide:"
+	},
+	"846": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(briefs): plain yes or no for B823 to B826, drop the stale order-to-decide list",
+		"summary": "The four briefs for the harness experiments, and their spike pages, now open with a plain yes or no, and the briefs index loses a stale list of open decisions."
+	},
+	"847": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "Harness: write down six rules that live only in agent memory",
+		"summary": "Six rules the maintainer gave in sessions (2026-11-07 to 2026-11-29) exist only in one machine's Claude Code memory."
+	},
+	"848": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(agents): write down six rules that lived only in agent memory",
+		"summary": "The maintainer gave six standing rules in sessions between 2026-11-07 and 2026-11-29, and they were stored only in one machine's Claude Code memory."
+	},
+	"849": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Campaign 2026-11-29 (V1-M3-network-floor to V1-M4-claude-end-to-end, lane mac)",
+		"summary": "/campaign 6 --lane mac --vm-slots 2 --hours 6 --usd 300 --issues 40 --prs 40"
+	},
+	"850": {
+		"kind": "pr",
+		"state": "open",
+		"title": "Train 849: Campaign 2026-11-29 (V1-M3-network-floor, lane mac)",
+		"summary": "The train of campaign #849 (V1-M3-network-floor, lane mac)."
+	},
+	"851": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(guestd): replace a TERM the guest has no terminfo entry for",
+		"summary": "A shell or Claude Code session in the guest used to get the host terminal's name unchanged, even when the guest had no description of that terminal, so on Ghostty commands like clear failed and the shell's line editor…"
+	},
+	"852": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(wb): refuse alternates and config includes in project resolution",
+		"summary": "Wraith Box now refuses to treat a directory as a project when its repository uses two git features that make git read another repository's files through their contents: an alternates file, which borrows objects from…"
+	},
+	"853": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: TestStopReadsPastAFullQueue kills wb-netd on the stop timeout under load (flaky)",
+		"summary": "TestStopReadsPastAFullQueue (packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go:424) failed once in a local mise run ci on fix/797-netd-answer-blocked-flaky at 18c0f909, while swift:test built…"
+	},
+	"854": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "test(netd): tie TestAnswerBlocked's refusal to SendTimeout by its cause",
+		"summary": "The DNS test that blocks a name report until its 100 ms send deadline passes failed once on CI, refusing after a little over a second."
+	},
+	"855": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(hostd): agent sessions from open to end with a fake guest",
+		"summary": "The host daemon can now run an agent session from the moment wb opens it to its end, against a fake guest."
+	},
+	"856": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-netd: TestStreamHold/close_without_a_byte_waits_for_the_deadline fails under load (flaky)",
+		"summary": "TestStreamHold/close_without_a_byte_waits_for_the_deadline in packages/wraithbox-go/internal/netd/handoff failed once in a local mise run go:test during the code review of #855, which doesn't touch wb-netd."
+	},
+	"857": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-guestd: take a SessionStart up to wb-hostd's 1 MiB cap on the Session RPC",
+		"summary": "wb-guestd's server-wide MaxRecvMsgSize is 64 KiB (packages/wraithbox-go/internal/guestd/guestd.go:31)."
+	},
+	"858": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: method-override headers bypass the HTTP method rules (decision)",
+		"summary": "HTTP policy matches the method on the wire, and wb-proxyd sends method-override headers such as X-HTTP-Method-Override upstream unchanged (packages/wraithbox-go/internal/proxyd/http1/send.go:307-313 on PR #812)."
+	},
+	"859": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd sessions: a hangup frame behind a send to a guest that stopped reading is never read (decision)",
+		"summary": "A guest that stops reading its Session stream holds wb-hostd's readClient in a send, so it never reads wb's hangup frame."
 	}
 }
