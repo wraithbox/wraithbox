@@ -36,6 +36,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	GuestService_Hello_FullMethodName        = "/wraithbox.guest.v1.GuestService/Hello"
 	GuestService_Shell_FullMethodName        = "/wraithbox.guest.v1.GuestService/Shell"
+	GuestService_Session_FullMethodName      = "/wraithbox.guest.v1.GuestService/Session"
 	GuestService_SetTime_FullMethodName      = "/wraithbox.guest.v1.GuestService/SetTime"
 	GuestService_MountData_FullMethodName    = "/wraithbox.guest.v1.GuestService/MountData"
 	GuestService_EnsureUsers_FullMethodName  = "/wraithbox.guest.v1.GuestService/EnsureUsers"
@@ -49,9 +50,9 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// GuestService is what wb-guestd serves. The session messages of
-// S06-11-reconnect-and-recovery and S06-09-session-lifecycle join it
-// later as RPCs of their own, each with its own caps and checks.
+// GuestService is what wb-guestd serves. The reconnect messages of
+// S06-11-reconnect-and-recovery join it later as RPCs of their own,
+// each with its own caps and checks.
 type GuestServiceClient interface {
 	// Hello is the first call on every connection the host opens
 	// (S04-08-records-and-bounds, "With `wb-guestd`"). wb-hostd refuses a
@@ -66,6 +67,17 @@ type GuestServiceClient interface {
 	// bounds of wraithbox.terminal.v1 and builds a new one for wb, so a
 	// guest frame never reaches wb as it is (SEC11-root-gains-nothing).
 	Shell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ShellRequest, ShellResponse], error)
+	// Session runs an agent session as a project user on the terminal
+	// stream of wraithbox.terminal.v1 (S06-09-session-lifecycle). The
+	// first request holds a SessionStart, every later one a client frame,
+	// and the last one the ack of the report. The responses are output
+	// and stopped frames, and a last SessionReport once the agent ended
+	// and wb-guestd committed and pushed WIP. wb-hostd checks every frame
+	// against the bounds of wraithbox.terminal.v1 and builds a new one for
+	// wb, and checks the report against the bounds of SessionReport
+	// (SEC11-root-gains-nothing). An exit or a failure frame on this
+	// stream is out of bounds: the exit status comes in the report.
+	Session(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[SessionRequest, SessionResponse], error)
 	// SetTime sets the guest's clock to the host's time
 	// (S06-06-devices-and-warm-start, "Time and sleep"). The guest has no
 	// other clock source. wb-guestd steps the clock for a boot, a restore
@@ -169,6 +181,19 @@ func (c *guestServiceClient) Shell(ctx context.Context, opts ...grpc.CallOption)
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type GuestService_ShellClient = grpc.BidiStreamingClient[ShellRequest, ShellResponse]
 
+func (c *guestServiceClient) Session(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[SessionRequest, SessionResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &GuestService_ServiceDesc.Streams[1], GuestService_Session_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[SessionRequest, SessionResponse]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type GuestService_SessionClient = grpc.BidiStreamingClient[SessionRequest, SessionResponse]
+
 func (c *guestServiceClient) SetTime(ctx context.Context, in *SetTimeRequest, opts ...grpc.CallOption) (*SetTimeResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetTimeResponse)
@@ -243,9 +268,9 @@ func (c *guestServiceClient) InstallTrust(ctx context.Context, in *InstallTrustR
 // All implementations must embed UnimplementedGuestServiceServer
 // for forward compatibility.
 //
-// GuestService is what wb-guestd serves. The session messages of
-// S06-11-reconnect-and-recovery and S06-09-session-lifecycle join it
-// later as RPCs of their own, each with its own caps and checks.
+// GuestService is what wb-guestd serves. The reconnect messages of
+// S06-11-reconnect-and-recovery join it later as RPCs of their own,
+// each with its own caps and checks.
 type GuestServiceServer interface {
 	// Hello is the first call on every connection the host opens
 	// (S04-08-records-and-bounds, "With `wb-guestd`"). wb-hostd refuses a
@@ -260,6 +285,17 @@ type GuestServiceServer interface {
 	// bounds of wraithbox.terminal.v1 and builds a new one for wb, so a
 	// guest frame never reaches wb as it is (SEC11-root-gains-nothing).
 	Shell(grpc.BidiStreamingServer[ShellRequest, ShellResponse]) error
+	// Session runs an agent session as a project user on the terminal
+	// stream of wraithbox.terminal.v1 (S06-09-session-lifecycle). The
+	// first request holds a SessionStart, every later one a client frame,
+	// and the last one the ack of the report. The responses are output
+	// and stopped frames, and a last SessionReport once the agent ended
+	// and wb-guestd committed and pushed WIP. wb-hostd checks every frame
+	// against the bounds of wraithbox.terminal.v1 and builds a new one for
+	// wb, and checks the report against the bounds of SessionReport
+	// (SEC11-root-gains-nothing). An exit or a failure frame on this
+	// stream is out of bounds: the exit status comes in the report.
+	Session(grpc.BidiStreamingServer[SessionRequest, SessionResponse]) error
 	// SetTime sets the guest's clock to the host's time
 	// (S06-06-devices-and-warm-start, "Time and sleep"). The guest has no
 	// other clock source. wb-guestd steps the clock for a boot, a restore
@@ -346,6 +382,9 @@ func (UnimplementedGuestServiceServer) Hello(context.Context, *HelloRequest) (*H
 func (UnimplementedGuestServiceServer) Shell(grpc.BidiStreamingServer[ShellRequest, ShellResponse]) error {
 	return status.Error(codes.Unimplemented, "method Shell not implemented")
 }
+func (UnimplementedGuestServiceServer) Session(grpc.BidiStreamingServer[SessionRequest, SessionResponse]) error {
+	return status.Error(codes.Unimplemented, "method Session not implemented")
+}
 func (UnimplementedGuestServiceServer) SetTime(context.Context, *SetTimeRequest) (*SetTimeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetTime not implemented")
 }
@@ -412,6 +451,13 @@ func _GuestService_Shell_Handler(srv interface{}, stream grpc.ServerStream) erro
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type GuestService_ShellServer = grpc.BidiStreamingServer[ShellRequest, ShellResponse]
+
+func _GuestService_Session_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(GuestServiceServer).Session(&grpc.GenericServerStream[SessionRequest, SessionResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type GuestService_SessionServer = grpc.BidiStreamingServer[SessionRequest, SessionResponse]
 
 func _GuestService_SetTime_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SetTimeRequest)
@@ -583,6 +629,12 @@ var GuestService_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "Shell",
 			Handler:       _GuestService_Shell_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
+		},
+		{
+			StreamName:    "Session",
+			Handler:       _GuestService_Session_Handler,
 			ServerStreams: true,
 			ClientStreams: true,
 		},
