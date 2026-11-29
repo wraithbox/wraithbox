@@ -1,0 +1,15 @@
+# X36: the fp-opus setup once over the nine replay-set PRs and R11's
+# spec-drift cases, code review only. Compare with today's code rows.
+# <pr> <code|security|both> <setup> <label>
+722 code fp-opus fp-opus-1
+734 code fp-opus fp-opus-1
+740 code fp-opus fp-opus-1
+746 code fp-opus fp-opus-1
+798 code fp-opus fp-opus-1
+799 code fp-opus fp-opus-1
+804 code fp-opus fp-opus-1
+808 code fp-opus fp-opus-1
+812 code fp-opus fp-opus-1
+619 code fp-opus fp-opus-1
+620 code fp-opus fp-opus-1
+626 code fp-opus fp-opus-1

@@ -1,0 +1,16 @@
+# X36: the lanes-opus setup once over the nine replay-set PRs and R11's
+# spec-drift cases. One `both` review stands for both reviewers, so it
+# is scored against the union key and compared with today's "both" row.
+# <pr> <code|security|both> <setup> <label>
+722 both lanes-opus lanes-opus-1
+734 both lanes-opus lanes-opus-1
+740 both lanes-opus lanes-opus-1
+746 both lanes-opus lanes-opus-1
+798 both lanes-opus lanes-opus-1
+799 both lanes-opus lanes-opus-1
+804 both lanes-opus lanes-opus-1
+808 both lanes-opus lanes-opus-1
+812 both lanes-opus lanes-opus-1
+619 both lanes-opus lanes-opus-1
+620 both lanes-opus lanes-opus-1
+626 both lanes-opus lanes-opus-1

@@ -1,0 +1,16 @@
+# X36: the lanes-mixed setup (Rules and Tests lanes on Sonnet) once over
+# the nine replay-set PRs and R11's spec-drift cases. One `both` review
+# stands for both reviewers, scored against the union key.
+# <pr> <code|security|both> <setup> <label>
+722 both lanes-mixed lanes-mixed-1
+734 both lanes-mixed lanes-mixed-1
+740 both lanes-mixed lanes-mixed-1
+746 both lanes-mixed lanes-mixed-1
+798 both lanes-mixed lanes-mixed-1
+799 both lanes-mixed lanes-mixed-1
+804 both lanes-mixed lanes-mixed-1
+808 both lanes-mixed lanes-mixed-1
+812 both lanes-mixed lanes-mixed-1
+619 both lanes-mixed lanes-mixed-1
+620 both lanes-mixed lanes-mixed-1
+626 both lanes-mixed lanes-mixed-1

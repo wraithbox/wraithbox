@@ -1,15 +1,20 @@
 """X34-review-replay: replay a first-round review at a fixed head, judge it,
 and score it. Throwaway spike code, standard library only.
 
-  python3 -I x34.py replay <pr> <code|security> <setup> [--label L] [--head SHA] [--max-usd N]
+  python3 -I x34.py replay <pr> <code|security|both> <setup> [--label L] [--head SHA] [--max-usd N]
   python3 -I x34.py judge <run-id> [--model M] [--effort E] [--max-usd N]
   python3 -I x34.py judge-all [--label L ...] [--model M] [--effort E] [--jobs 4] [--max-usd N]
   python3 -I x34.py judges <judging-A> <judging-B> [--label L ...]   (compare two judgings; free)
   python3 -I x34.py score [--label L ...] [--judge J] [--compare A B] [--originals] [--json out.json]
   python3 -I x34.py batch <list-file> [--jobs 4] [--max-usd N] [--no-judge] [--judge-model M] [--judge-effort E]
   python3 -I x34.py key <pr> <head>          (print the answer key of a head; free)
-  python3 -I x34.py prepare <pr> <code|security> [--head SHA]   (make a clone only; free)
+  python3 -I x34.py prepare <pr> <code|security|both> [--head SHA]   (make a clone only; free)
   python3 -I x34.py check <run-id> [--write] (re-run the transcript checks; --write updates run.json; free)
+  python3 -I x34.py agents <run-id>         (X36: cost and minutes per agent of a run; free)
+
+X36 adds the review kind `both`, which stands for the code and the
+security review together: `replay <pr> both <setup>` and batch lines
+`<pr> both <setup> <label>`. See spikes/x36-review-lanes/README.md.
 
 Run it from a checkout of the repository: it reads the reference list
 from the data branch and fetches commits from this checkout.
@@ -29,7 +34,7 @@ its own pool of valid new findings, so one run can be judged by two
 judges and compared with `judges`.
 
 A <setup> is a file in setups/ (`today` means setups/today.json). A
-batch list has one run per line: `<pr> <code|security> <setup> <label>`.
+batch list has one run per line: `<pr> <code|security|both> <setup> <label>`.
 """
 
 import concurrent.futures
@@ -129,6 +134,30 @@ def parse_time(s):
 
 def replay_set():
     return {e["pr"]: e for e in load_json(SPIKE / "replayset.json")}
+
+
+# X36: the review kind `both` stands for the code and the security review
+# together, as a setup in lanes replaces both reviewers. Its head is the
+# later of the two round 1 heads (they differ only on PR734, where the
+# security review ran one commit later), or the code head when there was
+# no security review (PR620). Its prompt is the two original prompts
+# together (both_prompt), and its answer key the union of the two keys
+# (run_key).
+REVIEWS = ("code", "security", "both")
+
+
+def review_head(rs, review):
+    if review != "both":
+        return rs[review]["head"]
+    heads = [rs[r]["head"] for r in ("code", "security") if r in rs]
+    if len(heads) == 2 and heads[0] != heads[1]:
+        return heads[1] if ancestor(heads[0], heads[1]) else heads[0]
+    return heads[0]
+
+
+def both_heads(pr):
+    rs = replay_set()[pr]
+    return [rs[r]["head"] for r in ("code", "security") if r in rs]
 
 
 def gh_json(args):
@@ -252,7 +281,7 @@ def make_clone(dest, head, base, base_branch, head_branch, extra=None):
 
 def prepare(pr, review, dest, head=None, base=None):
     rs = replay_set()[pr]
-    head = git("rev-parse", head or rs[review]["head"])
+    head = git("rev-parse", head or review_head(rs, review))
     meta = pr_meta(pr)
     base = git("rev-parse", base) if base else base_of(meta, head)
     head_time = git("show", "-s", "--format=%cI", head)
@@ -310,9 +339,38 @@ def original_prompt(pr, review):
     return out
 
 
+BOTH_INTRO = ("This review stands for both of the wave lead's round 1 reviews of this pull request, the code "
+              "review and the security review. The lead's prompts for the two follow, unchanged. Cover the "
+              "scope and the risks of both, and return one review in your agent file's format.")
+BOTH_INTRO_CODE_ONLY = ("This review stands for the wave lead's round 1 reviews of this pull request. The lead "
+                        "started a code review only, and its prompt follows, unchanged. Cover its scope and risks "
+                        "and the security of the change, and return one review in your agent file's format.")
+
+
+def both_prompt(pr):
+    """X36: the prompt of the review kind `both`, derived from the two
+    original round 1 prompts. Not cached: it is rebuilt from the cached
+    originals each time."""
+    reviews = [r for r in ("code", "security") if r in replay_set()[pr]]
+    parts, origs = [BOTH_INTRO if len(reviews) == 2 else BOTH_INTRO_CODE_ONLY], []
+    for review in reviews:
+        o = original_prompt(pr, review)
+        origs.append(o)
+        parts += [f"## The {review} review's prompt", o["prompt"]]
+    first = origs[0]
+    return {"session": " ".join(o["session"] for o in origs), "agent": " ".join(o["agent"] for o in origs),
+            "start": first["start"], "version": first["version"],
+            "candidates": sum(o["candidates"] for o in origs),
+            "worktree": None, "worktrees": [o["worktree"] for o in origs], "prompt": "\n\n".join(parts)}
+
+
+def review_prompt(pr, review):
+    return both_prompt(pr) if review == "both" else original_prompt(pr, review)
+
+
 def replay_prompt(orig, info):
     text = orig["prompt"]
-    for old in {orig["worktree"], str(main_checkout())}:
+    for old in {*(orig.get("worktrees") or [orig["worktree"]]), str(main_checkout())}:
         if old:
             text = text.replace(old, info["clone"])
     files = "`.replay/pr.md`"
@@ -566,10 +624,22 @@ def check_run(session, clone, setup, agent):
     agents = setup["agents"]
     want_main = agents[agent]
     problems, warnings, refused, seen, versions = [], [], [], {}, set()
+    # X36: a setup may list tools no agent of it may call (`forbid_tools`,
+    # such as `Skill`, so the built-in code-review skill can't run), and
+    # may allow only the subagents it defines (`named_subagents_only`).
+    # Each subagent is held to its own agent's model and effort. today.json
+    # sets neither key, so code and security runs are checked as before.
+    forbid = set(setup.get("forbid_tools", []))
     for label, meta, rows in ts:
         kind = "main" if label == "main" else meta.get("agentType", "?")
         want = want_main if label == "main" else agents.get(kind, want_main)
         key = f"{agent} (session)" if label == "main" else f"{kind} {label}"
+        if label != "main" and setup.get("named_subagents_only") and kind not in agents:
+            problems.append(f"{key}: a subagent the setup doesn't define")
+        for b, _, _ in tool_inputs(rows):
+            if b.get("name") in forbid:
+                problems.append(f"{key}: called {b.get('name')} {json.dumps(b.get('input'))[:160]}, "
+                                f"which the setup forbids")
         ids = set()
         for d in rows:
             if d.get("version"):
@@ -613,6 +683,53 @@ def tokens(session):
             tot["cache_read"] += u.get("cache_read_input_tokens", 0)
             tot["output"] += u.get("output_tokens", 0)
     return tot
+
+
+# X36: list prices in dollars per million tokens (R12-model-fit-by-role,
+# "Prices"): input, 5-minute cache write, 1-hour cache write, cache read, output.
+PRICES = {"claude-fable-5-2": (8, 10, 16, 0.20, 40), "claude-opus-5-5": (4, 5, 8, 0.20, 20),
+          "claude-sonnet-5-5": (2, 2.5, 4, 0.10, 10)}
+
+
+def usage_usd(model, u):
+    p = next((v for k, v in PRICES.items() if str(model).startswith(k)), None)
+    if not p:
+        return None
+    cc = u.get("cache_creation") or {}
+    w1h = cc.get("ephemeral_1h_input_tokens", 0)
+    w5m = cc.get("ephemeral_5m_input_tokens", u.get("cache_creation_input_tokens", 0) - w1h)
+    return (u.get("input_tokens", 0) * p[0] + w5m * p[1] + w1h * p[2] + u.get("cache_read_input_tokens", 0) * p[3]
+            + u.get("output_tokens", 0) * p[4]) / 1e6
+
+
+def by_agent(session, main_agent):
+    """X36: each agent of the session, the session's own and each subagent,
+    with its model, effort, output tokens, an estimate of its dollars from
+    its tokens at list price, and its minutes from its first to its last
+    transcript row. The run's `cost_usd` stays Claude Code's own figure for
+    the whole session, subagents included (docs/agents/campaigns.md); the
+    sum of these estimates is a check on it, and the split is what a lane
+    costs."""
+    out = {}
+    for label, meta, rows in transcripts(session):
+        key = f"{main_agent} (session)" if label == "main" else f"{meta.get('agentType', '?')} {label}"
+        usage, times, models, efforts = {}, [], set(), set()
+        for d in rows:
+            if d.get("timestamp"):
+                times.append(parse_time(d["timestamp"]))
+            m = d.get("message") or {}
+            if d.get("type") == "assistant" and m.get("usage"):
+                usage[m.get("id") or id(d)] = (d.get("requestedModel") or m.get("model"), m["usage"])
+                models.add(d.get("requestedModel") or m.get("model"))
+                efforts.add(str(d.get("effort")))
+        costs = [usage_usd(mo, u) for mo, u in usage.values()]
+        out[key] = {"models": sorted(map(str, models)), "efforts": sorted(efforts), "calls": len(usage),
+                    "output_tokens": sum(u.get("output_tokens", 0) for _, u in usage.values()),
+                    "usd_est": round(sum(c for c in costs if c is not None), 4),
+                    "unpriced_calls": sum(1 for c in costs if c is None),
+                    "start": min(times).strftime("%H:%M:%S") if times else None,
+                    "minutes": round((max(times) - min(times)).total_seconds() / 60, 1) if times else None}
+    return out
 
 
 def copy_transcripts(session, dest):
@@ -660,6 +777,43 @@ def parse_findings(text):
     return out, (verdict[-1].lower() if verdict else None)
 
 
+SYN_HEAD = re.compile(r"^#+\s*Synthesis\s*$", re.I | re.M)
+SYN_MAP = re.compile(r"^[\s*`-]*(F\d+)[`*]*\s*<-\s*(.+?)\s*$")
+SYN_ID = re.compile(r"\b(specs|boundaries|correctness|tests|rules)-\d+\b")
+
+
+def parse_synthesis(text):
+    """X36: the `## Synthesis` section a lanes lead writes after its
+    findings (spikes/x36-review-lanes/prompts/lead.md). The judge never
+    sees it: parse_findings stops a finding at a `## ` line. None when the
+    review has no such section, as for today's reviewers."""
+    m = SYN_HEAD.search(text or "")
+    if not m:
+        return None
+    body = text[m.end():]
+    out = {"candidates": {}, "merged": {}, "dropped": [], "lines": 0}
+    for ln in body.splitlines():
+        if re.match(r"^\s*(Branch:|Verdict:|Co-Authored-By|Assisted-by|#)", ln, re.I):
+            break
+        out["lines"] += 1
+        c = re.match(r"^[\s*-]*Candidates:\s*(.+)$", ln, re.I)
+        if c:
+            for lane, n in re.findall(r"(specs|boundaries|correctness|tests|rules)\s*[:=]?\s*(\d+)", c.group(1)):
+                out["candidates"][lane] = int(n)
+            continue
+        d = re.match(r"^[\s*-]*Dropped:\s*(.+)$", ln, re.I)
+        if d:
+            out["dropped"] += [x.group(0) for x in SYN_ID.finditer(d.group(1))]
+            continue
+        f = SYN_MAP.match(ln)
+        if f:
+            out["merged"][f.group(1)] = [x.group(0) for x in SYN_ID.finditer(f.group(2))]
+    out["lane_candidates"] = sum(out["candidates"].values())
+    out["merged_away"] = sum(max(0, len(v) - 1) for v in out["merged"].values())
+    out["findings_from_several_lanes"] = sum(1 for v in out["merged"].values() if len(v) > 1)
+    return out
+
+
 # ---- replay
 
 
@@ -673,18 +827,18 @@ def replay(pr, review, setup_name, label="", head=None, max_usd=None):
     agent = setup["reviews"][review]
     want = setup["agents"][agent]
     rs = replay_set()[pr]
-    head = head or rs[review]["head"]
+    head = head or review_head(rs, review)
     run_id = f"{pr}-{review}-{setup_name}{'-' + label if label else ''}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
     rd = run_dir(run_id)
     clone = X34_HOME / "clones" / run_id / "repo"
     t0 = time.time()
     info = prepare(pr, review, clone, head=head)
-    orig = original_prompt(pr, review)
+    orig = review_prompt(pr, review)
     prompt = replay_prompt(orig, info)
     rd.mkdir(parents=True)
     (rd / "prompt.txt").write_text(prompt, encoding="utf-8")
     save_json(rd / "agents.json", setup["agents"])
-    cap = max_usd or (8.0 if review == "code" else 20.0)
+    cap = max_usd or {"code": 8.0, "security": 20.0, "both": 25.0}[review]
     log(f"started {run_id}: PR{pr} {review} at {info['head'][:8]} (base {info['base'][:8]}), "
         f"{agent} on {want['model']} at {want['effort']}, cap ${cap:.2f}, clone {clone} "
         f"(prepared in {time.time() - t0:.0f}s)")
@@ -706,6 +860,10 @@ def replay(pr, review, setup_name, label="", head=None, max_usd=None):
         "verdict": verdict, "findings": findings, "check": chk,
         "void": chk["void"] or s["ended"] != "success" or not text, "prepare": info,
     }
+    # X36: the split by agent, and the synthesis map of a setup in lanes.
+    run["by_agent"] = by_agent(s["session"], agent)
+    run["usd_by_agent_total"] = round(sum(a["usd_est"] for a in run["by_agent"].values()), 4)
+    run["synthesis"] = parse_synthesis(text)
     if s["ended"] != "success":
         run["check"]["reasons"].append(f"session ended: {s['ended']}")
     save_json(rd / "run.json", run)
@@ -713,7 +871,7 @@ def replay(pr, review, setup_name, label="", head=None, max_usd=None):
     log(f"finished {run_id}: ${s['cost_usd']:.2f}{' (estimated)' if s['cost_estimated'] else ''}, "
         f"{s['minutes']} min, {len(findings)} findings, verdict {verdict}, "
         f"{'VOID: ' + '; '.join(chk['reasons']) if run['void'] else 'counts'}; seen {json.dumps(chk['seen'])}; "
-        f"wrote {rd}")
+        f"by agent ${run['usd_by_agent_total']:.2f} at list price; wrote {rd}")
     return run
 
 
@@ -753,6 +911,26 @@ def answer_key(pr, head, jname=None):
                     "detail": original_detail(pr, [f"{x['reviewer']} r{x['round']} {x['f']}"])})
     for n in load_json(pool_path(pr, head, jname or DEFAULT_JUDGE), []):
         key.append(n)
+    return key
+
+
+def run_key(run, jname=None):
+    """A run's answer key. For the kind `both` (X36), the union of the
+    keys at the code and the security review's heads, each entry once, so
+    it is the key that today's two reviewers are scored on together."""
+    if run["review"] != "both":
+        return answer_key(run["pr"], run["head"], jname)
+    key, seen = [], {}
+    for head in dict.fromkeys([run["head"], *both_heads(run["pr"])]):
+        for e in answer_key(run["pr"], head, jname):
+            if e["id"] in seen and seen[e["id"]] == e:
+                continue
+            if e["id"] in seen:
+                # Each head has its own pool, numbered from N1, so another
+                # head's pool entry can reuse an id of the run head's.
+                e = {**e, "id": f"{e['id']}@{head[:8]}"}
+            seen[e["id"]] = e
+            key.append(e)
     return key
 
 
@@ -876,7 +1054,7 @@ def judge(run_id, max_usd=6.0, model=None, effort=None):
     lock = open(X34_HOME / "pool" / f"{run['pr']}-{run['head'][:12]}.lock", "a+")
     fcntl.flock(lock, fcntl.LOCK_EX)  # one judge per head at a time, so the pool grows in order
     try:
-        key = answer_key(run["pr"], run["head"], jname)
+        key = run_key(run, jname)
         order = list(range(len(run["findings"])))
         random.Random(run_id).shuffle(order)
         labels = {f"R{i + 1}": run["findings"][j]["f"] for i, j in enumerate(order)}
@@ -1014,8 +1192,7 @@ def loc_link(head, loc):
 
 def score_run(run):
     """One run's numbers, from its judge's verdicts."""
-    key = (run.get("judge") or {}).get("key") or answer_key(run["pr"], run["head"],
-                                                             (run.get("judge") or {}).get("judge"))
+    key = (run.get("judge") or {}).get("key") or run_key(run, (run.get("judge") or {}).get("judge"))
     ref = [e for e in key if e["source"] != "pool"]
     verdicts = (run.get("judge") or {}).get("verdicts") or []
     by_f = {v["f"]: v for v in verdicts}
@@ -1130,8 +1307,8 @@ def score(labels=None, compare=None, with_originals=False, json_out=None, jname=
         for (pr, review), d in sorted(pairs.items()):
             if a not in d or b not in d:
                 continue
-            key = {e["id"]: e for e in answer_key(pr, next(r["head"] for r in runs if r["pr"] == pr
-                                                             and r["review"] == review), jname)}
+            key = {e["id"]: e for e in run_key(next(r for r in runs if r["pr"] == pr
+                                                    and r["review"] == review), jname)}
             fa = set(d[a]["found"]) | set(d[a]["pool_found"])
             fb = set(d[b]["found"]) | set(d[b]["pool_found"])
             for c in COARSE:
@@ -1344,11 +1521,18 @@ def main(argv):
         dest = X34_HOME / "clones" / f"prepare-{args[0]}-{args[1]}-{datetime.now().strftime('%Y%m%d%H%M%S')}" / "repo"
         ensure_outside_git(X34_HOME)
         info = prepare(int(args[0]), args[1], dest, head=head)
-        orig = original_prompt(int(args[0]), args[1])
+        orig = review_prompt(int(args[0]), args[1])
         (dest.parent / "prompt.txt").write_text(replay_prompt(orig, info), encoding="utf-8")
         log(json.dumps(info, indent=1))
         log(f"wrote {dest} and {dest.parent / 'prompt.txt'}; original prompt from session {orig['session']} "
             f"agent {orig['agent']} ({orig['start']}, {orig['candidates']} candidates)")
+    elif cmd == "agents":
+        # X36: the split of a run's cost and minutes by agent; free.
+        run = load_json(run_dir(args[0]) / "run.json")
+        split = by_agent(run["session"], setup_file(run["setup"])["reviews"][run["review"]])
+        log(json.dumps(split, indent=1))
+        log(f"sum ${sum(a['usd_est'] for a in split.values()):.2f} at list price; "
+            f"Claude Code's figure ${run['cost_usd']:.2f}; {run['minutes']} min wall time")
     elif cmd == "check":
         rd = run_dir(args[0])
         run = load_json(rd / "run.json")
