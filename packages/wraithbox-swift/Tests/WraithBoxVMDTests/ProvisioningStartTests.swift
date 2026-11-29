@@ -62,6 +62,19 @@ struct ProvisioningStartTests {
         #expect(!fixture.recorded.lines.contains { $0.contains(ServiceFixture.password) })
     }
 
+    @Test("a provisioning start the framework fails still wipes the password")
+    func wipedOnStartFailure() async throws {
+        let fixture = try await ServiceFixture(slot: .build)
+        await MainActor.run {
+            fixture.engine.startFailure = VMFailure(description: "start failed")
+        }
+        let (_, reason) = await provisioningStart(fixture)
+        #expect(reason == "vm-start-failed")
+        let machine = try #require(await fixture.engine.machines.first)
+        #expect(await machine.provisionings == [ServiceFixture.password])
+        #expect(await machine.lastPasswordCount == 0)
+    }
+
     @Test("a build slot Start without provisioning sets no options and closes the pipe unread")
     func buildWithoutProvisioning() async throws {
         let fixture = try await ServiceFixture(slot: .build)

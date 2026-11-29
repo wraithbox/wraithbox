@@ -283,8 +283,9 @@ final class VirtualizationVM: NSObject, EngineVM, VZVirtualMachineDelegate {
 
     /// The start options with BuildProvisioning's values and `password`
     /// (S06-02-image-build, "Provisioning stages"). The framework takes
-    /// the password as a String, which can't be wiped. The options hold it
-    /// until they go away after the start, and the caller wipes the bytes.
+    /// the password as a String, which can't be wiped. wb-vmd keeps no
+    /// reference to that copy after the call, and the caller wipes the
+    /// bytes.
     @available(macOS 27, *)
     private static func startOptions(_ password: ProvisioningPassword) throws
         -> VZMacOSVirtualMachineStartOptions
