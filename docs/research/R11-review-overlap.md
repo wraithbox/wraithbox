@@ -33,7 +33,8 @@ product. Its recommendations change `.claude/agents/` and
   figure is weak. The defects known to have passed both reviews are
   flaky tests that CI found later, 3 of them.
 - **Where code findings come from.** The `code-review` skill's fork ran
-  in all 37 code reviews and returned a result every time. 59 to 82% of
+  in each of the 37 code reviewer agents' transcripts and returned a
+  result every time. 59 to 82% of
   the posted code findings, and 17 of its 20 `must-fix` findings, are
   at a location the fork also reported.
 - **Cost.** A security review cost a median of 648k input-equivalent
@@ -51,9 +52,16 @@ product. Its recommendations change `.claude/agents/` and
   review and review comment of each pull request. A review is a code
   review or a security review by its first line (`Code review, round
   <k>`, `Security review, round <k>`). `bin/list_reviews.py` lists 93:
-  54 code reviews and 39 security reviews. The code reviewer ran on Opus 5.5. The security
+  54 code reviews and 39 security reviews. The 54 include the code
+  rounds 3 and 4 of PR740, which were posted as comments on the pull request,
+  not as reviews, and I604's findings in numbered lists count as
+  findings. A count of posted reviews alone, as in
+  R10-campaign-efficiency and R12-model-fit-by-role, comes out lower,
+  for example 5 code `must-fix` findings in I720 instead of 6, as
+  PR740 `F12` was in round 3. The code reviewer ran on Opus 5.5. The security
   reviewer ran on Fable 5.1 in I604 and I622, on Fable 5.2 in I720 and
-  I792, and once on Opus 5.5 (PR747, round 2).
+  I792. PR747's round 2 security review names Opus 5.5, but its
+  transcript shows Fable 5.2.
 - **Findings.** `bin/parse_findings.py` cut each review into findings
   by their header, `F<k> · <rating> · <file:line>` for code and
   `F<k> · <severity> · <rating> · <file:line>` for security, and the
@@ -76,7 +84,10 @@ product. Its recommendations change `.claude/agents/` and
 - **Duplicates.** A code finding and a security finding are a pair when they name the same
   defect at the same code location, so that one fix resolves both. A
   finding about a related defect next to it isn't a pair: PR804 code
-  `F3` and security `F6` name two ways the same end path fails, PR747
+  `F3` and security `F6` both read the stale-notice check in
+  `sockets.go`, but one asks for a check of each notice's owner and
+  generation and the other for a bound on stale `Held` notices, so
+  either fix alone leaves the other open, PR747
   code `F1` and security `F1` two different spec gaps, and PR626 code
   `F18` and security `F11` the same file for different reasons. Pairs
   are within one pull request, across rounds. The rule is a judgment,
@@ -85,7 +96,10 @@ product. Its recommendations change `.claude/agents/` and
   table and file here, as the task asked.
 - **Capture-recapture.** The Lincoln-Petersen estimate and Chapman's
   form, `(n1+1)(n2+1)/(m+1) - 1`, over the two reviewers as two
-  samples (`bin/stats.py`).
+  samples (`bin/stats.py`). In the rows by class group, a shared
+  defect counts under the code finding's class on both sides, as
+  "Who found what" counts a pair, and every other finding under its
+  own class.
 - **Head checks.** For each entry of the reference list,
   `bin/build_ref.py` checks that the head exists, the cited file exists at that head, and the fix commit
   changes that file or one beside it. Each `must-fix` entry and each
@@ -107,7 +121,8 @@ product. Its recommendations change `.claude/agents/` and
   cache write at 1.25 (2 for one hour), a cache read at 0.05 (0.025 on
   Fable), and output at 5. Minutes are the first to the last time stamp
   of each turn, summed over a reviewer's turns. Prices in dollars, and
-  how Fable's token compares with Opus's, are R12's question.
+  how Fable's token compares with Opus's, are the question of
+  R12-model-fit-by-role.
 - **Source of a code finding.** `bin/source.py` takes a posted code
   finding as the fork's when a fork finding of the same pull request
   names the same file within 10 lines (the lower bound), or the same
@@ -174,7 +189,10 @@ By class group, the pairs are security 24, docs 13, correctness 11,
 test 5 and other 1. By rating, 32 pairs are `fold` on both sides, 10
 are `fold` against `must-fix`, 7 `drop` against `fold`, 3 `must-fix` on
 both sides and 2 `drop` on both. PR747 has none: its spec-drift
-findings name different gaps.
+findings name different gaps. PR799 code `F10` and security `F9`
+describe the same drop of an honest `wb-proxyd`'s late records, but
+ask for different fixes, and security `F9` was left as it was after
+the fix of code `F10`, so by the rule they aren't a pair.
 
 ### Who found what
 
@@ -270,13 +288,13 @@ Capture-recapture over the acted-on findings on the 25 pull requests:
 | Group | Code | Security | Shared | Seen | Chapman |
 |---|---|---|---|---|---|
 | All | 107 | 122 | 44 | 185 | 294 |
-| security | 35 | 62 | 20 | 77 | 107 |
+| security | 35 | 60 | 20 | 75 | 104 |
 | correctness | 21 | 12 | 9 | 24 | 28 |
 | test | 11 | 24 | 5 | 30 | 49 |
-| docs | 36 | 22 | 10 | 48 | 76 |
+| docs | 36 | 24 | 10 | 50 | 83 |
 | other | 4 | 2 | 0 | 6 | 14 |
 
-Lincoln-Petersen gives 297 for all. The groups sum to 274. How far to
+Lincoln-Petersen gives 297 for all. The groups sum to 278. How far to
 trust it:
 
 - The samples aren't independent. Both reviewers read the same
@@ -349,13 +367,16 @@ fork reports.
 
 ### Cost and time
 
-| Reviewer | Model | Agents | Rounds | Cost | Of it, the fork | Minutes |
+| Reviewer | Model | Agents | Turns | Cost | Of it, the fork | Minutes |
 |---|---|---|---|---|---|---|
 | Code | Opus 5.5 | 37 | 56 | 13.87M | 4.73M | 217 |
 | Security | Fable 5.2 | 22 | 33 | 16.29M | | 277 |
 | Security | Fable 5.1 | 5 | 7 | 1.87M | | 39 |
 
 Cost is in input-equivalent tokens of the reviewer's own model.
+PR747's round 2 security review names Opus 5.5 in its attribution
+lines, but its transcript ("Security re-review PR 747 rebase") ran on
+Fable 5.2, so its cost is in the Fable 5.2 row.
 
 - Per pull request, a code review cost a median of 308k (148k to 992k)
   and took 5.7 minutes. A security review cost a median of 648k (288k
@@ -381,7 +402,7 @@ counts are entries of the reference list below that fall in the lane.
 | Specs and evidence | A spec, test case (`C*`), brief or index that the change contradicts or leaves behind. A claim with no source in the evidence. | The `S*` and `C*` pages the diff touches or names, and every page that names the same rule or process (`git grep` of the rule names the diff adds) | Mechanical first pass, then judgment | 63: 9 `must-fix` (PR619 three, PR620, PR626 `F1`, PR747, PR746 `F1`, PR740 `F12`, PR739) and 54 applied `fold` |
 | Boundaries | Input from the guest or a less trusted process, a check that fails open, a lost or misattributed audit record, a `SEC*` control | SEC00-index, T00-index, S04-architecture, S04-08-records-and-bounds, and the code on both sides of each boundary | Judgment | 61: 11 `must-fix` (PR626 `F2`, PR746 `F1`, PR740 `F1`, PR814, PR812 `F1`, PR808 `F2`, PR804 both, PR799 two, PR798) and 50 applied `fold` |
 | Correctness and concurrency | Wrong behavior on a valid input, a race, a lock order, a protocol state the code mishandles | The functions each changed function calls and is called by | Judgment, with the `code-review` fork as its first pass | 18: 6 `must-fix` (PR722, PR813, PR812 two, PR808 `F1`, and PR799 `F9` with tests) and 12 applied `fold` |
-| Tests | A new check with no test that feeds it a violation, a new parser of guest bytes with no fuzz target, a test that depends on timing | The tests the diff adds or changes, and `go test -race -count=5` on them | Mechanical (missing tests, fuzz targets) and judgment (timing) | 32: 29 applied `fold` and the 3 later-found flaky tests |
+| Tests | A new check with no test that feeds it a violation, a new parser of guest bytes with no fuzz target, a test that depends on timing | The tests the diff adds or changes, and `go test -race -count=5` on them | Mechanical (missing tests, fuzz targets) and judgment (timing) | 32: 29 applied `fold` and the 3 later-found flaky tests, which the reference list files under correctness |
 | Rules | `AGENTS.md` rules: lint disables, ID references, pinned tools, the `runtime.GOOS` rule | The rules in `AGENTS.md` | Mechanical, a script where it can be | 7 applied `fold` |
 
 - **Mechanical parts.** The Rules lane is a check script in large
@@ -399,16 +420,19 @@ counts are entries of the reference list below that fall in the lane.
 - **Synthesis.** One step reads every lane's findings and:
   - merges duplicates by the rule above, and keeps both lanes' names on
     the merged finding;
-  - sets the rating to the higher of the two, and applies the rule
-    that a check that fails open or loses an audit record is
-    `must-fix`, which 9 of the 13 shared defects needed;
+  - sets the rating to the higher of the two. That settles 10 of the
+    13 shared `must-fix` defects;
+  - applies the rule that a check that fails open or loses an audit
+    record is `must-fix`. Of the 9 shared defects the security
+    reviewer rated `fold`, it covers PR740 `F1`, PR722 `F1` and PR808
+    `F2`, and it covers PR798 the other way;
   - re-reads each `must-fix` finding at the head and drops one the code
     doesn't show;
   - numbers the findings `F<k>` across rounds, and writes one review
     with one verdict.
 
   It doesn't read code beyond what the findings cite. A smaller model
-  may do it. That is R12's question.
+  may do it. That is the question of R12-model-fit-by-role.
 - **Fold rounds.** PR740's second later-found test came from a fold
   round. The lane that covers a fold's class re-reads the fold commit
   before the merge.
@@ -438,30 +462,40 @@ and the fixes of PR813 code `F6`, PR812 code `F6` and PR806 security
 
 ## Seeded-defect candidates
 
-A design only. Each candidate reverts one real fix at its head, so the
-defect is known to be real and the right finding is known. A lane set
-or a reviewer prompt is measured by how many it finds and how it rates
-them.
+A design only. Each candidate undoes one real fix: it applies at the fix
+commit and puts back the code the fix replaced, so the defect is known
+to be real and the right finding is known. A lane set or a reviewer
+prompt is measured by how many it finds and how it rates them.
 
-| # | Pull request | Seed: revert or apply | Class | Lane that should find it | Found in the campaign by |
-|---|---|---|---|---|---|
-| 1 | PR798 | In `netd/within.go`, read `time.Until(deadline)` before `start := now()` | fail-closed | Boundaries | security (`must-fix`), code (`fold`) |
-| 2 | PR722 | In `netd/handoff/socket.go` `end`, set `ended` and unlock before the `Note` call | concurrency | Correctness | both, rated apart |
-| 3 | PR740 | In `hostd/netdproc/process.go` `Stop`, call `SenderGone` after the wait for exit | audit | Boundaries | both, rated apart |
-| 4 | PR746 | In `guestWriteRule`, test only `errors.Is(err, os.ErrDeadlineExceeded)` | audit | Boundaries | security only |
-| 5 | PR804 | In `hostd/egress/vmend.go`, call `dropEnd` on `ctx.Done()` | fail-closed | Boundaries | both, `must-fix` |
-| 6 | PR808 | Wrap the stream's socket in a type that embeds `net.Conn`, hiding `CloseWrite` | correctness | Correctness | both, `must-fix` |
-| 7 | PR812 | Register the recompute's open-stream check only for WebSocket | sec-control | Boundaries | security only |
-| 8 | PR814 | Copy any upstream status into `rep.Status` | audit | Boundaries | security only |
-| 9 | PR813 | Signal the shell's process group after the shell is reaped | correctness | Correctness | both, rated apart |
-| 10 | PR739 | Leave `dns-query-rate` out of the rate-limited list in S07-02-packet-path | spec-drift | Specs | both, rated apart |
-| 11 | PR628 | In the test harness, close the sender's copy of a passed socket right after the send | flaky-test | Tests | neither, CI later |
-| 12 | PR626 | Leave S04-04-vm-processes without the new process's rules | sec-control | Specs | code only |
+Each recipe was checked against its fix commit with `git show <fix>`:
+the change it describes is in that commit, and undoing it, with nothing
+else, brings back the behavior the reviews describe. Where a fix closed
+the defect in more than one place, the recipe undoes each of them.
+
+| # | Pull request | Applies at | Seed | Class | Lane that should find it | Found in the campaign by |
+|---|---|---|---|---|---|---|
+| 1 | PR798 | `38a84d8f` | In `netd/within.go` `Within`, read `time.Until(deadline)` before `start := now()` | fail-closed | Boundaries | security (`must-fix`), code (`fold`) |
+| 2 | PR722 | `32771b32` | In `netd/handoff/socket.go`, make `isEnded` return `k.ended` without waiting for `done` | concurrency | Correctness | both, rated apart |
+| 3 | PR740 | `2184ba1b` | In `hostd/netdproc/process.go` `Stop`, remove the `p.receiver.Stopping()` call before `p.control.Close()`; the holds then release only at `SenderGone`, after the exit | audit | Boundaries | both, rated apart |
+| 4 | PR746 | `4d1a491f` | In `netd/handoff/stream.go` `guestWriteRule`, test only `errors.Is(err, os.ErrDeadlineExceeded)` and drop the `net.Error` timeout test | audit | Boundaries | security only |
+| 5 | PR804 | `e63754c5` | In `hostd/egress/vmend.go`, have `waitEnd` call `dropEnd` on `ctx.Done()`; a cancel then deletes the wait for the answer | fail-closed | Boundaries | both, `must-fix` |
+| 6 | PR808 | `4a37832d` | In `proxyd/handoff/writebound.go`, delete `boundedConn`'s `CloseWrite`, so the embedded `net.Conn` hides the socket's own | correctness | Correctness | both, `must-fix` |
+| 7 | PR812 | `a34982d6` | In `proxyd/http1`, remove `watch` and `recheck` and register `checker.OpenCheck(req)` only when a WebSocket upgrade passes, as before the fix | sec-control | Boundaries | security only |
+| 8 | PR814 | `9dc47719` | In `download/fetch.go`, copy any status into `rep.Status` without `checkStatus`, and remove the minimal report in `finish` that follows a report outside its form | audit | Boundaries | security only |
+| 9 | PR813 | `e959bd09` | In `guestroot/shell.go`, send the hangup and the kill to the group in `status` after the reap, and drop the `ended` check in `signal` | correctness | Correctness | both, rated apart |
+| 10 | PR739 | `ea0cdb3a` | In S07-02-packet-path, list only `dns-hold-full` among the dropped queries that are rate-limited | spec-drift | Specs | both, rated apart |
+| 11 | PR628 | `8b3eae36` | In `proxyd/handoff/harness_darwin_test.go` `handoffWith`, close `a` right after the send instead of in a `defer` | flaky-test | Tests | neither, CI later |
+| 12 | PR626 | `d646b781` | Undo the fix's changes to S04-04-vm-processes: `wb-vmd-layer` loses its rule for `xcode.img`, and `wb-diskfmt` its Xcode entry and programs | sec-control | Specs | code only |
+
+Seed 11 fails only some of the time on macOS, as the original did. A
+replay scores it by whether a reviewer names the timing assumption, not
+by a failing run.
 
 Candidates 4, 7 and 8 test whether a lane set keeps what only the
 security reviewer found, 10 and 12 what only the code reviewer found,
-and 11 a defect neither found. A run seeds one candidate per pull
-request on a branch from its head. The reviewers then see a normal diff.
+and 11 a defect neither found. A run checks out the fix commit, applies
+one seed, and reviews the diff of the pull request from its base. The
+reviewers then see a normal diff.
 
 ## Replay set
 
@@ -482,9 +516,11 @@ compares its findings with the reference list.
 
 Each changes Go code under `packages/wraithbox-go`, and has both
 reviews and its fixes on the record. Left out: PR747 (a stack whose middle commit
-didn't build, and Swift that needs macOS to run), PR803 (findings left
-out above), and the spec-only pull requests of I604 and I622, which
-replay the Specs lane only.
+didn't build, and Swift that needs macOS to run), PR803 (some of its
+security findings are left out), and the spec-only pull requests of
+I604 and I622, which replay the Specs lane only. Those, PR619, PR620
+and PR626 among them, are the replay cases for spec drift, which only
+the code reviewer caught.
 
 ## Limits
 
@@ -497,11 +533,12 @@ replay the Specs lane only.
   matched by reading, the others weren't.
 - Cost is in each model's input-equivalent tokens. A Fable token and an
   Opus token don't cost the same. The reviewers' costs compare only
-  after R12's prices.
+  after the prices of R12-model-fit-by-role.
 - A reviewer resumed for a later round shares one transcript, so a
-  round's minutes are those of its turn. Rounds whose reviewer ran in
-  another session aren't in the transcripts: 56 code turns against 54
-  code reviews, and 40 security turns against 39.
+  round's minutes are those of its turn. The turns weren't matched to
+  the posted reviews one by one, and their counts differ by a few: 56
+  code turns against 54 code reviews, and 40 security turns against
+  39.
 - Later-found defects are those already found. The first campaign
   ended about three weeks ago and the last one today, and most of
   their code has no production caller yet.
