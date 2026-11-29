@@ -5,10 +5,10 @@ description: For our own first pass on Opus no difference from the built-in code
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, no for the rest. Decided 2026-11-29: B, today's two reviewers and the built-in skill stay, and no setup of the spike is adopted.** I841, which held option A, is closed as not planned. The Opus lanes are named only as possible input for a later experiment's design. Source: I825, X36-review-lanes. Uses the replay of X34-review-replay, part of I816.
+**Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, no for the rest, on weaker evidence for the mixed lanes. Decided 2026-11-29: B, today's two reviewers and the built-in skill stay, and no setup of the spike is adopted.** I841, which held option A, is closed as not planned. The Opus lanes are named only as possible input for a later experiment's design. Source: I825, X36-review-lanes. Uses the replay of X34-review-replay, part of I816.
 
 <Aside type="tip" title="What we learned">
-**Yes with conditions for our own first pass on Opus 5.5, and the conditions aren't met. No for the first pass on Sonnet 5.5 and for both sets of lanes.** The first pass found 22 of 57 known defects as the code reviewer, where the built-in skill found 25 and 21: no difference seen, but one run can't rule out a loss of 8.5, over a third of the skill's finds. It saves about $0.10 a pull request. The lanes report no defect twice and cost 48% to 63% of today's pair, but the Opus lanes find fewer known defects where they ran twice. The recommendation, and the decision, is B: keep today's two reviewers with the built-in skill.
+**Yes with conditions for our own first pass on Opus 5.5, and the conditions aren't met. No for the first pass on Sonnet 5.5 and for both sets of lanes, on weaker evidence for the mixed lanes.** The first pass found 22 of 57 known defects as the code reviewer, where the built-in skill found 25 and 21: no difference seen, but one run can't rule out a loss of 8.5, over a third of the skill's finds. It saves about $0.10 a pull request. The lanes report no defect twice and cost 48% to 63% of today's pair, but the Opus lanes find fewer known defects where they ran twice. The recommendation, and the decision, is B: keep today's two reviewers with the built-in skill.
 </Aside>
 
 ## The picture
@@ -94,9 +94,9 @@ The `fp-sonnet` and `lanes-mixed` setups aren't options. The Sonnet first pass l
 
 **The case for C.** The lanes answer most of the question: no duplicate findings, a third less money, a third less time, and on their first run no difference seen from today's pair, even with the key built from today's reviewers. Their `must-fix` misses show no difference from today's: today's first run missed two as well, and on the spec-drift cases the lanes found all five where today found four. Against that, on the seven pull requests where they ran twice they found 5 fewer, past even the top of that cutoff's range. That comparison wasn't planned, and it is the whole case against C. The judge rated more of the lanes' findings outside the key valid, but nobody else checked those.
 
-**What changed in review.** The first draft recommended A, after the seeded trees, and this one recommends B. The measured gain of A is about $0.10 and under a minute a pull request, against a possible loss of a third of the finds that one run can't rule out. And A's "recipe in our words" is also a recipe that misses each update's improvements to the skill and that we have to keep up. The scorecard can't measure that cost, but it outweighs $0.10.
+**The case for B.** A saves about $0.10 and under a minute a pull request. No difference in finds is seen, but one run can't rule out a loss of a third of them, and a small saving doesn't justify that risk. The maintainer's reason for deciding B points the same way: the built-in skill gets each Claude Code update's improvements at no cost to us, while a prompt of our own, in A or C, misses them and has to be kept up by us. The scorecard can't measure that cost.
 
-Confidence in B over A is moderate: no difference is seen either way, and B costs nothing to keep. Confidence in B over C is lower than the first draft said, because the evidence against C rests on second runs that weren't planned. C stays input for a later experiment's design.
+Confidence in B over A is moderate: no difference is seen either way, and B costs nothing to keep. Confidence in B over C is moderate too, because the evidence against C rests on second runs that weren't planned. C stays input for a later experiment's design.
 
 ## Impact
 
@@ -121,7 +121,7 @@ No `SEC*` control or spec describes the review harness, so no control is touched
 - <Badge text="verified" variant="success" /> On Sonnet 5.5 the same first pass found 11 of 57 and 2 of 13 `must-fix`.
 - <Badge text="verified" variant="success" /> The Opus lanes found 40 of 58 in their first run, against today's 41 and 44. The mixed lanes found 36, past the cutoff of 4.6, a reading that depends on which of their runs on PR799 and PR812 counts as the first.
 - <Badge text="verified" variant="success" /> On the seven pull requests where the Opus lanes ran twice, their mean is 31 of 45 against today's 36, past a cutoff of 3.2 (range 1.8 to 4.6) from both setups' noise. These second runs came from retries after a fault in the replay tool's check, not from a plan.
-- <Badge text="verified" variant="success" /> `must-fix`: today's first run, our own first pass and the Opus lanes' first run each found 11 of 13. No difference is seen.
+- <Badge text="verified" variant="success" /> `must-fix`, both reviewers together: today's first run, our own first pass with today's first security run, and the Opus lanes' first run each found 11 of 13. No difference is seen.
 - <Badge text="verified" variant="success" /> Today's two reviewers report 17 or 18 of the 58 known defects twice. A lanes review reports none twice.
 - <Badge text="inferred" variant="note" /> The first pass's recipe doesn't change with Claude Code versions, because it is a prompt in the repository and the reviewer can't call the built-in skill. For the same reason it gets none of the skill's improvements.
 - <Badge text="assumed" variant="caution" /> Each setup varies from run to run about as much as today's. Most items ran once. The seeded trees wouldn't test this, because they measure planted defects, not run-to-run noise.

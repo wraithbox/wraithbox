@@ -446,8 +446,9 @@ the Opus judge alone, and nobody else checked them:
 
 ### What the scorecard can't measure
 
-The built-in `code-review` skill improves with each Claude Code update,
-at no cost to us. A prompt of our own, the first pass or the lanes, has
+The maintainer named this cost when deciding. The built-in
+`code-review` skill improves with each Claude Code update, at no cost
+to us. A prompt of our own, the first pass or the lanes, has
 to be kept up by us, and misses those improvements. The spike puts no
 number on this. It counts against every setup but today's.
 
@@ -500,25 +501,20 @@ its proof did and a fault in the tool's check voided runs by mistake.
 
 ## Recommendation
 
-This section is a recommendation, not a rule. It changed in review,
-after the maintainer's decision below, and now agrees with it.
+This section is a recommendation, not a rule.
 
 - **Keep today's two reviewers.** The lanes on Opus find fewer known
   defects on the seven pull requests where they ran twice, past the
   noise there, and the lanes with two lanes on Sonnet are no better
-  placed. That rests on one unplanned comparison, so it is weaker than
-  the first draft said. X35-security-review-model keeps the security
-  reviewer on Fable 5.2 at high.
-- **Keep the built-in `code-review` skill.** The first draft
-  recommended our own first pass on Opus after the seeded trees. Two
-  things changed my mind. The measured gain is small: $1.28 against
-  $1.42 and $1.33 a pull request, about $0.10, and under a minute faster,
-  while one run can't rule out a loss of over a third of the finds.
-  And the first draft counted a recipe in our own words as a gain,
-  because a Claude Code update can't change it. A recipe we keep is
-  also a recipe that misses each update's improvements to the skill,
-  and has to be kept up by us. Neither weighs enough to move off the
-  skill for $0.10.
+  placed. That rests on one unplanned comparison, so the case against
+  the lanes is a weak one. X35-security-review-model keeps the
+  security reviewer on Fable 5.2 at high.
+- **Keep the built-in `code-review` skill.** Our own first pass on Opus
+  saves little: $1.28 against $1.42 and $1.33 a pull request, about
+  $0.10, and under a minute. No difference in finds is seen, but one
+  run can't rule out a loss of over a third of them. A small saving
+  doesn't justify that risk. The maintainer's reason in the decision
+  below, the upkeep of a prompt of our own, points the same way.
 - **Don't move the first pass to Sonnet.**
 - **Read `lanes-opus` as input for a later experiment's design.** With
   no agent on Fable it came within the noise in its first run, wrote no
@@ -533,6 +529,11 @@ which held the switch to our own first pass, is closed as not planned.
 `lanes-opus` stays named only as possible input for a later
 experiment's design.
 
+The maintainer's reason: the built-in skill gets its improvements with
+each Claude Code update at no cost to us, while a prompt of our own,
+the first pass or the lanes, has to be kept up by us and misses them
+("What the scorecard can't measure"). The recommendation above agrees.
+
 ## What it means for the specs
 
 Nothing. No `S*` page or `SEC*` control describes the review harness,
@@ -544,4 +545,4 @@ and the decision changes no agent file.
 The `results/` directory holds the tables and the proofs. Raw
 transcripts and review texts stay on the maintainer's disk.
 
-**Status:** Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, and no for the first pass on Sonnet and for both sets of lanes. Decided 2026-11-29 (I825): today's two reviewers and the built-in skill stay, no setup of this spike is adopted, and I841 is closed as not planned
+**Status:** Answered 2026-11-29: yes with conditions, not met, for our own first pass on Opus, no for the first pass on Sonnet and for the lanes on Opus, and no on weaker evidence for the mixed lanes. Decided 2026-11-29 (I825): today's two reviewers and the built-in skill stay, no setup of this spike is adopted, and I841 is closed as not planned.
