@@ -1,6 +1,6 @@
 ---
 title: Can a replay of past reviews tell two reviewer setups apart?
-description: Yes, with conditions. Two runs of today's reviewers differ on about one known defect in six, so two setups must differ by about 6 of 58 known defects with one run each, or about 4 with two runs, before the replay shows it.
+description: Yes, with conditions. Two runs of today's reviewers differ on 18% of the known defects, so setups run once each must differ by 7 or more of 58 to be more than chance, or by 5 or more in the mean of two runs.
 ---
 
 import { Aside, Badge } from '@astrojs/starlight/components';
@@ -8,7 +8,7 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 **Answered 2026-11-29: yes, with conditions.** Source: I823, X34-review-replay. Informs X35-security-review-model (I824) and X36-review-lanes (I825), part of I816.
 
 <Aside type="tip" title="What we learned">
-**Yes, with conditions.** Replaying today's two reviewers twice on the same pull requests changes about one found defect in six. The replay therefore shows a difference between two setups of about 6 of the 58 known defects with one run each, or about 4 with two. The recommendation is two runs per setup in I824 and I825, about $63 per run of today's setup, and your verdicts on ten findings to check the judge.
+**Yes, with conditions.** Replaying today's two reviewers twice on the same pull requests changes 18% of the found defects. Two setups run once each must differ by 7 or more of the 58 known defects to be more than chance, or by 5 or more in the mean of two runs, and those cutoffs could be a few defects either way. The recommendation is to stage the runs within what is left of the budget, and to check the judge with your verdicts on ten findings.
 </Aside>
 
 ## The picture
@@ -61,32 +61,42 @@ Figure 1. The noise floor of X34-review-replay: today's code and security review
 
 ## Options
 
-How X35-security-review-model and X36-review-lanes use the replay.
+How X35-security-review-model and X36-review-lanes use the replay. I816 has about $287 left of its $500 for these two spikes, X37-sonnet-builder and the builders.
 
 <div class="wb-options">
 <div class="wb-option" data-recommended>
 
-### A. Two runs per setup
+### A. Staged runs
 
-Each setup runs twice on all nine pull requests. Today's setup gets its second run on the four pull requests that have one. A total difference under about 4 known defects reads as no difference.
+Each setup runs once on all nine pull requests. A setup that finds 7 or more known defects fewer than today's is dropped. Today's setup then gets its second run on the four pull requests that have one, and so does any setup you would consider adopting. Those compare on the mean of two runs.
 
-- **Cost:** twice a setup's price per run. Today's setup costs about $63 a run with its judge, $50 of it the security reviewer. Its missing second run costs about $26.
-- **Shows:** a difference of about 4 of 58 defects, 7%.
+- **Cost:** one run per setup, plus $21 for today's missing security runs (X35-security-review-model) or $26 with the code reviewer (X36-review-lanes), plus one run per setup you would adopt. Today's security reviewer costs $50.42 a run and the code reviewer $12.78.
+- **Shows:** a setup that is 7 or more worse after one run, and a difference of 5 or more between the finalists.
 
 </div>
 <div class="wb-option">
 
-### B. One run per setup
+### B. Two runs per setup
+
+Each setup runs twice on all nine pull requests, and today's setup gets its second run.
+
+- **Cost:** estimated at about $160 for X35-security-review-model and $130 for X36-review-lanes, more than is left beside X37-sonnet-builder and the builders.
+- **Shows:** a difference of 5 or more in the means. A true difference is found 80% of the time from about 7.
+
+</div>
+<div class="wb-option">
+
+### C. One run per setup
 
 Each setup runs once. Today's setup keeps its single `today-1` run.
 
-- **Cost:** half of A.
-- **Shows:** a difference of about 6 of 58, 10%. A smaller one can't be told from chance.
+- **Cost:** about half of B.
+- **Shows:** a difference of 7 or more. A true difference is found 80% of the time only from about 9.
 
 </div>
 <div class="wb-option">
 
-### C. No replay
+### D. No replay
 
 A reviewer setup is judged only in a live campaign, as before X34-review-replay.
 
@@ -96,18 +106,20 @@ A reviewer setup is judged only in a live campaign, as before X34-review-replay.
 </div>
 </div>
 
-**The case for B.** If X35-security-review-model's candidate finds 6 or more defects fewer, or about as many at a much lower price, one run already says so, and the money saved pays for a seed review or a third setup. A second run changes the reading only when the first difference is between about 4 and 6.
+**The case for B.** Staging trusts the first run to drop a setup, and that run has the widest noise: the one-run cutoff could be anywhere from about 4 to 9, and the security reviewer's second batch found 6 more defects than its first with nothing changed. Two runs for every setup halve the variance of each comparison, and every setup is judged the same way. If the money is there, B is the fairer test.
 
-Confidence in A is medium. The noise was measured on five pull requests, two runs each. If the four that ran once vary much more or much less, the 4 and 6 move with them.
+Confidence in A is medium. The noise was measured on five pull requests, two runs each, and rests on 7 disagreeing entries. If entries aren't independent, or another setup varies more than today's, every cutoff is too low.
 
 ## Evidence
 
-- <Badge text="verified" variant="success" /> Two runs of today's setup disagree on 13% of the known defects for the code reviewer, 17% for the security reviewer and 16% for both together, over PR734, PR740, PR799, PR804 and PR812 (X34-review-replay, "Replay against replay").
-- <Badge text="inferred" variant="note" /> The 6 and 4 defects follow from those shares scaled to the 58 defects, at twice the standard deviation of the difference between two totals. They assume the other four pull requests vary the same way.
-- <Badge text="verified" variant="success" /> The Opus and Sonnet judges name the same known defect for 103 of the 105 findings either one matches. On whether a new finding is valid, they agree on 59 of 74 (X34-review-replay, "The two judges").
-- <Badge text="verified" variant="success" /> One run of today's setup on the nine pull requests cost $12.78 for the code reviewer and $50.42 for the security reviewer, and $3.43 to judge with Opus.
+- <Badge text="verified" variant="success" /> Two runs of today's setup disagree on 7 of 38 known defects for the code reviewer (18%), 8 of 38 for the security reviewer (21%) and 7 of 39 for both together (18%), over the `today-1` and `today-2` runs of PR734, PR740, PR799, PR804 and PR812 (X34-review-replay, "Replay against replay").
+- <Badge text="inferred" variant="note" /> The cutoffs of 7 with one run and 5 with two, for both reviewers and for the security reviewer alone, follow from those rates scaled to the 57 or 58 defects, at twice the standard deviation of the difference between two totals. The 95% range of the rate puts them at about 4 to 9 and 3 to 6.
+- <Badge text="assumed" variant="caution" /> Defects are found or missed independently, the four pull requests that ran once vary like the five that ran twice, and every setup varies as much as today's.
+- <Badge text="verified" variant="success" /> The security reviewer's `today-2` batch found 24 of 38 where `today-1` found 18. Both judges name the same one-sided defects, the judge's pool didn't change a match, and the shift is spread over four pull requests. Why `today-1` found fewer is unexplained.
+- <Badge text="verified" variant="success" /> The Opus and Sonnet judges name the same known defect for 103 of the 105 findings either one matches. On whether a new finding is valid, they agree on 59 of 74. Opus is the more lenient: it alone calls 11 valid, Sonnet alone 6 (X34-review-replay, "The two judges").
+- <Badge text="verified" variant="success" /> One run of today's setup on the nine pull requests cost $12.78 for the code reviewer and $50.42 for the security reviewer, and $3.43 to judge with Opus, $66.63 in all.
 - <Badge text="verified" variant="success" /> All twelve seeded trees of R11-review-overlap pass its checklist, and seven show their defect by reading only.
-- <Badge text="assumed" variant="caution" /> The judge's calls on new findings are right often enough to count them. Your verdicts on the ten findings in X34-review-replay, "For the maintainer to judge", test this.
+- <Badge text="assumed" variant="caution" /> The judge's calls on new findings are right often enough to count them. Your verdicts on the ten findings in X34-review-replay, "For the maintainer to judge", test this, and decide whether Opus stays the judge.
 
 ## What this unblocks
 
@@ -117,9 +129,9 @@ Confidence in A is medium. The noise was measured on five pull requests, two run
 <details>
 <summary>Details and glossary</summary>
 
-**Why the original reviews can't serve as the bar.** The known defects were collected from the original reviews themselves, so those reviews find most of them by construction. They also ran on an older Claude Code, whose built-in review skill used eight angles where it now uses four. Today's replay finds 25 and 34 of 57 where the originals found 34 and 40, and that gap can't be split between the version, the noise and the key.
+**Why the original reviews can't serve as the bar.** The known defects were collected from the original reviews themselves, so those reviews find most of them by construction. They also ran on an older Claude Code, whose built-in review skill used eight angles where it now uses four. Today's replay finds 25 and 34 of 57 where the originals found 34 and 40, and that gap can't be split between the version, the noise and the key. The key also means a setup that finds other real defects doesn't get recall for them, which works against review lanes.
 
-**What went wrong with the tool.** The check that a reviewer stayed in its clone threw out five valid runs at first. A judge once climbed out of its clone and was rerun. And the scorer counted three of the judge's matches as misses, because the judge dropped a rating suffix from a key id. The tool now handles each of these, and the result page describes them.
+**What went wrong with the tool.** The check that a reviewer stayed in its clone threw out five valid runs at first, and their retries became extra replicates. A judge once climbed out of its clone and was rerun. And the scorer counted three of the judge's matches as misses, because the judge dropped a rating suffix from a key id. The tool now handles each of these, and the result page describes them.
 
 **Glossary**
 

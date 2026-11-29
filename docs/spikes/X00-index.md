@@ -48,7 +48,7 @@ filed, and `mise run doc:index` adds its row. The workflow is in `docs/agents/sp
 | X31-admin-channel | A root shell from a second guest daemon | Answered 2026-11-08: yes, with conditions. Decided 2026-11-10 (I614): A |
 | X32-project-metrics | Measuring V1 progress, effort and quality | Answered 2026-11-02: yes, with conditions. Repeat it at each milestone close through I544, using `cost-state` for cost and a time log to calibrate the human model |
 | X33-restore-downgrade | Restore image downgrade | Answered 2026-11-29: no. Apple's signing server signs VM builds back to 13.0, and the version `VZMacOSRestoreImage` reports comes from the unsigned build manifest |
-| X34-review-replay | Replaying a campaign's reviews | Answered 2026-11-29: yes, with conditions. Two setups must differ by about 6 of 58 reference defects with one run each, or about 4 with two runs |
+| X34-review-replay | Replaying a campaign's reviews | Answered 2026-11-29: yes, with conditions. Setups run once each must differ by 7 or more of 58 reference defects to be more than chance, or by 5 or more in the mean of two runs. |
 | X35-security-review-model | The security reviewer on a cheaper model or at lower effort | Open |
 | X36-review-lanes | A review skill of our own, in lanes | Open |
 | X37-sonnet-builder | A builder on Sonnet | Open |
@@ -407,9 +407,9 @@ pass or fail rule decides (I816).
   it.
   Tracked in I823.
   Answered yes, with conditions, in the result page X34-review-replay:
-  two runs of today's setup disagree on about one reference defect in
-  six, so a single run of each setup shows a difference of about 6 of
-  the 58, and two runs about 4.
+  two runs of today's setup disagree on 18% of the reference defects,
+  so setups run once each must differ by 7 or more of the 58 to be more
+  than chance, or by 5 or more in the mean of two runs.
 - **X35-security-review-model: The security reviewer on a cheaper
   model or at lower effort.**
   Does the security reviewer, with its prompt unchanged, find the same

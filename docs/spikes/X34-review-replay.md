@@ -17,9 +17,15 @@ Wraith Box, not the product.
   how many runs a setup needs for that.
 - **You are approving:** the answer, yes with conditions, and these
   conditions:
-  - one run of each of two setups shows a difference of about 6
-    reference defects over the nine pull requests, and two runs of each
-    show about 4. A smaller difference can come from chance alone;
+  - over the nine pull requests, with one run of each of two setups, a
+    difference of 7 or more of the 58 reference defects is more than
+    chance. With two runs of each, a difference of 5 or more in their
+    means is. Both cutoffs rest on 7 disagreeing entries and could be
+    anywhere from about 4 to 9 (one run) and 3 to 6 (two runs);
+  - a true difference is found 80% of the time only when it's about 9
+    defects with one run each, or about 7 with two;
+  - for the security reviewer alone, which is all X35-security-review-model
+    changes, the cutoffs are also 7 and 5;
   - the judge's call on whether a new finding is valid is the weakest
     part. The two judges name the same reference defect for 103 of the
     105 findings either one matches, but disagree on 15 of 74 new
@@ -28,12 +34,19 @@ Wraith Box, not the product.
     rank a setup, because the answer key came from those reviews.
 - **Controls touched:** none. No `SEC*` control or spec describes the
   review harness.
-- **Assumed:** that runs vary from each other the same way on the four
-  pull requests that ran once as on the five that ran twice.
+- **Assumed:**
+  - that runs vary from each other the same way on the four pull
+    requests that ran once as on the five that ran twice;
+  - that reference entries are found or missed independently of each
+    other. If a run that misses one defect often misses its neighbors,
+    the cutoffs are too low;
+  - that every setup has the same disagreement rate as today's. Only
+    today's setup was measured.
 - **Open decisions:** your verdicts on the ten findings under "For the
   maintainer to judge", which say how far the judge's validity calls
-  can be trusted. The recommendation below is a recommendation, not a
-  rule.
+  can be trusted and which judge to keep. How many runs per setup to
+  spend, given what is left of the budget of I816. The recommendation
+  below is a recommendation, not a rule.
 
 ## Question
 
@@ -45,18 +58,21 @@ differences worth acting on.
 
 ## Answer
 
-**Yes, with conditions.** Two runs of today's setup disagree on about
-one reference defect in six. Over the nine pull requests of the replay
-set, a difference between two setups has to be about 6 of the 58
-reference defects before one run of each can show it, and a second run
-of each brings that down to about 4. The judges agree on what a finding
-matches, so recall is measured well. They agree less on whether a new
-finding is valid.
+**Yes, with conditions.** Two runs of today's setup disagree on 18%
+of the reference defects, about one in five or six. Over the nine pull
+requests of the replay set, two setups run once each have to differ by
+7 or more of the 58 reference defects before the difference is more
+than chance, and by 5 or more in the mean of two runs each. Those
+cutoffs come from 7 disagreeing entries, so they're rough: about 4 to 9
+with one run, 3 to 6 with two. A true difference shows most of the time
+only from about 9 defects with one run, or 7 with two. The judges agree
+on what a finding matches, so recall is measured well. They agree less
+on whether a new finding is valid.
 
 ## How it was measured
 
 The tool, the setups and every table are on the spike branch:
-[`spikes/x34-review-replay/` at 817c50a](https://github.com/wraithbox/wraithbox/tree/817c50af73ddb1c2632702b85080516c19ba5e15/spikes/x34-review-replay).
+[`spikes/x34-review-replay/` at 0415e02](https://github.com/wraithbox/wraithbox/tree/0415e027b04b2313f891b3a31d47fbc096e95fda/spikes/x34-review-replay).
 Its `README.md` says how a replay runs.
 
 - **Setup "today":** the code reviewer on Opus 5.5 at medium with the
@@ -72,9 +88,15 @@ Its `README.md` says how a replay runs.
   - `today-2`: PR734, PR740, PR799, PR804 and PR812, both reviewers,
     10 runs;
   - `proof`: PR734 both reviewers, 2 runs;
-  - four extra replicates: three runs cleared after a false void
-    (PR740 code, PR798 security, PR804 code) and one PR734 security
-    proof run.
+  - four extra replicates, the retries of runs that the check first
+    voided and a later fix to the check cleared: PR734 security
+    (`proof`), and PR740 code, PR798 security and PR804 code
+    (`today-1`). Only the PR804 retry was itself voided and cleared.
+
+  Of the valid runs of a pull request, reviewer and label, the earliest
+  keeps the label, so a cleared run keeps its place and its retry
+  becomes the extra. Extras never count in recall or in the scorecard.
+  They appear only in the "every replicate" columns and the ranges.
 - **Judges:** every run was judged twice, by Opus 5.5 at medium and by
   Sonnet 5.5 at medium. The tables use the Opus judge unless they say
   otherwise.
@@ -102,7 +124,7 @@ included.
 | PR799 | 3/4/3 of 8 | 0/1/0 of 4 | 1/1/1 of 1 | 1/1/1 of 1 | 1/1/1 of 2 | 0/1/0 of 2 | 3, 4 |
 | PR804 | 4/3/2 of 11 | 3/2/2 of 6 | 1/0/0 of 3 | 0/1/0 of 1 | 0/0/0 of 1 | 1/1/1 of 1 | 3, 3, 4 |
 | PR812 | 4/3/2 of 11 | 2/1/1 of 8 | 1/2/1 of 2 | - | 1/0/0 of 1 | 1/2/1 of 3 | 3, 4 |
-| Total | 13/12/9 of 38 | | | | | 4/5/3 of 6 | |
+| Total | 13/12/9 of 38 | 7/6/5 of 23 | 3/3/2 of 7 | 1/2/1 of 4 | 2/1/1 of 4 | 3/5/3 of 7 | |
 
 The extra code runs pair the same way: on PR740 the extra found 3
 where `today-1` and `today-2` found 2 each, and on PR804 it found 3,
@@ -117,7 +139,7 @@ of which 2 overlap with `today-1` and all 3 with `today-2`.
 | PR799 | 5/7/5 of 8 | 2/3/2 of 4 | 1/1/1 of 1 | 0/1/0 of 1 | 2/2/2 of 2 | 1/2/1 of 2 | 5, 7 |
 | PR804 | 5/6/5 of 11 | 3/4/3 of 6 | 1/1/1 of 3 | 1/1/1 of 1 | 0/0/0 of 1 | 1/1/1 of 1 | 5, 6 |
 | PR812 | 3/5/2 of 11 | 1/4/1 of 8 | 2/1/1 of 2 | - | 0/0/0 of 1 | 2/2/1 of 3 | 3, 5 |
-| Total | 18/24/17 of 38 | | | | | 5/6/4 of 6 | |
+| Total | 18/24/17 of 38 | 9/15/9 of 23 | 4/3/3 of 7 | 3/4/3 of 4 | 2/2/2 of 4 | 5/6/4 of 7 | |
 
 **Both reviewers together.** A setup replaces both reviewers, so this
 is the union per pull request: one code run and one security run make
@@ -131,24 +153,76 @@ run.
 | PR799 | 6/7/6 of 8 | 2/3/2 of 4 | 1/1/1 of 1 | 1/1/1 of 1 | 2/2/2 of 2 | 1/2/1 of 2 | 6 to 7 / 6 to 7 / 6 |
 | PR804 | 7/7/6 of 11 | 4/5/4 of 6 | 2/1/1 of 3 | 1/1/1 of 1 | 0/0/0 of 1 | 1/1/1 of 1 | 6 to 8 / 6 to 7 / 6 |
 | PR812 | 5/6/4 of 11 | 2/4/2 of 8 | 2/2/2 of 2 | - | 1/0/0 of 1 | 2/3/2 of 3 | 5 to 6 / 3 to 6 / 2 to 4 |
-| Total | 23/26/21 of 39 | | | | | 5/7/5 of 6 | |
+| Total | 23/26/21 of 39 | 11/16/11 of 23 | 5/4/4 of 7 | 4/4/4 of 5 | 3/2/2 of 4 | 5/7/5 of 7 | |
 
-On these five pull requests the second security run found 6 reference
-defects more than the first, with nothing changed. Two runs of one
-setup disagree on 13% of the reference defects for the code reviewer,
-17% for the security reviewer and 16% for both together, as a mean
-over the five pull requests.
+**How often two runs disagree.** The rate is pooled over the `today-1`
+and `today-2` runs of these five pull requests, the extras left out:
+entries found by one run only, over all entries. The code reviewer's
+runs disagree on 7 of 38 entries (18%), the security reviewer's on 8 of
+38 (21%), and both together on 7 of 39 (18%). With the Sonnet judge the
+code reviewer's count is 6, and the other two are the same.
 
-**How large a difference a run can show.** Over the nine pull
-requests, two setups have to differ by about 6 of the 58 reference
-defects (10%) before a single run of each shows it beyond chance, and
-a second run of each lowers that to about 4 (7%). The estimate takes
-the share of defects that two runs of one setup disagree on as the
-variance of the difference between two totals, scales it to the 58
-entries, and asks for twice its standard deviation. It assumes the
-four pull requests that ran once vary like the five that ran twice.
-A single class, or the 13 `must-fix` entries alone, has too few
-entries to show anything short of a large change.
+**How large a difference is more than chance.** For an entry found
+with chance p, two runs disagree on it with chance 2p(1-p), which is
+also the variance of the difference between them. So the disagreement
+rate, scaled to the entries of the nine pull requests, is the variance
+of the difference between two setups' totals when nothing differs. The
+cutoff is twice its standard deviation: two identical setups differ by
+more about 1 time in 20. The range comes from the exact 95% range of
+the disagreeing count, which is small.
+
+| Reviewer | Entries, nine PRs | Cutoff, one run each | Range | Cutoff, mean of two runs each | Range | Found 80% of the time, one run | Two runs |
+|---|---|---|---|---|---|---|---|
+| code | 57 | 6.5 | 4.2 to 8.8 | 4.6 | 3.0 to 6.3 | 9.2 | 6.5 |
+| security | 57 | 6.9 | 4.7 to 9.2 | 4.9 | 3.3 to 6.5 | 9.8 | 7.0 |
+| both | 58 | 6.5 | 4.2 to 8.8 | 4.6 | 3.0 to 6.2 | 9.2 | 6.5 |
+
+Totals are whole numbers, so with one run of each setup a difference of
+7 or more of the 58 is more than chance, and with two runs of each a
+difference of 5 or more in the means. The cutoff is about the
+difference seen when nothing has changed. A true difference of 7 is
+found only about half the time. It has to be about 9 with one run, or
+about 7 with two, before the replay finds it 80% of the time (the
+right-hand columns). X35-security-review-model changes only the
+security reviewer, and its cutoffs are also 7 and 5. A single class, or
+the 13 `must-fix` entries alone, has too few entries to show anything
+short of a large change.
+
+These figures assume that entries are found or missed independently of
+each other, that the four pull requests that ran once vary like the
+five that ran twice, and that a new setup varies as much as today's.
+If a run that misses one defect often misses its neighbors, the
+variance is larger and the cutoffs are too low.
+
+**The security reviewer's shift.** With nothing changed, `today-2`'s
+security runs found 24 of the 38 entries where `today-1`'s found 18,
+and 7 of the 8 entries they disagree on go to `today-2`. That
+difference of 6 is above the cutoff of 5.7 that the five pull requests
+give on their own (twice the square root of 8). What the stored runs
+show, without a new session (`results/shift.md`):
+
+- **It isn't the judge.** The Sonnet judge finds exactly the same 8
+  one-sided entries as the Opus judge.
+- **It isn't the pool.** Each judge's pool of new findings grows as
+  runs are judged, and the Opus judge of a `today-2` run saw a larger
+  one (PR740 6 against 1, PR804 7 against 0). The Sonnet judge saw the
+  same or nearly the same pool for both runs (PR804 5 against 4) and
+  made the same matches. The larger pool didn't change a match.
+- **It's spread out.** The 7 entries are on four pull requests: 1 on
+  PR740, 2 on PR799, 1 on PR804 and 3 on PR812.
+- **The runs look alike.** Both batches made 31 security findings at
+  about the same cost ($29.25 and $29.57). `today-1` had more of them
+  judged new: 5 valid and 8 not valid, against 0 and 5. For 3 of the 7
+  entries, `today-1` had no finding in that file at all.
+- **`today-2` is the one near the originals.** On the five pull
+  requests, the original security reviews found 25, `today-2` 24 and
+  `today-1` 18.
+
+Why `today-1` found fewer stays unexplained. The batches ran
+an hour apart on the same Claude Code version and setup. If entries
+are independent, a split of 7 to 1 or more lopsided happens about 7%
+of the time, so chance remains possible. If they aren't independent,
+the cutoffs above are too low.
 
 ### Replay against the original reviews
 
@@ -257,6 +331,11 @@ calls valid, with its class and confidence.
 | PR812 | security F3 | fail-closed | fold | low | [`respond.go:108`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/respond.go#L108) |
 | PR812 | security F6 | test-gap | fold | medium | [`fuzz_test.go:47`](https://github.com/wraithbox/wraithbox/blob/08e77a6e366ceb56bfb69a45843fb9f3025c1720/packages/wraithbox-go/internal/proxyd/http1/fuzz_test.go#L47) |
 
+These new findings, and items 3, 8 and 10 under "For the maintainer to
+judge", weren't checked against `main`, so some may still be there.
+The coordinator triages them after the experiments of I816, which
+tracks that.
+
 The misses and extra finds of every run, `today-2` and the extras
 included, are in `results/scorecard-opus.md` on the spike branch.
 
@@ -277,6 +356,13 @@ verdict and the same entry. Split by what each call drives:
   gave low confidence to 29 of its 69 calls on a new finding, and Opus
   to 18 of 67.
 
+Opus is the more lenient judge. Both matches that only Opus makes give
+recall credit to a finding that concludes there is no defect (items 6
+and 9 below), and Opus alone calls 11 findings valid where Sonnet alone
+calls 6. All 22 findings the judges treat differently are in
+[`results/judges.md`](https://github.com/wraithbox/wraithbox/blob/0415e027b04b2313f891b3a31d47fbc096e95fda/spikes/x34-review-replay/results/judges.md)
+on the spike branch. The ten below are a sample of them.
+
 **What a Sonnet judge would change** in the `today-1` scorecard:
 
 | | Opus judge | Sonnet judge |
@@ -289,9 +375,10 @@ verdict and the same entry. Split by what each call drives:
 | False `must-fix` | PR722 security F1 | PR804 code F2 |
 | Judging 18 runs | $3.43 | $1.27 |
 
-The noise floor barely moves with Sonnet: 12% for the code reviewer,
-17% for security, and 16% for both, which gives the same 6 and 4
-defects for both reviewers together. Sonnet marked 63 of its 69 calls
+The noise floor barely moves with Sonnet: the code reviewer's runs
+disagree on 6 of 38 entries (16%) where Opus gives 7, and security and
+both together keep 8 and 7, so the cutoffs for both together and for
+security are the same. Sonnet marked 63 of its 69 calls
 on a new finding "not tried" for reproduction, and Opus 23 of 67.
 
 ### Cost of one replay
@@ -309,8 +396,8 @@ same five.
 For X35-security-review-model (I824), a candidate replaces only the
 security reviewer. Two runs of a candidate cost twice its price per
 run, which is $50 for today's reviewer, and today's setup needs its
-second run on PR722, PR746, PR798 and PR808 ($21 at the `today-1`
-prices). For X36-review-lanes (I825), today's code reviewer costs $13
+second run on PR722, PR746, PR798 and PR808 ($21 for the security
+reviewer at the `today-1` prices, or $26 with the code reviewer). For X36-review-lanes (I825), today's code reviewer costs $13
 per run of the set, and a setup in lanes costs what its lanes cost.
 In either spike the reviewers cost about 95% of a replay and the judge
 about 5%.
@@ -318,12 +405,14 @@ about 5%.
 ### What went wrong with the tool
 
 - **False voids.** The check that a reviewer stayed in its clone threw
-  out five valid runs. One `cd` inside a command moved the shell, a Go
-  import named `github.com` inside a heredoc, and four sessions read
-  their own saved tool output under Claude Code's project directory.
-  The check now follows a `cd`, reads only URLs as network use, and
-  allows the session's own project directory. All five were cleared
-  with `check --write`, and none of them had read outside its clone.
+  out five valid runs. The PR734 security `proof` run was voided for a
+  `cd` inside a command that moved the shell and for a Go import named
+  `github.com` inside a heredoc. Four runs (PR740 code, PR798 security
+  and both PR804 code runs of `today-1`) read their own saved tool
+  output under Claude Code's project directory. The check now follows
+  a `cd`, reads only URLs as network use, and allows the session's own
+  project directory. The five runs were cleared with `check --write`,
+  and none of them had read outside its clone.
 - **The judge left its clone.** One judging of PR812 security ran
   `cd ..` from the clone's root, and its reads there failed. The check
   caught it, and the run was judged again for $0.24.
@@ -450,35 +539,75 @@ Seven, seeds 1, 2, 7, 9, 10, 11 and 12, show it by reading only. None
 was dropped, and none was reviewed here. `seeds.json` on the spike
 branch holds each seed's commit and checks.
 
+### What this replay can't show
+
+- **Defects outside the key.** Recall is scored against a key built
+  from the original reviews. A setup that finds other real defects gets
+  pool credit for them, not recall. That works against the lanes of
+  X36-review-lanes and a review recipe of our own, which look for
+  defects differently. This is a third warning on top of the two under
+  "Replay against the original reviews".
+- **The noise of another setup.** Only today's setup ran twice. A
+  candidate on another model or at another effort may vary more, and
+  then its cutoffs are larger.
+- **Drift.** Both batches ran on one day, an hour apart, on one Claude
+  Code version. The replay says nothing about how much a setup changes
+  between days or versions, and the security shift above may already
+  be some of it.
+
 ## Summary
 
 Today's two reviewers, replayed on the nine pull requests, find 41 of
 the 58 known defects together. Run them again with nothing changed and
-about one defect in six comes out differently, found once and missed
-the other time. So a replay can rank two setups only when they differ
-by about six defects with one run each, or about four with two runs.
-That is enough to see a reviewer that finds a tenth of the defects
-more or fewer. It isn't enough to see a small change, or a change in one class
-of defect. The judge is reliable on what a finding matches, and less
+about one defect in five or six comes out differently, found once and
+missed the other time. So two setups run once each must differ by 7 or
+more defects before the difference is more than chance, or by 5 or more
+in the mean of two runs each. Those cutoffs rest on few disagreements
+and could be a few defects either way. A true difference is found most
+of the time only when it is about 9 defects with one run, or 7 with
+two, which is a large change. A small change, or a change in one class
+of defect, doesn't show. The security reviewer's second batch found 6
+more defects than its first with nothing changed, and that stays
+unexplained. The judge is reliable on what a finding matches, and less
 so on whether a new finding is real. The original reviews score higher
 than today's replays, but that comparison favors the originals by
-construction. One replay of today's setup costs about $63, and the
-security reviewer is four fifths of that.
+construction. One replay of today's setup costs $66.63 with the Opus
+judge, $63.20 of it the two reviewers and $50.42 the security reviewer.
 
 ## Recommendation
 
-This section is a recommendation, not a rule.
+This section is a recommendation, not a rule. How much to spend is the
+maintainer's call. I816 has $500 in total, and about $213 was spent when
+the replay batches ended, which leaves about $287 for X35-security-review-model,
+X36-review-lanes, X37-sonnet-builder and the builders.
 
-- Score each setup in X35-security-review-model and
-  X36-review-lanes with two runs on all nine pull requests, and give
-  today's setup its second run on the four pull requests that have one.
-  Read a total difference under about 4 defects as no difference.
-- Keep the Opus judge. It matches what Sonnet matches, tries more of
-  the new findings in the code, and costs about 5% of a replay. Read the new
-  findings it calls valid before counting them in a setup's favor.
+- **Stage the runs.** Run each setup once on all nine pull requests.
+  Drop a setup that finds 7 or more defects fewer than today's. Then
+  give today's setup its second run on PR722, PR746, PR798 and PR808,
+  and give a second run to any setup you would consider adopting, and
+  compare the means of two runs (cutoff 5). The costs of the options:
+
+  | Option | X35-security-review-model | X36-review-lanes |
+  |---|---|---|
+  | Two runs per setup | about $160 | about $130 |
+  | One run per setup | about half of that | about half of that |
+  | Staged | one run per setup, plus $21 for today's missing security runs, plus one run per setup you would adopt | one run per setup, plus $26 for today's missing runs, plus one run per setup you would adopt |
+
+  Today's security reviewer costs $50.42 a run of the set and today's
+  code reviewer $12.78, and a candidate costs what its model costs. The
+  two-run figures are estimates for each spike's planned setups.
+- **Keep the Opus judge for now,** and decide with your ten verdicts. Opus
+  is the more lenient of the two: it alone credits items 6 and 9 as
+  matches, and calls 11 findings valid where Sonnet calls 6. If you
+  side with Sonnet on items 6 and 9 and on most of items 2, 3, 4, 8 and
+  10, where Opus alone says valid, switch to the Sonnet judge or count
+  a finding only when both judges agree. If you side with Opus on most
+  of them, keep it. Either way, read the new findings a judge calls
+  valid before counting them in a setup's favor.
 - Don't use the comparison with the original reviews to pick a setup.
 - Run the seeds in X35-security-review-model and X36-review-lanes as
-  R11-review-overlap plans, as a second signal next to the replay.
+  R11-review-overlap plans, as a second signal next to the replay that
+  doesn't depend on the original reviews' key.
 
 ## What it means for the specs
 
@@ -487,8 +616,8 @@ and the method of I816 holds.
 
 ## Spike branch
 
-[`spike/x34-review-replay` at 817c50a](https://github.com/wraithbox/wraithbox/tree/817c50af73ddb1c2632702b85080516c19ba5e15/spikes/x34-review-replay).
+[`spike/x34-review-replay` at 0415e02](https://github.com/wraithbox/wraithbox/tree/0415e027b04b2313f891b3a31d47fbc096e95fda/spikes/x34-review-replay).
 The `results/` directory holds the scored tables of every run and both
 judges. Raw transcripts and review texts stay on the maintainer's disk.
 
-**Status:** Answered 2026-11-29: yes, with conditions. Two setups must differ by about 6 of 58 reference defects with one run each, or about 4 with two runs
+**Status:** Answered 2026-11-29: yes, with conditions. Setups run once each must differ by 7 or more of 58 reference defects to be more than chance, or by 5 or more in the mean of two runs.
