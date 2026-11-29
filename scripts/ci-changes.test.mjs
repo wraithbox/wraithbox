@@ -669,6 +669,16 @@ describe('fetchPassedRuns', () => {
 		await expect(fetchPassedRuns(env, fetchRuns)).rejects.toThrow(why);
 	});
 
+	test('gives up on an API that does not answer', async () => {
+		/**
+		 * A stand-in for fetch that never answers, and fails once the
+		 * request is aborted.
+		 * @type {(url: string, init: RequestInit) => Promise<Response>}
+		 */
+		const stall = (_url, init) => new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason)));
+		await expect(fetchPassedRuns(env, stall, 20)).rejects.toThrow('did not answer within 20 ms');
+	});
+
 	test.each([
 		['no token', { ...env, GH_TOKEN: '' }, 'GH_TOKEN is not set'],
 		['no repository', { ...env, GITHUB_REPOSITORY: undefined }, 'is not owner/name'],

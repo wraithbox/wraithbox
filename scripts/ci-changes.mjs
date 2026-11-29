@@ -309,6 +309,9 @@ const COMMIT_ID = /^[0-9a-f]{40}$/;
 /** The workflow whose passed runs on main a push diffs against (#827). */
 export const WORKFLOW = 'ci.yml';
 
+/** How long the runs list may take, well inside the `changes` job's 5 minutes. */
+const FETCH_TIMEOUT_MS = 30_000;
+
 /** The events of a ci.yml run on main that count as a passed run. */
 const PASSING_EVENTS = ['push', 'workflow_dispatch'];
 
@@ -320,22 +323,33 @@ const PASSING_EVENTS = ['push', 'workflow_dispatch'];
 /**
  * The passed runs of ci.yml on main, newest first, from the GitHub API.
  * Reads GH_TOKEN (a token with `actions: read`), GITHUB_REPOSITORY and
- * GITHUB_API_URL. Throws on any failure.
+ * GITHUB_API_URL. Throws on any failure, and when the API hasn't answered
+ * within `timeoutMs`, so that a stall ends in the logged every-job path
+ * and not in the `changes` job's own timeout, which fails `CI result`.
  * @param {Record<string, string | undefined>} env
  * @param {(url: string, init: RequestInit) => Promise<Response>} fetchRuns
+ * @param {number} timeoutMs
  * @returns {Promise<Run[]>}
  */
-export async function fetchPassedRuns(env, fetchRuns = fetch) {
+export async function fetchPassedRuns(env, fetchRuns = fetch, timeoutMs = FETCH_TIMEOUT_MS) {
 	const repo = env.GITHUB_REPOSITORY ?? '';
 	if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`GITHUB_REPOSITORY ${JSON.stringify(repo)} is not owner/name`);
 	if (!env.GH_TOKEN) throw new Error('GH_TOKEN is not set');
 	const api = env.GITHUB_API_URL ?? 'https://api.github.com';
 	const url = `${api}/repos/${repo}/actions/workflows/${WORKFLOW}/runs?branch=main&status=success&per_page=100`;
-	const response = await fetchRuns(url, {
-		headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${env.GH_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28' },
-	});
-	if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-	const body = await response.json();
+	const signal = AbortSignal.timeout(timeoutMs);
+	let body;
+	try {
+		const response = await fetchRuns(url, {
+			headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${env.GH_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28' },
+			signal,
+		});
+		if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+		body = await response.json();
+	} catch (error) {
+		if (signal.aborted) throw new Error(`${url} did not answer within ${timeoutMs} ms`);
+		throw error;
+	}
 	if (!Array.isArray(body?.workflow_runs)) throw new Error(`${url} listed no workflow_runs`);
 	return body.workflow_runs;
 }

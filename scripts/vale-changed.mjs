@@ -1,6 +1,6 @@
 // @ts-check
 // Vale over the lines a branch changed (`mise run prose:lint-changed`, #760).
-// A full `prose:lint` prints about 3,000 warnings, nearly all on lines
+// A full `prose:lint` prints about 3,200 warnings, nearly all on lines
 // nobody is working on, and agents then reword text to quiet them. This
 // lints the Markdown and MDX files changed against the merge base with
 // origin/main, and prints only the alerts on changed lines. A file new
@@ -37,7 +37,8 @@ export function changedLines(diff) {
 	let ranges;
 	for (const line of diff.split('\n')) {
 		if (line.startsWith('+++ ')) {
-			const name = line.slice(4);
+			// A name with a space ends in a tab (git's `+++` line format).
+			const name = line.slice(4).replace(/\t$/, '');
 			ranges = name === '/dev/null' ? undefined : [];
 			if (ranges) files.set(name.replace(/^b\//, ''), ranges);
 			continue;
@@ -90,12 +91,23 @@ export function report(output, changed) {
  */
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
+/**
+ * The `git diff` arguments for the changed lines against `mergeBase`.
+ * The prefixes are fixed, so `diff.mnemonicPrefix` or `diff.noprefix` in
+ * a user's config can't change the `b/` that `changedLines` strips, and
+ * `core.quotePath=false` keeps non-ASCII names as they are.
+ * @param {string} mergeBase
+ */
+export function diffArgs(mergeBase) {
+	return ['-c', 'core.quotePath=false', 'diff', '-U0', '--no-renames', '--no-color', '--src-prefix=a/', '--dst-prefix=b/', mergeBase];
+}
+
 function run() {
 	const base = process.argv[2] ?? 'origin/main';
 	const mergeBase = git('merge-base', 'HEAD', base).trim();
 	/** @type {Map<string, [number, number][] | 'all'>} */
-	const changed = new Map(changedLines(git('diff', '-U0', '--no-renames', '--no-color', mergeBase)));
-	for (const file of git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean)) changed.set(file, 'all');
+	const changed = new Map(changedLines(git(...diffArgs(mergeBase))));
+	for (const file of git('ls-files', '-z', '--others', '--exclude-standard').split('\0').filter(Boolean)) changed.set(file, 'all');
 	const files = [...changed.keys()].filter(isProse);
 	if (files.length === 0) {
 		console.log(`prose:lint-changed: no Markdown or MDX file changed against ${base}`);

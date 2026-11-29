@@ -1,7 +1,10 @@
 // @ts-check
 // Run with `bun test scripts/vale-changed.test.mjs`.
-import { describe, expect, test } from 'bun:test';
-import { changedLines, isProse, report } from './vale-changed.mjs';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { changedLines, diffArgs, isProse, report } from './vale-changed.mjs';
 
 describe('isProse', () => {
 	test.each([
@@ -81,5 +84,43 @@ describe('report', () => {
 		const { lines, failed } = report({ 'a.md': [alert(1)] }, new Map());
 		expect(lines).toEqual([]);
 		expect(failed).toBe(false);
+	});
+});
+
+describe('changedLines on real git output', () => {
+	const scratch = path.join(import.meta.dir, '..', '.scratch');
+	/** @type {string} */
+	let repo;
+	/** @param {string[]} args */
+	const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+
+	beforeEach(() => {
+		fs.mkdirSync(scratch, { recursive: true });
+		repo = fs.mkdtempSync(path.join(scratch, 'vale-changed-'));
+		git('init', '-q');
+		git('config', 'user.email', 'test@example.com');
+		git('config', 'user.name', 'test');
+		// Settings a user may have that change the `+++` lines.
+		git('config', 'diff.mnemonicPrefix', 'true');
+		git('config', 'core.quotePath', 'true');
+		git('commit', '-q', '--allow-empty', '-m', 'base');
+	});
+
+	afterEach(() => {
+		fs.rmSync(repo, { recursive: true, force: true });
+	});
+
+	test.each([
+		['docs/plain.md'],
+		['docs/with space.md'],
+		['docs/naïve.md'],
+	])('keys %s by its path', (file) => {
+		fs.mkdirSync(path.join(repo, 'docs'), { recursive: true });
+		fs.writeFileSync(path.join(repo, file), 'one\ntwo\n');
+		git('add', '.');
+		git('commit', '-q', '-m', 'add');
+		const base = git('rev-parse', 'HEAD~1').trim();
+		const lines = changedLines(git(...diffArgs(base)));
+		expect([...lines.entries()]).toEqual([[file, [[1, 2]]]]);
 	});
 });
