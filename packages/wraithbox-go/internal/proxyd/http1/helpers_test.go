@@ -234,8 +234,10 @@ func newOrigin(t *testing.T, handler http.HandlerFunc) *origin {
 	return startOrigin(t, handler, false)
 }
 
-// startOrigin is an origin, on TLS when tls is set.
-func startOrigin(t *testing.T, handler http.HandlerFunc, tls bool) *origin {
+// startOrigin is an origin, on TLS when useTLS is set. Its TLS records
+// all hold up to 16 KiB from the first, so a test can say where one
+// starts.
+func startOrigin(t *testing.T, handler http.HandlerFunc, useTLS bool) *origin {
 	t.Helper()
 	o := &origin{}
 	o.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -260,7 +262,8 @@ func startOrigin(t *testing.T, handler http.HandlerFunc, tls bool) *origin {
 			o.conns.Add(1)
 		}
 	}
-	if tls {
+	if useTLS {
+		o.srv.TLS = &tls.Config{DynamicRecordSizingDisabled: true, MinVersion: tls.VersionTLS12}
 		o.srv.StartTLS()
 	} else {
 		o.srv.Start()
