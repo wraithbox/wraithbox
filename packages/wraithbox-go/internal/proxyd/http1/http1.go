@@ -1,0 +1,218 @@
+// Package http1 serves HTTP/1.1 on an inspected stream, TLS that
+// internal/proxyd/inspect terminated or plain HTTP on port 80
+// (S07-08-requests-and-credentials, "Request form";
+// S07-15-non-http-streams, "Inside TLS on an inspected host";
+// S07-16-tls-and-tunnels). Its Handler is inspect's HTTPHandler.
+//
+// For each request on the stream it reads the head with httpreq's
+// strict reader under a deadline from the request's first byte
+// (http-header-timeout), passes the request through the steps of
+// S07-08-requests-and-credentials, "Order of the steps", and only then
+// opens the upstream connection, once per stream, and sends a request
+// it builds itself: origin form with the canonical path, `Host` from the
+// stream's binding, no hop-by-hop field and the framing of the body as
+// it is sent. The response goes back with its header fields through the
+// response step. A WebSocket upgrade that the steps allowed relays both
+// ways unchanged after the upstream's 101, as an open stream that the
+// policy's recompute checks again (S07-01-per-vm-policy, "Open
+// streams"). Any other 101 resets the stream with http-tunnel.
+//
+// Every byte read here is the guest's, or a server's the guest picked,
+// so each check fails closed (SEC05-default-deny). A refused request
+// gets a short text/plain answer that names the rule and the host,
+// never the guest's bytes, and the stream closes after it. Each refusal
+// is logged with its rule through internal/ratelog and given to the
+// audit hook (SEC10-audit, NFR06-explained-refusals). Audit mode relaxes
+// none of this package's refusals (S07-16-tls-and-tunnels, "Not relaxed
+// by audit mode or approvals"), so nothing here reads the mode but the
+// log. The package has no OS code.
+package http1
+
+import (
+	"bufio"
+	"context"
+	"log/slog"
+	"net"
+	"time"
+
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/httpreq"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/inspect"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/ratelog"
+)
+
+// The rules of this package. The refusals of the request head and the
+// steps carry httpreq's rules, and a failed upstream connection the
+// rule of internal/proxyd/upstream or inspect.
+const (
+	// RuleHeaderTimeout: a request's head didn't arrive within
+	// HeaderTimeout of its first byte (S07-15-non-http-streams, "Inside
+	// TLS on an inspected host"). The stream is reset.
+	RuleHeaderTimeout = "http-header-timeout"
+	// RuleBodyTimeout: a request body paused for longer than BodyPause.
+	// The stream is reset, and the upstream request is left incomplete.
+	RuleBodyTimeout = "http-body-timeout"
+	// RuleIdleTimeout: no next request began within IdleTimeout of the
+	// last response. The stream is closed.
+	RuleIdleTimeout = "http-idle-timeout"
+	// RuleUpstreamRequestFailed: the upstream connection failed while
+	// wb-proxyd sent a request or read its response, or the response
+	// wasn't in the form of RFC 9112 (S07-08-requests-and-credentials,
+	// "Request form").
+	RuleUpstreamRequestFailed = "upstream-request-failed"
+	// RuleTunnel: an upstream 101 to a request that wasn't a WebSocket
+	// upgrade the steps allowed (S07-15-non-http-streams, "Protocol
+	// switches").
+	RuleTunnel = httpreq.RuleTunnel
+)
+
+// Bounds fixed in code (SEC13-bounded-resources; S04-08-records-and-bounds,
+// "Host work the guest can cause").
+const (
+	// HeaderTimeout runs from a request's first byte to the end of its
+	// head. On the first request it runs from the hand-over to Serve,
+	// once the request line arrived.
+	HeaderTimeout = 10 * time.Second
+	// IdleTimeout runs from the end of a response to the next request's
+	// first byte.
+	IdleTimeout = 2 * time.Minute
+	// BodyPause bounds each wait for the next bytes of a request body.
+	BodyPause = 30 * time.Second
+	// UpstreamWriteTimeout bounds each write upstream.
+	UpstreamWriteTimeout = 30 * time.Second
+	// AnswerTimeout bounds the write of a refusal's answer to the guest.
+	AnswerTimeout = 5 * time.Second
+)
+
+// OpenChecker is what the HTTP policy step implements to let a
+// WebSocket upgrade it allowed stay open after the upstream's 101.
+// OpenCheck returns the check that each recompute runs on the stream
+// (S07-01-per-vm-policy, "Open streams"): it returns a check name when
+// the new policy no longer allows the request. Without it no upgrade
+// relays, and an upstream 101 resets the stream with http-tunnel.
+type OpenChecker interface {
+	OpenCheck(req *httpreq.Request) func(*policy.Policy) egressmsg.Check
+}
+
+// Config is what New needs.
+type Config struct {
+	// Steps gives the steps for a stream's requests. A nil Steps, or a
+	// nil result, refuses every request with http-step-missing.
+	Steps func(s *stream.Inspected) *httpreq.Steps
+	// Audit takes each refusal, or is nil until M3.10 connects it.
+	Audit handoff.Audit
+	// Log is the logger; nil means slog.Default(). Refusals go through
+	// internal/ratelog with LogWindow.
+	Log *slog.Logger
+	// LogWindow is ratelog's window; zero means ratelog.Window.
+	LogWindow time.Duration
+}
+
+// Handler serves HTTP/1.1 on inspected streams. It implements
+// inspect.HTTPHandler.
+type Handler struct {
+	steps    func(s *stream.Inspected) *httpreq.Steps
+	audit    handoff.Audit
+	log      *slog.Logger
+	refusals *slog.Logger
+
+	// The bounds, which only tests in this package change.
+	headerTimeout time.Duration
+	idleTimeout   time.Duration
+	bodyPause     time.Duration
+	writeTimeout  time.Duration
+}
+
+var _ inspect.HTTPHandler = (*Handler)(nil)
+
+// New returns a Handler.
+func New(cfg Config) *Handler {
+	log := cfg.Log
+	if log == nil {
+		log = slog.Default()
+	}
+	window := cfg.LogWindow
+	if window == 0 {
+		window = ratelog.Window
+	}
+	return &Handler{
+		steps:         cfg.Steps,
+		audit:         cfg.Audit,
+		log:           log,
+		refusals:      ratelog.NewAt(log, window, time.Now),
+		headerTimeout: HeaderTimeout,
+		idleTimeout:   IdleTimeout,
+		bodyPause:     BodyPause,
+		writeTimeout:  UpstreamWriteTimeout,
+	}
+}
+
+// conn is one stream on its goroutine.
+type conn struct {
+	h       *Handler
+	s       *inspect.Stream
+	ctl     stream.Control
+	steps   *httpreq.Steps
+	binding httpreq.Binding
+	// ctx ends when the stream does.
+	ctx context.Context
+	gr  *bufio.Reader
+	// up and ur are the upstream connection, nil until the first request
+	// that passed the steps.
+	up       net.Conn
+	ur       *bufio.Reader
+	requests int
+}
+
+// Serve serves the stream's requests until it ends. It ends the stream
+// itself: with a close after a refusal, the guest's last request or an
+// idle wait, and with a reset for a deadline or a tunnel.
+func (h *Handler) Serve(s *inspect.Stream) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-s.Inspected.Control.Done():
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	var steps *httpreq.Steps
+	if h.steps != nil {
+		steps = h.steps(s.Inspected)
+	}
+	c := &conn{
+		h: h, s: s, ctl: s.Inspected.Control, steps: steps, ctx: ctx,
+		binding: httpreq.Binding{Name: s.Inspected.Name, Port: s.Inspected.Port, TLS: s.TLS},
+		gr:      bufio.NewReader(s.Conn),
+	}
+	for c.next() {
+	}
+}
+
+// next serves one request, and reports whether the stream stays open
+// for another.
+func (c *conn) next() bool {
+	req, ok := c.read()
+	if !ok {
+		return false
+	}
+	c.requests++
+	// Steps.Run refuses every request with http-step-missing when the
+	// credential removal step or the policy step is missing
+	// (S07-08-requests-and-credentials, "Order of the steps").
+	if ref := c.steps.Run(req); ref != nil {
+		c.refuse(ref)
+		return false
+	}
+	if c.up == nil && !c.open() {
+		return false
+	}
+	if !c.send(req) {
+		return false
+	}
+	return c.respond(req)
+}

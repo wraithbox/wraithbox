@@ -90,6 +90,7 @@ func TestC02RequestHeadRefusals(t *testing.T) {
 		{"folded field", "GET / HTTP/1.1\r\n" + host + "X-A: 1\r\n  2\r\n\r\n"},
 		{"whitespace before colon", "GET / HTTP/1.1\r\nHost : example.com\r\n\r\n"},
 		{"field name not a token", "GET / HTTP/1.1\r\n" + host + "X(A: 1\r\n\r\n"},
+		{"underscore in a field name", "GET / HTTP/1.1\r\n" + host + "X_Api_Key: k\r\n\r\n"},
 		{"field with no colon", "GET / HTTP/1.1\r\n" + host + "X-A\r\n\r\n"},
 		{"control byte in a value", "GET / HTTP/1.1\r\n" + host + "X-A: a\x01b\r\n\r\n"},
 		{"byte over 0x7E in a value", "GET / HTTP/1.1\r\n" + host + "X-A: caf\xc3\xa9\r\n\r\n"},

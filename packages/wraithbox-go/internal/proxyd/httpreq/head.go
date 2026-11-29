@@ -133,6 +133,12 @@ func parseField(line string) (string, string, *Refusal) {
 		return "", "", formError("a header field name has whitespace before its colon")
 	case !isToken(name):
 		return "", "", formError("a header field name is not a token")
+	case strings.IndexByte(name, '_') >= 0:
+		// Some servers and frameworks read `_` in a field name as `-`,
+		// so `X_Api_Key` would reach them as a credential header that
+		// the credential removal step, which matches names exactly,
+		// didn't remove (SEC04-no-guest-secrets).
+		return "", "", formError("a header field name has an underscore")
 	}
 	value = strings.Trim(value, " \t")
 	for i := range len(value) {
