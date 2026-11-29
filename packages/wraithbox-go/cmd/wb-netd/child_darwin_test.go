@@ -139,7 +139,7 @@ func channelEnds(t *testing.T) (*nt.Peer, *fdchan.Channel, *os.File) {
 
 // startChild starts a child with every descriptor of the start
 // interface, and exchanges no record yet.
-func startChild(t *testing.T, env ...string) *child {
+func startChild(t *testing.T) *child {
 	t.Helper()
 	c := &child{t: t}
 	var control, accounting, events *os.File
@@ -158,7 +158,7 @@ func startChild(t *testing.T, env ...string) *child {
 	}
 	c.guest = uc
 	t.Cleanup(func() { _ = c.guest.Close() })
-	c.stderr, c.done = spawn(t, []*os.File{control, link, accounting, events}, env...)
+	c.stderr, c.done = spawn(t, []*os.File{control, link, accounting, events})
 	return c
 }
 

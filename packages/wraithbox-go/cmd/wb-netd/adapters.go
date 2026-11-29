@@ -87,14 +87,16 @@ func (e runEvents) Event(d netd.Decision, rule netd.Rule, _ uint64, _ []slog.Att
 // has no flushed run to go to. The recorder that raised it counted and
 // logged it, and lateEvents logs that it didn't reach the event
 // channel, rate-limited per rule, so the loss isn't silent
-// (SEC10-audit).
+// (SEC10-audit). The build VM's wb-netd has no event channel, and
+// build calls none instead of set: each event is then only logged.
 type lateEvents struct {
 	log *slog.Logger
 	// mu makes end wait for an event being counted, so no event goes
 	// into a run after end returns.
-	mu    sync.RWMutex
-	to    *runEvents
-	ended bool
+	mu      sync.RWMutex
+	to      *runEvents
+	ended   bool
+	noAudit bool // the build VM's: no event channel
 }
 
 // newLateEvents returns a lateEvents that logs through log, rate-limited
@@ -108,6 +110,15 @@ func (e *lateEvents) set(ev runEvents) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.to = &ev
+}
+
+// none marks wb-netd as the build VM's, which has no event channel
+// (S07-18-build-network): every event is logged, with its rule, and
+// not sent.
+func (e *lateEvents) none() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.noAudit = true
 }
 
 // end logs every later event as not sent. daemon.close calls it right
@@ -129,7 +140,10 @@ func (e *lateEvents) Event(d netd.Decision, rule netd.Rule, count uint64, attrs 
 		return
 	}
 	msg := "netd event before the event channel, not sent"
-	if e.ended {
+	switch {
+	case e.noAudit:
+		msg = "netd event of the build VM, which has no event channel, not sent"
+	case e.ended:
 		msg = "netd event after the event channel ended, not sent"
 	}
 	e.log.LogAttrs(context.Background(), slog.LevelError, msg,
