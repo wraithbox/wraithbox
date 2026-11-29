@@ -97,7 +97,9 @@ issues are all closed, check its exit criterion (`planning.md`,
    number, the run issue, per issue the branch, the agent, the `R`
    number of a research issue and the likely files, and the rebase
    items. End your turn. Its notification wakes you.
-3. Post the lead's report as a comment on the run issue. Replace the
+3. Post the lead's report as a comment on the run issue, with no detail
+   of an exploitable finding (`working.md`, "Follow-ups", "The advisory
+   path"). Replace the
    `In flight` line with the wave's line, and add to `For the
    maintainer` and `Attended queue`.
    Stop each agent on the report's `Running` line with `TaskStop` and

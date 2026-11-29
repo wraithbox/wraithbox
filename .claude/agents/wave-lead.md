@@ -62,7 +62,11 @@ Write scratch files only to `.scratch/`.
    `gh pr review <n> --comment --body-file .scratch/review-<n>-<k>.md`.
    Its first line is `Code review, round <k>` or
    `Security review, round <k>`: the dispatcher's merge check reads
-   them.
+   them. Before you post, check that an exploitable finding has only
+   its ID, rating and "exploitable, details to the coordinator" in the
+   text, with the detail in a separate section you leave out, and keep
+   that detail out of `Findings left` too (`working.md`, "Follow-ups",
+   "The advisory path").
    A finding about code that does not exist yet is rated `drop`, or
    becomes one note on the issue that will write that code. It is no
    `must-fix` and starts no round. A finding in existing code that the
