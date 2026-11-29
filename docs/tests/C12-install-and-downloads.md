@@ -12,10 +12,23 @@
 
 - **Self-check** (S17-03-downloads). Confined,
   `wb-download` fails to open a file under the home directory, to
-  connect to TCP port 80 and to UDP port 123, to reach the Keychain
-  services, and to run `/bin/echo`. It lists the host's interfaces with
-  `getifaddrs`, and it completes a TLS fetch on port 443 against the
-  system roots.
+  connect to TCP port 80 and to UDP port 123, and to run `/bin/echo`.
+  It can connect to port 443 and lists the host's interfaces with
+  `getifaddrs` (`TestConfined` in `cmd/wb-download`). It completes a
+  TLS fetch of the channel file on port 443 against the system roots
+  (`TestLiveChannel`, which needs the internet and runs only with
+  `WB_DOWNLOAD_LIVE_TEST=1`). The Keychain services aren't probed: the
+  profile allows no `mach-lookup` but `trustd`'s, and Go reaches them
+  only through the Security framework, which the test binary doesn't
+  call.
+- **Start.** An argument, an unknown entry, a program outside a
+  bundle, a file size limit it can't set, and each descriptor set
+  outside the start interface are refused with their rules
+  (`TestChildStartRefusals`, `TestChildDescriptors`, `TestCheckStart`,
+  `TestBundlePath`). A peer of another build version doesn't get an
+  end record (`TestChildVersionRefused`, `TestServeVersionMismatch`). A
+  child that set its limit can't write past it or raise it
+  (`TestSetStopsWrites` in `internal/platform/filelimit`).
 - **Deny tests.** Through a local test server and a fake resolver, feed
   it each of these, and see each refused with its rule and a refused
   4002 record that names it:
@@ -32,17 +45,27 @@
     `Content-Range` (`download-range-refused`);
   - a short body (`download-short`);
   - a manifest of 1 MiB and one byte (`download-too-large`).
+
+  The tests are the `TestC12Download` ones in `internal/download`.
 - **Bounds.** A body longer than the size is written only up to the
   size. A write past the entry's file size limit fails.
 - **Proxy.** A run with `HTTPS_PROXY` set to a local proxy sees the
-  proxy get no connection.
+  proxy get no connection (`TestC12DownloadProxyUnused`).
+- **Runs.** A restore run from offset 0, from a partial file, and from
+  a whole one, which sends no `GET`. An offset above the size or other
+  than the partial file's, a request out of order, and a second
+  request are refused with `download-request-invalid`. A channel run
+  and a release run each fill their files (`TestServe` in
+  `internal/download`).
 
 ### wb-hostd
 
 - **Result records.** Feed it records with each field outside its form,
   a URL with a port, a user, a query, a fragment, an empty segment and
   a `..` segment, and a 17th request, and see each end the run with
-  `download-record-form`.
+  `download-record-form`. The checks themselves are
+  `TestC12DownloadRecordForm` in `internal/download/record`, which
+  `wb-hostd` and `wb-download` share.
 - **Restore image.** See each refused with its rule:
   - a catalog entry below the minimum, with and without
     `--allow-older-macos` (`restore-image-below-minimum`);
@@ -128,8 +151,10 @@ kept. A backup file is mode 600. The tests are the `TestC12` ones in
 
 ## Fuzzing
 
-Bytes from the internet: Apple's restore image catalog, the
-`Content-Range` header, and the result records `wb-hostd` reads from
-`wb-download`.
+Bytes from the internet: Apple's restore image catalog
+(`FuzzParse`), the `Content-Range` header (`FuzzContentRange`), and
+the result records `wb-hostd` reads from `wb-download`
+(`FuzzResults`). The requests `wb-download` reads from `wb-hostd` have
+`FuzzRequests`.
 
 **Status:** Draft

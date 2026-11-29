@@ -15,9 +15,23 @@ Each step runs under the rules of S17-03-downloads.
 2. `wb-download` fetches the catalog from
    `https://mesu.apple.com/assets/macos/com_apple_macOSIPSW/com_apple_macOSIPSW.xml`,
    at most 4 MiB, and parses it. The catalog parser has a fuzz target.
-3. It picks the newest restore image not newer than the host's macOS.
+3. It picks the newest restore image for `VirtualMac2,1` not newer
+   than the host's macOS. Versions compare as numbers, part by part,
+   and between images of one version it picks the newer build.
 4. It sends a `HEAD` for the image's size.
 5. It reports the version, build, URL, SHA-1 and size.
+
+A catalog that isn't an XML property list, or lacks its dictionaries
+of versions, product types and builds, fails with
+`download-catalog-invalid`, and one with no image to pick fails
+with `download-no-restore-image`.
+
+The catalog lists the builds of `VirtualMac2,1` without a SHA-1
+(measured on 2026-11-29). The same image, with the same URL, build and
+version, is also listed under other Mac models, with its SHA-1.
+`wb-download` takes the SHA-1 from those listings. It leaves out a
+build when none of them gives its SHA-1, and refuses a catalog that gives
+one image two different SHA-1s with `download-catalog-invalid`.
 
 #### The floor
 
@@ -48,6 +62,12 @@ requires a regular file from `fstat`. Then it passes the descriptor.
   with a `Content-Length` equal to the size.
 - At a larger offset, it sends `Range: bytes=<offset>-`. It requires a
   `206` with exactly `Content-Range: bytes <offset>-<size − 1>/<size>`.
+- At an offset equal to the size, the partial file is whole. It sends
+  no `GET`, and the run ends with `download-done`.
+
+`wb-download` refuses an offset above the size, or one other than the
+size `fstat` gives for the partial file's descriptor, with
+`download-request-invalid`.
 
 Anything else fails with `download-range-refused`. The
 `Content-Range` parser has a fuzz target.

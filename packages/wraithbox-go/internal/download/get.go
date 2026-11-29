@@ -115,8 +115,8 @@ func (x *exchange) copyBody(dst io.WriterAt, offset, n int64) *Failure {
 		want := min(int64(len(buf)), n-x.bytes)
 		k, rerr := x.resp.Body.Read(buf[:want])
 		if k > 0 {
-			if _, werr := dst.WriteAt(buf[:k], offset+x.bytes); werr != nil {
-				return fail(record.RuleWriteFailed, "write at %d: %v", offset+x.bytes, werr)
+			if _, writeErr := dst.WriteAt(buf[:k], offset+x.bytes); writeErr != nil {
+				return fail(record.RuleWriteFailed, "write at %d: %v", offset+x.bytes, writeErr)
 			}
 			x.bytes += int64(k)
 		}

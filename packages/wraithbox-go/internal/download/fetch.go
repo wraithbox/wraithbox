@@ -180,15 +180,15 @@ func (f *Fetcher) fetch(ctx context.Context, req request, body func(*exchange) *
 		fail(record.RuleDeadline, "the request took longer than %s", req.deadline))
 	defer cancel()
 	x := &exchange{ctx: ctx, att: &attempt{f: f, host: rep.Host}}
-	hreq, err := http.NewRequestWithContext(ctx, req.method, req.url.String(), http.NoBody)
+	httpReq, err := http.NewRequestWithContext(ctx, req.method, req.url.String(), http.NoBody)
 	if err != nil {
 		return f.finish(rep, fail(record.RuleRecordForm, "the request can't be made: %v", err))
 	}
-	hreq.Header.Set("User-Agent", userAgent)
+	httpReq.Header.Set("User-Agent", userAgent)
 	if req.from > 0 {
-		hreq.Header.Set("Range", "bytes="+strconv.FormatInt(req.from, 10)+"-")
+		httpReq.Header.Set("Range", "bytes="+strconv.FormatInt(req.from, 10)+"-")
 	}
-	resp, err := x.att.client().Do(hreq)
+	resp, err := x.att.client().Do(httpReq)
 	rep.Address = x.att.address()
 	if err != nil {
 		return f.finish(rep, x.classify(err, false))
@@ -313,21 +313,21 @@ func (a *attempt) dialTLS(ctx context.Context, _, address string) (net.Conn, err
 		a.failure.Store(fl)
 		return nil, fl
 	}
-	cctx, cancel := context.WithTimeoutCause(ctx, a.f.limits.connect, errConnect)
+	connCtx, cancel := context.WithTimeoutCause(ctx, a.f.limits.connect, errConnect)
 	defer cancel()
-	raw, err := a.f.dial(cctx, host, httpsPort)
+	raw, err := a.f.dial(connCtx, host, httpsPort)
 	if err != nil {
 		if r, ok := errors.AsType[*upstream.Refusal](err); ok && r.Addr.IsValid() {
 			// The report names the address the rule refused.
 			addr := r.Addr.Unmap().WithZone("")
 			a.addr.Store(&addr)
 		}
-		if fl := dialFailure(ctx, cctx, err, a.f.limits.connect); fl != nil {
+		if fl := dialFailure(ctx, connCtx, err, a.f.limits.connect); fl != nil {
 			a.failure.Store(fl)
 		}
 		return nil, err
 	}
-	if ap, perr := netip.ParseAddrPort(raw.RemoteAddr().String()); perr == nil {
+	if ap, parseErr := netip.ParseAddrPort(raw.RemoteAddr().String()); parseErr == nil {
 		addr := ap.Addr().Unmap().WithZone("")
 		a.addr.Store(&addr)
 	}
@@ -339,13 +339,13 @@ func (a *attempt) dialTLS(ctx context.Context, _, address string) (net.Conn, err
 		MinVersion: tls.VersionTLS12,
 		NextProtos: []string{"http/1.1"},
 	})
-	if err := tc.HandshakeContext(cctx); err != nil {
+	if err := tc.HandshakeContext(connCtx); err != nil {
 		_ = raw.Close()
 		switch {
 		case ctx.Err() != nil:
 			// The request's own deadline or the run's cancellation:
 			// classify names it from the cause.
-		case errors.Is(context.Cause(cctx), errConnect):
+		case errors.Is(context.Cause(connCtx), errConnect):
 			a.failure.Store(fail(record.RuleConnectTimeout, "no TLS session within %s", a.f.limits.connect))
 		default:
 			a.failure.Store(fail(record.RuleTLSFailed, "the TLS handshake failed: %s", serverText(err.Error())))
@@ -357,13 +357,13 @@ func (a *attempt) dialTLS(ctx context.Context, _, address string) (net.Conn, err
 
 // dialFailure names the rule of a failed dial. It returns nil when the
 // request's ctx ended, whose cause names the rule.
-func dialFailure(ctx, cctx context.Context, err error, limit time.Duration) *Failure {
+func dialFailure(ctx, connCtx context.Context, err error, limit time.Duration) *Failure {
 	select {
 	case <-ctx.Done():
 		return nil
 	default:
 	}
-	if errors.Is(context.Cause(cctx), errConnect) {
+	if errors.Is(context.Cause(connCtx), errConnect) {
 		return fail(record.RuleConnectTimeout, "no connection within %s", limit)
 	}
 	if r, ok := errors.AsType[*upstream.Refusal](err); ok {
