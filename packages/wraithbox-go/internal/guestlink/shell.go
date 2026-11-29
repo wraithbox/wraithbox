@@ -50,3 +50,10 @@ func (l *Link) UnlockUser(ctx context.Context, uid uint32, log *slog.Logger) err
 func (l *Link) Shell(ctx context.Context) (guestv1.GuestService_ShellClient, error) {
 	return l.Client().Shell(ctx, grpc.MaxCallRecvMsgSize(ShellMaxRecvMsgSize))
 }
+
+// Session opens a GuestService.Session stream, with ShellMaxRecvMsgSize
+// set on the call: an agent session's frames have a shell's bounds, and
+// its report is far smaller. The stream ends with ctx.
+func (l *Link) Session(ctx context.Context) (guestv1.GuestService_SessionClient, error) {
+	return l.Client().Session(ctx, grpc.MaxCallRecvMsgSize(ShellMaxRecvMsgSize))
+}
