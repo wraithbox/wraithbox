@@ -1,0 +1,130 @@
+// The records between wb-hostd and wb-download, the one program that
+// fetches what an image build needs from the internet
+// (S17-03-downloads; S17-04-restore-and-release; S04-05-helper-programs,
+// "`wb-download`").
+//
+// wb-download has two pipes from its start on: descriptor 3, which it
+// reads, carries Request records from wb-hostd, and descriptor 4, which
+// it writes, carries Result records to wb-hostd. Each record on a pipe
+// is a 4-byte big-endian length and then the record's bytes, at most
+// 4 KiB (internal/download/record). The first record on each pipe is
+// the sender's version record (S04-08-records-and-bounds, "Between host
+// processes"), and every record after it is one of these messages.
+//
+// The restore entry (S17-04-restore-and-release, "The restore image"):
+//
+//  1. wb-hostd sends a RestoreStart with the host's macOS version.
+//  2. wb-download fetches the catalog, picks an image, sends a HEAD for
+//     its size, and sends a RestoreEntry.
+//  3. wb-hostd sends a RestoreOffset.
+//  4. wb-download fetches the rest of the image into descriptor 5, and
+//     sends an End.
+//
+// The Claude Code entry (S17-04-restore-and-release, "A Claude Code
+// release"): wb-hostd sends a ClaudeStart, and wb-download fetches the
+// channel file into descriptor 5, or the release's three files into
+// descriptors 5, 6 and 7, and sends an End.
+//
+// wb-download sends a RequestReport for each request it sends, and for
+// each one it refuses (S17-03-downloads, "Audit"). The last record is
+// always an End, with the rule that ended the run. wb-hostd closes the
+// request pipe to cancel a run.
+//
+// Both sides check the form of every field before they use it, with
+// internal/download/record, and a record outside its form ends the run
+// with download-record-form (S17-03-downloads, "The result record").
+//
+// A change an older peer can't read goes in a new major package next to
+// this one, never in an edit of it (S04-08-records-and-bounds, "`.proto`
+// packages").
+syntax = "proto3";
+
+package wraithbox.download.v1;
+
+// Request is what wb-hostd sends.
+message Request {
+  oneof kind {
+    RestoreStart restore = 1;
+    RestoreOffset offset = 2;
+    ClaudeStart claude = 3;
+  }
+}
+
+// RestoreStart starts the restore entry.
+message RestoreStart {
+  // The host's macOS version, such as 27.2.1. wb-download picks the
+  // newest image not newer than it.
+  string macos_version = 1;
+}
+
+// RestoreOffset answers the RestoreEntry: the size of the partial file
+// wb-hostd keeps, or 0 to start over (S17-04-restore-and-release,
+// "Resume or start over").
+message RestoreOffset {
+  uint64 offset = 1;
+}
+
+// ClaudeRun is the kind of a run of the Claude Code entry.
+enum ClaudeRun {
+  CLAUDE_RUN_UNSPECIFIED = 0;
+  // The stable channel file, into descriptor 5.
+  CLAUDE_RUN_CHANNEL = 1;
+  // One release's manifest, signature and binary, into descriptors 5,
+  // 6 and 7.
+  CLAUDE_RUN_RELEASE = 2;
+}
+
+// ClaudeStart starts the Claude Code entry.
+message ClaudeStart {
+  ClaudeRun run = 1;
+  // The release's version for CLAUDE_RUN_RELEASE, and empty for
+  // CLAUDE_RUN_CHANNEL.
+  string version = 2;
+}
+
+// Result is what wb-download sends.
+message Result {
+  oneof kind {
+    RestoreEntry entry = 1;
+    RequestReport report = 2;
+    End end = 3;
+  }
+}
+
+// RestoreEntry is the catalog's entry for the image wb-download picked,
+// and the size the HEAD gave.
+message RestoreEntry {
+  string macos_version = 1;
+  string build = 2;
+  string url = 3;
+  // 40 lowercase hexadecimal digits.
+  string sha1 = 4;
+  uint64 size = 5;
+}
+
+// RequestReport is one request wb-download sent, or one it refused
+// (S17-03-downloads, "Audit").
+message RequestReport {
+  // GET or HEAD.
+  string method = 1;
+  // One of the entry's hosts. Empty only when the request was refused
+  // before a connection, because its URL was outside the entry.
+  string host = 2;
+  // The address it connected to. Empty when no connection opened.
+  string address = 3;
+  // The request's path. Empty only when the request was refused before
+  // a connection, because its URL was outside the entry.
+  string path = 4;
+  // The response's status, or 0 when there was none.
+  uint32 status = 5;
+  // The rule that refused the request, or empty when it succeeded.
+  string rule = 6;
+  // The body bytes read.
+  uint64 bytes = 7;
+}
+
+// End is the last record of every run.
+message End {
+  // download-done, or the rule that ended the run.
+  string rule = 1;
+}
