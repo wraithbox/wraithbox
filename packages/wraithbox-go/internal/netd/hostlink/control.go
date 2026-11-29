@@ -1,12 +1,14 @@
 package hostlink
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
+	"sync"
 	"syscall"
 	"time"
 
@@ -54,10 +56,20 @@ type ControlConfig struct {
 	// SEC10-audit). Nil sends none, for tests.
 	Events netd.Events
 	// Handoff, Policy and Period take the hand-off sockets, the
-	// policies and the new active periods.
+	// policies and the new active periods. A session VM's wb-netd needs
+	// all three, and the build VM's none.
 	Handoff HandoffTarget
 	Policy  PolicyTarget
 	Period  PeriodTarget
+	// Build opens the build connection. The build VM's wb-netd needs it,
+	// and a session VM's never calls it (S07-18-build-network).
+	Build BuildConnector
+	// BuildConnectDeadline, BuildRetryWait and BuildTryTimeout bound
+	// the build connection's tries. Zero is the constant of the same
+	// name.
+	BuildConnectDeadline time.Duration
+	BuildRetryWait       time.Duration
+	BuildTryTimeout      time.Duration
 	// SocketType reports a descriptor's family and type. Nil is
 	// fdchan.SocketType.
 	SocketType func(syscall.Conn) (family, sockType int, err error)
@@ -69,7 +81,8 @@ type ControlConfig struct {
 	VersionTimeout time.Duration
 }
 
-// Kept is what NetdStart gives a new wb-netd: its VM and generation, its
+// Kept is what NetdStart gives a new wb-netd: its VM and generation,
+// whether it is the build VM's (S07-18-build-network, "Build mode"), its
 // link's addressing (S07-02-packet-path, "Addressing"), the kept name
 // mapping and the wildcard budget's state (S04-07-supervision,
 // "The kept name mapping"). The pool holds each kept address for its
@@ -77,6 +90,7 @@ type ControlConfig struct {
 type Kept struct {
 	VM         string
 	Generation uint64
+	Build      bool
 	Link       egressmsg.Link
 	Entries    []synth.Entry
 	Debited    []dnsname.Name
@@ -89,7 +103,9 @@ type Kept struct {
 // message of the wrong form or order, or a policy change wb-netd can't
 // apply, ends the channel (control.proto).
 // A hand-off socket that isn't wb-netd's is refused, and the channel
-// goes on (S04-07-supervision, "New hand-off sockets").
+// goes on (S04-07-supervision, "New hand-off sockets"). In build mode
+// Serve takes only BuildConnect, and refuses the other messages with
+// build-mode-refused (S07-18-build-network).
 type Control struct {
 	cfg   ControlConfig
 	rec   *netd.Recorder
@@ -97,12 +113,19 @@ type Control struct {
 	kept  Kept
 	seq   uint64 // the last policy change's sequence
 	held  uint64 // the number of the hand-off socket held, 0 for none
+
+	sendMu sync.Mutex     // held across each send: the tries send too
+	tries  sync.WaitGroup // the build connection's tries
+
+	mu         sync.Mutex
+	connecting bool // the build connection's tries run
+	handed     bool // the build connection's socket went to wb-hostd
 }
 
 // NewControl returns a Control for cfg.
 func NewControl(cfg ControlConfig) (*Control, error) {
-	if cfg.Conn == nil || cfg.Handoff == nil || cfg.Policy == nil || cfg.Period == nil {
-		return nil, errors.New("hostlink: a control channel needs Conn, Handoff, Policy and Period")
+	if cfg.Conn == nil || cfg.Build == nil && !cfg.session() {
+		return nil, errors.New("hostlink: a control channel needs Conn, and Build or Handoff, Policy and Period")
 	}
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
@@ -113,6 +136,9 @@ func NewControl(cfg ControlConfig) (*Control, error) {
 	if cfg.VersionTimeout == 0 {
 		cfg.VersionTimeout = hostversion.Timeout
 	}
+	cfg.BuildConnectDeadline = cmp.Or(cfg.BuildConnectDeadline, BuildConnectDeadline)
+	cfg.BuildRetryWait = cmp.Or(cfg.BuildRetryWait, BuildRetryWait)
+	cfg.BuildTryTimeout = cmp.Or(cfg.BuildTryTimeout, BuildTryTimeout)
 	if cfg.NewHandoffConn == nil {
 		cfg.NewHandoffConn = func(f *os.File) (handoff.Conn, error) {
 			return fdchan.New(f, egressmsg.MaxRecord)
@@ -121,14 +147,27 @@ func NewControl(cfg ControlConfig) (*Control, error) {
 	return &Control{cfg: cfg, rec: netd.NewRecorder(cfg.Log, cfg.Events)}, nil
 }
 
+// session reports whether cfg has the targets a session VM's wb-netd
+// needs.
+func (cfg *ControlConfig) session() bool {
+	return cfg.Handoff != nil && cfg.Policy != nil && cfg.Period != nil
+}
+
 // Recorder returns the control channel's recorder, for its counts.
 func (c *Control) Recorder() *netd.Recorder { return c.rec }
+
+// send sends one record, with fd when not nil, under sendMu.
+func (c *Control) send(record []byte, fd syscall.Conn) error {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	return c.cfg.Conn.Send(record, fd)
+}
 
 // Start exchanges version records, wb-hostd's within the version
 // timeout, then reads NetdStart and its payload and returns what it
 // kept. An error ends the channel.
 func (c *Control) Start() (Kept, error) {
-	if err := c.cfg.Conn.Send(hostversion.Record(c.cfg.Own), nil); err != nil {
+	if err := c.send(hostversion.Record(c.cfg.Own), nil); err != nil {
 		return Kept{}, c.fail("send-version-record", err)
 	}
 	check, err := versionRecord(c.cfg.Conn, c.cfg.Log, c.cfg.Own, c.cfg.VersionTimeout)
@@ -163,7 +202,18 @@ func (c *Control) start(m *egressv1.NetdStart, file *os.File) (Kept, error) {
 	}
 	// DecodeHostdToNetd checked the addressing (egressmsg.CheckAddressing).
 	link, _ := egressmsg.LinkOf(m)
-	k := Kept{VM: m.GetVm(), Generation: m.GetGeneration(), Link: link, DebitCount: int(p.GetDebitCount())}
+	k := Kept{
+		VM: m.GetVm(), Generation: m.GetGeneration(), Build: egressmsg.Build(m), Link: link,
+		DebitCount: int(p.GetDebitCount()),
+	}
+	// The mode needs its targets: a session VM's wb-netd never gets a
+	// path into its guest (S07-18-build-network, SEC08-proj-isolation).
+	if k.Build && c.cfg.Build == nil {
+		return Kept{}, c.fail("build-connector", errors.New("build mode without a build connector"))
+	}
+	if !k.Build && !c.cfg.session() {
+		return Kept{}, c.fail("session-targets", errors.New("a session VM's start without Handoff, Policy and Period"))
+	}
 	for _, e := range p.GetEntries() {
 		// CheckNetdStart checked each name and address.
 		name, _ := egressmsg.Name("entries.name", e.GetName())
@@ -175,15 +225,27 @@ func (c *Control) start(m *egressv1.NetdStart, file *os.File) (Kept, error) {
 	}
 	c.kept = k
 	c.cfg.Log.LogAttrs(context.Background(), slog.LevelInfo, "netd start",
-		slog.String("vm", k.VM), slog.Uint64("generation", k.Generation),
+		slog.String("vm", k.VM), slog.Uint64("generation", k.Generation), slog.String("mode", mode(k.Build)),
 		slog.Int("entries", len(k.Entries)), slog.Int("debited", len(k.Debited)), slog.Int("debit_count", k.DebitCount))
 	return k, nil
 }
 
-// Serve takes hand-off sockets, policy changes and starts of new active
-// periods until the channel ends, or ctx does, and returns why. It
-// closes the channel.
+// mode is a start's mode in the logs.
+func mode(build bool) string {
+	if build {
+		return "build"
+	}
+	return "session"
+}
+
+// Serve takes hand-off sockets, policy changes, starts of new active
+// periods and build connects until the channel ends, or ctx does, and
+// returns why. It closes the channel, and returns once the build
+// connection's tries stopped.
 func (c *Control) Serve(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer c.tries.Wait()
+	defer cancel()
 	stop := context.AfterFunc(ctx, func() { _ = c.cfg.Conn.Close() })
 	defer stop()
 	defer func() { _ = c.cfg.Conn.Close() }()
@@ -192,14 +254,7 @@ func (c *Control) Serve(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		switch k := msg.GetKind().(type) {
-		case *egressv1.HostdToNetd_HandoffSocket:
-			err = c.handoffSocket(k.HandoffSocket, file)
-		case *egressv1.HostdToNetd_PolicyChange:
-			err = c.policyChange(ctx, k.PolicyChange, file)
-		case *egressv1.HostdToNetd_ActivePeriodStart:
-			err = c.activePeriodStart(k.ActivePeriodStart)
-		}
+		err = c.serveOne(ctx, msg, file)
 		if file != nil {
 			_ = file.Close()
 		}
@@ -207,6 +262,27 @@ func (c *Control) Serve(ctx context.Context) error {
 			return err
 		}
 	}
+}
+
+// serveOne acts on one message after the start. The caller closes its
+// descriptor.
+func (c *Control) serveOne(ctx context.Context, msg *egressv1.HostdToNetd, file *os.File) error {
+	if k, ok := msg.GetKind().(*egressv1.HostdToNetd_BuildConnect); ok {
+		return c.buildConnect(ctx, k.BuildConnect)
+	}
+	if c.kept.Build {
+		c.refuseInBuild(msg)
+		return nil
+	}
+	switch k := msg.GetKind().(type) {
+	case *egressv1.HostdToNetd_HandoffSocket:
+		return c.handoffSocket(k.HandoffSocket, file)
+	case *egressv1.HostdToNetd_PolicyChange:
+		return c.policyChange(ctx, k.PolicyChange, file)
+	case *egressv1.HostdToNetd_ActivePeriodStart:
+		return c.activePeriodStart(k.ActivePeriodStart)
+	}
+	return nil
 }
 
 // next reads and checks the next control message. The caller closes
@@ -225,12 +301,27 @@ func (c *Control) next(ctx context.Context) (*egressv1.HostdToNetd, *os.File, er
 	msg, ref := egressmsg.DecodeHostdToNetd(m.Record, m.File != nil)
 	if ref == nil {
 		ref = c.order.NextNetd(msg)
+		c.secondStartMode(msg, ref)
 	}
 	if ref != nil {
 		_ = m.Close()
 		return nil, nil, c.fail(string(ref.Check), ref)
 	}
 	return msg, m.File, nil
+}
+
+// secondStartMode records build-mode-refused for a second start that
+// names a mode, which is fixed for the life of the process
+// (S07-18-build-network, "Build mode"). The order refusal ends the
+// channel after it.
+func (c *Control) secondStartMode(msg *egressv1.HostdToNetd, ref *egressmsg.Refusal) {
+	start := msg.GetNetdStart()
+	if ref == nil || start == nil || start.GetMode() == egressv1.Mode_MODE_UNSPECIFIED {
+		return
+	}
+	c.rec.Record(netd.Refuse, netd.RuleBuildModeRefused, slog.String("vm", c.kept.VM),
+		slog.String("check", "start-mode"), slog.String("mode", start.GetMode().String()),
+		slog.String("error", "the mode is fixed for the life of the process"))
 }
 
 // handoffSocket takes a new hand-off socket and sends HandoffSocketHeld
@@ -297,7 +388,7 @@ func (c *Control) handoffSocket(m *egressv1.HandoffSocket, file *os.File) error 
 		HandoffSocketHeld: &egressv1.HandoffSocketHeld{Generation: m.GetGeneration(), Number: m.GetNumber()},
 	}})
 	if err == nil {
-		err = c.cfg.Conn.Send(held, nil)
+		err = c.send(held, nil)
 	}
 	if err != nil {
 		return c.fail("send-handoff-held", err)
@@ -330,7 +421,7 @@ func (c *Control) policyChange(ctx context.Context, m *egressv1.PolicyChange, fi
 		PolicyAck: &egressv1.PolicyAck{Vm: c.kept.VM, Sequence: m.GetSequence()},
 	}})
 	if err == nil {
-		err = c.cfg.Conn.Send(ack, nil)
+		err = c.send(ack, nil)
 	}
 	if err != nil {
 		return c.fail("send-policy-ack", err)

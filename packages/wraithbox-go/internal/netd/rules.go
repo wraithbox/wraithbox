@@ -179,9 +179,10 @@ const (
 	RuleBuildEgressRefused Rule = "build-egress-refused"
 	// RuleBuildModeRefused: a control message that tried to change the
 	// mode, which is fixed for the life of the process: a second start
-	// that names a mode, or, in build mode, a hand-off socket or a
-	// policy change. A hand-off socket's or policy's descriptor is
-	// closed, and the channel goes on ("Build mode").
+	// that names a mode, or, in build mode, a hand-off socket, a policy
+	// change or an active period start. In build mode the message's
+	// descriptor is closed, and the channel goes on. The second start
+	// ends the channel, as any second start does ("Build mode").
 	RuleBuildModeRefused Rule = "build-mode-refused"
 	// RuleBuildConnectRefused: a BuildConnect refused, with the check
 	// that failed: mode, vm, generation, running or handed ("The
