@@ -4983,13 +4983,13 @@
 	},
 	"819": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "R12: which agent roles fit Sonnet or lower effort, and how to test each",
 		"summary": "A research note for the researcher agent: R12, docs/research/R12-model-fit-by-role.md."
 	},
 	"820": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "docs(research): R12-model-fit-by-role which roles could run on a cheaper model, and how to test it",
 		"summary": "This research note measures what each agent role cost over the last four campaigns, and which roles could run on a cheaper model or a lower effort without losing quality."
 	},
@@ -5004,5 +5004,29 @@
 		"state": "open",
 		"title": "docs(research): R11-review-overlap how much the code and security reviews overlap",
 		"summary": "This adds a research note that measures how much the code review and the security review overlap, over the reviewed pull requests of the last four campaigns."
+	},
+	"823": {
+		"kind": "issue",
+		"state": "open",
+		"title": "X34-review-replay: Replaying a campaign's reviews to score a reviewer setup",
+		"summary": "Can a replay of a finished campaign's first-round reviews, at fixed pull request heads and scored against the reference defects of R11-review-overlap, tell two reviewer setups apart?"
+	},
+	"824": {
+		"kind": "issue",
+		"state": "open",
+		"title": "X35-security-review-model: The security reviewer on a cheaper model or at lower effort",
+		"summary": "Does the security reviewer, with its prompt unchanged, find the same reference defects on Opus 5.5 at high effort, or on Fable 5.2 at medium effort, as it does on Fable 5.2 at high?"
+	},
+	"825": {
+		"kind": "issue",
+		"state": "open",
+		"title": "X36-review-lanes: A review skill of our own, in lanes",
+		"summary": "Does a first pass with a fixed recipe of our own, in place of the built-in code-review skill, or a set of review lanes with a synthesis step, find what today's two reviewers find, with fewer duplicates and in fewer…"
+	},
+	"826": {
+		"kind": "issue",
+		"state": "open",
+		"title": "X37-sonnet-builder: A builder on Sonnet",
+		"summary": "Does a builder on Sonnet 5.5 at medium effort hand back a pull request for a closed issue that the unchanged reviewers accept in as many rounds as the original from Opus 5.5, for less money?"
 	}
 }
