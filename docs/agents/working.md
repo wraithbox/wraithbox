@@ -120,10 +120,9 @@ Change the file, then apply it with `mise run gh:labels`.
 | `area:ci` | `.github/`, `.mise.toml`, lockfiles, `renovate.json` | `gha:lint`, `audit`, `vuln`, `renovate:validate` |
 | `area:agents` | `AGENTS.md`, `.claude/`, `docs/agents/` | read-through; restart to test |
 
-When the change is Markdown or MDX, run `mise run prose:lint-changed`
-while you work: it lints the files changed against `origin/main` and
-prints only the alerts on the lines you changed. `mise run ci` runs the
-full `prose:lint`. The backlog of old warnings is worked down on its own
+When the change is Markdown or MDX, `AGENTS.md`, "Prose", says which
+Vale run to use while you work, and `mise run ci` runs the full
+`prose:lint`. The backlog of old warnings is worked down on its own
 (`planning.md`, "The prose backlog").
 
 The area is mechanical: it follows the paths the change touches, and it

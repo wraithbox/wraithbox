@@ -92,9 +92,8 @@ Vale prints about 3,200 warnings over the Markdown and MDX files (3,231
 on `main` on 2026-11-29, up from about 2,100 on 2026-11-10), and none
 of them fails `ci`. Agents leave the ones on lines they didn't write,
 because rewording text to quiet a rule costs tokens and often reads
-worse. A builder that changes Markdown runs `mise run prose:lint-changed`
-instead of the full lint. It prints only the alerts on the lines the
-branch changed, and fails on an error anywhere in a changed file.
+worse. A builder that changes Markdown lints it while it works as
+`AGENTS.md`, "Prose", says.
 
 A periodic pass works the backlog down, one rule at a time:
 
