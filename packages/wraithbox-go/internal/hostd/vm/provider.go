@@ -89,6 +89,11 @@ type NetworkStart interface {
 type NetworkRun interface {
 	// Exited is closed when wb-netd exits, for any reason.
 	Exited() <-chan struct{}
+	// NewActivePeriod tells wb-netd that the VM's new active period
+	// began, so it clears its wildcard debits (S07-03-dns, "Wildcard
+	// budget"). It returns once the message is sent: wb-netd doesn't
+	// acknowledge it. A send that fails ends wb-netd, unless Stop began.
+	NewActivePeriod() error
 	// Stop closes wb-netd's control channel, waits for it to exit, reads
 	// what is left in its accounting and event channels, and returns the
 	// runs it left open, for the VM's stop record (S09-11-audit, "Runs

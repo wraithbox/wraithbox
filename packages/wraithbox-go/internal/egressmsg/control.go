@@ -120,8 +120,9 @@ func DecodeHostdToProxyd(record []byte, hasFD bool) (*egressv1.HostdToProxyd, *R
 }
 
 // DecodeHostdToNetd checks one record that a wb-netd read from its
-// control channel, and whether a descriptor came with it. Each kind
-// takes exactly one descriptor. A HandoffSocket that sets fresh is
+// control channel, and whether a descriptor came with it. The start, a
+// hand-off socket and a policy change each take exactly one descriptor,
+// and ActivePeriodStart none. A HandoffSocket that sets fresh is
 // refused: only wb-proxyd takes it, as a new wb-netd's fresh state comes
 // with NetdStart (control.proto). Whether the VM and generation are the
 // wb-netd's own is its check.
@@ -141,6 +142,8 @@ func DecodeHostdToNetd(record []byte, hasFD bool) (*egressv1.HostdToNetd, *Refus
 		}
 	case *egressv1.HostdToNetd_PolicyChange:
 		r = policyChange(k.PolicyChange, hasFD)
+	case *egressv1.HostdToNetd_ActivePeriodStart:
+		r = activePeriodStart(k.ActivePeriodStart, hasFD)
 	default:
 		r = refuse(CheckMessageForm, "kind", "no kind set")
 	}

@@ -162,13 +162,29 @@ func (s *State) Stop(vm string) {
 	}
 }
 
-// NewActivePeriod clears vm's wildcard counts (S07-03-dns, "Wildcard
-// budget").
-func (s *State) NewActivePeriod(vm string) {
+// NewProxydPeriod clears vm's set of wb-proxyd's wildcard names at a
+// new active period (S07-06-name-mapping, "Wildcard budget, second
+// layer"). Proxyd.NewActivePeriod calls it before it sends wb-proxyd
+// the ActivePeriodStart.
+func (s *State) NewProxydPeriod(vm string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if v, ok := s.vms[vm]; ok {
-		v.newPeriod()
+		v.proxydNames = map[dnsname.Name]bool{}
+	}
+}
+
+// NewNetdPeriod clears vm's set of wb-netd's wildcard debits at a new
+// active period (S07-03-dns, "Wildcard budget"). The VM's wb-netd calls
+// it before it sends wb-netd the ActivePeriodStart. Each set is cleared
+// apart, just before its own daemon's message, so a name a daemon
+// counts in the new period is never cleared from wb-hostd's set after
+// it, whichever daemon hears of the period first.
+func (s *State) NewNetdPeriod(vm string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if v, ok := s.vms[vm]; ok {
+		v.debited = map[dnsname.Name]bool{}
 	}
 }
 

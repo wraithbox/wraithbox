@@ -150,6 +150,7 @@ func FuzzControlMessage(f *testing.F) {
 	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: "work", Generation: 2, Number: 3}}}, true)
 	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: NewNetdStart("isolated", 2, testLink())}}, true)
 	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_PolicyChange{PolicyChange: &egressv1.PolicyChange{Vm: "work", Sequence: 3}}}, true)
+	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_ActivePeriodStart{ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: "work"}}}, false)
 	add(dirProxydToHostd, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketClosed{HandoffSocketClosed: &egressv1.HandoffSocketClosed{
 		Vm: "work", Generation: 1, Rule: RuleNameReportMalformed, Check: "name-form", Number: 1,
 	}}}, false)
@@ -218,14 +219,7 @@ func requireControl(t *testing.T, m proto.Message, hasFD bool) {
 	case *egressv1.HostdToProxyd:
 		wantFD, vm, num = proxydControl(t, k)
 	case *egressv1.HostdToNetd:
-		wantFD = true
-		if s := k.GetHandoffSocket(); s != nil && (s.GetFresh() || s.GetNumber() == 0) {
-			t.Fatalf("wb-netd accepted HandoffSocket fresh %v number %d", s.GetFresh(), s.GetNumber())
-		}
-		vm, num = vmNum(
-			vmNumber{k.GetNetdStart().GetVm(), k.GetNetdStart().GetGeneration()},
-			vmNumber{k.GetHandoffSocket().GetVm(), k.GetHandoffSocket().GetGeneration()},
-			vmNumber{k.GetPolicyChange().GetVm(), k.GetPolicyChange().GetSequence()})
+		wantFD, vm, num = netdControl(t, k)
 	case *egressv1.ProxydToHostd:
 		if requireCAReply(t, k) {
 			vm = "work"
@@ -274,6 +268,24 @@ func netdReply(t *testing.T, k *egressv1.NetdToHostd) (string, uint64) {
 		return "work", min(h.GetGeneration(), h.GetNumber())
 	}
 	return k.GetPolicyAck().GetVm(), k.GetPolicyAck().GetSequence()
+}
+
+// netdControl returns whether an accepted message from wb-hostd to a
+// wb-netd holds a descriptor, the VM it names, and its generation or
+// sequence (1 when it has none).
+func netdControl(t *testing.T, k *egressv1.HostdToNetd) (wantFD bool, vm string, num uint64) {
+	t.Helper()
+	if p := k.GetActivePeriodStart(); p != nil {
+		return false, p.GetVm(), 1
+	}
+	if s := k.GetHandoffSocket(); s != nil && (s.GetFresh() || s.GetNumber() == 0) {
+		t.Fatalf("wb-netd accepted HandoffSocket fresh %v number %d", s.GetFresh(), s.GetNumber())
+	}
+	vm, num = vmNum(
+		vmNumber{k.GetNetdStart().GetVm(), k.GetNetdStart().GetGeneration()},
+		vmNumber{k.GetHandoffSocket().GetVm(), k.GetHandoffSocket().GetGeneration()},
+		vmNumber{k.GetPolicyChange().GetVm(), k.GetPolicyChange().GetSequence()})
+	return true, vm, num
 }
 
 // proxydControl returns whether an accepted message from wb-hostd to

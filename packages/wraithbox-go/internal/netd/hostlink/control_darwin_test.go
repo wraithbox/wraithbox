@@ -31,6 +31,7 @@ import (
 type targets struct {
 	replaced chan socketID
 	policies chan *policy.Policy
+	periods  chan struct{}
 	// fails holds the errors Replace returns, one per call, nil when
 	// empty.
 	fails chan error
@@ -51,6 +52,8 @@ func (tg *targets) Replace(conn handoff.Conn, generation, number uint64) error {
 }
 
 func (tg *targets) ApplyPolicy(p *policy.Policy) { tg.policies <- p }
+
+func (tg *targets) NewActivePeriod() { tg.periods <- struct{}{} }
 
 // control is a Control with a fake wb-hostd at the far end of its
 // channel. raw is a copy of wb-hostd's end, for a send fdchan's Send
@@ -113,10 +116,13 @@ func newControl(t *testing.T) *control { return newControlTimeout(t, 0) }
 func newControlTimeout(t *testing.T, d time.Duration) *control {
 	t.Helper()
 	hostd, ours, raw := rawPair(t)
-	tg := &targets{replaced: make(chan socketID, 8), policies: make(chan *policy.Policy, 8), fails: make(chan error, 1)}
+	tg := &targets{
+		replaced: make(chan socketID, 8), policies: make(chan *policy.Policy, 8),
+		periods: make(chan struct{}, 8), fails: make(chan error, 1),
+	}
 	ev := &nt.Events{}
 	c, err := hostlink.NewControl(hostlink.ControlConfig{
-		Conn: ours, Own: nt.Own, Log: slog.New(slog.DiscardHandler), Handoff: tg, Policy: tg,
+		Conn: ours, Own: nt.Own, Log: slog.New(slog.DiscardHandler), Handoff: tg, Policy: tg, Period: tg,
 		VersionTimeout: d, Events: ev,
 	})
 	if err != nil {
@@ -343,9 +349,10 @@ func (c *control) expectHeld(t *testing.T, done chan error, want socketID) {
 
 // TestControlEnds checks that a control message of the wrong form or
 // order ends the channel, logged with control-message-refused: one with
-// two descriptors, a second NetdStart, and a policy change whose
-// sequence doesn't increase, and a policy that FromProto refuses. No
-// hand-off socket is taken from it.
+// two descriptors, a second NetdStart, a policy change whose sequence
+// doesn't increase, a policy that FromProto refuses, and an
+// ActivePeriodStart for another VM or with a descriptor. No hand-off
+// socket is taken from it, and no active period starts.
 func TestControlEnds(t *testing.T) {
 	for name, send := range map[string]func(t *testing.T, c *control){
 		"two descriptors": func(t *testing.T, c *control) {
@@ -365,6 +372,12 @@ func TestControlEnds(t *testing.T) {
 		"policy refused": func(t *testing.T, c *control) {
 			withPayload(t, c.hostd, policyChange(1), &policyv1.EffectivePolicy{Endpoints: []*policyv1.Endpoint{{Host: "no host"}}})
 		},
+		"active period of another VM": func(_ *testing.T, c *control) {
+			c.hostd.Send(activePeriodStart("isolated"), nil)
+		},
+		"active period with a descriptor": func(t *testing.T, c *control) {
+			c.hostd.Send(activePeriodStart(vm), datagramEnd(t))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, _ := started(t, nil)
@@ -377,7 +390,40 @@ func TestControlEnds(t *testing.T) {
 			if len(c.tg.replaced) != 0 {
 				t.Error("a hand-off socket was taken")
 			}
+			if len(c.tg.periods) != 0 {
+				t.Error("an active period started")
+			}
 		})
+	}
+}
+
+// TestActivePeriodStart checks that an ActivePeriodStart for wb-netd's
+// VM reaches its PeriodTarget, which clears the wildcard debits
+// (S07-03-dns, "Wildcard budget"), with no acknowledgment, and that the
+// channel goes on: the policy change after it is acknowledged.
+func TestActivePeriodStart(t *testing.T) {
+	c, _ := started(t, nil)
+	done := c.serve(t)
+	c.hostd.Send(activePeriodStart(vm), nil)
+	select {
+	case <-c.tg.periods:
+	case err := <-done:
+		t.Fatalf("the channel ended: %v", err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("the active period didn't start")
+	}
+	withPayload(t, c.hostd, policyChange(1), validPolicy())
+	m := c.hostd.Next(2 * time.Second)
+	defer func() { _ = m.Close() }()
+	msg, ref := egressmsg.DecodeNetdToHostd(m.Record, m.File != nil)
+	if ref != nil {
+		t.Fatal(ref)
+	}
+	if a := msg.GetPolicyAck(); a.GetSequence() != 1 {
+		t.Fatalf("sent %v, want the PolicyAck of 1 and nothing for the active period", msg)
+	}
+	if n := c.c.Recorder().Count(netd.RuleControlMessageRefused); n != 0 {
+		t.Errorf("control-message-refused counted %d, want 0", n)
 	}
 }
 

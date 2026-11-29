@@ -86,6 +86,8 @@ type fakeNetworkRun struct {
 
 	mu    sync.Mutex
 	stops int
+	// periods counts NewActivePeriod calls.
+	periods int
 	// closesAtStop is the transport's closes when Stop was called.
 	closesAtStop int
 }
@@ -93,6 +95,19 @@ type fakeNetworkRun struct {
 func (r *fakeNetworkRun) Exited() <-chan struct{} { return r.exited }
 
 func (r *fakeNetworkRun) exit() { r.exitOnce.Do(func() { close(r.exited) }) }
+
+func (r *fakeNetworkRun) NewActivePeriod() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.periods++
+	return nil
+}
+
+func (r *fakeNetworkRun) periodCount() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.periods
+}
 
 func (r *fakeNetworkRun) Stop() []audit.OpenRun {
 	r.mu.Lock()

@@ -320,6 +320,38 @@ func (p *proc) End(rule string) {
 	_ = p.cmd.Process.Kill()
 }
 
+// NewActivePeriod implements vm.NetworkRun. It clears wb-hostd's set of
+// the VM's wildcard debits, then sends wb-netd an ActivePeriodStart, so
+// a name wb-netd debits in the new period is never cleared from
+// wb-hostd's set after it (S07-03-dns, "Wildcard budget"). A debit
+// written before wb-netd reads the message lands in the new set, which
+// then holds more than wb-netd counts, never less. A send that fails
+// ends wb-netd, as a refused record on its control channel does, unless
+// Stop closed the channel.
+func (p *proc) NewActivePeriod() error {
+	vmName := string(p.slot)
+	p.s.cfg.Accounting.NewNetdPeriod(vmName)
+	rec, err := egressmsg.Marshal(&egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_ActivePeriodStart{
+		ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: vmName},
+	}})
+	if err == nil {
+		err = p.control.Send(rec, nil)
+	}
+	if err != nil {
+		if !p.stopping.Load() {
+			p.log.LogAttrs(context.Background(), slog.LevelError, "new active period's message to wb-netd failed",
+				slog.String("rule", RuleEnded), slog.String("decision", "end-netd"), slog.String("check", "send"),
+				slog.String("slot", vmName), slog.Uint64("generation", p.generation), slog.String("reason", err.Error()))
+			p.End(RuleEnded)
+		}
+		return fmt.Errorf("netdproc: ActivePeriodStart for %s: %w", vmName, err)
+	}
+	p.log.LogAttrs(context.Background(), slog.LevelInfo, "new active period sent to wb-netd",
+		slog.String("rule", RuleActivePeriodStart), slog.String("decision", "clear"),
+		slog.String("slot", vmName), slog.Uint64("generation", p.generation))
+	return nil
+}
+
 // Exited implements vm.NetworkRun.
 func (p *proc) Exited() <-chan struct{} { return p.exited }
 

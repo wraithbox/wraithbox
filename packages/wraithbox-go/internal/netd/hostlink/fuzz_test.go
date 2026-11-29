@@ -91,6 +91,7 @@ type countTargets struct {
 	mu       sync.Mutex
 	replaced int
 	applied  int
+	periods  int
 }
 
 func (c *countTargets) Replace(conn handoff.Conn, _, _ uint64) error {
@@ -105,6 +106,12 @@ func (c *countTargets) ApplyPolicy(*policy.Policy) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.applied++
+}
+
+func (c *countTargets) NewActivePeriod() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.periods++
 }
 
 // frames splits fuzz bytes into messages. Each frame is a flags byte, a
@@ -171,6 +178,7 @@ func FuzzNetdControl(f *testing.F) {
 	})
 	change := frame(policyChange(1), validPolicy())
 	sock := frame(handoffSocket(vm, gen, 1), &policyv1.EffectivePolicy{})
+	period := frame(activePeriodStart(vm), nil)
 	reset := frame(&egressv1.ProxydMessage{Kind: &egressv1.ProxydMessage_StreamReset{
 		StreamReset: &egressv1.StreamReset{StreamId: 1},
 	}}, nil)
@@ -178,6 +186,8 @@ func FuzzNetdControl(f *testing.F) {
 	f.Add(cat(version, start, change, sock, change), cat(version, reset, reset))
 	f.Add(cat(version, start, sock), cat(version, []byte{0, 0, 1, 0xff}))
 	f.Add(cat(version, change), cat(reset))
+	f.Add(cat(version, start, period, change, period), cat(version))
+	f.Add(cat(version, start, frame(activePeriodStart("isolated"), nil), period), cat(version))
 	f.Fuzz(func(t *testing.T, control, proxyd []byte) {
 		log := slog.New(slog.DiscardHandler)
 
@@ -185,7 +195,7 @@ func FuzzNetdControl(f *testing.F) {
 		tg := &countTargets{}
 		cev := &nt.Events{}
 		c, err := hostlink.NewControl(hostlink.ControlConfig{
-			Conn: conn, Own: nt.Own, Log: log, Handoff: tg, Policy: tg, Events: cev,
+			Conn: conn, Own: nt.Own, Log: log, Handoff: tg, Policy: tg, Period: tg, Events: cev,
 		})
 		if err != nil {
 			t.Fatal(err)

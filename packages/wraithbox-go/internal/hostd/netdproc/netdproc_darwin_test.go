@@ -490,3 +490,32 @@ func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
 		t.Errorf("%d records read, more than the allowance of %d", n, allowance)
 	}
 }
+
+// TestNewActivePeriodReachesNetd: wb-hostd's new active period reaches
+// the running wb-netd, which clears its wildcard debits and logs it with
+// active-period-start (S07-03-dns, "Wildcard budget"), and goes on
+// running. After the stop, the send fails and ends nothing.
+func TestNewActivePeriodReachesNetd(t *testing.T) {
+	s := newSetup(t, netd(t))
+	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
+	if err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
+	}
+	if err := run.NewActivePeriod(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, s.log, `"rule":"active-period-start","decision":"clear"`)
+	waitFor(t, s.netdLog, `active-period-start`)
+	select {
+	case <-run.Exited():
+		t.Fatalf("wb-netd exited\n%s", s.netdLog)
+	default:
+	}
+	_ = run.Stop()
+	if err := run.NewActivePeriod(); err == nil {
+		t.Fatal("a new active period after the stop was sent")
+	}
+	if strings.Contains(s.log.String(), `"rule":"netd-ended"`) {
+		t.Errorf("a send after the stop ended wb-netd\n%s", s.log)
+	}
+}

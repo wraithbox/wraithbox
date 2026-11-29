@@ -78,13 +78,19 @@ func (d *daemon) start(own string, pol *policies) (hostlink.Kept, error) {
 	d.sender = handoff.New(handoff.Config{Own: own, Log: d.log, Events: d.late})
 	var err error
 	d.control, err = hostlink.NewControl(hostlink.ControlConfig{
-		Conn: d.ch.control, Own: own, Log: d.log, Handoff: d.sender, Policy: pol, Events: d.late,
+		Conn: d.ch.control, Own: own, Log: d.log, Handoff: d.sender, Policy: pol, Period: d, Events: d.late,
 	})
 	if err != nil {
 		return hostlink.Kept{}, err
 	}
 	return d.control.Start()
 }
+
+// NewActivePeriod clears the DNS resolver's wildcard debits at wb-hostd's
+// ActivePeriodStart (S07-03-dns, "Wildcard budget";
+// hostlink.PeriodTarget). Only Serve calls it, which runs after build
+// made the resolver.
+func (d *daemon) NewActivePeriod() { d.dns.NewActivePeriod() }
 
 // build makes the accounting writer, the event channel, the pool, the
 // DNS server and the stack of the VM the start message named.
