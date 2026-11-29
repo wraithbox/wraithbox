@@ -24,7 +24,6 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/vm"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion/grpccreds"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/projectuser"
-	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/sessionid"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/termsetup"
 )
 
@@ -60,9 +59,7 @@ type ShellVMs interface {
 // ShellLinks is the guest links as a shell uses them.
 // *guestconn.Links implements it.
 type ShellLinks interface {
-	CheckSessionStart(slot vm.Slot, generation uint64) error
-	EnsureProjectUser(ctx context.Context, slot vm.Slot, generation uint64, projectID string) (state.ProjectUser, error)
-	UnlockUser(ctx context.Context, slot vm.Slot, generation uint64, u state.ProjectUser) error
+	admitLinks
 	OpenShell(ctx context.Context, slot vm.Slot, generation uint64) (guestv1.GuestService_ShellClient, <-chan struct{}, error)
 }
 
@@ -208,7 +205,7 @@ func (s *ShellServer) open(ctx context.Context, stream hostdv1.ShellService_Shel
 	if err := s.Audit.CanOpenSession(); err != nil {
 		return nil, err
 	}
-	p, err := s.project(ctx, open.GetProjectId())
+	p, err := readProject(ctx, s.Store, open.GetProjectId())
 	if err != nil {
 		return nil, err
 	}
@@ -216,11 +213,11 @@ func (s *ShellServer) open(ctx context.Context, stream hostdv1.ShellService_Shel
 	if err != nil {
 		return nil, err
 	}
-	sh, err := s.register(ctx, slot, p, peerPID(ctx), open.GetSetup().GetInteractive())
+	sh, err := s.entries().register(ctx, slot, p, peerPID(ctx), open.GetSetup().GetInteractive())
 	if err != nil {
 		return nil, err
 	}
-	generation, u, err := s.admit(ctx, slot, p.ID)
+	generation, u, err := s.admission().admit(ctx, slot, p.ID)
 	if err == nil {
 		err = s.recordOpen(ctx, sh, generation, u)
 	}
@@ -265,17 +262,6 @@ func startInvalid(format string, args ...any) *projectRefusal {
 	return &projectRefusal{code: codes.InvalidArgument, rule: RuleShellStartInvalid, msg: fmt.Sprintf(format, args...)}
 }
 
-// project reads the project of id.
-func (s *ShellServer) project(ctx context.Context, id string) (state.Project, error) {
-	var row state.Project
-	err := s.Store.Projects(ctx, func(tx *state.ProjectTx) error {
-		var err error
-		row, err = byID(tx, id)
-		return err
-	})
-	return row, err
-}
-
 // slotOfPlacement is the VM of a project's placement
 // (S06-04-vms-and-placement).
 func slotOfPlacement(placement string) (vm.Slot, error) {
@@ -286,44 +272,6 @@ func slotOfPlacement(placement string) (vm.Slot, error) {
 		return vm.SlotIsolated, nil
 	}
 	return "", fmt.Errorf("the project's placement %q is neither work nor isolated", placement)
-}
-
-// register draws a shell id of the session id form (S05-04-naming) and
-// records the shell as starting, before the VM's phase is read, so a
-// `wb vm stop` either lists it or ran first (vm.Manager.Stop).
-func (s *ShellServer) register(ctx context.Context, slot vm.Slot, p state.Project, pid int, interactive bool) (*shells.Shell, error) {
-	for range shellIDAttempts {
-		id, err := sessionid.New(p.Name, s.now(), s.rand())
-		if err != nil {
-			return nil, err
-		}
-		sh, err := s.Shells.Register(id, slot, p.ID, pid, interactive)
-		if errors.Is(err, shells.ErrIDTaken) {
-			continue
-		}
-		if r, ok := errors.AsType[*shells.CapRefusal](err); ok {
-			return nil, &projectRefusal{code: codes.ResourceExhausted, rule: shells.RuleSessionCap, msg: r.Error()}
-		}
-		if r, ok := errors.AsType[*shells.TakenRefusal](err); ok {
-			return nil, s.takenRefusal(ctx, r)
-		}
-		return sh, err
-	}
-	return nil, fmt.Errorf("no free shell id in %d draws", shellIDAttempts)
-}
-
-// takenRefusal refuses a shell in the isolated VM that another project
-// has, and names that project (S06-04-vms-and-placement, "Isolated slot
-// to itself"; NFR06-explained-refusals). An id whose row is gone is
-// named as it is.
-func (s *ShellServer) takenRefusal(ctx context.Context, r *shells.TakenRefusal) *projectRefusal {
-	name := r.OtherProjectID
-	if p, err := s.project(ctx, r.OtherProjectID); err == nil {
-		name = p.Name
-	}
-	return &projectRefusal{code: codes.FailedPrecondition, rule: shells.RuleIsolatedTaken, msg: fmt.Sprintf(
-		"the project %s has a shell in the isolated VM, and an isolated project gets that VM to itself. "+
-			"Close that shell and run wb shell again.", name)}
 }
 
 // run sends the opened message, starts the shell in the guest, and
@@ -367,19 +315,28 @@ func (s *ShellServer) run(ctx context.Context, stream hostdv1.ShellService_Shell
 	return endOf(out)
 }
 
-// openGuest opens the guest stream on ctx, and calls cancel when the
-// open takes longer than OpenWait, so a guest that holds the open back
-// can't hang the shell (SEC13-bounded-resources). The bound covers the
-// open only: the stream runs on until ctx ends.
+// openGuest opens the shell's guest stream on ctx within OpenWait.
 func (s *ShellServer) openGuest(ctx context.Context, cancel context.CancelFunc, slot vm.Slot, generation uint64) (guestv1.GuestService_ShellClient, <-chan struct{}, error) {
-	wait := s.OpenWait
+	return openBounded(s.OpenWait, cancel, func() (guestv1.GuestService_ShellClient, <-chan struct{}, error) {
+		return s.Links.OpenShell(ctx, slot, generation)
+	})
+}
+
+// openBounded runs open, which opens a guest stream on the context that
+// cancel ends, and calls cancel when the open takes longer than wait, so
+// a guest that holds the open back can't hang a shell or a session
+// (SEC13-bounded-resources). The bound covers the open only: the stream
+// runs on until its context ends. wait is guestlink.ShellOpenTimeout
+// when 0.
+func openBounded[T any](wait time.Duration, cancel context.CancelFunc, open func() (T, <-chan struct{}, error)) (T, <-chan struct{}, error) {
 	if wait <= 0 {
 		wait = guestlink.ShellOpenTimeout
 	}
 	timer := time.AfterFunc(wait, cancel)
-	guest, down, err := s.Links.OpenShell(ctx, slot, generation)
+	guest, down, err := open()
 	if !timer.Stop() {
-		return nil, nil, fmt.Errorf("the guest stream didn't open within %s", wait)
+		var none T
+		return none, nil, fmt.Errorf("the guest stream didn't open within %s", wait)
 	}
 	return guest, down, err
 }
@@ -429,6 +386,19 @@ func peerPID(ctx context.Context) int {
 		return 0
 	}
 	return info.Peer.PID
+}
+
+// entries registers the shell in the registry sessions share.
+func (s *ShellServer) entries() entries {
+	return entries{store: s.Store, reg: s.Shells, now: s.now, rand: s.rand(), command: "wb shell"}
+}
+
+// admission is the shell's admission.
+func (s *ShellServer) admission() *admission {
+	return &admission{
+		vms: s.VMs, links: s.Links, shells: s.Shells, wait: s.StartWait, poll: s.StartPoll, after: s.after,
+		command: "wb shell", noun: "shell", timeoutRule: RuleShellStartTimeout, goneRule: RuleShellClientGone,
+	}
 }
 
 func (s *ShellServer) logger() *slog.Logger {

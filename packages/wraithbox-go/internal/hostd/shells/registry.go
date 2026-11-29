@@ -40,7 +40,7 @@ type CapRefusal struct {
 }
 
 func (r *CapRefusal) Error() string {
-	return fmt.Sprintf("the %s VM already has %d open shells, the most one VM holds. Close one and try again.", r.Slot, MaxPerVM)
+	return fmt.Sprintf("the %s VM already has %d open sessions and shells, the most one VM holds. End one and try again.", r.Slot, MaxPerVM)
 }
 
 // TakenRefusal is the refusal of a shell in the isolated VM while
@@ -62,7 +62,9 @@ type Killer interface {
 
 // Registry holds the open debug shells of every VM, in memory only: VMs
 // stop with wb-hostd, so no shell outlives it (S06-08-projects-and-sessions,
-// "Debug shells in V1-M2"). Its methods are safe for concurrent use.
+// "Debug shells in V1-M2"). The agent sessions of SessionService are
+// registered in it too, so a shell and a session count against one cap
+// and one isolated VM. Its methods are safe for concurrent use.
 type Registry struct {
 	killer Killer
 	log    *slog.Logger
