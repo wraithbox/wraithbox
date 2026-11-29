@@ -4971,7 +4971,7 @@
 	},
 	"817": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "R10: where campaign dollars and time go, and which harness changes would help most",
 		"summary": "A research note for the researcher agent: R10, docs/research/R10-campaign-efficiency.md."
 	},
@@ -4995,7 +4995,7 @@
 	},
 	"821": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "docs(research): R10-campaign-efficiency where campaign dollars and minutes go, and what to change",
 		"summary": "A research note that measures where the four campaigns (#604, #622, #720, #792) spent their dollars and minutes, explains why #792 cost twice as much per pull request as #720, and ranks five harness changes that would…"
 	},
@@ -5028,5 +5028,11 @@
 		"state": "open",
 		"title": "X37-sonnet-builder: A builder on Sonnet",
 		"summary": "Does a builder on Sonnet 5.5 at medium effort hand back a pull request for a closed issue that the unchanged reviewers accept in as many rounds as the original from Opus 5.5, for less money?"
+	},
+	"827": {
+		"kind": "issue",
+		"state": "open",
+		"title": "CI: skip actions, vuln and CodeQL when their inputs didn't change, and apply change detection to pushes to main",
+		"summary": "scripts/ci-changes.mjs (#58, #753) skips the Go, Swift and docs site work on a pull request whose inputs did not change."
 	}
 }
