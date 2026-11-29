@@ -91,12 +91,13 @@ In a run ("Runs"), the dispatcher does steps 1, 2, 6 and 7, and a
    adds the first line `Code review, round <k>` or
    `Security review, round <k>`, and posts it with
    `gh pr review <n> --comment --body-file …` (GitHub refuses
-   `--request-changes` from the PR's own author). A reviewer gives an
-   exploitable finding in the review text as its ID, rating and
-   "exploitable, details to the coordinator" only, and puts the detail
-   in a separate section that the coordinator doesn't post. The
-   coordinator checks for that before posting (the advisory path,
-   `working.md`, "Follow-ups").
+   `--request-changes` from the PR's own author). Before posting, the
+   coordinator leaves out the review's `Exploitable details` section and
+   checks the rest as `working.md`, "Follow-ups", "The advisory path"
+   says. When the check fails, it doesn't post the review as it is: it
+   keeps the detail for the advisory and posts the rest, or only the
+   `F<k>`, `Earlier findings` and `Verdict:` lines when it can't tell
+   them apart, and says so in its report.
    In the same step, the coordinator starts a background watch of the
    pull request's checks (`wave-lead.md`, "Waiting"). It watches again
    after each push of a fix round. A watch has a time limit, and a

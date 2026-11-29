@@ -57,9 +57,16 @@ does not exist yet, such as a hole in code an issue will write later, is
 `drop`, or one note for that issue. Imagined issues in unwritten code are
 not `must-fix`: build it and test it in practice first. A finding in
 existing code that the pull request newly calls, reaches or exposes counts
-as the pull request's own. A finding marked exploitable never becomes an
-issue note: it goes to the advisory path (`docs/agents/working.md`,
-"Follow-ups"). Mark each finding that is an exploitable vulnerability. Number the findings `F1`, `F2`, and so on, and open each with one line:
+as the pull request's own.
+
+Mark each finding that is an exploitable vulnerability. It never
+becomes an issue note, is never `drop`, and goes to the advisory path
+(`docs/agents/working.md`, "Follow-ups", "The advisory path"). The
+coordinator posts your text, so give such a finding only its `F<k>`
+line and under it the line `Exploitable: details to the coordinator`.
+Its other fields, the abuse case first, go in a section that starts
+with the line `Exploitable details`, placed just before the `Verdict:`
+line. Number the findings `F1`, `F2`, and so on, and open each with one line:
 `F<k> · <severity> · <rating> · <file:line>`. In a later round, continue the numbers
 of the earlier rounds, and open the review with `Earlier findings`, one
 line for each earlier finding not yet marked fixed: `F<k>: fixed in

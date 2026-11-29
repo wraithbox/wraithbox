@@ -208,6 +208,24 @@ that needs its own issue.
   public record says only that a finding exists and is tracked
   privately. A reviewer marks a finding exploitable when it is one, and
   no finding on the advisory path is rated `drop`.
+
+  In its final text, a reviewer gives an exploitable finding its usual
+  `F<k>` line and under it only the line `Exploitable: details to the
+  coordinator`. Everything else about it (the scenario or abuse case,
+  how it was reproduced, the fix) goes in a section that starts with
+  the line `Exploitable details` and ends where the line `Branch:` or
+  `Verdict:` starts, whichever comes first. A wave lead's report keeps
+  such detail in the same kind of section, ending at the next heading.
+
+  Whoever posts the text (the coordinator, or a wave lead) leaves that
+  section out and checks the rest before posting. When an exploitable
+  finding has more than its two lines outside the section, or a finding
+  marked exploitable has no section, it doesn't post the text as it is.
+  It keeps the detail for the advisory (a lead, in its report's
+  `Exploitable details` section) and posts the rest. When it can't tell
+  the detail from the rest, it posts only the `F<k>` lines, the
+  `Earlier findings` lines and the `Verdict:` line, and says so in its
+  report.
 - **A researcher files no issue.** A research note recommends, and the
   researcher's pull request body and hand-back propose each issue, with
   a title and its parent. The coordinator puts them on the maintainer's
