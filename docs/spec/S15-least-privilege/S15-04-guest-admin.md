@@ -46,8 +46,11 @@ The admin path for the person at the host's terminal doesn't use
 1. `wb-hostd` creates two pipes.
 2. `wb-launcher` hands one read end to the build's `wb-vmd`, and the
    other to `wb-build-ssh` as its standard input.
-3. `wb-guestadmin-build` writes the password to the first, and one
-   newline-terminated copy to the second.
+3. Once `Install` has finished, `wb-guestadmin-build` writes the
+   password to the first, and one newline-terminated copy to the
+   second. The password is then in the pipe before the provisioning
+   boot's start call, which reads it within a short deadline
+   (S04-10-vmd-install, "The build password pipe").
 
 ### The build's SSH session
 

@@ -4,9 +4,10 @@
 // for a start with provisioning options, and closes it. The bytes come
 // from wb-guestadmin-build through wb-launcher, but the reader bounds and
 // checks them as it would any input. The password never reaches a log, a
-// refusal or a file (SEC04-no-guest-secrets). Nothing reads it yet: the
-// start path refuses provisioning in every slot until ProvisioningCheck
-// is in it (#629).
+// refusal or a file (SEC04-no-guest-secrets). VMSupervisor reads it only
+// after ProvisioningCheck has accepted the slot, and closes it once the
+// first start call returns, read or not (S04-10-vmd-install, "The build
+// password pipe").
 import Darwin
 
 /// Reads the build password from its pipe, once.
@@ -27,32 +28,49 @@ public final class ProvisioningInput {
     /// Reads the password to end of file within `deadline`, and closes the
     /// pipe whatever the outcome. Throws
     /// `vmd-provisioning-password-invalid` for an empty, oversized,
-    /// non-ASCII or late password, and for a second read. No refusal holds
-    /// a byte of the password.
-    public func read(deadline: Duration = deadline) throws(VMRefusal) -> String {
+    /// non-ASCII or late password, and for a read after the first one or
+    /// after close(). No refusal holds a byte of the password, and a
+    /// refused password is wiped when it goes away.
+    public func read(deadline: Duration = deadline) throws(VMRefusal) -> ProvisioningPassword {
         guard let fd else {
             throw Self.refusal("the password was read already")
         }
         self.fd = nil
-        defer { close(fd) }
-        var bytes = try Self.readToEnd(fd, deadline: deadline)
-        defer { Self.wipe(&bytes) }
-        guard !bytes.isEmpty else {
+        defer { Darwin.close(fd) }
+        let password = try Self.readToEnd(fd, deadline: deadline)
+        guard password.count > 0 else {
             throw Self.refusal("the password is empty")
         }
         // Printable ASCII: the provisioning options take a string, and a
         // control byte or a multi-byte character has no place in it.
-        guard bytes.allSatisfy({ (0x20...0x7e).contains($0) }) else {
+        guard password.isPrintableASCII else {
             throw Self.refusal("the password is not printable ASCII")
         }
-        return String(decoding: bytes, as: UTF8.self)
+        return password
+    }
+
+    /// Closes the pipe unread, once no start can use it. A read after it
+    /// is refused. A second call does nothing.
+    public func close() {
+        guard let fd else {
+            return
+        }
+        self.fd = nil
+        Darwin.close(fd)
+    }
+
+    /// Whether the pipe is still open: neither read nor closed.
+    public var isOpen: Bool {
+        fd != nil
     }
 
     /// The bytes up to end of file, at most maxBytes, before the deadline.
     /// It reads into one buffer of maxBytes + 1 that never grows, so no
     /// reallocation leaves a copy behind, and wipes it on every exit. The
-    /// one copy it returns is the caller's to wipe.
-    static func readToEnd(_ fd: Int32, deadline: Duration) throws(VMRefusal) -> [UInt8] {
+    /// one copy it returns is a ProvisioningPassword, which wipes itself.
+    static func readToEnd(_ fd: Int32, deadline: Duration) throws(VMRefusal)
+        -> ProvisioningPassword
+    {
         let clock = ContinuousClock()
         let end = clock.now + deadline
         var buffer = [UInt8](repeating: 0, count: maxBytes + 1)
@@ -68,7 +86,9 @@ public final class ProvisioningInput {
                 Darwin.read(fd, $0.baseAddress! + filled, $0.count - filled)
             }
             if count == 0 {
-                return Array(buffer[..<filled])
+                return buffer.withUnsafeBytes {
+                    ProvisioningPassword(copying: UnsafeRawBufferPointer(rebasing: $0[..<filled]))
+                }
             }
             guard count > 0 else {
                 if errno == EINTR || errno == EAGAIN {

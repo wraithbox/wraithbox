@@ -73,7 +73,7 @@ public enum VMDaemon {
                 channel: HandoffChannel(fd: InheritedDescriptor.handoff.rawValue), log: log)
             let supervisor = VMSupervisor(
                 engine: VirtualizationEngine(), slot: resolved.slot,
-                bundlePath: resolved.realBundle, restoreImagePath: resolved.realRestoreImage,
+                bundlePath: resolved.realBundle, build: buildInputs(resolved),
                 handoff: handoff, log: log)
             let connector = GuestConnector(supervisor: supervisor, handoff: handoff, log: log)
             return (
@@ -95,6 +95,19 @@ public enum VMDaemon {
             stopAndExit(supervisor, log: log, event: "grpc-server-ended", reason: reason, status: 1)
         }
         dispatchMain()
+    }
+
+    /// The build slot's restore image and password pipe, descriptor 5,
+    /// which checkDescriptors found open in that slot only. Nil in every
+    /// other slot.
+    @MainActor
+    private static func buildInputs(_ resolved: ResolvedSlot) -> BuildSlotInputs? {
+        guard resolved.slot == .build, let restoreImage = resolved.realRestoreImage else {
+            return nil
+        }
+        return BuildSlotInputs(
+            restoreImagePath: restoreImage,
+            password: ProvisioningInput(fd: InheritedDescriptor.provisioning.rawValue))
     }
 
     /// Serves VMService on a listening socket until the server ends.

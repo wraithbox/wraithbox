@@ -28,8 +28,8 @@ struct VMInstallTests {
     func installAndBoot() async throws {
         let slot = try BuildSlot(cloning: try #require(restoreImage))
         defer { slot.remove() }
-        // Nothing reads the build password yet (#629), but the build slot
-        // refuses to start without its pipe.
+        // The build slot refuses to start without its password pipe. This
+        // boot sets no provisioning options, so wb-vmd closes it unread.
         let password = try makePipe()
         defer { close(password.1) }
         let daemon = try SpawnedDaemon(

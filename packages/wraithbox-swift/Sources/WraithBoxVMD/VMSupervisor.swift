@@ -63,14 +63,13 @@ public enum VMRule: String, Sendable, CaseIterable {
     /// The packet transport's socketpair couldn't be made or set up
     /// (S07-02-packet-path, "Packet transport").
     case networkFailed = "vm-network-failed"
-    /// Provisioning options in a slot that isn't `build`
-    /// (ProvisioningCheck), and for now a Start with `provisioning` set in
-    /// any slot: no slot sets provisioning options until the check is in
-    /// the start path (SEC12-least-privilege).
+    /// A Start with `provisioning` set in a slot that isn't `build`
+    /// (ProvisioningCheck, SEC12-least-privilege).
     case provisioningRefused = "vmd-provisioning-refused"
     /// The build password on descriptor 5 is empty, over
-    /// ProvisioningInput.maxBytes, not printable ASCII, or late
-    /// (ProvisioningInput).
+    /// ProvisioningInput.maxBytes, not printable ASCII, or late, or a
+    /// build slot Start with `provisioning` set finds the pipe read or
+    /// closed already (ProvisioningInput).
     case provisioningPasswordInvalid = "vmd-provisioning-password-invalid"
     /// An Install in a slot that isn't `build`, a second Install in an
     /// instance, an Install while the VM runs, or one into a bundle that
@@ -135,6 +134,20 @@ public enum StopMode: String, Sendable {
     case force
 }
 
+/// What only the build slot has: the restore image to install from and the
+/// build password's input (S04-10-vmd-install).
+public struct BuildSlotInputs {
+    /// The restore image's real path.
+    public let restoreImagePath: String
+    /// The read end of the build password pipe, descriptor 5.
+    public let password: ProvisioningInput
+
+    public init(restoreImagePath: String, password: ProvisioningInput) {
+        self.restoreImagePath = restoreImagePath
+        self.password = password
+    }
+}
+
 /// Runs at most one VM, in the slot's bundle.
 @MainActor
 public final class VMSupervisor {
@@ -152,6 +165,8 @@ public final class VMSupervisor {
     private var starting = false
     /// The build slot's install steps, nil in every other slot.
     private let installer: BuildInstaller?
+    /// The build password's input, nil in every other slot.
+    private let passwordInput: ProvisioningInput?
     private var installing = false
     private var lastGeneration: UInt64 = 0
     private var watchers: [UInt64: AsyncStream<VMStatus>.Continuation] = [:]
@@ -161,11 +176,10 @@ public final class VMSupervisor {
     /// The current state. Before the first start: generation 0, stopped.
     public private(set) var status = VMStatus(generation: 0, state: .stopped, failure: nil)
 
-    /// `restoreImagePath` is the restore image's real path in the build
-    /// slot, and nil in every other one. Only the build slot with a
-    /// restore image installs.
+    /// `build` is the build slot's inputs, and nil in every other slot.
+    /// Only the build slot with them installs and provisions.
     public init(
-        engine: any VMEngine, slot: VMSlot, bundlePath: String, restoreImagePath: String?,
+        engine: any VMEngine, slot: VMSlot, bundlePath: String, build: BuildSlotInputs?,
         handoff: HandoffKeeper, log: EventLog
     ) {
         self.engine = engine
@@ -173,29 +187,31 @@ public final class VMSupervisor {
         self.bundlePath = bundlePath
         self.handoff = handoff
         self.log = log
-        installer =
-            switch (slot, restoreImagePath) {
-            case (.build, .some(let path)):
-                BuildInstaller(
-                    engine: engine, bundlePath: bundlePath, restoreImagePath: path, log: log)
-            default:
-                nil
-            }
+        let build = slot == .build ? build : nil
+        installer = build.map {
+            BuildInstaller(
+                engine: engine, bundlePath: bundlePath, restoreImagePath: $0.restoreImagePath,
+                log: log)
+        }
+        passwordInput = build?.password
     }
 
     /// Starts the VM, after every check. Returns once the framework has
     /// started it. When the slot's set has a network device, wb-hostd
     /// has the host end of its packet transport before the VM starts.
+    /// With `provisioning`, the start sets the provisioning options, in
+    /// the build slot only.
     public func start(
         generation: UInt64, cpuCount: UInt32, memoryMiB: UInt64, macAddress: [UInt8],
         provisioning: Bool
     ) async throws(VMRefusal) {
-        // SEC12-least-privilege: no slot sets provisioning options until
-        // ProvisioningCheck is in this path, so every slot refuses them.
-        guard !provisioning else {
-            throw VMRefusal(
-                .provisioningRefused, .permissionDenied,
-                "the \(slot.rawValue) slot sets no provisioning options")
+        // S04-10-vmd-install, "The build password pipe": descriptor 5 is
+        // closed once the first start call returns, whatever its outcome.
+        defer { closePassword() }
+        if provisioning {
+            // SEC12-least-privilege: only the build slot takes provisioning
+            // options. Every other slot refuses before the pipe is read.
+            try ProvisioningCheck.check(slot: slot, log: log)
         }
         guard !installing else {
             throw VMRefusal(.alreadyRunning, .failedPrecondition, "an install runs")
@@ -207,6 +223,9 @@ public final class VMSupervisor {
         try checkNewGeneration(generation)
         let mac = try MACAddress(validating: macAddress)
         var request = try bootRequest(cpuCount: cpuCount, memoryMiB: memoryMiB, mac: mac)
+        let password = provisioning ? try readPassword() : nil
+        // The bytes are wiped once the framework call has returned.
+        defer { password?.wipe() }
         let transport: PacketTransport? = try request.networks > 0 ? PacketTransport() : nil
         // The engine keeps its own copy of the VM end, so wb-vmd's copies
         // are closed on every way out.
@@ -223,12 +242,39 @@ public final class VMSupervisor {
         }
         vm = machine
         do {
-            try await machine.start()
+            try await machine.start(provisioning: password)
         } catch {
             vm = nil
             publish(VMStatus(generation: generation, state: .error, failure: error))
             throw VMRefusal(.startFailed, .failedPrecondition, error.description)
         }
+    }
+
+    /// Reads the build password, which ProvisioningCheck allowed. A build
+    /// slot without the pipe, or whose pipe was read or closed already,
+    /// refuses with `vmd-provisioning-password-invalid`, as a bad password
+    /// does. The read blocks for at most ProvisioningInput.deadline:
+    /// wb-guestadmin-build writes the password before the start
+    /// (S15-04-guest-admin, "Build").
+    private func readPassword() throws(VMRefusal) -> ProvisioningPassword {
+        guard let passwordInput, passwordInput.isOpen else {
+            throw VMRefusal(
+                .provisioningPasswordInvalid, .failedPrecondition,
+                "the build password pipe is closed")
+        }
+        let password = try passwordInput.read()
+        log.info("provisioning-password-read", [:])
+        return password
+    }
+
+    /// Closes the build password pipe unread once a start call returned
+    /// without reading it, and logs that.
+    private func closePassword() {
+        guard let passwordInput, passwordInput.isOpen else {
+            return
+        }
+        passwordInput.close()
+        log.info("provisioning-pipe-closed-unread", [:])
     }
 
     /// Builds the VM of `generation`. A configuration the framework
