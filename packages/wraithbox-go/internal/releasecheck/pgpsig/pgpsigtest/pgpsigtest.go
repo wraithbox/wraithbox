@@ -14,7 +14,9 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"math"
 	"math/big"
+	"slices"
 	"strings"
 )
 
@@ -52,7 +54,7 @@ func NewKey(bits int) (*Key, error) {
 	body = append(body, MPI(big.NewInt(int64(priv.E)).Bytes())...)
 	k := &Key{Priv: priv, body: body}
 	h := sha1.New() //nolint:gosec // the v4 fingerprint, as above
-	h.Write([]byte{0x99, byte(len(body) >> 8), byte(len(body))})
+	h.Write(append([]byte{0x99}, u16(len(body))...))
 	h.Write(body)
 	copy(k.Fingerprint[:], h.Sum(nil))
 	return k, nil
@@ -103,7 +105,7 @@ func (k *Key) Sign(data []byte, o Options) []byte {
 	if unhashed == nil {
 		unhashed = Subpacket(SubIssuerID, k.Fingerprint[12:])
 	}
-	head := []byte{version, o.Type, algo, hash, byte(len(hashed) >> 8), byte(len(hashed))}
+	head := append([]byte{version, o.Type, algo, hash}, u16(len(hashed))...)
 	head = append(head, hashed...)
 	ch, h := crypto.SHA512, sha512.New()
 	if hash == HashSHA256 {
@@ -111,15 +113,13 @@ func (k *Key) Sign(data []byte, o Options) []byte {
 	}
 	h.Write(data)
 	h.Write(head)
-	trailer := []byte{4, 0xFF, 0, 0, 0, 0}
-	binary.BigEndian.PutUint32(trailer[2:], uint32(len(head)))
-	h.Write(trailer)
+	h.Write(append([]byte{4, 0xFF}, u32(len(head))...))
 	digest := h.Sum(nil)
 	sig, err := rsa.SignPKCS1v15(rand.Reader, k.Priv, ch, digest)
 	if err != nil {
 		panic(fmt.Sprintf("pgpsigtest: sign: %v", err))
 	}
-	body := append(head, byte(len(unhashed)>>8), byte(len(unhashed)))
+	body := slices.Concat(head, u16(len(unhashed)))
 	body = append(body, unhashed...)
 	body = append(body, digest[0], digest[1])
 	body = append(body, MPI(sig)...)
@@ -150,12 +150,12 @@ func Packet(tag byte, body []byte) []byte {
 	out := []byte{0xC0 | tag}
 	switch n := len(body); {
 	case n < 192:
-		out = append(out, byte(n))
+		out = append(out, u16(n)[1])
 	case n < 8384:
-		n -= 192
-		out = append(out, byte(n>>8)+192, byte(n))
+		l := u16(n - 192)
+		out = append(out, l[0]+192, l[1])
 	default:
-		out = append(out, 255, byte(n>>24), byte(n>>16), byte(n>>8), byte(n))
+		out = append(append(out, 255), u32(n)...)
 	}
 	return append(out, body...)
 }
@@ -163,14 +163,14 @@ func Packet(tag byte, body []byte) []byte {
 // Subpacket is a signature subpacket of typ with data, shorter than 191
 // bytes.
 func Subpacket(typ byte, data []byte) []byte {
-	return append([]byte{byte(len(data) + 1), typ}, data...)
+	return append([]byte{u16(len(data) + 1)[1], typ}, data...)
 }
 
 // MPI is b, without leading zeros, as a multiprecision integer.
 func MPI(b []byte) []byte {
 	v := new(big.Int).SetBytes(b)
 	n := v.BitLen()
-	return append([]byte{byte(n >> 8), byte(n)}, v.Bytes()...)
+	return append(u16(n), v.Bytes()...)
 }
 
 // Armor armors b as one block of blockType, with 64-character lines and
@@ -185,7 +185,7 @@ func Armor(blockType string, b []byte) []byte {
 	}
 	s.WriteString(enc + "\n")
 	crc := crc24(b)
-	s.WriteString("=" + base64.StdEncoding.EncodeToString([]byte{byte(crc >> 16), byte(crc >> 8), byte(crc)}) + "\n")
+	s.WriteString("=" + base64.StdEncoding.EncodeToString(binary.BigEndian.AppendUint32(nil, crc)[1:]) + "\n")
 	s.WriteString("-----END " + blockType + "-----\n")
 	return []byte(s.String())
 }
@@ -204,6 +204,23 @@ func crc24(b []byte) uint32 {
 		}
 	}
 	return crc
+}
+
+// u16 is n as two big-endian bytes. The helpers write only lengths
+// that fit, so a larger n is a bug in the test.
+func u16(n int) []byte {
+	if n < 0 || n > math.MaxUint16 {
+		panic(fmt.Sprintf("pgpsigtest: %d doesn't fit in two bytes", n))
+	}
+	return binary.BigEndian.AppendUint16(nil, uint16(n))
+}
+
+// u32 is n as four big-endian bytes.
+func u32(n int) []byte {
+	if n < 0 || n > math.MaxUint32 {
+		panic(fmt.Sprintf("pgpsigtest: %d doesn't fit in four bytes", n))
+	}
+	return binary.BigEndian.AppendUint32(nil, uint32(n))
 }
 
 func or(v, def byte) byte {

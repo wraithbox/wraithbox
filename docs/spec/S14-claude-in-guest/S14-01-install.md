@@ -34,9 +34,10 @@ it, and Apple notarizes it.
 starts this per-run program through `wb-launcher`.
 
 - It reads the files on inherited descriptors.
-- It writes a fixed-format record to a pipe. The record is `pass` with
-  the manifest's signed SHA-256 checksum for the guest's platform, or
-  the rule of the failed check.
+- It writes a fixed-format record to its result channel, a socket
+  (S04-05-helper-programs). The record is `pass` with the manifest's
+  signed SHA-256 checksum for the guest's platform, or the rule of the
+  failed check.
 
 `wb-hostd` doesn't parse the signature or the manifest. They are bytes
 from the network, and the process that faces the guest doesn't run a

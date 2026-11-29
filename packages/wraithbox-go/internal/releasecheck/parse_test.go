@@ -113,7 +113,11 @@ func TestRecord(t *testing.T) {
 			t.Errorf("WriteRecord wrote fail %q", r)
 		}
 	}
-	line := string(pass.Bytes())
+}
+
+// TestParseRecordRefusals: each line outside the two forms is refused.
+func TestParseRecordRefusals(t *testing.T) {
+	line := string(Record{Pass: true, Checksum: sha256.Sum256([]byte("x"))}.Bytes())
 	refused := []string{
 		"", "\n", "pass\n", strings.TrimSuffix(line, "\n"), line + "\n", " " + line,
 		strings.ToUpper(line[:4]) + line[4:], strings.Replace(line, "pass ", "pass  ", 1),
