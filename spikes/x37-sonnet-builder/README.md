@@ -21,6 +21,8 @@ judge have no `gh`, no GitHub token and no GitHub.
 | `x37.py review <run> <code\|security> [--label x37-...] [--max-usd N]` | one review of the rebuilt commit through `x34.py replay` | one session |
 | `x37.py judge-pair <run> [--max-usd N] [--prepare-only]` | the blind pair judge of the original and the rebuilt change | one session |
 | `x37.py originals [issue ...]` | what the original builds cost, to `results/originals.json` | free |
+| `x37.py original-reviews` | the dollars of each original pull request's round 1 reviews, from the data branch's `transcripts.json`, to `results/original-reviews.json` | free |
+| `x37.py bodies` | each original pull request's body edit history, and whether the pair judge got the first body, to `results/bodies.json` | free, uses `gh` |
 | `x37.py table` | the paired table, to `results/paired.md`, and every headless session with its cost, void ones included, to `results/sessions.json` | free |
 
 `issues.json` holds the four issues, their original round 1 heads, a

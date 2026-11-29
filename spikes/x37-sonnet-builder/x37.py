@@ -652,6 +652,59 @@ def original_rounds(pr):
     return r1, rounds
 
 
+# Input price in dollars per million tokens. transcripts.json on the data
+# branch gives each review's cost in input-token units (transcripts.py:
+# input + 1.25 x 5-minute writes + 2 x 1-hour writes + reads x 0.05 for
+# Opus or 0.025 for Fable + 5 x output), so dollars = units x price / 1e6.
+INPUT_PRICE = {"opus": 4.0, "fable-5-2": 8.0, "fable-5-1": 10.0, "sonnet": 2.0}
+
+
+def unit_price(model):
+    for key, price in INPUT_PRICE.items():
+        if key in model:
+            return price
+    raise SystemExit(f"no input price for {model}")
+
+
+def original_reviews():
+    """results/original-reviews.json: the dollars of each original pull
+    request's round 1 code and security review, the first entry per
+    reviewer in the data branch's transcripts.json."""
+    prs = {e["pr"] for e in issues().values()}
+    first = {}
+    for x in sorted(x34.data("transcripts.json"), key=lambda x: x["start"]):
+        if x["pr"] in prs:
+            first.setdefault((x["pr"], x["reviewer"]), x)
+    out = [{"pr": pr, "reviewer": rev, "start": x["start"], "model": x["usage"]["model"],
+            "units": x["usage"]["cost"], "calls": x["usage"]["calls"],
+            "usd": round(x["usage"]["cost"] * unit_price(x["usage"]["model"]) / 1e6, 2)}
+           for (pr, rev), x in sorted(first.items())]
+    for r in out:
+        log(f"PR{r['pr']} {r['reviewer']}: {r['model']}, {r['units']:.0f} units, ${r['usd']:.2f}")
+    save_json(SPIKE / "results" / "original-reviews.json", out)
+
+
+def bodies():
+    """results/bodies.json: for each original pull request, its body's
+    edit history, and whether the body the pair judge got (x34.pr_meta,
+    cached in $X34_HOME/meta) is the first one, written before round 1."""
+    out = []
+    q = ('query($n:Int!){repository(owner:"wraithbox",name:"wraithbox"){pullRequest(number:$n){'
+         'createdAt userContentEdits(first:100){nodes{editedAt diff}}}}}')
+    for issue, e in issues().items():
+        p = x34.gh_json(["api", "graphql", "-f", f"query={q}", "-F", f"n={e['pr']}"])
+        p = p["data"]["repository"]["pullRequest"]
+        edits = sorted(p["userContentEdits"]["nodes"], key=lambda n: n["editedAt"])
+        meta = x34.pr_meta(e["pr"])
+        out.append({"issue": issue, "pr": e["pr"], "created": p["createdAt"],
+                    "edits": [n["editedAt"] for n in edits],
+                    "judge_body_is_first": not edits or meta["body"] == edits[0]["diff"],
+                    "judge_body_is_last": bool(edits) and meta["body"] == edits[-1]["diff"],
+                    "issue_refs_in_judge_body": sorted(set(re.findall(r"#\d+", meta["body"])))})
+        log(f"PR{e['pr']}: {out[-1]}")
+    save_json(SPIKE / "results" / "bodies.json", out)
+
+
 def originals(which=None):
     """Per issue: what the original builder's first build cost at list
     price (up to its first resume message), its minutes and API calls,
@@ -851,6 +904,10 @@ def main(argv):
         originals([int(a) for a in args] or None)
     elif cmd == "table":
         table()
+    elif cmd == "original-reviews":
+        original_reviews()
+    elif cmd == "bodies":
+        bodies()
     else:
         raise SystemExit(__doc__)
 
