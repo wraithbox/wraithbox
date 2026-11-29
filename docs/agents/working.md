@@ -203,6 +203,12 @@ that needs its own issue.
   than about 300 lines. Otherwise it is fixed in the pull request,
   decided in code with a test, or named in the pull request body as part
   of the component's next issue.
+- **The advisory path.** A finding marked exploitable is a draft
+  GitHub security advisory, written by the coordinator, and never a
+  public issue, issue note, pull request comment or docs page. The
+  public record says only that a finding exists and is tracked
+  privately. A reviewer marks a finding exploitable when it is one, and
+  no finding on the advisory path is rated `drop`.
 - **A researcher files no issue.** A research note recommends, and the
   researcher's pull request body and hand-back propose each issue, with
   a title and its parent. The coordinator puts them on the maintainer's

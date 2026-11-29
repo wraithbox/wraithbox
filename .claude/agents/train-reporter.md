@@ -99,7 +99,9 @@ each section. Sections, in this order:
 5. **`## Review findings not resolved`.** Security findings first,
    most serious first, then the code and docs findings reviewers left
    as optional. One sentence each on what can go wrong, and the issue
-   that tracks it. Must-fix findings that were fixed don't appear.
+   that tracks it. A finding marked exploitable is on the advisory path
+   (`working.md`, "Follow-ups"): say only that one exists and is tracked
+   privately, with nothing about what it is. Must-fix findings that were fixed don't appear.
 6. **`## Friction`.** Flaky tests and their issues, unstable VMs and guests,
    harness defects, rebase and index conflicts, review
    rounds that went long and why, hand work. Facts with counts, not
