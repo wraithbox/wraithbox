@@ -767,10 +767,12 @@ the host, and its log record names the rule:
   (`TestC02HTTP1UpstreamBroken`). A kept upstream connection that the
   server closed between requests closes the guest's stream with no
   answer (`TestC02HTTP1UpstreamIdleClose`). Bytes the server sent
-  after a response, whether they then close the connection or parse as
-  a whole response, get the next request a `502` with
+  after a response and `wb-proxyd` read along with it, whether they
+  then close the connection or parse as a whole response, get the next
+  request a `502` with
   `upstream-request-failed` (`TestC02HTTP1UpstreamJunkAfterResponse`,
-  `TestC02HTTP1UnsolicitedResponse`). A response head past its
+  `TestC02HTTP1UnsolicitedResponse`). Bytes that arrive later aren't
+  checked yet (I869). A response head past its
   bound gets a `502`, and a response body that pauses past its bound
   resets (`TestC02HTTP1ResponseTimeouts`). A stream reset while it
   waits for a response head ends with the reset alone, with no `502`

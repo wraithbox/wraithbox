@@ -177,9 +177,11 @@ The exception to that `502` is a kept connection that the server closed before a
 byte of the response: `wb-proxyd` closes the stream to the guest
 without an answer, as a server's idle close would. The client then
 retries on a new stream. Bytes the server sent after its last response
-aren't an idle close. The next request gets a `502` with
-`upstream-request-failed` and doesn't go upstream, so they never
-become its answer.
+that `wb-proxyd` read along with it aren't an idle close. The next
+request gets a `502` with `upstream-request-failed` and doesn't go
+upstream. Bytes that arrive later aren't checked yet, and the next
+request takes them as its answer. I869 watches the connection while
+the stream is idle.
 
 The response goes to the guest with HTTP/1.1, the reason phrase of its
 status code, the server's fields without the hop-by-hop ones, through
