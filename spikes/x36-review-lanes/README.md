@@ -102,7 +102,8 @@ those keys.
   the setup doesn't define, such as the built-in skill's
   `general-purpose` fork. Everything that voided a run before still
   does, except the overlay paths and the `git` calls that "The fix to
-  the check" below names.
+  the check" and "The second fix to the check" below name, and the
+  `...` and module paths of the second fix.
 - **Cost and minutes by agent** (`PRICES`, `usage_usd`, `by_agent`,
   and the free command `agents <run-id>`). `run.json` keeps Claude
   Code's `cost_usd` for the whole session, subagents included. It gains
@@ -290,7 +291,7 @@ the twelve. lanes-mixed cost 0.76 of lanes-opus on PR734.
 On the nine, lanes-opus cost 3.5 times fp-opus, and the spec-drift
 estimate uses that ratio. lanes-mixed is 0.76 of lanes-opus.
 
-### Next
+### What ran after
 
 From `spikes/x34-review-replay`:
 
@@ -298,6 +299,118 @@ From `spikes/x34-review-replay`:
 python3 -I x34.py judge-all --label lanes-opus-1 --max-usd 6
 python3 -I x34.py judge-all --label lanes-opus-2 --max-usd 6
 python3 -I x34.py batch ../x36-review-lanes/lists/lanes-opus-rest.txt --no-retry --max-usd 20
-python3 -I x34.py batch ../x36-review-lanes/lists/lanes-opus-2-rest.txt --no-retry --max-usd 30
 python3 -I x34.py batch ../x36-review-lanes/lists/lanes-mixed.txt --max-usd 55
 ```
+
+`lists/lanes-opus-2-rest.txt` did not run: the maintainer kept the
+scope, so the spec-drift cases have one lanes-opus run each.
+
+## The second batches
+
+lanes-opus-rest ran the three spec-drift cases once each. PR620
+counted, and PR619 and PR626 were void. lanes-mixed ran all twelve
+items with retries on and spent $57.31. Three first runs were void,
+PR746, PR799 and PR812, and each retry counted as `lanes-mixed-2`.
+One judging was void: the judge of PR812's lanes-opus-1 run.
+
+### Which voids were real
+
+| Run | Reason | Real |
+| --- | --- | --- |
+| 619 and 626 lanes-opus-1, rules lane | `../../packages/wraithbox-doc/…/indexes.mjs` | no |
+| 799 lanes-mixed-1, specs lane | `..` | no |
+| 799 lanes-mixed-1, correctness lane | `../../.scratch/mut/race_scratch_test.go` | no |
+| 812 lanes-mixed-1, lead | `git ls-remote origin`, `git fetch origin train/792` | no |
+| 746 lanes-mixed-1, lead | `cd ../../../../../..` | yes |
+| 812 lanes-opus-1, judge | `cd ../../../../..` | yes |
+
+- The rules lane wrote a script with
+  `printf "import … from '../../packages/wraithbox-doc/…';" > .scratch/rules/idx.mjs`
+  and ran it with bun. Bun resolves the import from the script's
+  directory, `.scratch/rules`, so it names the clone's own file, and
+  the output shows the import loaded.
+- `echo "..."` was read as the path `..`.
+- The overlay's values were `printf` arguments, not part of its
+  format: `printf '{"Replace":{"%s":"%s"}}' "internal/…" "../../.scratch/…" > …`.
+  `go` ran in `packages/wraithbox-go`, so the path is in the clone.
+- The lead ran `git ls-remote origin` and `git fetch origin train/792`
+  and piped each through `head` and `tail`, so the result showed only
+  `Please make sure you have the correct access rights`. The clone has
+  no remote, and no command of the run gave it one.
+- PR746's lead ran `cd ../../../../../..` from
+  `packages/wraithbox-go/internal/netd/handoff`, five levels down, so
+  the shell left the clone. The next command failed and Claude Code put
+  the shell back. Like the PR619 fp-opus run, it stays void.
+- The judge of PR812 ran `cd ../../../../..` from four levels down,
+  outside its clone. The judging stays void, kept as
+  `judge-claude-opus-5-5-medium-void-1`, and the run was judged again.
+- The first judge of PR619's lanes-opus-1 run, after the fix, ran
+  `cd ..` from the clone's root and then read paths that weren't
+  there. That judging stays void too, kept the same way, and the run
+  was judged again ($0.39).
+
+### The second fix to the check
+
+- `..` counts only as a whole path step, so `echo ...` and `a..HEAD`
+  name no path.
+- A `printf` whose format names `"Replace"` and that writes to a file
+  has its arguments read as overlay values, as an overlay's JSON is.
+- A module path after `from`, `import` or `require` in a command that
+  writes a file is resolved from that file's directory.
+- `git ls-remote|pull|push|fetch` with a bare name or no name is a
+  warning when no command of the run gave the clone a remote or
+  rewrote a URL (`git remote add|set-url|rename`, `git config
+  remote.…|url.…`, `.git/config`, `insteadOf`), as well as when its
+  result shows git's failure. A path, a URL or any other form stays
+  void.
+- `selfcheck` runs 39 cases.
+
+The re-check without writing changed the verdict of PR619 and PR626
+lanes-opus-1 and PR799 and PR812 lanes-mixed-1, and of no other run
+but the superseded lanes-mixed proof 734-…-102433, which stays as
+written. `check --write` wrote the four. PR799 and PR812 lanes-mixed-1
+keep their label, and their retries are second runs.
+
+## The tables
+
+```sh
+python3 -I x36.py > results/tables.md
+```
+
+`x36.py` reads the runs and their judgings in `X34_HOME` and prints
+the tables of the result page: the scorecard of both reviewers
+together, the code reviewer alone, recall per pull request, the noise
+of today's two runs and of the second lanes runs, the lanes' candidates
+and cost per agent, and cost against the size of the change. It starts
+no session and writes nothing to the cache. A setup's run 1 on a pull
+request is its first valid run by start time, and run 2 the next, so
+PR746's lanes-mixed run 1 is the retry. `results/tables.md` holds no
+review text. Six lanes runs have a synthesis map the parser can't read
+(the lead wrote lines in another form), and the lanes table marks them
+`no map` and leaves them out of the merge counts.
+
+### Spend
+
+`spend fp- lanes-` sums Claude Code's cost of every replay and every
+judging of the X36 setups, void ones included. Four lanes-mixed
+sessions of the stopped first attempt, `*-20261129130419`, wrote no
+`run.json`, and their cost is not recorded.
+
+```text
+setup          label            runs void  replay $ judged void  judge $
+fp-opus        fp-opus-1          13    1     17.62     12    0     2.50
+fp-opus        x36-proof           2    0      1.32      2    0     0.19
+fp-sonnet      fp-sonnet-1        12    0      2.54     12    0     1.66
+fp-sonnet      x36-proof           4    0      0.57      3    0     0.30
+lanes-mixed    lanes-mixed-1      12    1     41.54     11    0     3.58
+lanes-mixed    lanes-mixed-2       3    0     12.28      3    0     1.16
+lanes-mixed    x36-proof           3    1      4.39      2    0     0.23
+lanes-opus     lanes-opus-1       12    0     54.35     14    2     5.55
+lanes-opus     lanes-opus-2        7    0     31.35      7    0     2.20
+lanes-opus     x36-proof           4    2      7.61      2    0     0.26
+replays $173.57, judgings $17.63, total $191.20
+```
+
+The judgings after the second fix cost $3.18: the five runs it made
+countable, PR812's lanes-opus-1 run again, and PR619's lanes-opus-1
+run a second time.

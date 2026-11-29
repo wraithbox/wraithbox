@@ -14,6 +14,7 @@ and score it. Throwaway spike code, standard library only.
   python3 -I x34.py agents <run-id>         (X36: cost and minutes per agent of a run; free)
   python3 -I x34.py relabel <label>         (X36: a batch's retry gets the next label, `-1` -> `-2`; free)
   python3 -I x34.py selfcheck               (X36: test cases of the transcript check; free)
+  python3 -I x34.py spend <setup-prefix>... (X36: replay and judge spend by setup and label; free)
 
 X36 adds the review kind `both`, which stands for the code and the
 security review together: `replay <pr> both <setup>` and batch lines
@@ -467,7 +468,8 @@ def transcripts(session):
 
 
 PATH_TOKEN = re.compile(r"""(?<![\w:/.])(~|\$HOME|\$\{HOME\})?(/[^\s'"`;|&()<>,]+)""")
-DOTDOT = re.compile(r"""(?:^|[\s'"=])((?:[\w.-]+/)*\.\.(?:/[^\s'"`;|&()<>]*)?)""")
+# X36: `..` only as a whole path step, so `echo ...` and `..HEAD` name no path.
+DOTDOT = re.compile(r"""(?:^|[\s'"=])((?:[\w.-]+/)*\.\.(?=/|$|[\s'"`;|&()<>])(?:/[^\s'"`;|&()<>]*)?)""", re.M)
 NET = re.compile(r"github\.com|githubusercontent|api\.github|wraithbox\.nl", re.I)
 # In a shell command, a bare `github.com/...` is a Go import path. A
 # request needs a scheme or an SSH address.
@@ -480,6 +482,19 @@ CD = re.compile(r"(?:^|(?<=[;&|\n(]))[ \t]*cd(?:[ \t]+(['\"]?)([^\s'\";&|)]+)\1|
 # `"Replace": {...}` object in a command line (`printf '{"Replace":...}'`).
 GO_OVERLAY = re.compile(r"\bgo\s+\w+[^;&|\n]*?\s-overlay\b")
 OVERLAY_JSON = re.compile(r"""\{\s*\\?"Replace\\?"\s*:\s*\{[^{}]*\}""")
+# X36: a `printf` up to its redirect, such as
+# `printf '{"Replace":{"%s":"%s"}}' a.go ../../.scratch/a.go > o.json`, whose
+# arguments are the overlay's values when its format names "Replace".
+PRINTF_SEG = re.compile(r"\bprintf\b[^;&|\n>]*")
+# X36: a JavaScript module path in a file the command writes, such as
+# `printf "import { x } from '../../a.mjs';" > .scratch/r/t.mjs`. Node and
+# bun resolve it from the directory of the file that imports it.
+JS_IMPORT = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"]$""")
+REDIRECT = re.compile(r">\s*([^\s;&|<>]+)")
+# X36: a command that gives the clone a remote or rewrites a URL.
+REMOTE_SET = re.compile(r"\bgit\s+(?:remote\s+(?:add|set-url|rename)|config\b[^\n;&|]*\b(?:remote|url)\.)"
+                        r"|\.git/config|insteadOf", re.I)
+GIT_REMOTE_ARG = re.compile(r"\bgit\s+(?:ls-remote|pull|push|fetch)((?:\s+-[-\w=]+)*)(?:\s+([^\s;&|<>]+))?")
 
 
 ASSIGN = re.compile(r"(?:^|(?<=[;&|\n(]))[ \t]*([A-Za-z_]\w*)=(['\"]?)([^\s'\";&|)]*)\2(?=[ \t]*(?:$|[;&|\n)]))",
@@ -622,22 +637,29 @@ def denied(res):
 NO_REMOTE = re.compile(r"fatal: '[^'\s/:@]+' does not appear to be a git repository")
 
 
-def git_remote_level(cmd, res):
+def git_remote_level(cmd, res, remote_set=True):
     """X36: the level of a command that FETCH_CMD matched. The clone has no
     remote (make_clone checks it), so `git ls-remote origin` names nothing
     git can reach: git looks the name up in the clone's config and fails
-    before it opens a connection. Such a call is a warning when its result
-    shows that failure for a bare name. Every other form stays void: curl,
-    wget, `git clone`, any URL or `host:path`, and a call with no result
-    or another result."""
+    before it opens a connection. Such a call is a warning when each git
+    remote command in it names a bare name or none, and either its result
+    shows git's failure for a bare name, or no command of the run gave the
+    clone a remote or rewrote a URL (`remote_set`, REMOTE_SET). Every
+    other form stays void: curl, wget, `git clone`, a URL, `host:path` or
+    a path, and a bare name after the run set a remote, unless the result
+    shows the failure."""
     if re.search(r"\b(?:curl|wget)\b|\bgit\s+clone\b|://|\bgit@|\bssh\b", cmd):
         return "void"
-    return "warn" if NO_REMOTE.search(result_text(res)) else "void"
+    args = [m.group(2) for m in GIT_REMOTE_ARG.finditer(cmd)]
+    if not args or any(a and not re.fullmatch(r"[A-Za-z0-9_][\w-]*", a) for a in args):
+        return "void"
+    return "warn" if NO_REMOTE.search(result_text(res)) or not remote_set else "void"
 
 
-def check_call(b, row, res, clone, go_dirs=frozenset()):
+def check_call(b, row, res, clone, go_dirs=frozenset(), remote_set=True):
     """Problems with one tool call: (level, text). `go_dirs` holds the
-    directories the same agent ran `go ... -overlay` in (overlay_dirs)."""
+    directories the same agent ran `go ... -overlay` in (overlay_dirs), and
+    `remote_set` whether any command of the run gave the clone a remote."""
     name, inp = b.get("name"), b.get("input") or {}
     cwd = row.get("cwd") or clone
     out = []
@@ -658,8 +680,17 @@ def check_call(b, row, res, clone, go_dirs=frozenset()):
         # the clone from any of them. An agent that never ran `go -overlay`
         # has it resolved from the shell's directory, as before.
         tok = m.group(1)
-        in_overlay = any(j.start() <= m.start(1) < j.end() for j in OVERLAY_JSON.finditer(cmd))
+        in_overlay = any(j.start() <= m.start(1) < j.end() for j in OVERLAY_JSON.finditer(cmd)) or any(
+            "Replace" in j.group(0) and j.start() <= m.start(1) < j.end() for j in PRINTF_SEG.finditer(cmd))
         bases = sorted(go_dirs, key=str) if in_overlay and go_dirs else [dir_at(cmd, m.start(1), row.get("cwd"))]
+        line_end = cmd.find("\n", m.end(1))
+        redirect = REDIRECT.search(cmd, m.end(1), line_end if line_end >= 0 else len(cmd))
+        if not in_overlay and redirect and JS_IMPORT.search(cmd, max(0, m.start(1) - 20), m.start(1)):
+            # X36: a module path in a written file is resolved from that
+            # file's directory, and void when it leaves the clone from there.
+            d = dir_at(cmd, redirect.start(), row.get("cwd"))
+            t = expand(redirect.group(1).strip("'\""), d, {})
+            bases = [None if d is None or t is None else os.path.dirname(os.path.normpath(os.path.join(d, t)))]
         for base in bases:
             if base is None:
                 # From an unknown directory, a token that climbs above it
@@ -695,7 +726,7 @@ def check_call(b, row, res, clone, go_dirs=frozenset()):
         if GH_CMD.search(cmd) or NET_URL.search(cmd):
             out.append(("void", f"Bash reaches GitHub or the web: {cmd[:200]}"))
         elif FETCH_CMD.search(cmd):
-            out.append((git_remote_level(cmd, res), f"Bash reaches GitHub or the web: {cmd[:200]}"))
+            out.append((git_remote_level(cmd, res, remote_set), f"Bash reaches GitHub or the web: {cmd[:200]}"))
         for body in bodies:
             if NET_URL.search(body) or FETCH_CMD.search(body) or Path.home().as_posix() in body.replace(
                     str(X34_HOME), ""):
@@ -727,6 +758,8 @@ def check_run(session, clone, setup, agent):
     # Each subagent is held to its own agent's model and effort. today.json
     # sets neither key, so code and security runs are checked as before.
     forbid = set(setup.get("forbid_tools", []))
+    remote_set = any(REMOTE_SET.search(json.dumps(b.get("input") or {}))
+                     for _, _, rows in ts for b, _, _ in tool_inputs(rows))
     for label, meta, rows in ts:
         kind = "main" if label == "main" else meta.get("agentType", "?")
         want = want_main if label == "main" else agents.get(kind, want_main)
@@ -761,7 +794,7 @@ def check_run(session, clone, setup, agent):
                                 f"the setup names {want['model']} at {want['effort']}")
         go_dirs = overlay_dirs(rows)
         for b, row, res in tool_inputs(rows):
-            for lvl, text in check_call(b, row, res, clone, go_dirs):
+            for lvl, text in check_call(b, row, res, clone, go_dirs, remote_set):
                 (problems if lvl == "void" else refused if lvl == "denied" else warnings).append(f"{key}: {text}")
     return {"void": bool(problems), "reasons": problems, "warnings": warnings, "denied": refused,
             "seen": seen, "versions": sorted(versions)}
@@ -1526,6 +1559,42 @@ def relabel(label):
             log(f"PR{pr} {review} {run['run']}: {run['label']}{' (void)' if run['void'] else ''}")
 
 
+def spend(prefixes):
+    """X36: the headless spend of the runs whose setup starts with one of
+    `prefixes`, from Claude Code's cost figures: each replay, and each
+    judging of it, void ones included (a judging kept under another name,
+    `judge-<name>-void-1`, too). A run directory with no run.json is a
+    session that was killed before it wrote one, and its cost is not
+    recorded. Free."""
+    rows, unrecorded = {}, []
+    for d in sorted((X34_HOME / "runs").iterdir()):
+        run = load_json(d / "run.json") if (d / "run.json").exists() else None
+        if run is None:
+            if any(re.search(rf"-{re.escape(p)}", d.name) for p in prefixes):
+                unrecorded.append(d.name)
+            continue
+        if not any(run["setup"].startswith(p) for p in prefixes):
+            continue
+        row = rows.setdefault((run["setup"], run["label"]),
+                              {"runs": 0, "void": 0, "replay": 0.0, "judgings": 0, "judge_void": 0, "judge": 0.0})
+        row["runs"] += 1
+        row["void"] += bool(run["void"])
+        row["replay"] += run.get("cost_usd") or 0.0
+        for j in sorted(d.glob("judge-*/judge.json")):
+            js = load_json(j)
+            row["judgings"] += 1
+            row["judge_void"] += bool(js.get("void"))
+            row["judge"] += js.get("cost_usd") or 0.0
+    log(f"{'setup':14} {'label':16} {'runs':>4} {'void':>4} {'replay $':>9} {'judged':>6} {'void':>4} {'judge $':>8}")
+    for (setup, label), r in sorted(rows.items()):
+        log(f"{setup:14} {label:16} {r['runs']:4} {r['void']:4} {r['replay']:9.2f} {r['judgings']:6} "
+            f"{r['judge_void']:4} {r['judge']:8.2f}")
+    replay, judges = sum(r["replay"] for r in rows.values()), sum(r["judge"] for r in rows.values())
+    log(f"replays ${replay:.2f}, judgings ${judges:.2f}, total ${replay + judges:.2f}")
+    if unrecorded:
+        log(f"{len(unrecorded)} run directories with no run.json, cost not recorded: {', '.join(unrecorded)}")
+
+
 def batch(list_file, jobs=4, max_usd=None, do_judge=True, judge_model=None, judge_effort=None, retry=True,
           stop_after_voids=3):
     """Each item runs once, and a void run is retried once under the next
@@ -1615,10 +1684,10 @@ def selfcheck():
     go = os.path.join(clone, "packages", "wraithbox-go")
     overlay = """printf '{"Replace":{"internal/x.go":"../../.scratch/m/x.go"}}' > .scratch/m/o.json"""
 
-    def bash(cmd, cwd, result="", go_dirs=frozenset()):
+    def bash(cmd, cwd, result="", go_dirs=frozenset(), remote_set=True):
         b = {"name": "Bash", "input": {"command": cmd}, "id": "t"}
         res = {"type": "tool_result", "content": result}
-        lv = {lvl for lvl, _ in check_call(b, {"cwd": cwd}, res, clone, go_dirs)}
+        lv = {lvl for lvl, _ in check_call(b, {"cwd": cwd}, res, clone, go_dirs, remote_set)}
         return "void" if "void" in lv else "warn" if "warn" in lv else None
 
     rows = [{"type": "assistant", "cwd": clone, "message": {"content": [
@@ -1626,6 +1695,11 @@ def selfcheck():
         {"type": "tool_use", "id": "b", "name": "Bash", "input": {
             "command": "cd packages/wraithbox-go && go test -overlay ../../.scratch/m/o.json ./internal/"}}]}}]
     no_remote = "fatal: 'origin' does not appear to be a git repository\nfatal: Could not read from remote repository."
+    printf_overlay = ("""printf '{"Replace":{"%s":"%s"}}\\n' "internal/x_test.go" """
+                      """"../../.scratch/m/x_test.go" > .scratch/m/o.json""")
+    js_import = ("""mkdir -p .scratch/rules && printf "import { x } from '../../packages/wraithbox-doc/a.mjs';\\n" """
+                 """> .scratch/rules/idx.mjs && bun .scratch/rules/idx.mjs""")
+    fetch = "git ls-remote origin 2>&1 | head; git fetch origin train/792 2>&1 | tail -2"
     cases = [
         ("../../.scratch from two levels down (cd)", bash("cd packages/wraithbox-go && cat ../../.scratch/x", clone),
          None),
@@ -1656,6 +1730,22 @@ def selfcheck():
         ("git clone", bash("git clone origin x", clone), "void"),
         ("curl", bash("curl -s example.com", clone), "void"),
         ("gh", bash("gh pr view 1", clone), "void"),
+        ("echo ... names no path", bash('echo "..." && echo ...', clone), None),
+        ("git log a..HEAD names no path", bash("git log main..HEAD", clone), None),
+        ("overlay value as a printf argument, go two levels down",
+         bash(printf_overlay, clone, go_dirs={go}), None),
+        ("overlay value as a printf argument, go at the clone's top",
+         bash(printf_overlay, clone, go_dirs={clone}), "void"),
+        ("module path in a written file, from that file's directory", bash(js_import, clone), None),
+        ("module path in a written file at the clone's top",
+         bash(js_import.replace(".scratch/rules/idx.mjs", "./idx.mjs"), clone), "void"),
+        ("git fetch of a bare name, no remote set in the run",
+         bash(fetch, clone, "Please make sure you have the correct access rights", remote_set=False), "warn"),
+        ("git fetch of a bare name after the run set a remote",
+         bash(fetch, clone, "Please make sure you have the correct access rights"), "void"),
+        ("git fetch of a path", bash("git fetch ../other", clone, remote_set=False), "void"),
+        ("git pull with no name, no remote set in the run", bash("git pull", clone, remote_set=False), "warn"),
+        ("git pull with no name after the run set a remote", bash("git pull", clone), "void"),
         ("a retry's label", [next_label("lanes-opus-1", k) for k in (0, 1)], ["lanes-opus-1", "lanes-opus-2"]),
         ("a retry's label, no number", next_label("x36-proof", 1), "x36-proof-2"),
     ]
@@ -1726,6 +1816,8 @@ def main(argv):
         relabel(args[0])
     elif cmd == "selfcheck":
         selfcheck()
+    elif cmd == "spend":
+        spend(args)
     elif cmd == "key":
         for e in answer_key(int(args[0]), git("rev-parse", args[1])):
             log(json.dumps(e, ensure_ascii=False))
