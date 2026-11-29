@@ -28,6 +28,7 @@ contracttest
 fuzzsmoke
 worksum
 fdchan
+fdmode
 guestlink
 guestsock
 selfsandbox
@@ -36,6 +37,9 @@ termfilter
 termsetup
 localipc
 hostversion
+getifaddrs
+OSIPSW
+alives
 hostlink
 grpccreds
 healthpb
@@ -52,6 +56,7 @@ carecord
 procgroup
 diskimage
 diskfmtv
+downloadv
 hostdv
 auditv
 eventchan

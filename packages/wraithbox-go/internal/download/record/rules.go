@@ -37,9 +37,9 @@ const (
 	// RuleFileLimit: the entry's file size limit (RLIMIT_FSIZE) couldn't
 	// be set.
 	RuleFileLimit Rule = "download-file-limit"
-	// RuleRequestInvalid: a request the step doesn't expect, an offset
-	// above the size or not the partial file's size, or a run kind that
-	// doesn't match the descriptors.
+	// RuleRequestInvalid: a request the step doesn't expect, or an
+	// offset above the size or not the partial file's size. A run kind
+	// that doesn't match the descriptors is RuleDescriptorInvalid.
 	RuleRequestInvalid Rule = "download-request-invalid"
 	// RuleRecordForm: a record or a field outside its form, or a 17th
 	// request report.
