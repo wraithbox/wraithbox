@@ -158,18 +158,29 @@ func (s *Stream) CloseOnEnd(c io.Closer) bool {
 	return false
 }
 
-// SendWhileOpen runs send unless the stream has ended, and returns
-// ErrEnded without running it otherwise. send writes to a connection
+// SendWhileOpen runs record and then send when the stream hasn't ended,
+// and returns ErrEnded and runs neither when it has. It checks the end
+// and runs record in one step under endMu, so an end comes either before
+// the check, and nothing is recorded, or after record: an allowed record
+// never follows the record of the stream's reset (S07-15-non-http-streams,
+// "Logging a reset"). record only logs, with no I/O to a peer, as an end
+// waits for it. record may be nil.
+//
+// send runs after that step, with no lock, and writes to a connection
 // registered with CloseOnEnd. An end that comes while send runs doesn't
 // wait for it (S07-20-handoff-sockets, "`wb-proxyd`'s end"): it closes
-// that connection before Done closes, so send's write fails at once.
-// So once Done is closed no byte goes upstream through send
-// (S07-15-non-http-streams, "Logging a reset": a connection that opens
-// after a reset sends nothing upstream).
-func (s *Stream) SendWhileOpen(send func() error) error {
+// that connection before Done closes, so send's write fails at once and
+// no byte goes upstream through send once Done is closed.
+func (s *Stream) SendWhileOpen(record func(), send func() error) error {
+	s.endMu.Lock()
 	if s.ended.Load() {
+		s.endMu.Unlock()
 		return ErrEnded
 	}
+	if record != nil {
+		record()
+	}
+	s.endMu.Unlock()
 	return send()
 }
 
@@ -200,7 +211,7 @@ func (s *Stream) end(reset bool) bool {
 	return true
 }
 
-// writeTimedOut ends the stream whose socket took no byte of a write
+// writeTimedOut ends the stream on whose socket a write didn't finish
 // within the bound, with a reset, and records it with
 // stream-write-timeout (S07-20-handoff-sockets, "Stream bounds" and
 // "Audit"; SEC13-bounded-resources). The end closes the upstream

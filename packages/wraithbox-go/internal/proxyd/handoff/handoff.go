@@ -75,10 +75,10 @@ const (
 	// new socket couldn't be sent. Every stream that came on it is closed
 	// (S07-20-handoff-sockets, "Closing a socket").
 	RuleHandoffSocketEnded = egressmsg.RuleHandoffSocketEnded
-	// RuleStreamWriteTimeout: wb-netd took no byte of a write to a
-	// stream's socket within StreamWriteTimeout. The stream is reset and
-	// its upstream connection closed (S07-20-handoff-sockets, "Stream
-	// bounds").
+	// RuleStreamWriteTimeout: a write to a stream's socket didn't finish
+	// within StreamWriteTimeout, because wb-netd stopped reading or the
+	// guest read too slowly. The stream is reset and its upstream
+	// connection closed (S07-20-handoff-sockets, "Stream bounds").
 	RuleStreamWriteTimeout = "stream-write-timeout"
 	// RuleHandoffSocketEnd: a HandoffSocketEnd from wb-hostd closed the
 	// VM's sockets up to its number, with no HandoffSocketClosed

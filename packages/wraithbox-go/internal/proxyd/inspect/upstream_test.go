@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/upstream"
 )
@@ -60,9 +61,15 @@ func newUpstreamThen(t *testing.T, name string, conf *tls.Config, then func(*tls
 	return u
 }
 
-// tlsStream is a TLS stream as the HTTP handler gets it, in mode.
+// tlsStream is a TLS stream as the HTTP handler gets it, in mode. Its
+// Control is a fakeCtl over one end of a pipe.
 func (e *env) tlsStream(mode stream.Mode) *Stream {
-	return &Stream{Inspected: &stream.Inspected{VM: "work", Generation: 1, ID: 7, Name: name(e.t), Port: 443, Mode: mode}, TLS: true}
+	a, b := net.Pipe()
+	e.t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
+	ctl := &fakeCtl{conn: a, p: testPolicy(e.t), ended: make(chan string, 1), done: make(chan struct{})}
+	return &Stream{Inspected: &stream.Inspected{
+		VM: "work", Generation: 1, ID: 7, Name: name(e.t), Port: 443, Mode: mode, Control: ctl,
+	}, TLS: true}
 }
 
 // open calls Upstream and reads the first bytes, as the HTTP handler
@@ -134,6 +141,52 @@ func TestC02UpstreamPlain(t *testing.T) {
 	if got, err := e.open(s); got != "plain" {
 		t.Errorf("Upstream read %q, %v, want the plain bytes", got, err)
 	}
+}
+
+// TestC02UpstreamClosesOnEnd: the stream's end closes the upstream
+// connection Upstream opened, and Upstream on a stream that ended
+// closes what it dialed and returns handoff.ErrEnded
+// (S07-20-handoff-sockets, "Stream bounds").
+func TestC02UpstreamClosesOnEnd(t *testing.T) {
+	e := newEnv(t)
+	ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	accepted := make(chan net.Conn, 2)
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			t.Cleanup(func() { _ = c.Close() })
+			accepted <- c
+		}
+	}()
+	e.dialer.addr = ln.Addr().String()
+	serverClosed := func(what string) {
+		t.Helper()
+		c := <-accepted
+		_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+		if n, err := c.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+			t.Errorf("%s: the server read %d, %v, want EOF", what, n, err)
+		}
+	}
+
+	s := e.tlsStream(stream.ModeInspect)
+	s.TLS = false
+	if _, err := e.term.Upstream(t.Context(), s); err != nil {
+		t.Fatal(err)
+	}
+	s.Inspected.Control.Reset()
+	serverClosed("after the end")
+
+	if _, err := e.term.Upstream(t.Context(), s); !errors.Is(err, handoff.ErrEnded) {
+		t.Errorf("Upstream on an ended stream = %v, want handoff.ErrEnded", err)
+	}
+	serverClosed("dialed after the end")
 }
 
 // TestC02UpstreamDialRefused: the dialer's refusal comes back with its

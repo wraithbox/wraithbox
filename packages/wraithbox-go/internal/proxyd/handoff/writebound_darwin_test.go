@@ -87,3 +87,37 @@ func TestC02HandoffCloseDuringWrite(t *testing.T) {
 		t.Fatal("the hand-off socket's close didn't end the write")
 	}
 }
+
+// TestC02StreamHalfClose half-closes a stream's socket as a relay does
+// when upstream ends. wb-netd's end reads the end of the stream, so it
+// can send the guest a FIN, and the other way stays open: a byte from
+// wb-netd still arrives and the stream hasn't ended
+// (S07-05-stream-hand-off, "Resets"; S07-15-non-http-streams, "Raw TCP
+// entries").
+func TestC02StreamHalfClose(t *testing.T) {
+	h, a := boundedVM(t, StreamWriteTimeout)
+	sock := a.stream(genA, wire(1), 443, 1)
+	s := h.expectStream()
+	cw, ok := s.Conn.(interface{ CloseWrite() error })
+	if !ok {
+		t.Fatalf("Stream.Conn, a %T, can't half-close", s.Conn)
+	}
+	if err := cw.CloseWrite(); err != nil {
+		t.Fatalf("CloseWrite: %v", err)
+	}
+	expectEOF(t, sock)
+	if _, err := sock.Write([]byte("x")); err != nil {
+		t.Fatalf("wb-netd's write after the half-close: %v", err)
+	}
+	if err := s.Conn.SetReadDeadline(time.Now().Add(wait)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Conn.Read(make([]byte, 1)); err != nil {
+		t.Fatalf("read after the half-close: %v", err)
+	}
+	select {
+	case <-s.Done():
+		t.Fatal("the half-close ended the stream")
+	default:
+	}
+}
