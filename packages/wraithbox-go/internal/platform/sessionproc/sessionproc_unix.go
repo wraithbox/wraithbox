@@ -185,6 +185,8 @@ func unixSignal(sig Signal) (unix.Signal, bool) {
 		return unix.SIGCONT, true
 	case SigStop:
 		return unix.SIGSTOP, true
+	case SigKill:
+		return unix.SIGKILL, true
 	}
 	return 0, false
 }

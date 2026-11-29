@@ -468,6 +468,44 @@ func TestPrograms(t *testing.T) {
 	}
 }
 
+// TestProgramsLeaveOutGuestRoot: wb-guestd never installs wb-guestroot,
+// which installs itself (S06-12-guest-agent, "Update at start").
+func TestProgramsLeaveOutGuestRoot(t *testing.T) {
+	if got := guestupdate.Programs(); slices.Contains(got, guestupdate.RootName) {
+		t.Fatalf("Programs = %q, holds %s", got, guestupdate.RootName)
+	}
+}
+
+// TestInstallSelf: wb-guestroot's update installs only itself and runs
+// the installed wb-guestroot. wb-guestd and the other programs on the
+// disk stay as they are.
+func TestInstallSelf(t *testing.T) {
+	e := newEnv(t, newer)
+	e.write(e.disk, guestupdate.RootName, "root "+newer)
+	cfg := e.config()
+	cfg.Programs = []string{guestupdate.RootName}
+	cfg.Self = guestupdate.RootName
+	if err := e.run(cfg); !errors.Is(err, errRan) {
+		t.Fatalf("AtStart = %v, want the exec's error", err)
+	}
+	want := map[string]string{guestupdate.RootName: "root " + newer}
+	if got := e.installed(); !maps.Equal(got, want) {
+		t.Fatalf("installed %v, want %v", got, want)
+	}
+	if !slices.Equal(e.platform.execs, []string{filepath.Join(e.dir, guestupdate.RootName)}) {
+		t.Fatalf("ran %q", e.platform.execs)
+	}
+}
+
+// TestSelfNotLast: a program list that doesn't end in Self is refused
+// before anything is installed.
+func TestSelfNotLast(t *testing.T) {
+	e := newEnv(t, newer)
+	cfg := e.config()
+	cfg.Self = guestupdate.RootName
+	e.refusedWith(e.run(cfg), guestupdate.RuleProgramInvalid)
+}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {

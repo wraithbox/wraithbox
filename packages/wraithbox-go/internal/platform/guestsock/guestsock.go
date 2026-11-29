@@ -1,6 +1,8 @@
 // Package guestsock is wb-guestd's end of the host-guest socket: a
 // listener on Port that only the host may reach (S06-12-guest-agent,
 // "The port"; S12-01-platform-interfaces, "Host-guest socket on macOS").
+// wb-guestroot listens on AdminPort with the same listener, and logs
+// its refusals with the same rules (S15-05-admin-path).
 //
 // The listener keeps serving through everything a guest process can do
 // to it (S04-02-vm-provider, "Guest ports below 1024"):
@@ -38,6 +40,12 @@ import (
 // project user can't take it while wb-guestd restarts. wb-guestd listens
 // on it, and wb-hostd asks wb-vmd to connect to it.
 const Port uint32 = 1023
+
+// AdminPort is wb-guestroot's vsock port: 1022, below 1024, so only
+// guest root can bind it (S15-05-admin-path, "Apart from the agent
+// paths"; X31-admin-channel). wb-guestroot listens on it, and wb-hostd
+// asks wb-vmd to connect to it only for a `wb vm admin` call.
+const AdminPort uint32 = 1022
 
 // HostCID is the vsock context ID of the host (VMADDR_CID_HOST). Only a
 // connection from it is served.

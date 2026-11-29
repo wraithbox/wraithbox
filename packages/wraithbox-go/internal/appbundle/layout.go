@@ -125,6 +125,7 @@ var Programs = []Program{
 	{Name: "wb-credset", Source: SourceGo, Place: PlaceHelper, Roles: []string{"binding"}},
 	{Name: "wb-guestadmin", Source: SourceGo, Place: PlaceHelper, Roles: []string{"wbadmin"}},
 	{Name: "wb-guestd", Source: SourceGo, Place: PlaceToolsDisk},
+	{Name: "wb-guestroot", Source: SourceGo, Place: PlaceToolsDisk},
 }
 
 // LayoutLines formats the table for the build script, one program per
