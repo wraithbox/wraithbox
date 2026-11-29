@@ -854,7 +854,7 @@ bun packages/wraithbox-doc/node_modules/.bin/cspell --no-progress --no-summary $
 # workflow. Run it by hand to look for real typos, and add a word to
 # cspell-words.txt only when it is a name or jargon (#760).
 [tasks."prose:spell-code"]
-description = "cspell over source code (*.go, *.swift, *.proto and other code files); warns, never fails; not part of lint or ci"
+description = "cspell over source code (*.go, *.swift, *.proto and other code files); warns on findings and fails only when cspell itself fails; not part of lint or ci"
 depends = ["doc:install-frozen"]
 run = """
 set -e
