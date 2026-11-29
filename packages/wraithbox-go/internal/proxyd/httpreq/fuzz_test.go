@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httputil"
+	"slices"
 	"strings"
 	"testing"
 
@@ -80,7 +81,7 @@ func checkAcceptedHead(t *testing.T, req *Request) {
 		}
 	}
 	if !isToken(req.Method) || strings.EqualFold(req.Method, http.MethodConnect) ||
-		req.Method == "TRACE" || req.Method == "TRACK" {
+		slices.Contains([]string{"TRACE", "TRACK"}, req.Method) {
 		t.Fatalf("an accepted head has method %q", req.Method)
 	}
 	for name := range req.Header {
