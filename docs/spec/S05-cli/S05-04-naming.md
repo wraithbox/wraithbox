@@ -50,14 +50,12 @@ directory at another repository or add configuration. On Windows, Go's
 `os/exec` adds the caller's `SYSTEMROOT`, and reads `PATHEXT` for the
 binary's extension. The Windows host work (S12-platforms) sets it itself.
 
-The login environment belongs to the user's login session. A variable
-exported in a shell, or set by a `.envrc`, doesn't reach it. On macOS,
-`wb` reads launchd's with `/bin/launchctl getenv XDG_CONFIG_HOME`, run
-with an empty environment.
+The login environment belongs to the user's login session. A variable exported in a
+shell, or set by a `.envrc`, doesn't reach it. On macOS, `wb` reads launchd's with
+`/bin/launchctl getenv XDG_CONFIG_HOME`, run with an empty environment.
 
-A failed user database or `launchctl` lookup, or a relative temporary
-directory, refuses the command. `wb` doesn't take the caller's value
-in its place.
+A failed user database or `launchctl` lookup, or a relative temporary directory,
+refuses the command. `wb` doesn't take the caller's value in its place.
 
 Unlike `wb-git`, it reads the user's global git configuration. So remote
 URLs resolve as the user's git resolves them (`url.<base>.insteadOf`).
@@ -74,23 +72,11 @@ A link in the git directory but the top-level `hooks`, or in a `.git` file's
 common directory, that resolves out of it refuses the command too
 (`project-git-dir-link-outside`, `project-git-dir-link-unresolved`). So does a
 directory with too many entries to check in time (`project-git-dir-walk-incomplete`).
-`wb` checks before git runs, or for a `.git` file before it reads `core.worktree`.
-`git rev-parse` reads its `config` first. That doesn't widen its reach: the
-`.git` file can name any git directory.
-
-File contents can point git elsewhere too, and the walk of links doesn't
-see them. So `wb` refuses, at the same point, a repository with
-`objects/info/alternates` in its common directory
-(`project-git-alternates`), whatever the file names. An `include` or
-`includeIf` section refuses it too (`project-git-config-include`), in any
-form git reads. `wb` looks for one in the common directory's `config` and
-the git directory's `config.worktree`. The text of such a header anywhere in the
-file counts, which is the strict side. A downloaded archive could
-otherwise make git read another project's objects, or its configuration
-with remotes and credential helpers (SEC08-proj-isolation). The refusal
-names the fix: `git repack -a -d` and remove the alternates file, or
-copy the included settings into the file. Hard-linked objects, as `git
-clone --local` makes them, are accepted.
+An `objects/info/alternates` file refuses it (`project-git-alternates`), as does the
+text of an `include` or `includeIf` header in a `config` or `config.worktree` git
+reads (`project-git-config-include`). `wb` checks before git runs, or for a `.git`
+file before it reads `core.worktree`. `git rev-parse` reads its `config` first,
+which lets git read no more: the `.git` file can name any git directory.
 
 git works in the tree `core.worktree` names. Each value of it, in the
 common directory's `config` or the git directory's `config.worktree`, read
@@ -113,8 +99,8 @@ in a downloaded archive that names another project's repository or submodule.
 #### Failure
 
 Any failed git run, or a git config file that isn't a readable regular
-file or is too large to check, refuses the command, "dubious ownership"
-included. Every refusal here says why (NFR06-explained-refusals), and nothing is registered.
+file, refuses the command, "dubious ownership" included. Every refusal
+here says why (NFR06-explained-refusals), and nothing is registered.
 
 #### Which commands
 
