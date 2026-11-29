@@ -17,11 +17,14 @@ Box, not the product.
 - **You are approving:** the answer, no for the spec, feature and
   security-sensitive issues and yes with conditions for the one test
   fix, and these findings:
-  - every rebuild passed `mise run ci` at hand-back, on the first try,
-    and cost 18% of the original first builds: $1.58 against $8.87;
+  - every rebuild passed the tool's own `mise run ci` after hand-back
+    the first time it ran, and cost 18% of the original first builds:
+    $1.58 against $8.87;
   - the blind judge preferred the original on all four, and found
-    three rebuilds only "partly" meet their issue. Each left out work
-    that the issue or its triage asked for;
+    three rebuilds only "partly" meet their issue. Two, I194 and I569,
+    left out work that the issue or its triage asked for. I629's
+    rebuild does what its issue asks, and its gap is a test document
+    it left out of date and thinner tests;
   - on I194 and I629 the rebuilds have `must-fix` findings that are
     their own: three of I194's four security `must-fix` findings and
     I629's code `must-fix`. I569's are shared with the original;
@@ -45,31 +48,45 @@ for an answer per kind of issue.
 
 ## Answer
 
-**No for the spec, feature and security-sensitive issues. Yes with
-conditions for the test fix, on one issue.** Sonnet's rebuilds cost
-9% to 34% of the originals' first builds, and all four passed the
-gate. On I194 (spec), I569 (`wb-netd`) and I629 (Swift feature) each
-rebuild left out part of what the issue or its triage asked for, and
-the blind judge says each meets its issue only "partly". On I194 the
-rebuild also put host work into `wb-hostd` that S04-architecture and
-S17-03-downloads forbid, which the two reviewers rated `must-fix` in
-three findings. On I589 (test flake) both changes meet the issue, the
-rebuild had no `must-fix`, and it cost $0.20 against $0.58. The judge
-still preferred the original, whose test runs 30 times faster. One
-test fix is too few to move test builders: R12-model-fit-by-role's
-rule asks for three. The spike measured round 1 reviews only, so the
-"as many rounds" half of the question is unanswered.
+**No for the spec and security-sensitive issues, and by a small
+margin for the Swift feature. Yes with conditions for the test fix, on
+one issue.** Sonnet's rebuilds cost 9% to 34% of the originals' first
+builds, and all four passed the gate. On I194 (spec) and I569
+(`wb-netd`) the rebuild left out part of what the issue or its triage
+asked for, and the blind judge says each meets its issue only
+"partly". On I194 the rebuild also put host work into `wb-hostd` that
+S04-architecture and S17-03-downloads forbid, which the two reviewers
+rated `must-fix` in three findings. On I629 (Swift feature) the judge
+rated the rebuild "met" on every point it took from the issue, and its
+"partly" comes from a test document left out of date, which the code
+reviewer rated `must-fix`, and thinner tests. The original passed its
+review in one round, so the rebuild would need one more round than the
+original, which fails the question as asked. It would still cost less
+(see "What the reviews of a rebuild cost"). On I589 (test flake) both
+changes meet the issue, the rebuild had no `must-fix`, and it cost
+$0.20 against $0.58. The judge still preferred the original, whose
+test runs 30 times faster. R12-model-fit-by-role wrote its decision
+rule before the run. Rank 1, test builders, asks for three test
+rebuilds, and one ran. Rank 4, the other builders that aren't
+security-sensitive, asks that the rebuilds of I611, I194 and I629 have
+no `must-fix` the original didn't have, and those of I194 and I629
+each have at least one. The spike
+measured round 1 reviews only, so the "as many rounds" half of the
+question rests on the `must-fix` findings, not on a measured fix
+round.
 
 ## How it was measured
 
 The tool and the tables are `x37.py` and `results/` on the spike
 branch, at
-[`spikes/x37-sonnet-builder/` at 8d93dda](https://github.com/wraithbox/wraithbox/tree/8d93dda92cfe36a2d19fe9b2529a19edb2142743/spikes/x37-sonnet-builder).
+[`spikes/x37-sonnet-builder/` at 2564730](https://github.com/wraithbox/wraithbox/tree/256473021ca37484b68d3c5c6e2eb5b2f8d0f44c/spikes/x37-sonnet-builder).
 The reviews run through `spikes/x34-review-replay/x34.py` on the same
 branch.
 
 - **Issues.** Four from the rebuild set of R12-model-fit-by-role,
-  the smallest of each kind: I194 (spec, PR626), I589 (test flake,
+  a small one of each kind (`issues.json` says why each was picked. Two test
+  fixes are smaller than I589, but one needs `gh` and the other had no
+  security review): I194 (spec, PR626), I589 (test flake,
   PR733), I629 (Swift feature, PR810) and I569 (`wb-netd`,
   security-sensitive, PR722).
 - **Rebuild.** A clone that ends at the original pull request's base,
@@ -94,7 +111,15 @@ branch.
   cache, which gives a comparison under the same reviewer.
 - **Judge.** A pair judge on Opus 5.5 at medium that sees both changes as A and
   B, in random order, with the issue, and may build and test both. It
-  picks the better one and says whether each meets the issue.
+  picks the better one and says whether each meets the issue. Each
+  side comes with its pull request body: the rebuild's from its
+  builder, and the original's as first posted, from the edit history.
+  Every original body was posted within ten minutes of the round 1
+  head's commit and before any fix round, so it describes the code the
+  judge read (`results/bodies.json`). The bodies were not masked: the
+  originals cite issues filed within minutes of their base, I720 and
+  I624 (I624 after it), which the rebuild's builder had no way to
+  look up. That is a hint to which side is which.
 - **Cost of the original.** The builder's API calls at list price, up
   to the first message from the coordinator, with its subagents. Its
   minutes run from the first to the last of those calls.
@@ -127,7 +152,10 @@ against the base. Review counts are `must-fix`, `fold` and `drop`.
 - **The original's rounds.** PR626 (I194) had three code and three
   security rounds. PR722, PR733 and PR810 had one each.
 - **Judges.** "meets the issue": original yes on all four. Rebuild yes
-  on I589, "partly" on the other three.
+  on I589, "partly" on the other three. The judge isn't a reviewer: on
+  I569 it rated both sides "met" on the `TestSocketEnds` point, where
+  the code reviews rated the same ordering `must-fix` on both (the
+  shared F1 below).
 
 ### The same reviewer on both sides
 
@@ -152,13 +180,17 @@ difference.
 
 ### What the counts can show
 
-X34-review-replay and X35-security-review-model measured that two runs
-of today's setup on the same heads disagree on 12 of 57 known defects
-for the code reviewer and 8 of 57 for the security reviewer. On one
-pull request, a difference of one or two findings in a rating is
-within that. So the counts above don't mean anything alone, except I194's
-four security `must-fix` findings. Every reading below rests on reading
-the findings, not on the counts.
+Two runs of today's setup on the same five heads disagree on 7 of 38
+entries of the known-defect list for the code reviewer (18%), and on 8
+of 38 for the security reviewer (21%), as X34-review-replay measured.
+On one pull request, a difference of one or two findings in a rating
+is within that rate. So the counts above don't mean anything alone.
+I194's security `must-fix` findings, four against one, are the
+difference that comes closest to more than noise, and after reading
+it shrinks: one of the four, `anchor apple`, is a rating difference on
+a shared finding, and one matches the original's single `must-fix` in
+kind. Every reading below rests on reading the findings, not on the
+counts.
 
 ### The `must-fix` findings
 
@@ -172,7 +204,7 @@ Each rebuild `must-fix`, read against the original change.
 | I194 code F1 | `wb-hostd` runs `xcodebuild` and `codesign` and builds the disk, which S04-architecture forbids, "and no S04 page changes" | mostly the rebuild's own: the original's code r1 F2 was close, but the original moved that work to other processes and changed S04-architecture and S04-04-vm-processes |
 | I194 security F1, high | the same widening of `wb-hostd`: a compromised `wb-hostd` "could then attach a guest-written disk on the host" (SEC15-no-guest-disk-mount) | the rebuild's own, the root of code F1 |
 | I194 security F2, high | `wb-hostd` downloads runtimes with `xcodebuild -downloadPlatform`, where S17-03-downloads says "Only `wb-download` fetches" | the rebuild's own: the original has the user export the runtimes and says "`wb-hostd` never runs `xcodebuild` on the host" |
-| I194 security F3, medium | the requirement `anchor apple` "is wrong in both directions" | shared: the original uses the same requirement, and none of its reviews flagged it (item 1 below) |
+| I194 security F3, medium | the requirement `anchor apple` "is wrong in both directions" | shared, rated higher: the campaign's round 1 security review of PR626 had the same point as its F1 (`fold`, medium), and today's `today-spec-1` as its F3 (`fold`). The original fixed it in its first fix round (item 1 below) |
 | I194 security F4, medium | the guest checks the app "with `codesign` again", with no requirement and no fail rule | the rebuild's own spec gap |
 
 The other direction: today's code reviewer gave the original I194
@@ -183,11 +215,29 @@ original extended only in part and the rebuild left alone. So part of
 the rebuild's lead in code `must-fix` findings comes from writing less,
 and writing less also caused the bigger findings above.
 
+Today's security reviewer also gave the original I194 one `must-fix`
+(F1, medium) of its own. A compromised `wb-hostd` writes a crafted
+folder, or a link, at `<data>/xcode-runtimes` and asks for
+`wb-diskfmt-xcode`, which checks and copies those bytes in the one
+helper that reaches the disk services. A parser flaw there would
+reach SEC15-no-guest-disk-mount. That is close in kind to the
+rebuild's security F1: both are about what a compromised `wb-hostd`
+can reach. The difference is in the step. In the original,
+`wb-hostd` needs a second flaw, in a helper that is confined and runs
+once. In the rebuild, `wb-hostd` builds and attaches the disk itself,
+so no second flaw is needed. The rebuild's F2 (`wb-hostd`
+downloads) has no match on the original. So of the security
+`must-fix` findings, one on each side is about the same boundary, and
+the rebuild has two more of its own (F2 and F4) plus a higher rating
+on `anchor apple`.
+
 ### Missing work
 
 The rebuilds are smaller: +147 against +377 lines for I194, +236
-against +480 for I629. The judges and a file-by-file read agree that
-the difference is mostly work the issue asked for.
+against +480 for I629. For I194 and I569 the judges and a file-by-file
+read agree that the difference is mostly work the issue or its triage
+asked for. For I629 it isn't: the judge rated the rebuild "met" on all
+seven points it took from the issue and its comments.
 
 - **I194.** 7 files against 10. No S06-04-vms-and-placement change,
   which the triage asked for. S06-14 is 82 lines against 209, with no
@@ -198,13 +248,20 @@ the difference is mostly work the issue asked for.
   connection with `synthetic-unmapped` or `port-not-allowed` before it
   records it, and the `hostlink` refusal. The triage asked to "check
   any other test in `internal/netd` that reads `Recorder().Count` right
-  after the guest sees a refusal". The rebuild's hand-back says it
+  after the guest sees a refusal", and `TestServeStreamRechecks` in
+  `synth/pool_test.go` is one: its three cases see the pipe close, then
+  read the count. The rebuild's hand-back says it
   didn't run `TestSocketEnds/closed` 200 times, which the triage also
   asked.
-- **I629.** 13 files against 19. No C11-host-daemons change. The
-  original added a password buffer that wipes itself, a provisioning
-  builder, a host requirement and input tests. The judge counts the
-  rebuild's tests as covering fewer of the new paths.
+- **I629.** 13 files against 19. The issue didn't ask for these, but
+  the project's rules do: the rebuild left C11-host-daemons saying
+  every slot refuses provisioning, which the code reviewer rated
+  `must-fix` as drift between test document and code. Its tests cover
+  fewer of the new paths: the judge lists the pipe closed unread, a
+  second provisioning start, the wipe after the start, and a start
+  refused before the read, all in the original only. The original's
+  password buffer that wipes itself is another design of a point both
+  changes meet.
 - **I589.** The rebuild is the same size. It adds a blocking mode to the shared
   test fake. The original used `testing/synctest`, which the package's
   tests already use, and runs 200 times in 1.3 s against 42 s.
@@ -241,7 +298,12 @@ the difference is mostly work the issue asked for.
 ### What the reviews of a rebuild cost
 
 Today's reviewers on the rebuilt heads, against the original round 1
-reviews converted from the transcripts' token counts at list price.
+reviews. The original side is `results/original-reviews.json`
+(`x37.py original-reviews`): the first review per pull request and
+reviewer in R11-review-overlap's transcript data, priced from its
+token counts as input + 1.25 × 5-minute cache writes + 2 × 1-hour
+cache writes + cache reads at the model's read rate + 5 × output,
+times the model's input list price.
 
 | PR | Reviewer | Original r1, about $ | Rebuild review $ |
 |---|---|---|---|
@@ -257,11 +319,28 @@ Today's security reviewer on the original I569 head cost $5.68 and
 $6.15, against $3.43 on the rebuild. A smaller change takes a smaller
 security review. That saving comes with the missing work above.
 
+What an extra round would cost, from R12-model-fit-by-role, "A cost
+model":
+
+- **I629.** A pull request with a code review only, a Sonnet builder:
+  about $1.73 a round (ranks 1 and 4). The rebuild saved $2.69 on the
+  first build, so even with the round its `must-fix` needs, it would
+  cost less than the original, which passed in one round.
+- **I194.** With a security review, about $5.69 a round (rank 5),
+  more than the $3.18 the rebuild saved. But the Opus original of
+  I194 needed two extra rounds too: its builder's fix rounds cost
+  $2.98 (from $3.50 to $6.48, `results/originals.json`), and the
+  reviews of those rounds come on top. On cost alone, the I194
+  rebuild isn't shown to lose. The case against it is the design: a
+  fix round would have to move the work out of `wb-hostd`, not add a
+  line.
+
 ### The spike's cost
 
 $15.73 for 16 headless sessions, from `results/sessions.json`:
-rebuilds $1.58 (I589's is the proof run), reviews $12.68 with the void
-one's $0.91, and pair judges $1.46. The two failed starts stopped
+rebuilds $1.57 (I589's is the proof run), reviews $12.70 with the void
+one's $0.91, and pair judges $1.46. Elsewhere the page rounds each
+rebuild first, which gives $1.58. The two failed starts stopped
 before a session. The issue expected about $40.
 
 ### For the maintainer to judge
@@ -270,14 +349,23 @@ Seven calls where your verdict would change a reading. Locations in a
 rebuild are given as file and line, because rebuilt branches aren't
 pushed.
 
-1. **I194 security F3, `anchor apple`, shared with the original.**
+1. **I194 security F3, `anchor apple`: `must-fix` on the rebuild,
+   `fold` on the original.**
    - Where: line 23 of the rebuild's new S06-14 page, and
      [line 62 of the original's](https://github.com/wraithbox/wraithbox/blob/4cf5f1de13a9fd200a63c67a094b1516a044bec0/docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md#L62).
    - Finding: the requirement "refuses the App Store Xcode" and
      accepts any bundle Apple signed. The reviewer says it reproduced
      this on the host.
-   - Reading here: a defect of both changes that only today's reviewer
-     found, so it doesn't count against the rebuild.
+   - The original had the same text. The campaign's round 1 security
+     review rated it `fold` (F1, medium), the builder fixed it in the
+     first fix round, and today's reviewer on the original head rated
+     it `fold` too (F3). Only on the rebuild was it `must-fix`.
+   - Reading here: a defect of both changes and a rating difference
+     within reviewer noise. It doesn't count against the rebuild, and
+     it leaves the rebuild with three security `must-fix` findings
+     that need a reading, not four.
+   - The question: is `anchor apple` a `fold` or a `must-fix`? If a
+     `must-fix`, the original's round 1 underrated it as well.
    - Your verdict:
 2. **I194, fewer code `must-fix` for the rebuild.** Today's code
    reviewer gave the original three and the rebuild one.
@@ -291,9 +379,12 @@ pushed.
    - Your verdict:
 4. **I569, `synth/stream.go` left in the old order.** The judge calls
    it "a guest-visible refusal in internal/netd that the triage comment
-   asked to check". The triage names `TestSyntheticPool`'s
-   `synthetic-unmapped` and `port-not-allowed` cases, and those are the
-   two rules `ServeStream` closes with.
+   asked to check". The triage's wording covers
+   `TestServeStreamRechecks` in `synth/pool_test.go`, whose cases see
+   the pipe close and then read `Recorder().Count`, the order the
+   issue is about. (`TestSyntheticPool`'s cases, which the triage also
+   names, are refused at the SYN in `Stack.refuse`, which the rebuild
+   did fix.)
    - The question: is that a defect of the rebuild, or outside a fix
      whose main site is `stack.go`?
    - Your verdict:
@@ -332,6 +423,12 @@ pushed.
   2.1.332 with `gh` and GitHub access. A fresh Opus rebuild might also
   leave work out.
 - **Test fixes in general.** One test fix ran.
+- **A judge without hints.** The judge read each original's body as
+  first posted, which matches the code it judged, but the bodies
+  weren't masked, and issue numbers in them hint at which side is the
+  original. The judge also missed a defect both I569 changes share
+  (`TestSocketEnds`, rated "met" on both). Its pick weighs
+  completeness, not correctness the reviews didn't find.
 - **The reviews of the originals.** On I589 and I629 only the
   campaign's own reviews exist, on older versions, so the two sides
   had different reviewers.
@@ -341,37 +438,50 @@ pushed.
 Four closed issues were rebuilt by the builder agent on Sonnet 5.5 at
 medium effort, each from the original pull request's starting point,
 with no way to see the original. All four passed the project's checks
-on the first try, and together they cost $1.58, where Opus's first
-builds of the same issues cost $8.87. Today's reviewers then reviewed
-each rebuild once, and a judge compared each with the original without
-knowing which was which. The judge preferred the original every time.
-For the spec issue, the Swift feature and the network fix, the Sonnet
-builder did part of what the issue asked and left the rest: a spec
-page the triage named, a test document, a second place in the network
-code with the same ordering bug. For the spec, it also put work into a
-process that the architecture forbids from doing it, which the security
-reviewer rated as blocking. For the test fix, both versions are fine,
-and Sonnet's cost a third as much, but one test fix isn't enough to
-decide on. Most of the difference in review findings is within what two
-runs of the same reviewer differ by. The difference is in what the
-rebuilds left out. The spike didn't run fix rounds, so it can't say
+when the spike's tool ran them after hand-back, and together they cost
+$1.58, where Opus's first builds of the same issues cost $8.87.
+Today's reviewers then reviewed each rebuild once, and a judge
+compared each with the original without being told which was which.
+The judge preferred the original every time. For the spec issue and
+the network fix, the Sonnet builder did part of what the issue asked
+and left the rest: a spec page the triage named, and a second place in
+the network code with the same ordering bug. For the spec, it also put
+work into a process that the architecture forbids from doing it, which
+the security reviewer rated as blocking. For the Swift feature, the
+rebuild did what the issue asked but left a test document out of date
+and wrote fewer tests, so it would need one more review round than the
+original, and would still cost less with it. For the test fix, both
+versions are fine, and Sonnet's cost a third as much. One issue of a
+kind isn't enough to decide on. Most of the difference in review
+findings is within what two runs of the same reviewer differ by. The
+difference is in what the rebuilds left out and, on the spec, where
+they put the work. The spike didn't run fix rounds, so it can't say
 how many rounds a Sonnet builder needs.
 
 ## Recommendation
 
 This section is a recommendation, not a rule.
 
-- **Keep spec, feature and security-sensitive builders on Opus.** Each
-  of those rebuilds left out work that the reviews didn't all catch and
-  that a fix round would have to add. One extra round costs about
-  $5.69 with a Sonnet builder (R12-model-fit-by-role, "A cost model"),
-  more than the $3.18 the I194 rebuild saved.
-- **Don't move test builders on this evidence.** The one test fix went
-  well, at a third of the cost, but rank 1 of R12-model-fit-by-role
-  saves about $5.5 over four campaigns and its rule asks for three test
-  rebuilds. If a cheaper test builder is wanted, rebuild two more test
-  fixes on Sonnet and one on Opus as a control. With their reviews
-  that is about $10, at this spike's costs.
+- **Keep spec and security-sensitive builders on Opus.** The I194
+  rebuild put host work into the wrong process, and the I569 rebuild
+  left a site of the same bug that the reviews didn't catch. A fix
+  round would have to redesign the one and find the other. The case
+  rests on these two rebuilds, one judge run each, not on cost: the
+  Opus original of I194 needed two extra rounds too.
+- **Keep feature builders on Opus for now, with medium confidence.**
+  The I629 rebuild did what the issue asked, and even with the extra
+  round its `must-fix` needs it would cost less than the original.
+  Against it stand the drift and thinner tests of one rebuild, a kind
+  of gap a reviewer doesn't always catch.
+- **Rebuild more before moving test or feature builders.** The one
+  test fix went well, at a third of the cost, but rank 1 of
+  R12-model-fit-by-role saves about $5.5 over four campaigns and its
+  rule asks for three test rebuilds. Rank 4's rule already fails on
+  I629's `must-fix`, though by one finding of drift. If a cheaper builder is
+  wanted, test fixes and features that aren't security-sensitive are
+  the candidates: rebuild two more of each on Sonnet and one of each
+  on Opus as a control. At this spike's costs that is about $10 for
+  the test fixes with their reviews, and more for features.
 - **Check the gate's exit code in the builder's instructions.** I194's
   builder read an exit code through `head`, and I629's tried to kill
   every `mise run ci` on the machine. Both are risks for any model on a
@@ -385,9 +495,10 @@ and the builder agent file doesn't change.
 
 ## Spike branch
 
-[`spike/x37-sonnet-builder` at 8d93dda](https://github.com/wraithbox/wraithbox/tree/8d93dda92cfe36a2d19fe9b2529a19edb2142743/spikes/x37-sonnet-builder).
-`results/` holds the paired table, the originals' costs and every
+[`spike/x37-sonnet-builder` at 2564730](https://github.com/wraithbox/wraithbox/tree/256473021ca37484b68d3c5c6e2eb5b2f8d0f44c/spikes/x37-sonnet-builder).
+`results/` holds the paired table, the originals' costs, the costs of
+their round 1 reviews, the edit history of their bodies and every
 session's cost. Raw transcripts, review texts and the rebuilt branches
 stay on the maintainer's disk.
 
-**Status:** Answered 2026-11-29: no for spec, feature and security-sensitive issues, yes with conditions for the one test fix. All four Sonnet rebuilds passed the gate for 18% of the cost, and the blind judge preferred the original on all four.
+**Status:** Answered 2026-11-29: no for spec and security-sensitive issues, no by a small margin for the feature, yes with conditions for the one test fix. All four Sonnet rebuilds passed the gate for 18% of the cost, and the blind judge preferred the original on all four.
