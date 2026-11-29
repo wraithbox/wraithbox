@@ -91,9 +91,10 @@ func (st *stream) resetWith(rule netd.Rule, err error) {
 	})
 }
 
-// release closes our copy of wb-proxyd's end, once wb-proxyd holds it,
-// at the hold deadline, or when the stream ends. It reports whether
-// this call closed it.
+// release closes our copy of wb-proxyd's end, once wb-proxyd holds it
+// or when the stream ends. It reports whether this call closed it. The
+// hold deadline in relay takes the copy the same way, with a Swap, so
+// only the path that comes first closes it.
 func (st *stream) release() bool {
 	f := st.theirs.Swap(nil)
 	if f == nil {
@@ -137,11 +138,17 @@ func (st *stream) relay(sock *socket, hold time.Duration) {
 	defer func() { _ = st.ours.Close() }()
 	defer st.release()
 	t := time.AfterFunc(hold, func() {
-		if st.release() {
-			st.rec.Note(netd.RuleStreamHoldExpired,
-				append(st.flow.LogAttrs(), slog.Uint64("stream_id", st.id), slog.Duration("hold", hold),
-					slog.String("decision", "release-copy"))...)
+		// The note comes before the close: closing the copy can give the
+		// guest its FIN and end the stream at once, and the decision is
+		// logged before it takes effect.
+		f := st.theirs.Swap(nil)
+		if f == nil {
+			return
 		}
+		st.rec.Note(netd.RuleStreamHoldExpired,
+			append(st.flow.LogAttrs(), slog.Uint64("stream_id", st.id), slog.Duration("hold", hold),
+				slog.String("decision", "release-copy"))...)
+		_ = f.Close()
 	})
 	defer t.Stop()
 	up := make(chan struct{})
