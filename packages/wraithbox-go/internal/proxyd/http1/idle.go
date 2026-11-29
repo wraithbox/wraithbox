@@ -28,6 +28,9 @@ const (
 	// idleWaiting: the watch runs and no byte of a request has arrived.
 	// The watch may close the stream at the server's close.
 	idleWaiting
+	// idleEnded: the watch closed the stream at the server's close before
+	// a request's first byte arrived.
+	idleEnded
 )
 
 // startIdleWatch starts watching the upstream connection after a
@@ -47,7 +50,14 @@ const (
 func (c *conn) startIdleWatch() {
 	w := &idleWatch{done: make(chan struct{})}
 	c.idle = w
-	c.idleState.Store(idleWaiting)
+	// A request the guest sent with the last one has its first byte in gr
+	// already, so it has claimed the stream (I498, PR #879, round 1,
+	// finding F2). The watch still runs, and checkIdle reads after it.
+	if c.gr.Buffered() > 0 {
+		c.idleState.Store(idleBusy)
+	} else {
+		c.idleState.Store(idleWaiting)
+	}
 	// The count is read here, not in the goroutine, since next changes
 	// it while the watch runs.
 	requests := c.requests
@@ -61,7 +71,7 @@ func (c *conn) startIdleWatch() {
 					slog.String("decision", decisionRefuseNext))...)
 		case errors.Is(w.err, os.ErrDeadlineExceeded):
 			// stopIdleWatch stopped the watch.
-		case c.idleState.CompareAndSwap(idleWaiting, idleBusy):
+		case c.idleState.CompareAndSwap(idleWaiting, idleEnded):
 			c.closeServerIdle(requests)
 		}
 	}()
@@ -70,7 +80,8 @@ func (c *conn) startIdleWatch() {
 // claimIdle marks that the next request's first byte has arrived, and
 // reports false when the watch closed the stream first.
 func (c *conn) claimIdle() bool {
-	return c.idle == nil || c.idleState.CompareAndSwap(idleWaiting, idleBusy)
+	c.idleState.CompareAndSwap(idleWaiting, idleBusy)
+	return c.idleState.Load() != idleEnded
 }
 
 // stopIdleWatch stops the watch, if one runs, and waits for its
