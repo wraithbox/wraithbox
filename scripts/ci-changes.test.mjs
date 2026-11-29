@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ALLOWED_SYMLINKS, changedFiles, checkSymlinks, classify, decide, detect, detectWithGit, RunAll, full, GATED, globToRegExp, pushFiles, RULES, verdict } from './ci-changes.mjs';
+import { ALLOWED_SYMLINKS, changedFiles, checkSymlinks, classify, decide, detect, detectWithGit, fetchPassedRuns, RunAll, full, GATED, globToRegExp, lastPassed, pushFiles, RULES, verdict } from './ci-changes.mjs';
 
 /** @param {string[]} files */
 const jobsFor = (files) => [...decide(files).jobs].sort();
@@ -78,7 +78,7 @@ describe('decide', () => {
 		expect(jobsFor(['docs/a.md', 'packages/wraithbox-go/a.go', 'packages/wraithbox-swift/Package.swift'])).not.toContain('actions');
 	});
 
-	test('only a script, a workflow, a tool pin or an unmatched path runs the scripts job', () => {
+	test('only a script, a workflow, renovate.json, a tool pin or an unmatched path runs the scripts job', () => {
 		const rules = RULES.filter((rule) => rule.jobs.includes('scripts')).map((rule) => rule.glob);
 		expect(rules).toEqual(['.mise.toml', 'mise.lock', '.github/workflows/**', '.github/actions/**', 'renovate.json', 'scripts/**']);
 		expect(jobsFor(['scripts/spike-clean.mjs'])).toContain('scripts');
@@ -110,6 +110,16 @@ describe('the vuln rules and vuln:osv', () => {
 	const mise = Bun.TOML.parse(fs.readFileSync(path.join(import.meta.dir, '../.mise.toml'), 'utf8'));
 	const run = /** @type {string} */ (mise.tasks['vuln:osv'].run);
 	const patterns = /patterns="([^"]+)"/.exec(run)?.[1].split(' ') ?? [];
+
+	test.each([
+		['a go.mod outside the Go module', 'packages/newmod/go.mod'],
+		['a bun.lock outside the docs site', 'packages/newsite/bun.lock'],
+		['a Package.resolved outside the Swift package', 'tools/x/Package.resolved'],
+		['a prefixed lockfile at the root', 'x-bun.lock'],
+	])('%s matches only rules that add the scan, so it still runs every job', (_name, file) => {
+		expect(jobsFor([file])).toEqual(['actions', 'bundle', 'docs', 'go', 'scripts', 'swift', 'vuln']);
+		expect(classify(file).rules.at(-1)).toBe('only rules that add a job match: every job');
+	});
 
 	test('the task lists lockfile patterns', () => {
 		expect(patterns.length).toBeGreaterThan(0);
@@ -245,18 +255,20 @@ describe('symbolic links', () => {
 				if (args[0] === 'diff' && args.includes('--name-only')) return 'docs/a.md\0';
 				if (args[0] === 'rev-parse') return `${sha}\n`;
 				if (args[0] === 'cat-file' && args[1] === '-e') return '';
+				if (args[0] === 'merge-base') return '';
 				return links(...args);
 			};
 		};
 		const pr = { GITHUB_EVENT_NAME: 'pull_request' };
-		const push = { GITHUB_EVENT_NAME: 'push', PUSH_BEFORE: base, GITHUB_SHA: sha };
+		const push = { GITHUB_EVENT_NAME: 'push', GITHUB_SHA: sha };
+		const runs = [{ head_sha: base, head_branch: 'main', event: 'push', conclusion: 'success' }];
 		const all = ['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true'];
 
 		test.each([
 			['a pull request', pr],
 			['a push', push],
 		])('%s with only allowed links turns on only what its files need', (_name, env) => {
-			const { outputs } = detectWithGit(env, gitFor({ links: ALLOWED_SYMLINKS }));
+			const { outputs } = detectWithGit(env, gitFor({ links: ALLOWED_SYMLINKS }), runs);
 			expect(outputs.slice(0, 7)).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false']);
 		});
 
@@ -264,21 +276,21 @@ describe('symbolic links', () => {
 			['a pull request', pr],
 			['a push', push],
 		])('%s with a link that is not allowed runs every job', (_name, env) => {
-			const { log, outputs } = detectWithGit(env, gitFor({ links: { ...ALLOWED_SYMLINKS, x: 'docs/x' } }));
+			const { log, outputs } = detectWithGit(env, gitFor({ links: { ...ALLOWED_SYMLINKS, x: 'docs/x' } }), runs);
 			expect(outputs.slice(0, 7)).toEqual(all);
-			expect(log[0]).toContain('is not allowed: every job');
+			expect(log.join('\n')).toContain('is not allowed: every job');
 		});
 
 		test.each([
 			['a pull request', pr],
 			['a push', push],
 		])('%s that changes a link runs every job', (_name, env) => {
-			const { outputs } = detectWithGit(env, gitFor({ links: ALLOWED_SYMLINKS, raw: [`:120000 000000 ${zero(1)} ${zero(0)} D`, 'CLAUDE.md'] }));
+			const { outputs } = detectWithGit(env, gitFor({ links: ALLOWED_SYMLINKS, raw: [`:120000 000000 ${zero(1)} ${zero(0)} D`, 'CLAUDE.md'] }), runs);
 			expect(outputs.slice(0, 7)).toEqual(all);
 		});
 
 		test('a pull request whose links can not be listed runs every job and does not fail', () => {
-			const { log, outputs } = detectWithGit(pr, gitFor({ fail: true }));
+			const { log, outputs } = detectWithGit(pr, gitFor({ fail: true }), runs);
 			expect(outputs.slice(0, 7)).toEqual(all);
 			expect(log[0]).toContain('cannot check the symbolic links');
 		});
@@ -505,60 +517,164 @@ describe('detect', () => {
 	});
 });
 
-describe('pushFiles', () => {
-	const before = 'a'.repeat(40);
+describe('the push diff from the last passed commit', () => {
+	const passed = 'a'.repeat(40);
 	const sha = 'b'.repeat(40);
+	const env = { GITHUB_EVENT_NAME: 'push', GITHUB_SHA: sha };
+	/** @param {Record<string, unknown>} fields */
+	const run = (fields = {}) => ({ head_sha: passed, head_branch: 'main', event: 'push', conclusion: 'success', ...fields });
 
 	/**
-	 * A stand-in for git. `known` says whether `before` is in the checkout.
-	 * @param {{head?: string, known?: boolean}} state
+	 * A stand-in for git. `known` says whether the passed commit is in the
+	 * checkout, `ancestor` whether it is an ancestor of HEAD, and `diff` is
+	 * what changed since it.
+	 * @param {{head?: string, known?: boolean, ancestor?: boolean, diff?: string[]}} state
 	 * @param {string[]} calls
 	 */
 	const stubGit =
-		({ head = sha, known = true } = {}, calls = []) =>
+		({ head = sha, known = true, ancestor = true, diff = ['docs/a.md', 'packages/wraithbox-go/old.go'] } = {}, calls = []) =>
 		(/** @type {string[]} */ ...args) => {
 			calls.push(args.join(' '));
 			if (args[0] === 'rev-parse') return `${head}\n`;
-			if (args[0] === 'cat-file') {
+			if (args[0] === 'cat-file' && args[1] === '-e') {
 				if (!known) throw new Error('fatal: Not a valid object name');
 				return '';
 			}
-			return 'docs/a.md\0packages/wraithbox-go/old.go\0';
+			if (args[0] === 'merge-base') {
+				if (!ancestor) throw new Error('exit status 1');
+				return '';
+			}
+			if (args[0] === 'diff' && args.includes('--name-only')) return diff.map((file) => `${file}\0`).join('');
+			if (args[0] === 'ls-tree') return `120000 blob ${'1'.repeat(40)}\tCLAUDE.md\0`;
+			if (args[0] === 'cat-file') return 'AGENTS.md';
+			if (args[0] === 'diff') return '';
+			throw new Error(`unexpected ${args.join(' ')}`);
 		};
 
-	test('diffs the commit before the push against HEAD, without rename detection', () => {
+	test('diffs the last passed commit against HEAD, without rename detection', () => {
 		/** @type {string[]} */
 		const calls = [];
-		expect(pushFiles(stubGit({}, calls), { PUSH_BEFORE: before, GITHUB_SHA: sha })).toEqual(['docs/a.md', 'packages/wraithbox-go/old.go']);
-		expect(calls.at(-1)).toBe(`diff --name-only --no-renames -z ${before} HEAD`);
+		const git = stubGit({}, calls);
+		expect(lastPassed(git, env, [run()])).toBe(passed);
+		expect(calls).toContain(`merge-base --is-ancestor ${passed} HEAD`);
+		expect(pushFiles(git, passed)).toEqual(['docs/a.md', 'packages/wraithbox-go/old.go']);
+		expect(calls.at(-1)).toBe(`diff --name-only --no-renames -z ${passed} HEAD`);
+	});
+
+	test('takes the newest passed run of a push or workflow_dispatch on main', () => {
+		const other = 'c'.repeat(40);
+		const runs = [
+			run({ head_sha: 'd'.repeat(40), event: 'pull_request' }),
+			run({ head_sha: 'e'.repeat(40), head_branch: 'feat/1-x' }),
+			run({ head_sha: 'f'.repeat(40), conclusion: 'failure' }),
+			run({ head_sha: other, event: 'workflow_dispatch' }),
+			run(),
+		];
+		expect(lastPassed(stubGit(), env, runs)).toBe(other);
+	});
+
+	test('a push after a failed run tests the failed change again, even when the push changes only docs', () => {
+		// main: passed (green) <- go change (red) <- docs change (this push).
+		// The newest passed run is still `passed`, so the Go change runs again.
+		const git = stubGit({ diff: ['packages/wraithbox-go/internal/x/x.go', 'docs/a.md'] });
+		const { log, outputs } = detectWithGit(env, git, [run()]);
+		expect(outputs.slice(0, 7)).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=true', 'actions=false', 'vuln=true', 'scripts=false']);
+		expect(log[0]).toBe(`diffing from ${passed}, the last commit whose ci.yml run on main passed`);
+	});
+
+	test('a push after a cancelled or never started run tests that change too', () => {
+		// The cancelled run is not listed as passed, so the diff starts before it.
+		const git = stubGit({ diff: ['packages/wraithbox-swift/Sources/A.swift', 'README.md'] });
+		const { outputs } = detectWithGit(env, git, [run()]);
+		expect(outputs.slice(0, 7)).toEqual(['go=false', 'swift=true', 'bundle=true', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false']);
+	});
+
+	const all = ['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true'];
+
+	test.each([
+		['the API call failed', new Error('https://api.github.com/... answered 403'), {}, 'cannot list the passed runs of ci.yml on main (https://api.github.com/... answered 403)'],
+		['no run is listed', [], {}, 'no passed run of ci.yml on main is listed'],
+		['only runs of other branches, events or results are listed', [run({ head_branch: 'x' }), run({ event: 'pull_request' }), run({ conclusion: 'cancelled' })], {}, 'no passed run of ci.yml on main is listed'],
+		['the run lists no commit ID', [run({ head_sha: 'main' })], {}, 'is not a commit ID'],
+		['the history is too shallow', [run()], { known: false }, `the last passed commit ${passed} is not in the checkout`],
+		['the commit is not an ancestor', [run()], { ancestor: false }, `the last passed commit ${passed} is not an ancestor of HEAD`],
+		['the checkout is not the pushed commit', [run()], { head: 'c'.repeat(40) }, 'is not GITHUB_SHA'],
+	])('a push runs every job when %s', (_name, runs, state, why) => {
+		const { log, outputs } = detectWithGit(env, stubGit({ ...state, diff: ['docs/a.md'] }), /** @type {any} */ (runs));
+		expect(outputs).toEqual(all);
+		expect(log[0]).toStartWith('cannot list the files of the push (');
+		expect(log[0]).toContain(why);
+		expect(log[0]).toEndWith('): every job');
+	});
+
+	test('a push without GITHUB_SHA runs every job', () => {
+		const { outputs } = detectWithGit({ GITHUB_EVENT_NAME: 'push' }, stubGit(), [run()]);
+		expect(outputs).toEqual(all);
+	});
+
+	test('a pull request never reads the runs', () => {
+		const git = (/** @type {string[]} */ ...args) => {
+			if (args[0] === 'rev-list') return 'm p1 p2\n';
+			return stubGit()(...args);
+		};
+		const { outputs } = detectWithGit({ GITHUB_EVENT_NAME: 'pull_request' }, git, new Error('not fetched'));
+		expect(outputs.at(-1)).toBe('full=false');
+		expect(outputs.slice(0, 7)).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=true', 'actions=false', 'vuln=true', 'scripts=false']);
+	});
+
+	test('a failing diff runs every job', () => {
+		const git = (/** @type {string[]} */ ...args) => {
+			if (args[0] === 'diff' && args.includes('--name-only')) throw new Error('bad object');
+			return stubGit()(...args);
+		};
+		const { log, outputs } = detectWithGit(env, git, [run()]);
+		expect(outputs).toEqual(all);
+		expect(log.join('\n')).toContain('bad object');
+	});
+});
+
+describe('fetchPassedRuns', () => {
+	const env = { GITHUB_REPOSITORY: 'wraithbox/wraithbox', GH_TOKEN: 'token', GITHUB_API_URL: 'https://api.example' };
+	/**
+	 * A stand-in for fetch that answers with a status and a body.
+	 * @param {number} status
+	 * @param {unknown} body
+	 * @param {{url: string, init: RequestInit}[]} calls
+	 */
+	const answer = (status, body, calls = []) => async (/** @type {string} */ url, /** @type {RequestInit} */ init) => {
+		calls.push({ url, init });
+		return new Response(JSON.stringify(body), { status });
+	};
+
+	test('asks for the passed runs of ci.yml on main with the token, and returns them', async () => {
+		/** @type {{url: string, init: RequestInit}[]} */
+		const calls = [];
+		const runs = [{ head_sha: 'a'.repeat(40) }];
+		expect(await fetchPassedRuns(env, answer(200, { workflow_runs: runs }, calls))).toEqual(runs);
+		expect(calls[0].url).toBe('https://api.example/repos/wraithbox/wraithbox/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=100');
+		expect(/** @type {Record<string, string>} */ (calls[0].init.headers).Authorization).toBe('Bearer token');
 	});
 
 	test.each([
-		['a missing before', undefined],
-		['an empty before', ''],
-		['the all-zero before of a new branch', '0'.repeat(40)],
-		['a short ID', 'abc123'],
-		['a ref name', 'main'],
-		['an option', '--output=x'],
-	])('%s throws', (_name, value) => {
-		expect(() => pushFiles(stubGit(), { PUSH_BEFORE: value, GITHUB_SHA: sha })).toThrow('is not a commit ID');
+		['an error status', answer(403, { message: 'Resource not accessible by integration' }), 'answered 403'],
+		['a body without workflow_runs', answer(200, { message: 'x' }), 'listed no workflow_runs'],
+		[
+			'a network error',
+			async () => {
+				throw new Error('getaddrinfo ENOTFOUND');
+			},
+			'ENOTFOUND',
+		],
+	])('throws on %s', async (_name, fetchRuns, why) => {
+		await expect(fetchPassedRuns(env, fetchRuns)).rejects.toThrow(why);
 	});
 
-	test('a before that is not in the checkout throws', () => {
-		expect(() => pushFiles(stubGit({ known: false }), { PUSH_BEFORE: before, GITHUB_SHA: sha })).toThrow('is not in the checkout');
-	});
-
-	test('a checkout that is not the pushed commit throws', () => {
-		expect(() => pushFiles(stubGit({ head: 'c'.repeat(40) }), { PUSH_BEFORE: before, GITHUB_SHA: sha })).toThrow('is not GITHUB_SHA');
-		expect(() => pushFiles(stubGit(), { PUSH_BEFORE: before })).toThrow('is not GITHUB_SHA');
-	});
-
-	test('a failing diff throws', () => {
-		const git = (/** @type {string[]} */ ...args) => {
-			if (args[0] === 'diff') throw new Error('bad object');
-			return stubGit()(...args);
-		};
-		expect(() => pushFiles(git, { PUSH_BEFORE: before, GITHUB_SHA: sha })).toThrow('bad object');
+	test.each([
+		['no token', { ...env, GH_TOKEN: '' }, 'GH_TOKEN is not set'],
+		['no repository', { ...env, GITHUB_REPOSITORY: undefined }, 'is not owner/name'],
+		['a repository with a path in it', { ...env, GITHUB_REPOSITORY: 'a/b/../c' }, 'is not owner/name'],
+	])('throws without asking on %s', async (_name, badEnv, why) => {
+		await expect(fetchPassedRuns(badEnv, answer(200, { workflow_runs: [] }))).rejects.toThrow(why);
 	});
 });
 
@@ -649,10 +765,13 @@ describe('ci.yml', () => {
 		}
 	});
 
-	test('a push checks out the whole history, and detect reads the commit before the push', () => {
+	test('a push checks out the whole history, and only a push gets the token that lists the passed runs', () => {
 		const steps = workflow.jobs.changes.steps;
 		expect(steps[0].with['fetch-depth']).toBe("${{ github.event_name == 'push' && '0' || '2' }}");
-		expect(steps.find((/** @type {{id?: string}} */ s) => s.id === 'detect').env).toEqual({ PUSH_BEFORE: '${{ github.event.before }}' });
+		expect(steps.find((/** @type {{id?: string}} */ s) => s.id === 'detect').env).toEqual({
+			GH_TOKEN: "${{ github.event_name == 'push' && github.token || '' }}",
+		});
+		expect(workflow.jobs.changes.permissions).toEqual({ contents: 'read', actions: 'read' });
 	});
 
 	test('CI result needs exactly the gated jobs and always runs', () => {
