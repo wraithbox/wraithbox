@@ -220,7 +220,7 @@
       "extractVersionTemplate": "^v(?<version>.+)$"
     },
     {
-      "description": "bun, which Renovate installs to run `bun install --ignore-scripts` when it updates packages/wraithbox-doc/bun.lock (constraints.bun above). Without it Renovate installs the newest release. It should equal the bun pin of .mise.toml, and as a non-major update of bun it lands in that pin's PR.",
+      "description": "bun, which Renovate installs to run `bun install --ignore-scripts` when it updates packages/wraithbox-doc/bun.lock (constraints.bun above). Without it Renovate installs the newest release. It should equal the bun pin of .mise.toml. group:allNonMajor puts a non-major update of both in the same PR when both releases are old enough, and a major update of each is its own PR, so check that the two still match.",
       "customType": "regex",
       "managerFilePatterns": [
         "/^renovate\\.json$/"
