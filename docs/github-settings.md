@@ -195,7 +195,7 @@ JSON
 `CI result` and `Dependency vulnerability scan` are the required
 checks. On a pull request, the `changes` job of `.github/workflows/ci.yml` runs `scripts/ci-changes.mjs`
 to list the jobs the changed files need. The workflow skips `Go`, the
-`Fuzz smoke` shards, `Swift`, `GitHub Actions`, and the site check and build steps of `Docs` when that list
+`Fuzz smoke` shards, `Swift`, `Scripts`, `GitHub Actions`, and the site check and build steps of `Docs` when that list
 leaves them out. A change that only the app bundle reads runs the
 `Swift` job's bundle steps and skips its lint, contract, and test steps. A pull request
 also skips the `Fuzz smoke` shards and the Windows leg of `Go`, whatever

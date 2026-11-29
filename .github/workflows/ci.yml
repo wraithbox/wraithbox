@@ -48,6 +48,7 @@ jobs:
       docs: ${{ steps.detect.outputs.docs }}
       actions: ${{ steps.detect.outputs.actions }}
       vuln: ${{ steps.detect.outputs.vuln }}
+      scripts: ${{ steps.detect.outputs.scripts }}
       full: ${{ steps.detect.outputs.full }}
     steps:
       # Depth 2: a pull request checks out its merge commit, and the diff
@@ -389,6 +390,35 @@ jobs:
           path: packages/wraithbox-swift/.build
           key: ${{ steps.swift-cache.outputs.cache-primary-key }}
 
+  # `bun test ./scripts`: the tests of the scripts that CI and the agents
+  # run, ci-changes.mjs among them (#320). `mise run ci` runs it as
+  # `scripts:test`, in `test`, after Swift.
+  #
+  # Skipped only when detection succeeded and found no input changed: a
+  # file of scripts/, ci.yml and the other workflows, or the tool pins.
+  scripts:
+    name: Scripts (bun test)
+    needs: changes
+    if: ${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.scripts == 'false') }}
+    runs-on: ubuntu-26.04
+    # No run yet; it runs in under a minute.
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up mise
+        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          install: true
+          install_args: bun
+          cache: true
+
+      - name: Test the scripts
+        run: mise run scripts:test
+
   docs:
     name: Docs
     # Runs on every pull request: cspell checks every tracked file, code
@@ -546,7 +576,7 @@ jobs:
   # fail, when the run is cancelled.
   result:
     name: CI result
-    needs: [changes, go, fuzz, swift, docs, actions]
+    needs: [changes, go, fuzz, swift, scripts, docs, actions]
     if: ${{ always() }}
     runs-on: ubuntu-26.04
     # Longest run 0.3 minutes.

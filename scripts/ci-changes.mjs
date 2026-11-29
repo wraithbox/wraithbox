@@ -16,11 +16,11 @@
 // is not GITHUB_SHA, and on any other error. workflow_dispatch and every
 // other event run everything. It prints one line per file with the rule
 // that matched it, and writes `go`, `swift`, `bundle`, `docs`, `actions`
-// and `vuln` (`true` or `false`) to GITHUB_OUTPUT. The Swift job runs when
+// `vuln` and `scripts` (`true` or `false`) to GITHUB_OUTPUT. The Swift job runs when
 // `swift` or `bundle` is true. `swift` runs all of it, and `bundle` alone
 // runs only the build, sign and bundle steps (#354). `actions` runs the
-// workflow lint, the audit and the Renovate config check, and `vuln` the
-// dependency scan (#827).
+// workflow lint, the audit and the Renovate config check, `vuln` the
+// dependency scan (#827), and `scripts` the tests of scripts/ (#320).
 //
 // It also writes `full`, which runs the fuzz smoke and the Windows leg of
 // the Go job (#753). It is `true` for every event but a pull request, and
@@ -45,10 +45,10 @@ import fs from 'node:fs';
 
 /**
  * The outputs of `detect`. `bundle` gates the Swift job's build, sign and
- * bundle steps, and `docs` the site check and build steps. `actions` and
- * `vuln` gate the jobs of those names (#827).
+ * bundle steps, and `docs` the site check and build steps. `actions`,
+ * `vuln` and `scripts` gate the jobs of those names (#827, #320).
  */
-export const OUTPUTS = /** @type {const} */ (['go', 'swift', 'bundle', 'docs', 'actions', 'vuln']);
+export const OUTPUTS = /** @type {const} */ (['go', 'swift', 'bundle', 'docs', 'actions', 'vuln', 'scripts']);
 
 /** @typedef {typeof OUTPUTS[number]} Output */
 
@@ -70,6 +70,8 @@ export const RULES = [
 	{ glob: '.github/workflows/**', jobs: ALL },
 	{ glob: '.github/actions/**', jobs: ALL },
 	{ glob: 'renovate.json', jobs: ALL },
+	// The scripts job runs `bun test ./scripts`, whose tests read scripts/
+	// and ci.yml. Only these rules turn it on, with every unmatched path.
 	{ glob: 'scripts/**', jobs: ALL },
 
 	// Every Go file can change what govulncheck finds reachable, so the
@@ -188,6 +190,7 @@ export function decide(files) {
  */
 const SKIPPED_BY = {
 	actions: (outputs) => outputs.actions === 'false',
+	scripts: (outputs) => outputs.scripts === 'false',
 	go: (outputs) => outputs.go === 'false',
 	// A pull request that is not a train's into main skips the fuzz smoke (#753).
 	fuzz: (outputs) => outputs.go === 'false' || outputs.full === 'false',
@@ -195,7 +198,7 @@ const SKIPPED_BY = {
 };
 
 /** Every job `CI result` must list in `needs:`. */
-export const GATED = ['changes', 'go', 'fuzz', 'swift', 'docs', 'actions'];
+export const GATED = ['changes', 'go', 'fuzz', 'swift', 'scripts', 'docs', 'actions'];
 
 /**
  * One line per reason the run must not pass, or an empty list.
