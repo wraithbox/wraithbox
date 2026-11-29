@@ -187,7 +187,8 @@ ai-tells rules flag them:
   so a Go standard library advisory would fail every pull request until
   the toolchain bump passes Renovate's quiet period. The task prints
   the report, a `WARNING` line and, in GitHub Actions, a `::warning::`
-  annotation. Fix a warning the same way: move Go. Any other govulncheck
+  annotation. Fix a warning the same way: move Go, with Renovate's bump
+  after its quiet period (below). Any other govulncheck
   failure still fails, and osv-scanner findings still fail. #763
   restores failing on a finding.
 - Pin GitHub Actions to full-length commit SHAs (the commit, not an
@@ -196,6 +197,12 @@ ai-tells rules flag them:
   entry, see `docs/github-settings.md`.
 - Every `.mise.toml` tool is exact-pinned. Renovate proposes the bumps
   after 7 days. To bump by hand, run `mise up` and read the diff.
+- Renovate's 7-day wait applies to a fresh advisory too. A new release
+  is the riskiest one to pull in, and most advisories aren't urgent.
+  Never hand-bump a dependency or toolchain on release day to clear an
+  advisory (#761 was closed for that). Tell the maintainer how severe
+  the advisory is and how it reaches our code, and the maintainer
+  decides whether it can't wait for Renovate.
 
 **Mac VMs for spikes and testing:**
 

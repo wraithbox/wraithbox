@@ -237,6 +237,28 @@ medium. Security reviewers run on Fable at high, or on Opus when Fable has no
 credits. Wave leads and the train reporter run at high. R02-builder-effort has the trial
 behind this.
 
+## Changing the harness
+
+- **Prefer Claude Code's built-in skills, agents and features.** They
+  improve with each Claude Code release without work from us, and a prompt
+  of our own misses those improvements and needs maintaining. Propose
+  replacing a built-in only for a large, measured gain, and count the
+  lost updates and the upkeep as costs among the options. The X36
+  replay didn't find a difference in defects and saved about ten cents a
+  pull request, which wasn't enough to replace `code-review` (#841).
+- **Report a harness experiment as measurements.** Don't fix a pass
+  or fail rule in advance. Give a scorecard with counts and
+  the actual misses and extra finds, then a short summary in simple words,
+  then a recommendation labeled as the agent's own. When two reviewers
+  rate the same finding differently, report the difference both ways
+  and let the maintainer's sample decide which was right. A lower
+  rating isn't wrong by itself.
+- **A reviewer's model and effort may change.** Trying a cheaper model
+  or lower effort, for the security reviewer too, doesn't weaken a
+  control. Only a change to a `SEC*` product control does.
+- **Hold harness fixes until an experiment ends.** A fix landed during
+  an experiment muddies its outcome.
+
 ## Hot files and collisions
 
 - **Shared config:** `.mise.toml`, `.github/workflows/ci.yml`,

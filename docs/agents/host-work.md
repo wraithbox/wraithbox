@@ -102,6 +102,12 @@ Outside a `needs-host` issue, in an attended session:
 - No `sudo`, no `su`, nothing run as `wbtest`.
 - Never run a command for an agent that the permission system refused
   it. Report the refusal, and the maintainer decides.
+- When a reviewer writes a test program in scratch space, loops over
+  `lsof` or runs `go test -fuzz`, the permission system refuses it by
+  design. Reviewers review, and a proper test program is too hard to
+  tell apart from an agent gone off the rails. Record each such refusal
+  in one line of the report as a gap in coverage. Don't list it as a question for the maintainer, and don't
+  propose an allow rule for it.
 
 ## Gotchas
 

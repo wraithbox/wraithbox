@@ -73,6 +73,14 @@ The reserve pays for the manager's own session and for finishing up.
 The manager's session isn't metered by the script, and the report says
 so. After a limit is hit the manager still finishes up ("Ending").
 
+A wave the manager runs by hand in its own interactive session isn't
+metered either, and a session can't read its own cost. Review rounds
+there cost far more than a headless wave's ledger line suggests: the
+resumed I604 wave cost $51.98 in the session, which took the campaign
+to $63.87 against a $50 cap. Before running a wave by hand under a
+dollar limit, tell the maintainer the ledger won't count it, and ask
+them to check `/cost` at each checkpoint.
+
 ## The train
 
 - **Branch.** `train/<n>`, cut from `main` when the campaign starts. When
