@@ -17,6 +17,11 @@ a request it builds itself:
 - in origin form: the path and query, with any userinfo of an
   absolute-form target dropped;
 - with no trailers;
+- with no hop-by-hop field (`Connection`, `Keep-Alive`, `TE`,
+  `Upgrade` and the others of RFC 9110, section 7.6.1) and no field a
+  `Connection` names, and with the framing of the body as it is sent;
+- with no `Expect`: `wb-proxyd` answers `Expect: 100-continue` itself
+  once the request passed its steps;
 - with a `Host` or `:authority` that must equal the stream's hostname,
   or the request is refused.
 
@@ -25,7 +30,10 @@ stream's hostname compared without ASCII case. The only port either
 may name is the stream's own, so `Host: example.com:443` passes on
 port 443. A request is refused with a `400` and the rule
 `http-request-form` when its head isn't in the form of RFC 9112, or its
-`Host` or target host differs from the stream's. The head parser is
+`Host` or target host differs from the stream's. A field name with an
+`_` is refused the same way, since some servers read it as a `-` and
+a credential header could get past the removal step that way
+(SEC04-no-guest-secrets). The head parser is
 strict: each form it refuses is listed in code, and none reaches a
 library that would normalize the request first.
 
@@ -97,6 +105,42 @@ Such a request doesn't reach the upstream.
 A chunked body whose framing fails to decode ends the request with the
 same rule. `wb-proxyd` aborts the upstream request as for a
 placeholder in the body (S07-09-placeholder-binding, "Bounds").
+
+#### HTTP/1.1 connections
+
+On an HTTP/1.1 stream `wb-proxyd` opens the upstream connection at the
+first request that passes the steps, and keeps it for the stream's
+later requests. A stream whose requests are all refused opens none.
+These bounds are fixed in code (SEC13-bounded-resources):
+
+| Bound | Value | On expiry |
+| ----- | ----- | --------- |
+| A request's head, from its first byte | 10 s | reset, `http-header-timeout` |
+| From a response's end to the next request | 2 min | close, `http-idle-timeout` |
+| Each pause inside a request body | 30 s | reset, `http-body-timeout` |
+| Each write upstream | 30 s | `502`, `upstream-request-failed` |
+
+A body has no total cap: it streams through with constant memory. A
+response head, with the interim answers before it, is capped at 1 MiB,
+and one over the cap gets a `502` with `upstream-request-failed`.
+
+A refusal answers with a short `text/plain` body that names the rule
+and the host, never the guest's bytes, and `Connection: close`. The
+stream ends after it, and the refusal is logged with its rule.
+
+An upstream connection that fails to open gets a `502` that names its
+rule (S07-07-hosts-and-modes). The answer never holds the error's
+text, which can hold names from the server's certificate. When the
+upstream fails before its response began, the guest gets a `502` with the
+rule `upstream-request-failed`. A response body that breaks off resets
+the stream, so the guest can't take it for whole.
+
+The response goes to the guest with HTTP/1.1, the reason phrase of its
+status code, the server's fields without the hop-by-hop ones, through
+the response step, and with the framing `wb-proxyd` sends the body
+with. Interim `1xx` answers other than `101` are dropped, at most 16 of
+them. An upstream `Connection: close`, or a body that runs to the
+connection's end, closes the guest's stream after the response.
 
 #### Order of the steps
 

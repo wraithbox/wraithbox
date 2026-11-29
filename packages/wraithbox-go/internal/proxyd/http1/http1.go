@@ -85,6 +85,10 @@ const (
 	UpstreamWriteTimeout = 30 * time.Second
 	// AnswerTimeout bounds the write of a refusal's answer to the guest.
 	AnswerTimeout = 5 * time.Second
+	// ResponseHeadCap caps the bytes read from upstream for a response's
+	// head, interim responses included. net/http's reader has no cap of
+	// its own.
+	ResponseHeadCap = 1 << 20
 )
 
 // OpenChecker is what the HTTP policy step implements to let a
@@ -162,8 +166,10 @@ type conn struct {
 	gr  *bufio.Reader
 	// up and ur are the upstream connection, nil until the first request
 	// that passed the steps.
-	up       net.Conn
-	ur       *bufio.Reader
+	up net.Conn
+	ur *bufio.Reader
+	// ul caps what ur reads from up while a response head is read.
+	ul       *headLimit
 	requests int
 }
 

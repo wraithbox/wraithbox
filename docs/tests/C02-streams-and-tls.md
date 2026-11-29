@@ -612,7 +612,8 @@ Runs: none yet.
   never classifies as `tls-ech-refused` or `tls-client-rejected-leaf`
   for anything but a received alert, and gives one of them for every received alert.
 - HTTP/1.1 and HTTP/2 request handling, and request path
-  canonicalization.
+  canonicalization. `FuzzHTTP1RequestHead`, `FuzzCanonicalPath` and
+  `FuzzHTTP1Conn` cover HTTP/1.1.
 - The name reports, releases and stream messages `wb-proxyd` reads from
   `wb-netd`, and the hand-off messages it reads from `wb-hostd`
   (S07-05-stream-hand-off). `FuzzNetdMessage` checks that an accepted
@@ -720,5 +721,47 @@ loop:
   (`TestC02StepMissing`).
 - `FuzzHTTP1RequestHead` and `FuzzCanonicalPath` fuzz the head parser
   and the canonicalize step.
+
+Unit tests in `internal/proxyd/http1`, the HTTP/1.1 connection loop.
+Each refusal is checked in `inspect` and in `audit` mode, answered
+with `text/plain` that names the rule and the host and
+`Connection: close`, and logged with its rule:
+
+- The transfer codings above get a `400` with `http-transfer-coding`,
+  and no upstream connection opens (`TestC02HTTP1TransferCoding`). A
+  chunked body with a bad chunk size gets the same, and the upstream
+  gets an incomplete request (`TestC02HTTP1ChunkedAbort`). A head over
+  64 KiB gets a `431` with `http-header-size`
+  (`TestC02HTTP1HeadOverCap`).
+- A method that isn't a token, a `Host` other than the stream's name
+  (the name its SNI gave), a field name with an `_`, `%2e%2e`,
+  `CONNECT` and `Upgrade: h2c` are refused with their rules, before
+  the HTTP policy step and with no upstream connection
+  (`TestC02HTTP1Refusals`).
+- The request upstream is in origin form with the canonical path,
+  userinfo dropped and `Host` from the binding
+  (`TestC02HTTP1RequestForm`), with no hop-by-hop field
+  (`TestC02HTTP1HopByHop`). Bodies with a length and chunked go whole,
+  `Expect: 100-continue` is answered by `wb-proxyd`, and the response
+  step removes `Set-Cookie` (`TestC02HTTP1Bodies`).
+- Three requests reach the upstream on one connection, opened once
+  (`TestC02HTTP1KeepAlive`). A refused first request opens none
+  (`TestC02HTTP1RefusedOpensNothing`). A missing step gets a `500`
+  with `http-step-missing` (`TestC02HTTP1StepMissing`).
+- A head past its deadline resets with `http-header-timeout`, on the
+  first request and on a later one (`TestC02HTTP1HeaderTimeout`).
+- A refused upstream connection gets a `502` that names its rule, and
+  neither the answer nor the log holds a certificate name from the
+  error (`TestC02HTTP1UpstreamRefused`). An upstream that closes
+  without a response gets a `502` with `upstream-request-failed`
+  (`TestC02HTTP1UpstreamBroken`).
+- An allowed WebSocket upgrade registers an open-stream check and
+  relays (`TestC02HTTP1WebSocket`). An upstream `101` to another
+  request, one answered with another `Upgrade`, and one whose policy
+  step gives no open-stream check reset with `http-tunnel`
+  (`TestC02HTTP1Unexpected101`), and an open-stream check that fails at
+  once resets (`TestC02HTTP1OpenCheckRefuses`).
+- `FuzzHTTP1Conn` feeds the loop any guest bytes and any upstream
+  bytes, and checks that it returns with the stream ended.
 
 **Status:** Draft

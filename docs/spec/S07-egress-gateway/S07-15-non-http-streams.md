@@ -112,13 +112,18 @@ A client with no ALPN list gets HTTP/1.1.
   runs on. Only then does `wb-proxyd` hand the stream to the HTTP
   checks, which resolve and connect upstream at the first request
   that passes them.
-- **Each later request** on the stream has a deadline fixed in code,
-  from its first byte to the end of its headers. A request past it
-  ends the stream with the rule `http-header-timeout`
-  (SEC13-bounded-resources).
+- **Each request** on the stream has a deadline fixed in code, from its
+  first byte to the end of its headers. For the first request it runs
+  from the hand-over to the HTTP checks. A request past it ends the
+  stream with the rule `http-header-timeout`
+  (SEC13-bounded-resources). The other bounds of an HTTP/1.1 stream
+  are in S07-08-requests-and-credentials, "HTTP/1.1 connections".
 - **Protocol switches.** An upstream `101 Switching Protocols` answer
   resets the stream with the rule `http-tunnel`. The exception is a
-  WebSocket upgrade that the host's policy allowed.
+  WebSocket upgrade that the host's policy allowed, answered with
+  `Upgrade: websocket`. It relays both ways unchanged, as an open
+  stream that each policy recompute checks again
+  (S07-01-per-vm-policy, "Open streams").
 
 ### SSH
 
