@@ -71,6 +71,7 @@ issue, the spike result, or the spec). A brief explains it.
 | B618-restore-downgrade | Can a compromised wb-download install an older macOS build? | Answered 2026-11-29: no. Decided 2026-11-29: B, pin the known builds (I658) |
 | B754-handoff-contract | What happens to one VM's hand-off socket, from its creation to its end? | Decided 2026-11-11: A |
 | B823-review-replay | Can a replay of past reviews tell two reviewer setups apart? | Answered 2026-11-29: yes, with conditions |
+| B824-security-review-model | Can the security reviewer run on a cheaper model and find the same defects? | Answered 2026-11-29: no |
 
 ## Order to decide
 

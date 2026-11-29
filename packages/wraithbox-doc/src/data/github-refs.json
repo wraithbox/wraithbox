@@ -5007,15 +5007,17 @@
 	},
 	"823": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "X34-review-replay: Replaying a campaign's reviews to score a reviewer setup",
-		"summary": "Can a replay of a finished campaign's first-round reviews, at fixed pull request heads and scored against the reference defects of R11-review-overlap, tell two reviewer setups apart?"
+		"summary": "Can a replay of a finished campaign's first-round reviews, at fixed pull request heads and scored against the reference defects of R11-review-overlap, tell two reviewer setups apart?",
+		"brief": "B823-review-replay"
 	},
 	"824": {
 		"kind": "issue",
 		"state": "open",
 		"title": "X35-security-review-model: The security reviewer on a cheaper model or at lower effort",
-		"summary": "Does the security reviewer, with its prompt unchanged, find the same reference defects on Opus 5.5 at high effort, or on Fable 5.2 at medium effort, as it does on Fable 5.2 at high?"
+		"summary": "Does the security reviewer, with its prompt unchanged, find the same reference defects on Opus 5.5 at high effort, or on Fable 5.2 at medium effort, as it does on Fable 5.2 at high?",
+		"brief": "B824-security-review-model"
 	},
 	"825": {
 		"kind": "issue",
@@ -5052,5 +5054,24 @@
 		"state": "open",
 		"title": "Harness: lessons from campaign 792 (train CI after report pushes, fewer maintainer holds, no reviews of unwritten code)",
 		"summary": "Lessons from campaign #792 (train #793, report /campaigns/w792-network-floor-mac/) that need harness changes."
+	},
+	"831": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spikes): X34-review-replay result, yes if setups differ by 7 of 58 defects (5 with two runs)",
+		"summary": "We replayed the reviews of a finished campaign: today's code and security reviewers ran headless on the same nine pull request heads, and a judge model scored each run against a known list of defects.",
+		"brief": "B823-review-replay"
+	},
+	"832": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spikes): the maintainer's verdicts on the X34 judge sample",
+		"summary": "The maintainer's verdicts on the ten sample findings of X34-review-replay are in (comment on #831)."
+	},
+	"833": {
+		"kind": "issue",
+		"state": "open",
+		"title": "golangci-lint: let parallel builders lint at once instead of serializing on the shared lock",
+		"summary": "Parallel builders, each in its own worktree, serialize on golangci-lint."
 	}
 }
