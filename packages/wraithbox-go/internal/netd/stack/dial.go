@@ -93,6 +93,10 @@ func (s *Stack) connect(ctx context.Context, wq *waiter.Queue, port uint16) (tcp
 		tErr = &tcpip.ErrConnectionRefused{}
 	}
 	if tErr != nil {
+		// Abort, not a graceful close: DialGuest releases the place at
+		// once, so the endpoint must not linger in FIN_WAIT outside
+		// Caps.EstablishedTCP (SEC13-bounded-resources).
+		ep.Abort()
 		ep.Close()
 		return nil, fmt.Errorf("stack: connect to the guest's port %d: %s", port, tErr)
 	}

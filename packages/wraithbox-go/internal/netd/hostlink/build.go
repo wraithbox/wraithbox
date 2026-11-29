@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"time"
 
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
@@ -96,12 +97,10 @@ func (c *Control) connectBuild(ctx context.Context, m *egressv1.BuildConnect, at
 	deadline, cancel := context.WithTimeout(ctx, c.cfg.BuildConnectDeadline)
 	defer cancel()
 	for try := 1; ; try++ {
-		sent, err := c.tryBuild(deadline, m)
+		sent, err := c.tryBuild(deadline, m, slices.Concat(attrs, []slog.Attr{slog.Int("tries", try)}))
 		switch {
 		case err == nil:
 			c.endBuild(true)
-			c.rec.Note(netd.RuleBuildConnect, append(attrs, slog.String("decision", "hand-socket"),
-				slog.String("leased", c.kept.Link.Leased.String()), slog.Int("tries", try))...)
 			return
 		case sent != nil:
 			c.endBuild(false)
@@ -119,11 +118,16 @@ func (c *Control) connectBuild(ctx context.Context, m *egressv1.BuildConnect, at
 }
 
 // tryBuild makes one try within BuildTryTimeout. It returns the try's
-// error, and the send's error when the try failed at the send.
-func (c *Control) tryBuild(ctx context.Context, m *egressv1.BuildConnect) (sendErr, err error) {
+// error, and the send's error when the try failed at the send. Once the
+// connection is established, it records build-connect before the
+// socket goes to wb-hostd (S07-18-build-network, "The connection", step
+// 3), so a socket handed into the guest always has its record.
+func (c *Control) tryBuild(ctx context.Context, m *egressv1.BuildConnect, attrs []slog.Attr) (sendErr, err error) {
 	try, cancel := context.WithTimeout(ctx, c.cfg.BuildTryTimeout)
 	defer cancel()
 	err = c.cfg.Build.ConnectBuild(try, func(theirs *os.File) error {
+		c.rec.Note(netd.RuleBuildConnect, append(attrs, slog.String("decision", "hand-socket"),
+			slog.String("leased", c.kept.Link.Leased.String()))...)
 		rec, mErr := egressmsg.Marshal(&egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_BuildSocket{
 			BuildSocket: &egressv1.BuildSocket{Vm: m.GetVm(), Generation: m.GetGeneration()},
 		}})

@@ -13,6 +13,7 @@ The image build's one SSH session needs a network
 gives it the least that session needs:
 
 - DHCP and ARP, as for any VM (S07-02-packet-path, "Addressing");
+- ICMP echo to the gateway, answered by its stack;
 - one TCP connection from its stack to the guest's port 22, on
   `wb-hostd`'s request ("The connection");
 - no egress.
@@ -40,10 +41,12 @@ message, which also names its VM and generation.
   names a mode is logged with `build-mode-refused`, then ends the
   control channel as any second start does (S04-09-netd-start).
 - In build mode, `wb-netd` takes no hand-off socket, policy change,
-  or active period start. Each one is refused with `build-mode-refused`
-  and the message's kind as the check, and the channel goes on. The
-  decoder already refuses the first two for the VM `build`, so this
-  check stands behind it.
+  or active period start, and `wb-hostd` sends none: no policy follows
+  a build start. One that names the VM `build` is refused at decode
+  with the check `vm-slot`, which ends the control channel. One that
+  names a VM slot passes the decoder and is refused with
+  `build-mode-refused` and the message's kind as the check, and the
+  channel goes on.
 - A start in build mode needs the build connection, and a session
   VM's start needs its hand-off sockets and policy. A start whose
   parts are missing ends the control channel with
@@ -52,8 +55,10 @@ message, which also names its VM and generation.
 The build VM's `wb-netd` opens the accounting channel, as every
 `wb-netd` does (S04-09-netd-start, "Start interface"), but no event
 channel: a record of the audit contract names a VM slot, `work` or
-`isolated`, and the build VM has none. Each of its events is logged,
-with its rule, and not sent to `wb-hostd`.
+`isolated`, and the build VM has none. Its events are logged with
+their rule to its standard error only, so they don't reach the audit
+log. This is an open gap against SEC10-audit, which the maintainer
+has yet to decide, and I866 tracks it.
 
 ### The connection
 
@@ -107,7 +112,12 @@ on it.
 | `BuildConnectFailed` | `wb-netd` to `wb-hostd` | VM, generation, rule | none |
 
 The rule of a `BuildConnectFailed` is `build-connect-timeout` or
-`build-connect-refused`. When a session VM's `wb-netd` sends a
+`build-connect-refused`. `wb-hostd` sends one `BuildConnect` at a time
+and waits for its answer before it sends another, so an answer is
+always to the request it waits on. `build-connect-refused` then means
+a confused request, and the build fails. A `BuildConnectFailed`
+doesn't say which request it answers, and `wb-hostd` never needs it
+to. When a session VM's `wb-netd` sends a
 `BuildSocket` or a `BuildConnectFailed`, `wb-hostd` refuses it with
 `control-message-refused` and the check `build-not-asked`, and ends
 that `wb-netd`.

@@ -92,10 +92,13 @@ type Mode int32
 const (
 	// A session VM's wb-netd: the packet path of S07-02-packet-path.
 	Mode_MODE_UNSPECIFIED Mode = 0
-	// The build VM's wb-netd: DHCP and ARP, no egress, and the one
-	// connection to the guest's port 22. It refuses a HandoffSocket and
-	// a PolicyChange with the rule `build-mode-refused` and closes the
-	// descriptor, and the channel goes on.
+	// The build VM's wb-netd: DHCP, ARP and ICMP echo to the gateway,
+	// no egress, and the one connection to the guest's port 22. A
+	// HandoffSocket, PolicyChange or ActivePeriodStart that names the VM
+	// `build` is refused at decode with the check `vm-slot`, which ends
+	// the channel. One that names a VM slot is refused with the rule
+	// `build-mode-refused`, its descriptor closed, and the channel goes
+	// on.
 	Mode_MODE_BUILD Mode = 1
 )
 
@@ -935,7 +938,8 @@ func (x *WildcardNames) GetNames() []string {
 // NetdStart gives a new wb-netd what wb-hostd kept for its VM
 // (S04-07-supervision, "A new `wb-netd`", "What a restart keeps", "The
 // kept name mapping"). Its descriptor is a payload pipe that holds a
-// NetdStartPayload. The effective policy follows as a PolicyChange.
+// NetdStartPayload. For a session VM, the effective policy follows as a
+// PolicyChange. No PolicyChange follows a build start.
 type NetdStart struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The VM slot the wb-netd serves, `work` or `isolated`, or `build`

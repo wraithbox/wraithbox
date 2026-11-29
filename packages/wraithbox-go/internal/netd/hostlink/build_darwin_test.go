@@ -162,6 +162,42 @@ func TestBuildConnect(t *testing.T) {
 	}
 }
 
+// hookBuild is a BuildConnector whose one try runs the function it
+// reads from before, then sends a stream socket.
+type hookBuild struct{ before chan func() }
+
+func (h *hookBuild) ConnectBuild(_ context.Context, send func(theirs *os.File) error) error {
+	(<-h.before)()
+	ours, theirs, err := fdchan.StreamPair()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = ours.Close(); _ = theirs.Close() }()
+	return send(theirs)
+}
+
+// TestBuildConnectRecordedBeforeSend: build-connect is recorded once
+// the connection is established, before the socket goes to wb-hostd
+// (S07-18-build-network, "The connection", step 3). When wb-hostd's end
+// is gone and the send fails, the record is there, and the channel ends.
+func TestBuildConnectRecordedBeforeSend(t *testing.T) {
+	h := &hookBuild{before: make(chan func(), 1)}
+	c, done := buildStarted(t, buildCfg(h))
+	h.before <- func() {
+		_ = c.hostd.Ch.Close()
+		c.raw.Close()
+	}
+	c.hostd.Send(buildConnect(egressmsg.BuildVM, gen), nil)
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the channel didn't end after the failed send")
+	}
+	if n := c.c.Recorder().Count(netd.RuleBuildConnect); n != 1 {
+		t.Fatalf("build-connect counted %d, want 1 before the failed send", n)
+	}
+}
+
 // TestBuildConnectTimeout: when the deadline passes before a try
 // succeeds, wb-netd logs build-connect-timeout, sends a
 // BuildConnectFailed with that rule, and no socket.
