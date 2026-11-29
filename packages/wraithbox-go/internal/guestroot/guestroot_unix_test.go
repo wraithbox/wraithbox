@@ -50,11 +50,15 @@ func (s *syncBuffer) String() string {
 // program script under /bin/sh, and returns a client and the log.
 func serve(t *testing.T, script string, killDelay time.Duration) (guestrootv1.GuestRootServiceClient, *syncBuffer) {
 	t.Helper()
+	return serveConfig(t, guestroot.Config{Path: "/bin/sh", Args: []string{"sh", "-c", script}, KillDelay: killDelay})
+}
+
+// serveConfig runs the service of cfg, with a log and a version.
+func serveConfig(t *testing.T, cfg guestroot.Config) (guestrootv1.GuestRootServiceClient, *syncBuffer) {
+	t.Helper()
 	log := &syncBuffer{}
-	srv := guestroot.NewServer(guestroot.Config{
-		Own: "1.0.0+b1", Log: slog.New(slog.NewJSONHandler(log, nil)),
-		Path: "/bin/sh", Args: []string{"sh", "-c", script}, KillDelay: killDelay,
-	})
+	cfg.Own, cfg.Log = "1.0.0+b1", slog.New(slog.NewJSONHandler(log, nil))
+	srv := guestroot.NewServer(cfg)
 	lis := bufconn.Listen(1 << 20)
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(srv.Stop)
@@ -203,6 +207,22 @@ func secondShell(t *testing.T, c guestrootv1.GuestRootServiceClient) error {
 	}
 	_, _, err = collect(t, call)
 	return err
+}
+
+// TestStartFailedGivesBack: a shell that doesn't start is refused with
+// RuleStartFailed, and gives its place back, so the next try is
+// refused with the same rule and not RuleBusy.
+func TestStartFailedGivesBack(t *testing.T) {
+	c, log := serveConfig(t, guestroot.Config{Path: "/nonexistent/sh", Args: []string{"sh"}})
+	for range 2 {
+		err := secondShell(t, c)
+		if status.Code(err) != codes.FailedPrecondition || ruleOf(err) != guestroot.RuleStartFailed {
+			t.Fatalf("Shell = %v, want %s", err, guestroot.RuleStartFailed)
+		}
+	}
+	if strings.Count(log.String(), guestroot.RuleStartFailed) != 2 {
+		t.Fatalf("log: %s", log)
+	}
 }
 
 // TestBusy: a second shell while one is open is refused with RuleBusy.

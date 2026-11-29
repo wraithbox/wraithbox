@@ -63,6 +63,10 @@ func run() int {
 		return 1 // Listen logged the errno and the rule
 	}
 	srv := guestroot.NewServer(guestroot.Config{Own: own, Log: log})
+	// On SIGTERM, Stop ends every Shell call, and each hangs its group
+	// up. wb-guestroot exits before a kill delay passes, so a group that
+	// ignores the hangup runs on until the VM stops (S15-05-admin-path,
+	// "Marked").
 	go func() {
 		<-ctx.Done()
 		srv.Stop()

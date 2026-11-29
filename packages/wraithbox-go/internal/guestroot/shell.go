@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"sync"
 	"time"
 
 	"google.golang.org/grpc"
@@ -26,8 +27,10 @@ const (
 	drainAfterExit = 200 * time.Millisecond
 )
 
-// The fixed parts of the shell's environment. Nothing comes from
-// wb-guestroot's own environment.
+// The parts of the shell's environment that wb-guestroot sets. Nothing
+// comes from wb-guestroot's own environment. envPath is only where the
+// login starts: `zsh -l` runs path_helper, which rebuilds PATH from
+// /etc/paths and /etc/paths.d in the guest.
 const (
 	rootHome = "/var/root"
 	envPath  = "/usr/bin:/bin:/usr/sbin:/sbin"
@@ -83,7 +86,7 @@ func (s *Service) refuse(ctx context.Context, code codes.Code, rule string) erro
 }
 
 // environment builds the shell's whole environment from the checked
-// host values and root's fixed values.
+// host values and the values wb-guestroot sets for root.
 func environment(env []*terminalv1.EnvVar) []string {
 	out := make([]string, 0, len(env)+5)
 	for _, v := range env {
@@ -98,6 +101,12 @@ type shell struct {
 	cfg Config
 	ctl *os.File
 	pid int
+
+	// mu guards ended, which is set once the shell is reaped. No signal
+	// goes to its group after that, so a group ID the kernel reuses
+	// later gets none, as in wb-guestd's session helper.
+	mu    sync.Mutex
+	ended bool
 }
 
 // start opens a PTY of the setup's size and starts the shell on it as a
@@ -127,7 +136,7 @@ func (s *Service) start(setup *terminalv1.Setup) (*shell, error) {
 // events of a running shell, each from its own goroutine.
 type events struct {
 	out    chan []byte // nil at the end of the output
-	status chan sessionproc.Status
+	status chan waitResult
 	frames chan *terminalv1.ClientFrame
 	end    chan error
 	input  chan []byte
@@ -139,7 +148,7 @@ type events struct {
 // kills it after the kill delay.
 func (sh *shell) run(stream Stream) {
 	ev := &events{
-		out: make(chan []byte), status: make(chan sessionproc.Status), frames: make(chan *terminalv1.ClientFrame),
+		out: make(chan []byte), status: make(chan waitResult), frames: make(chan *terminalv1.ClientFrame),
 		end: make(chan error, 1), input: make(chan []byte, inputQueue), done: make(chan struct{}),
 	}
 	defer close(ev.done)
@@ -173,8 +182,12 @@ func (l *loop) step() bool {
 			return false
 		}
 		l.output(data)
-	case st := <-l.ev.status:
-		return l.status(st)
+	case r := <-l.ev.status:
+		if r.err != nil {
+			l.waitFailed(r.err)
+			return true
+		}
+		return l.status(r.st)
 	case f := <-l.ev.frames:
 		l.frame(f)
 	case err := <-l.ev.end:
@@ -220,11 +233,20 @@ func (l *loop) status(st sessionproc.Status) bool {
 	l.send(&terminalv1.ServerFrame{Frame: &terminalv1.ServerFrame_Exit{Exit: exit}})
 	l.sh.cfg.Log.LogAttrs(l.ctx, slog.LevelInfo, "shell ended",
 		slog.Int("code", st.Code), slog.Int("signal", st.Signal))
-	// What the shell left in its group gets the hangup, and no delay:
-	// the shell is gone.
-	l.signal(sessionproc.SigHup)
-	l.signal(sessionproc.SigKill)
+	// The shell is reaped, so its group gets no signal from here on.
+	// The kernel hung up its terminal's foreground group when the
+	// session leader exited.
 	return true
+}
+
+// waitFailed ends the shell's relay when its status can't be read. The
+// host gets a failure frame with the rule, never an exit made up here.
+func (l *loop) waitFailed(err error) {
+	l.sh.cfg.Log.LogAttrs(l.ctx, slog.LevelError, "shell status unknown",
+		slog.String("rule", RuleWaitFailed), slog.String("decision", "end"), slog.String("error", err.Error()))
+	l.send(&terminalv1.ServerFrame{Frame: &terminalv1.ServerFrame_Failure{Failure: &terminalv1.Failure{
+		Rule: RuleWaitFailed, Message: "the shell's status couldn't be read",
+	}}})
 }
 
 // drain sends the output the shell wrote before it exited, for at most
@@ -297,7 +319,16 @@ func (l *loop) invalid(what string) {
 		slog.String("rule", RuleFrameInvalid), slog.String("decision", "drop"), slog.String("reason", what))
 }
 
+// signal sends sig to the shell's process group while the shell isn't
+// reaped. After that it logs the skip and sends nothing.
 func (l *loop) signal(sig sessionproc.Signal) {
+	l.sh.mu.Lock()
+	defer l.sh.mu.Unlock()
+	if l.sh.ended {
+		l.sh.cfg.Log.LogAttrs(l.ctx, slog.LevelInfo, "signal skipped",
+			slog.String("signal", sig.String()), slog.String("decision", "skip"), slog.String("reason", "the shell was reaped"))
+		return
+	}
 	if err := sessionproc.SignalGroup(l.sh.pid, sig); err != nil {
 		l.sh.cfg.Log.LogAttrs(l.ctx, slog.LevelWarn, "signal failed",
 			slog.String("signal", sig.String()), slog.String("error", err.Error()))
@@ -346,20 +377,30 @@ func (sh *shell) readOutput(ev *events) {
 	}
 }
 
+// waitResult is one result of sessionproc.Wait.
+type waitResult struct {
+	st  sessionproc.Status
+	err error
+}
+
 // wait reports each stop, continue and end of the shell, and returns
-// after its end.
+// after its end, or after a wait that failed. Both mark the shell
+// ended: a failed wait may have reaped it.
 func (sh *shell) wait(ev *events) {
 	for {
 		st, err := sessionproc.Wait(sh.pid)
-		if err != nil {
-			st = sessionproc.Status{Event: sessionproc.Exited, Code: 255}
+		final := err != nil || st.Event == sessionproc.Exited || st.Event == sessionproc.Signaled
+		if final {
+			sh.mu.Lock()
+			sh.ended = true
+			sh.mu.Unlock()
 		}
 		select {
-		case ev.status <- st:
+		case ev.status <- waitResult{st: st, err: err}:
 		case <-ev.done:
 			return
 		}
-		if st.Event == sessionproc.Exited || st.Event == sessionproc.Signaled {
+		if final {
 			return
 		}
 	}
