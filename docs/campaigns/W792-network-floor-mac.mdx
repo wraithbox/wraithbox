@@ -7,16 +7,16 @@ description: "A campaign of waves on the V1-M3-network-floor milestone, lane mac
 
 ## Summary
 
-Three waves merged seven pull requests into the train, at 146 dollars. `wb-netd` sends its hand-off refusals to the audit log (I730), `wb-proxyd` writes a wildcard report again when a period starts during its write (I630), `wb-hostd` counts an audit margin per event sender (I741, S09-13-event-senders), and the hand-off takes a request record (I728). The X33-restore-downgrade result is on the train with brief B618, waiting for your choice. PR803 for I615 stays open beside the train, and the train's CI is green.
+Four waves merged eight pull requests into the train, at 179 dollars. `wb-netd` sends its hand-off refusals to the audit log (I730), `wb-proxyd` writes a wildcard report again when a period starts during its write (I630), `wb-hostd` counts an audit margin per event sender (I741, S09-13-event-senders), the hand-off takes a request record (I728), and a write to a stream has a whole-write timeout (I536). The X33-restore-downgrade result is on the train with brief B618, waiting for your choice. PR803 (I615) and PR806 (I627, a `control.proto` change) are open beside the train, and the train's CI is green.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 4.9 | 12 |
-| Dollars | $146.47 | $300.00 |
-| Issues | 8 | 40 |
-| Pull requests | 8 | 40 |
+| Hours | 6.1 | 12 |
+| Dollars | $178.98 | $300.00 |
+| Issues | 10 | 40 |
+| Pull requests | 10 | 40 |
 
 ## Pull requests
 
@@ -30,6 +30,8 @@ Three waves merged seven pull requests into the train, at 146 dollars. `wb-netd`
 | PR802 | I618 | docs(spikes): X33-restore-downgrade result, no | on the train | 1 | S17-04 | 6 |
 | PR803 | none | fix(guestd): hold back two guestsock conformance checks and record T22 | open | 1 | S04-02 | 7 |
 | PR804 | I728 | feat(egress): number hand-off sockets, acknowledge both ends, run the end exchange | on the train | 2 | S07-20, S07-21, `control.proto` | 43 |
+| PR806 | I627 | feat(netd): ActivePeriodStart clears a running wb-netd's wildcard debits | open | 1 | S07-03, `control.proto` | 23 |
+| PR808 | I536 | feat(proxyd): bound stream writes and close upstream on a stream's end | on the train | 2 | none | 16 |
 
 ## Choices to veto
 
@@ -44,6 +46,8 @@ To veto a pull request on the train, comment `veto #<pr>` on PR793.
 - PR799: adds a new spec page, S09-13-event-senders.
 - PR804: code review F4 and security review F9 disagreed on which daemon a send error is charged to. The strict side was taken: `wb-netd` by default.
 - PR804: `Handoff` now takes a `HandoffRequest`, and `Confirm` was removed, with no spec or SEC change.
+- PR806 (open): the host-side clear is split into `State.NewNetdPeriod` and `State.NewProxydPeriod`, and S07-03-dns gains paragraphs on how a new period reaches `wb-netd` and on the bound of 65,535 names.
+- PR808: `StreamWriteTimeout` is 90 s and covers a whole write, so a slow guest can trip it.
 
 ## Waiting for you
 
@@ -57,6 +61,8 @@ To veto a pull request on the train, comment `veto #<pr>` on PR793.
 - I615: the API cyber safeguards stopped the first builder before it changed anything, so the narrowing and the VM checks weren't built. A narrower builder built only the docs and gating in PR803.
 - B618 (PR802, X33-restore-downgrade): pick option A, B or C, and close I658 or change its scope. Tag the spike commit 0d2d9f59 as `spike-x33-restore-downgrade` when the train lands.
 - I611: S14-04 still says the image installs the guest `CLAUDE.md`, but I607 was closed as not planned.
+- PR806 (I627): approved by both reviews and green, but it changes `control.proto` (`HostdToNetd.active_period_start = 4`, reusing `ActivePeriodStart`, no descriptor, no ack). Approve the contract change, then it merges into the train.
+- Triage I807 (`wb-proxyd` closes upstream when `wb-netd` closes a stream's socket outright) and I809 (`wb-hostd` clears a daemon's wildcard set at an in-band marker, a contract change).
 
 ## Attended queue
 
@@ -64,9 +70,9 @@ To veto a pull request on the train, comment `veto #<pr>` on PR793.
 
 ## Health
 
-- First code review approved: 6 of 8 pull requests.
+- First code review approved: 7 of 10 pull requests.
 - Code review rounds per reviewed pull request: 1.5.
-- Follow-ups filed: 3.
+- Follow-ups filed: 5.
 - Flaky tests filed: I797.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
@@ -75,3 +81,4 @@ To veto a pull request on the train, comment `veto #<pr>` on PR793.
 | 1 | 70 min | $30.08 | 2 | 2 | success |
 | 2 | 93 min | $42.67 | 2 | 2 | success |
 | 3 | 127 min | $73.71 | 4 | 4 | success |
+| 4 | 68 min | $32.52 | 2 | 2 | success |

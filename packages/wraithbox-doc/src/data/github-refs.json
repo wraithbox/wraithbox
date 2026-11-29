@@ -3277,7 +3277,7 @@
 	},
 	"536": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: bound writes to a stream's socket (stream-write-timeout) and close upstream when it ends",
 		"summary": "Builds S07-20-handoff-sockets, \"Stream bounds\", on wb-proxyd's side (#754, PR #758)."
 	},
@@ -4902,5 +4902,29 @@
 		"state": "open",
 		"title": "wb-hostd: write the hand-off decisions of S07-20 to the audit log",
 		"summary": "S07-20-handoff-sockets, \"Audit\", says wb-hostd writes its own hand-off decisions to the audit log."
+	},
+	"806": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(netd): ActivePeriodStart clears a running wb-netd's wildcard debits",
+		"summary": "The network daemon used to keep the names it had charged to a VM's wildcard budget until it restarted, because nothing could tell a running daemon that a new active period began."
+	},
+	"807": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: close upstream when wb-netd closes a stream's socket outright",
+		"summary": "S07-20-handoff-sockets, \"Stream bounds\", says: when a stream's socket ends, wb-proxyd closes the upstream connection."
+	},
+	"808": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): bound stream writes and close upstream on a stream's end",
+		"summary": "The egress proxy now limits how long each write to a stream it took over from the network process may take."
+	},
+	"809": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: clear a daemon's wildcard set at an in-band marker on its accounting channel",
+		"summary": "Follow-up from the security review of #806 (#627, campaign #792), finding F1 (fold, low, not exploitable)."
 	}
 }
