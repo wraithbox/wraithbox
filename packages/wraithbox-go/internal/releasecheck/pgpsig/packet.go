@@ -13,56 +13,75 @@ const (
 	tagPublicKey = 6
 )
 
+// packet is one packet: its tag and its body.
+type packet struct {
+	tag  byte
+	body []byte
+}
+
 // nextPacket reads the packet at the start of b, in the old or the new
-// format (RFC 9580, section 4.2), and returns its tag, its body and the
-// bytes after it. It refuses a partial body length and the old format's
-// indeterminate length: a signature or key packet never has either.
-func nextPacket(b []byte) (tag byte, body, rest []byte, err error) {
+// format (RFC 9580, section 4.2), and returns it and the bytes after it.
+// It refuses a partial body length and the old format's indeterminate
+// length: a signature or key packet never has either.
+func nextPacket(b []byte) (packet, []byte, error) {
 	if len(b) == 0 {
-		return 0, nil, nil, errors.New("packet: no bytes")
+		return packet{}, nil, errors.New("packet: no bytes")
 	}
 	h := b[0]
 	if h&0x80 == 0 {
-		return 0, nil, nil, fmt.Errorf("packet: header byte %#02x has no top bit", h)
+		return packet{}, nil, fmt.Errorf("packet: header byte %#02x has no top bit", h)
 	}
-	var n uint64
+	var p packet
+	var n uint32
 	var off int
+	var err error
 	if h&0x40 != 0 {
-		tag = h & 0x3f
+		p.tag = h & 0x3f
 		n, off, err = newLength(b[1:])
 	} else {
-		tag = (h >> 2) & 0x0f
+		p.tag = (h >> 2) & 0x0f
 		n, off, err = oldLength(h&3, b[1:])
 	}
 	if err != nil {
-		return 0, nil, nil, err
+		return packet{}, nil, err
 	}
 	off++ // the header byte
-	if n > uint64(len(b)-off) {
-		return 0, nil, nil, fmt.Errorf("packet: a body of %d bytes, and %d left", n, len(b)-off)
+	size, err := fits(n, len(b)-off, "packet: a body")
+	if err != nil {
+		return packet{}, nil, err
 	}
-	end := off + int(n)
-	return tag, b[off:end], b[end:], nil
+	p.body = b[off : off+size]
+	return p, b[off+size:], nil
+}
+
+// fits returns n as an int when it is at most left, the bytes there are.
+// left is never more than an armored block, so a length that fits is
+// far below the largest int.
+func fits(n uint32, left int, what string) (int, error) {
+	if left < 0 || n > MaxArmored || int(n) > left {
+		return 0, fmt.Errorf("%s of %d bytes, and %d left", what, n, left)
+	}
+	return int(n), nil
 }
 
 // newLength reads a new-format body length (RFC 9580, section 4.2.1).
-func newLength(b []byte) (uint64, int, error) {
+func newLength(b []byte) (uint32, int, error) {
 	if len(b) < 1 {
 		return 0, 0, errors.New("packet: no length")
 	}
 	switch l0 := b[0]; {
 	case l0 < 192:
-		return uint64(l0), 1, nil
+		return uint32(l0), 1, nil
 	case l0 < 224:
 		if len(b) < 2 {
 			return 0, 0, errors.New("packet: a two-byte length cut short")
 		}
-		return (uint64(l0)-192)<<8 + uint64(b[1]) + 192, 2, nil
+		return (uint32(l0)-192)<<8 + uint32(b[1]) + 192, 2, nil
 	case l0 == 255:
 		if len(b) < 5 {
 			return 0, 0, errors.New("packet: a five-byte length cut short")
 		}
-		return uint64(binary.BigEndian.Uint32(b[1:5])), 5, nil
+		return binary.BigEndian.Uint32(b[1:5]), 5, nil
 	default:
 		return 0, 0, errors.New("packet: a partial body length")
 	}
@@ -70,7 +89,7 @@ func newLength(b []byte) (uint64, int, error) {
 
 // oldLength reads an old-format body length of length type lt (RFC 9580,
 // section 4.2.2).
-func oldLength(lt byte, b []byte) (uint64, int, error) {
+func oldLength(lt byte, b []byte) (uint32, int, error) {
 	size := map[byte]int{0: 1, 1: 2, 2: 4}[lt]
 	if size == 0 {
 		return 0, 0, errors.New("packet: an indeterminate length")
@@ -78,9 +97,9 @@ func oldLength(lt byte, b []byte) (uint64, int, error) {
 	if len(b) < size {
 		return 0, 0, errors.New("packet: a length cut short")
 	}
-	var n uint64
+	var n uint32
 	for _, c := range b[:size] {
-		n = n<<8 | uint64(c)
+		n = n<<8 | uint32(c)
 	}
 	return n, size, nil
 }

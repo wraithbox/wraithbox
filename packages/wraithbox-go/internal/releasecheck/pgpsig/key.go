@@ -3,6 +3,7 @@ package pgpsig
 import (
 	"crypto/rsa"
 	"crypto/sha1" //nolint:gosec // the v4 fingerprint is SHA-1 by definition (RFC 9580, section 5.5.4.2). Trust comes from Verify's RSA check with the compiled-in key
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"math/big"
@@ -34,15 +35,13 @@ func ParsePublicKey(armored []byte) (*PublicKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	tag, body, _, err := nextPacket(b)
+	p, _, err := nextPacket(b)
 	if err != nil {
 		return nil, err
 	}
-	if tag != tagPublicKey {
-		return nil, fmt.Errorf("key: packet tag %d, not a public key (6)", tag)
-	}
-	if len(body) > maxKeyBody {
-		return nil, fmt.Errorf("key: a body of %d bytes, more than %d", len(body), maxKeyBody)
+	body := p.body
+	if p.tag != tagPublicKey {
+		return nil, fmt.Errorf("key: packet tag %d, not a public key (6)", p.tag)
 	}
 	r := &reader{b: body}
 	version := r.byte()
@@ -67,10 +66,25 @@ func ParsePublicKey(armored []byte) (*PublicKey, error) {
 		return nil, errors.New("key: the exponent isn't an odd number from 3 to 2^31-1")
 	}
 	pub.E = int(exp.Int64())
-	k := &PublicKey{RSA: pub}
+	fpr, err := fingerprint(body)
+	if err != nil {
+		return nil, err
+	}
+	return &PublicKey{RSA: pub, Fingerprint: fpr}, nil
+}
+
+// fingerprint is the v4 fingerprint of a key packet's body: SHA-1 over
+// 0x99, the body's two-byte length, and the body (RFC 9580, section
+// 5.5.4.2). A body longer than the length holds is refused.
+func fingerprint(body []byte) ([fprLen]byte, error) {
+	var fpr [fprLen]byte
+	n := len(body)
+	if n > maxKeyBody {
+		return fpr, fmt.Errorf("key: a body of %d bytes, more than %d", n, maxKeyBody)
+	}
 	h := sha1.New() //nolint:gosec // the v4 fingerprint, as above
-	h.Write([]byte{fprPrefix, byte(len(body) >> 8), byte(len(body))})
+	h.Write(binary.BigEndian.AppendUint16([]byte{fprPrefix}, uint16(n)))
 	h.Write(body)
-	copy(k.Fingerprint[:], h.Sum(nil))
-	return k, nil
+	copy(fpr[:], h.Sum(nil))
+	return fpr, nil
 }

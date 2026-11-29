@@ -23,6 +23,12 @@ func Verify(key *PublicKey, sig *Signature, data []byte) error {
 	if sig.Fingerprint != key.Fingerprint {
 		return fmt.Errorf("verify: signed by key %X, not %X", sig.Fingerprint, key.Fingerprint)
 	}
+	// The hashed part is a slice of one packet of at most MaxArmored
+	// bytes, which ParseSignature read.
+	hashedLen := len(sig.hashed)
+	if hashedLen > MaxArmored {
+		return fmt.Errorf("verify: a hashed part of %d bytes", hashedLen)
+	}
 	var h hash.Hash
 	if sig.Hash.Size() == sha256.Size {
 		h = sha256.New()
@@ -33,7 +39,7 @@ func Verify(key *PublicKey, sig *Signature, data []byte) error {
 	h.Write(sig.hashed)
 	var trailer [6]byte
 	trailer[0], trailer[1] = trailerVersion, trailerMarker
-	binary.BigEndian.PutUint32(trailer[2:], uint32(len(sig.hashed)))
+	binary.BigEndian.PutUint32(trailer[2:], uint32(hashedLen))
 	h.Write(trailer[:])
 	digest := h.Sum(nil)
 	if digest[0] != sig.hashLeft[0] || digest[1] != sig.hashLeft[1] {

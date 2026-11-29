@@ -118,7 +118,7 @@ func flipChar(line string) string {
 }
 
 func TestVerify(t *testing.T) {
-	a, b := testKeys(t)
+	a, _ := testKeys(t)
 	pub := parseKey(t, a)
 	data := []byte(`{"version":"2.1.311"}`)
 	for _, hash := range []byte{pgpsigtest.HashSHA256, pgpsigtest.HashSHA512} {
@@ -136,6 +136,18 @@ func TestVerify(t *testing.T) {
 	}
 	if sig.Hash != crypto.SHA512 || sig.Fingerprint != a.Fingerprint {
 		t.Errorf("hash %v, issuer %X", sig.Hash, sig.Fingerprint)
+	}
+}
+
+// TestVerifyRefusals: a changed manifest, another key, and a signature
+// changed after parsing each fail to verify.
+func TestVerifyRefusals(t *testing.T) {
+	a, b := testKeys(t)
+	pub := parseKey(t, a)
+	data := []byte(`{"version":"2.1.311"}`)
+	sig, err := ParseSignature(a.Sign(data, pgpsigtest.Options{}))
+	if err != nil {
+		t.Fatal(err)
 	}
 	changed := bytes.Clone(data)
 	changed[3] ^= 1
@@ -177,11 +189,11 @@ func TestVerify(t *testing.T) {
 // old format with a two-byte length, as GnuPG writes a signature.
 func oldFormat(t *testing.T, p []byte) []byte {
 	t.Helper()
-	tag, body, rest, err := nextPacket(p)
+	pk, rest, err := nextPacket(p)
 	if err != nil || len(rest) != 0 {
 		t.Fatalf("nextPacket: %v", err)
 	}
-	return append([]byte{0x80 | tag<<2 | 1, byte(len(body) >> 8), byte(len(body))}, body...)
+	return append([]byte{0x80 | pk.tag<<2 | 1, byte(len(pk.body) >> 8), byte(len(pk.body))}, pk.body...)
 }
 
 func TestParseSignatureOldFormat(t *testing.T) {
@@ -248,11 +260,11 @@ func TestParsePublicKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	keyBody := func(p []byte) []byte {
-		_, body, _, err := nextPacket(p)
+		pk, _, err := nextPacket(p)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return bytes.Clone(body)
+		return bytes.Clone(pk.body)
 	}
 	v3 := keyBody(a.KeyPacket())
 	v3[0] = 3

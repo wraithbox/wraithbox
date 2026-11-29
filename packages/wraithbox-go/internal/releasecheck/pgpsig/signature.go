@@ -53,17 +53,17 @@ type Signature struct {
 // isn't signed: its subpackets are read for their form and then ignored,
 // and a critical one is refused (RFC 9580, section 5.2.3.7).
 func ParseSignature(b []byte) (*Signature, error) {
-	tag, body, rest, err := nextPacket(b)
+	p, rest, err := nextPacket(b)
 	if err != nil {
 		return nil, err
 	}
-	if tag != tagSignature {
-		return nil, fmt.Errorf("signature: packet tag %d, not a signature (2)", tag)
+	if p.tag != tagSignature {
+		return nil, fmt.Errorf("signature: packet tag %d, not a signature (2)", p.tag)
 	}
 	if len(rest) != 0 {
 		return nil, fmt.Errorf("signature: %d bytes after the signature packet", len(rest))
 	}
-	return parseSignatureBody(body)
+	return parseSignatureBody(p.body)
 }
 
 func parseSignatureBody(body []byte) (*Signature, error) {
@@ -124,25 +124,11 @@ func (s *Signature) readHashed(area []byte) error {
 			return fmt.Errorf("signature: two subpackets of type %d in the hashed area", typ)
 		}
 		seen[typ] = true
-		switch typ {
-		case subCreated:
-			if len(data) != createdLen {
-				return fmt.Errorf("signature: a creation time of %d bytes", len(data))
-			}
-		case subIssuerFpr:
-			if len(data) != 1+fprLen || data[0] != fprVersion {
-				return errors.New("signature: an issuer fingerprint that isn't v4")
-			}
-			copy(s.Fingerprint[:], data[1:])
-		case subIssuerID:
-			if len(data) != keyIDLen {
-				return fmt.Errorf("signature: an issuer key ID of %d bytes", len(data))
-			}
-			keyID = data
-		default:
-			return fmt.Errorf("signature: subpacket %d in the hashed area", typ)
+		id, err := s.hashedSubpacket(typ, data)
+		if id != nil {
+			keyID = id
 		}
-		return nil
+		return err
 	})
 	switch {
 	case err != nil:
@@ -157,6 +143,31 @@ func (s *Signature) readHashed(area []byte) error {
 	return nil
 }
 
+// hashedSubpacket checks one subpacket of the hashed area against the
+// three types it may hold, and reads the issuer fingerprint into s. It
+// returns the issuer key ID, when the subpacket is one.
+func (s *Signature) hashedSubpacket(typ byte, data []byte) ([]byte, error) {
+	switch typ {
+	case subCreated:
+		if len(data) != createdLen {
+			return nil, fmt.Errorf("signature: a creation time of %d bytes", len(data))
+		}
+	case subIssuerFpr:
+		if len(data) != 1+fprLen || data[0] != fprVersion {
+			return nil, errors.New("signature: an issuer fingerprint that isn't v4")
+		}
+		copy(s.Fingerprint[:], data[1:])
+	case subIssuerID:
+		if len(data) != keyIDLen {
+			return nil, fmt.Errorf("signature: an issuer key ID of %d bytes", len(data))
+		}
+		return data, nil
+	default:
+		return nil, fmt.Errorf("signature: subpacket %d in the hashed area", typ)
+	}
+	return nil, nil
+}
+
 // subpackets calls f with each subpacket of area (RFC 9580, section
 // 5.2.3.7): its type without the critical bit, the critical bit, and its
 // data. It stops at f's first error.
@@ -169,32 +180,33 @@ func subpackets(area []byte, f func(typ byte, critical bool, data []byte) error)
 		if n == 0 {
 			return errors.New("signature: a subpacket with no type")
 		}
-		if n > uint64(len(area)-off) {
-			return fmt.Errorf("signature: a subpacket of %d bytes, and %d left", n, len(area)-off)
+		size, err := fits(n, len(area)-off, "signature: a subpacket")
+		if err != nil {
+			return err
 		}
-		sp := area[off : off+int(n)]
+		sp := area[off : off+size]
 		if err := f(sp[0]&subTypeMask, sp[0]&subCritical != 0, sp[1:]); err != nil {
 			return err
 		}
-		area = area[off+int(n):]
+		area = area[off+size:]
 	}
 	return nil
 }
 
 // subpacketLength reads a subpacket length, which counts the type byte.
-func subpacketLength(b []byte) (uint64, int, error) {
+func subpacketLength(b []byte) (uint32, int, error) {
 	switch l0 := b[0]; {
 	case l0 < 192:
-		return uint64(l0), 1, nil
+		return uint32(l0), 1, nil
 	case l0 < 255:
 		if len(b) < 2 {
 			return 0, 0, errors.New("signature: a two-byte subpacket length cut short")
 		}
-		return (uint64(l0)-192)<<8 + uint64(b[1]) + 192, 2, nil
+		return (uint32(l0)-192)<<8 + uint32(b[1]) + 192, 2, nil
 	default:
 		if len(b) < 5 {
 			return 0, 0, errors.New("signature: a five-byte subpacket length cut short")
 		}
-		return uint64(binary.BigEndian.Uint32(b[1:5])), 5, nil
+		return binary.BigEndian.Uint32(b[1:5]), 5, nil
 	}
 }
