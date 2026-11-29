@@ -1,0 +1,145 @@
+---
+title: Can the security reviewer run on a cheaper model and find the same defects?
+description: No. On Opus 5.5 at high it found 26 and on Fable 5.2 at medium 24 of 57 known defects, where today's Fable 5.2 at high found 34 and 40, gaps more than twice the noise.
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components';
+
+**Answered 2026-11-29: no.** Source: I824, X35-security-review-model. Uses the replay of X34-review-replay, part of I816.
+
+<Aside type="tip" title="What we learned">
+**No, for both setups.** Opus 5.5 at high found 26 and Fable 5.2 at medium 24 of the 57 known defects, where today's Fable 5.2 at high found 34 and 40 in two runs. Both gaps are more than twice the run-to-run noise. The recommendation is to keep Fable 5.2 at high, and to run nothing more for this spike.
+</Aside>
+
+## The picture
+
+<figure class="wb-figure">
+<svg viewBox="0 0 760 300" role="img" aria-label="Known defects found by the security reviewer alone, out of 57, and must-fix defects out of 13. Today's setup, run 1: 34, must-fix 11. Run 2: 40, must-fix 12. Opus 5.5 at high: 26, must-fix 8. Fable 5.2 at medium: 24, must-fix 10. Cost of a run of nine pull requests: 50 and 52 dollars, 16 dollars, 22 dollars.">
+  <text class="label" x="20" y="24">Known defects found by the security reviewer, out of 57, and what one run of nine pull requests cost</text>
+
+  <text class="label" x="20" y="74">Today, run 1</text>
+  <rect class="track" x="200" y="60" width="456" height="18" rx="3" />
+  <rect class="bar" x="200" y="60" width="272" height="18" rx="3" />
+  <text class="note" x="664" y="74">34, $50</text>
+
+  <text class="label" x="20" y="124">Today, run 2</text>
+  <rect class="track" x="200" y="110" width="456" height="18" rx="3" />
+  <rect class="bar" x="200" y="110" width="320" height="18" rx="3" />
+  <text class="note" x="664" y="124">40, $52</text>
+
+  <text class="label" x="20" y="174">Opus 5.5, high</text>
+  <rect class="track" x="200" y="160" width="456" height="18" rx="3" />
+  <rect class="bar" x="200" y="160" width="208" height="18" rx="3" />
+  <text class="note" x="664" y="174">26, $16</text>
+
+  <text class="label" x="20" y="224">Fable 5.2, medium</text>
+  <rect class="track" x="200" y="210" width="456" height="18" rx="3" />
+  <rect class="bar" x="200" y="210" width="192" height="18" rx="3" />
+  <text class="note" x="664" y="224">24, $22</text>
+
+  <line class="grid" x1="496" y1="48" x2="496" y2="240" />
+  <text class="note" x="440" y="258">today's mean, 37</text>
+  <text class="note" x="20" y="288">Must-fix defects, out of 13: 11 and 12 today, 8 for Opus, 10 for Fable at medium.</text>
+</svg>
+<figcaption>
+Figure 1. The security reviewer alone on the nine pull requests of X34-review-replay, scored against the same answer key by the same judge. A setup run once against the mean of today's two runs has to differ by about 5 to be more than chance. Opus is 11 short and Fable at medium 13.
+</figcaption>
+</figure>
+
+## Options
+
+<div class="wb-options">
+<div class="wb-option" data-recommended>
+
+### A. Keep Fable 5.2 at high
+
+The security reviewer stays as it is. Nothing more runs for this spike.
+
+- **Cost:** about $5.68 a pull request for the security reviewer.
+- **Keeps:** today's recall, 34 and 40 of 57, and 11 and 12 of the 13 `must-fix` defects.
+
+</div>
+<div class="wb-option">
+
+### B. Fable 5.2 at medium
+
+The same agent file at medium effort.
+
+- **Cost:** about $2.49 a pull request, saving $3.19 (56%), in about half the minutes.
+- **Loses:** about 1.4 known defects a pull request, mostly `fold` findings and test gaps. `must-fix` recall, 10 of 13, is within the noise of today's.
+
+</div>
+<div class="wb-option">
+
+### C. Opus 5.5 at high
+
+The same agent file on Opus at high effort.
+
+- **Cost:** about $1.76 a pull request, saving $3.92 (69%), in about half the minutes.
+- **Loses:** about 1.2 known defects a pull request, and 8 of 13 `must-fix` defects found, just past the noise. Two of its 26 matches conclude there is nothing to fix.
+
+</div>
+<div class="wb-option">
+
+### D. Run more before deciding
+
+A second run of either setup, and the seeded trees, as the staged plan of X34-review-replay allows only for a setup that lost nothing large.
+
+- **Cost:** about $16 to $22 a run, plus the seeds.
+- **Shows:** whether one run was unlucky. To halve a setup's gap in the mean of two runs, its second run would have to find as many as today's mean of 37.
+
+</div>
+</div>
+
+**The case for B.** If the budget of I816 has to come down, Fable 5.2 at medium is the cheaper setup that keeps the `must-fix` defects: its recall of them is within the noise of today's, it writes fewer findings that aren't valid, and it costs 44% as much. The defects it misses are mostly `fold` findings and test gaps, which the code reviewer or a later round can still catch. That is a choice to spend less, though, not evidence that it reviews as well.
+
+Confidence in A is high. Each cheaper setup ran once, but its gap is more than twice the cutoff. A second run of Fable at medium that found as many as today's mean of 37, which would halve its gap in the mean of two runs, would make B a candidate again.
+
+## Impact
+
+<div class="wb-impact">
+
+| | A. Fable, high | B. Fable, medium | C. Opus, high |
+|---|---|---|---|
+| Known defects, of 57 | 34 and 40 | 24 | 26 |
+| `must-fix`, of 13 | 11 and 12 | 10 | 8 |
+| With today's code reviewer, of 58 | 41 and 44 | 35 and 33 | 35 and 34 |
+| $ a pull request | 5.68 | 2.49 | 1.76 |
+| Valid share | 75% and 84% | 88% | 91% |
+
+</div>
+
+No `SEC*` control or spec describes the review harness, so no control is touched.
+
+## Evidence
+
+- <Badge text="verified" variant="success" /> Opus 5.5 at high found 26 and Fable 5.2 at medium 24 of 57, where today's two runs found 34 and 40, by the Opus judge (X35-security-review-model, "The scorecard"). The Sonnet judge, a cross-check, gives 25 and 24 against `today-1`'s 34.
+- <Badge text="verified" variant="success" /> Today's two runs disagree on 8 of 57 entries over all nine pull requests. That puts the cutoff at 5.7 for one run against one and 4.9 for one run against the mean of two (X35-security-review-model, "The noise").
+- <Badge text="verified" variant="success" /> Outside the 23 entries only the original security reviewer found, which favor today's setup, Opus is 4 and Fable at medium 7 short of today's mean, against a cutoff of 3.5.
+- <Badge text="verified" variant="success" /> With today's code reviewer next to it, each cheaper setup finds about 8 of 58 fewer than today's pairings, against a cutoff of 4.6.
+- <Badge text="verified" variant="success" /> Of the 13 `must-fix` defects, Opus missed 5 that today found and Fable at medium 3. Two of them, on PR746 and PR812, Opus came near without naming the defect.
+- <Badge text="verified" variant="success" /> Two of Opus's 26 matches conclude there is nothing to fix, which the judge still credits. Without them Opus's recall is 24.
+- <Badge text="assumed" variant="caution" /> A cheaper setup varies from run to run as much as today's. Each ran once. A second run of each would settle it, and the recommendation doesn't depend on it, because the gaps are more than twice the cutoff.
+- <Badge text="verified" variant="success" /> One finding of the Opus run is withheld from the page and its tables because its reviewer asked for private handling. It is with the coordinator for triage outside this repository.
+
+## What this unblocks
+
+- I816 can count the security reviewer at today's cost when it plans X36-review-lanes (I825) and X37-sonnet-builder (I826).
+
+<details>
+<summary>Details and glossary</summary>
+
+**Why the key favors today's setup.** The answer key was built from the original reviews of the campaign, and the original security reviewer was Fable 5.2 at high. Of the 57 entries, 23 were found only by it. A setup that finds other real defects gets pool credit for them, not recall. The result page splits recall by where each entry came from, and the cheaper setups are behind outside those 23 too.
+
+**What the cheaper setups write less of.** About a third fewer findings, half as many `fold` findings, fewer test gaps, and almost none of the findings about dependency pins outside the diff that the judge calls not valid. So more of what they write is valid, but less is found.
+
+**Glossary**
+
+- **Known defects (answer key):** the reference list of R11-review-overlap for each pull request head, plus findings deferred to issues.
+- **Recall:** known defects found, out of the key.
+- **`must-fix`, `fold`, `drop`:** the reviewer's rating of a finding: block the merge, fix in the same pull request, or leave.
+- **Noise and cutoff:** how much two runs of the same setup differ by chance, and the difference above which two setups differ by more than chance.
+- **Valid share:** findings that match a known defect or are new and valid, out of all findings.
+- **Pool:** valid new findings of earlier runs, which later runs can match.
+
+</details>

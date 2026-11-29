@@ -49,7 +49,7 @@ filed, and `mise run doc:index` adds its row. The workflow is in `docs/agents/sp
 | X32-project-metrics | Measuring V1 progress, effort and quality | Answered 2026-11-02: yes, with conditions. Repeat it at each milestone close through I544, using `cost-state` for cost and a time log to calibrate the human model |
 | X33-restore-downgrade | Restore image downgrade | Answered 2026-11-29: no. Apple's signing server signs VM builds back to 13.0, and the version `VZMacOSRestoreImage` reports comes from the unsigned build manifest |
 | X34-review-replay | Replaying a campaign's reviews | Answered 2026-11-29: yes, with conditions. Setups run once each must differ by 7 or more of 58 reference defects to be more than chance, or by 5 or more in the mean of two runs. |
-| X35-security-review-model | The security reviewer on a cheaper model or at lower effort | Open |
+| X35-security-review-model | The security reviewer on a cheaper model or at lower effort | Answered 2026-11-29: no. Neither Opus 5.5 at high nor Fable 5.2 at medium finds the same defects: 26 and 24 of 57 against today's 34 and 40. |
 | X36-review-lanes | A review skill of our own, in lanes | Open |
 | X37-sonnet-builder | A builder on Sonnet | Open |
 
@@ -418,6 +418,12 @@ pass or fail rule decides (I816).
   campaign's spend (R12-model-fit-by-role), and no security review has
   run on another model.
   Tracked in I824.
+  Answered no in the result page X35-security-review-model: on the
+  nine pull requests of X34-review-replay, Opus at high found 26 and
+  Fable at medium 24 of 57 reference defects, where today's setup
+  found 34 and 40. Both gaps are more than twice the noise of today's
+  two runs. Fable at medium keeps the `must-fix` defects within the
+  noise, at 44% of the cost.
 - **X36-review-lanes: A review skill of our own, in lanes.**
   Does a first pass with a fixed recipe of our own, in place of the
   built-in `code-review` skill, or a set of review lanes with a
