@@ -117,13 +117,50 @@ A client with no ALPN list gets HTTP/1.1.
   from the hand-over to the HTTP checks. A request past it ends the
   stream with the rule `http-header-timeout`
   (SEC13-bounded-resources). The other bounds of an HTTP/1.1 stream
-  are in S07-08-requests-and-credentials, "HTTP/1.1 connections".
+  are in "HTTP/1.1 connections", below.
 - **Protocol switches.** An upstream `101 Switching Protocols` answer
   resets the stream with the rule `http-tunnel`. The exception is a
   WebSocket upgrade that the host's policy allowed, answered with
   `Upgrade: websocket`. It relays both ways unchanged, as an open
   stream that each policy recompute checks again
   (S07-01-per-vm-policy, "Open streams").
+
+### HTTP/1.1 connections
+
+On an inspected HTTP/1.1 stream `wb-proxyd` opens the upstream connection at the
+first request that passes the steps of S07-08-requests-and-credentials,
+"Order of the steps", and keeps it for the stream's
+later requests. A stream whose requests are all refused opens none.
+These bounds are fixed in code (SEC13-bounded-resources):
+
+| Bound | Value | On expiry |
+| ----- | ----- | --------- |
+| A request's head, from its first byte | 10 s | reset, `http-header-timeout` |
+| From a response's end to the next request | 2 min | close, `http-idle-timeout` |
+| Each pause inside a request body | 30 s | reset, `http-body-timeout` |
+| Each write upstream | 30 s | `502`, `upstream-request-failed` |
+
+A body has no total cap: it streams through with constant memory. A
+response head, with the interim answers before it, is capped at 1 MiB,
+and one over the cap gets a `502` with `upstream-request-failed`.
+
+A refusal answers with a short `text/plain` body that names the rule
+and the host, never the guest's bytes, and `Connection: close`. The
+stream ends after it, and the refusal is logged with its rule.
+
+An upstream connection that fails to open gets a `502` that names its
+rule (S07-07-hosts-and-modes). The answer never holds the error's
+text, which can hold names from the server's certificate. When the
+upstream fails before its response began, the guest gets a `502` with the
+rule `upstream-request-failed`. A response body that breaks off resets
+the stream, so the guest can't take it for whole.
+
+The response goes to the guest with HTTP/1.1, the reason phrase of its
+status code, the server's fields without the hop-by-hop ones, through
+the response step, and with the framing `wb-proxyd` sends the body
+with. Interim `1xx` answers other than `101` are dropped, at most 16 of
+them. An upstream `Connection: close`, or a body that runs to the
+connection's end, closes the guest's stream after the response.
 
 ### SSH
 
