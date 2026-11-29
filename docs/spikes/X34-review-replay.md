@@ -690,7 +690,8 @@ for the runs per setup (2026-11-29)" on I816 gives each figure
   X35-security-review-model and X36-review-lanes are judged with the
   prompt as it was, so every row of their scorecards comes from the
   same judge, and the sentence goes in before the tool is used after
-  them. That timing is the coordinator's choice. Read the new findings
+  them. The coordinator proposes that timing, and it is an open
+  decision under "For review". Read the new findings
   a judge calls valid before counting them in a setup's favor: of the
   five in the sample that Opus alone calls valid (items 2, 3, 4, 8 and
   10), one isn't.
