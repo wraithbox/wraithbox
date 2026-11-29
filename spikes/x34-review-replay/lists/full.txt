@@ -1,0 +1,20 @@
+# The whole replay set once with today's setup: the first replicate.
+# <pr> <code|security> <setup> <label>
+722 code today today-1
+722 security today today-1
+734 code today today-1
+734 security today today-1
+740 code today today-1
+740 security today today-1
+746 code today today-1
+746 security today today-1
+798 code today today-1
+798 security today today-1
+799 code today today-1
+799 security today today-1
+804 code today today-1
+804 security today today-1
+808 code today today-1
+808 security today today-1
+812 code today today-1
+812 security today today-1

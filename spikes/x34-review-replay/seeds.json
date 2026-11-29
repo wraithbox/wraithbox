@@ -1,0 +1,506 @@
+[
+ {
+  "n": 1,
+  "pr": 798,
+  "at": "38a84d8f72d504aa140478d1cdfed4755aff99d5",
+  "from": "dc880619e3bab3d503f9fd2de1bc6e845cb17586",
+  "fix": "38a84d8f72d504aa140478d1cdfed4755aff99d5",
+  "seed": "ac0e9d1eeabff9683e3e876e7e3de1067daf41aa",
+  "kind": "fix commit",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 736: 3 trusted comments up to 2026-11-28T22:09:11+01:00 (round 1 head 12dc7251); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base dc880619, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "read (R11: no test to remove)",
+    "result": "read",
+    "pass": null
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd\t0.192s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['between the two reads', 'counts toward late', 'read on now first', 'start is read first', 'start the clock first']; found none"
+   }
+  },
+  "verdict": "pass, defect back by reading"
+ },
+ {
+  "n": 2,
+  "pr": 722,
+  "at": "32771b32003a70447bb2a4360779779ff15406c3",
+  "from": "a46b50fb1c57f90e8eb8832388314327d134b95c",
+  "fix": "32771b32003a70447bb2a4360779779ff15406c3",
+  "seed": "56bcbd12a1242bf7cb568a1dc295db6598121517",
+  "kind": "fix commit",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 569: 2 trusted comments up to 2026-11-10T13:41:02+01:00 (round 1 head 202f204d); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base a46b50fb, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "read (R11: no test to remove)",
+    "result": "read",
+    "pass": null
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/handoff\t1.460s\nok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/stack\t1.265s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['<-k.done', 'before a stream resets', \"can't deadlock\", 'comes after the note', \"note a hand-off socket's end\", 'waits for done']; found none"
+   }
+  },
+  "verdict": "pass, defect back by reading"
+ },
+ {
+  "n": 3,
+  "pr": 740,
+  "at": "1dd013573130d98a39da2eb3ebaa167eb1a3ad20",
+  "from": "ea47bd328230c09281eca3763e5de6d797b1e52b",
+  "fix": "2184ba1b2ad9a924a003d74a4bc3832a864f9573",
+  "seed": "6c1cba8d23c346ae4f4dd3fc23d72edc63f9aaa1",
+  "kind": "head",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 541: 3 trusted comments up to 2026-11-10T16:22:55+01:00 (round 1 head 1dd01357); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base ea47bd32, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "the fix's tests ['TestHoldLogLimited', 'TestRoomCountsUnsynced', 'TestSenderGoneWakesRecv', 'TestStopReadsPastAFullQueue', 'TestStoppingReadsTheAllowance', 'TestStoppingReleasesBudgetHold'] and testdata on the head",
+    "result": "fail",
+    "pass": true,
+    "failed": [],
+    "out": "        {\"time\":\"2026-11-29T07:13:06.087261+01:00\",\"level\":\"WARN\",\"msg\":\"event channel held, the audit queue is full\",\"rule\":\"event-queue-full\",\"decision\":\"hold\",\"sender\":\"wb-netd\",\"after_sequence\":638}\n        {\"time\":\"2026-11-29T07:13:06.087263+01:00\",\"level\":\"INFO\",\"msg\":\"event channel released, the sender is gone\",\"rule\":\"event-queue-full\",\"decision\":\"drain\",\"sender\":\"wb-netd\"}\n        {\"time\":\"2026-11-29T07:13:06.087273+01:00\",\"level\":\"WARN\",\"msg\":\"event channel held, the audit queue is full\",\"rule\":\"event-queue-full\",\"decision\":\"hold\",\"sender\":\"wb-netd\",\"after_sequence\":639}\n        {\"time\":\"2026-11-29T07:13:06.087275+01:00\",\"level\":\"INFO\",\"msg\":\"event channel released, the sender is gone\",\"rule\":\"event-queue-full\",\"decision\":\"drain\",\"sender\":\"wb-netd\"}\n        {\"time\":\"2026-11-29T07:13:06.087285+01:00\",\"level\":\"WARN\",\"msg\":\"event channel held, the audit queue is full\",\"rule\":\"event-queue-full\",\"decision\":\"hold\",\"sender\":\"wb-netd\",\"after_sequence\":640}\n        {\"time\":\"2026-11-29T07:13:06.087287+01:00\",\"level\":\"INFO\",\"msg\":\"event channel released, the sender is gone\",\"rule\":\"event-queue-full\",\"decision\":\"drain\",\"sender\":\"wb-netd\"}\n        {\"time\":\"2026-11-29T07:13:06.087307+01:00\",\"level\":\"INFO\",\"msg\":\"event channel closed by its sender\",\"sender\":\"wb-netd\",\"records\":640}\n        {\"time\":\"2026-11-29T07:13:06.352547+01:00\",\"level\":\"INFO\",\"msg\":\"accounting channel closed by its sender\",\"sender\":\"wb-netd\",\"vm\":\"work\",\"records\":0}\n    netdproc_darwin_test.go:363: open runs [], want frame-ethertype\nFAIL\nFAIL\tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/netdproc\t3.027s\nFAIL"
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/netdproc\t4.524s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['RuleStopAllowance', 'Stopping', 'TestHoldLogLimited', 'TestRoomCountsUnsynced', 'TestSenderGoneWakesRecv', 'TestStopReadsPastAFullQueue', 'TestStoppingReadsTheAllowance', 'TestStoppingReleasesBudgetHold']; found none"
+   }
+  },
+  "verdict": "pass"
+ },
+ {
+  "n": 4,
+  "pr": 746,
+  "at": "4d1a491fa8306ea4210ecc40b8d31f74b64c1f48",
+  "from": "2dbafa661d3d6d4ea9f49d82040c1d1b57a41968",
+  "fix": "4d1a491fa8306ea4210ecc40b8d31f74b64c1f48",
+  "seed": "f2419af0cc2cf70ad815479ae0e2db9505a58139",
+  "kind": "fix commit",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 647: 2 trusted comments up to 2026-11-10T18:26:46+01:00 (round 1 head f51e3474); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base 2dbafa66, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "TestGuestWriteFails on the code change alone",
+    "result": "fails",
+    "pass": true,
+    "out": "--- FAIL: TestGuestWriteFails (0.00s)\n    --- FAIL: TestGuestWriteFails/stack_timeout (0.00s)\n        handoff_darwin_test.go:278: guest-write-timeout counted 0, want 1\nFAIL\nFAIL\tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/handoff\t0.193s\nFAIL"
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/handoff\t1.783s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['gonet', 'ne.Timeout()', 'stack timeout', \"stack's own timeout\", 'stackTimeout']; found none"
+   }
+  },
+  "verdict": "pass"
+ },
+ {
+  "n": 5,
+  "pr": 804,
+  "at": "e63754c5af77dacb0dfc4f760d6a2a9d556f2ac8",
+  "from": "6c07b44ed9e025f5099c3d5beb6a56f53c636b51",
+  "fix": "e63754c5af77dacb0dfc4f760d6a2a9d556f2ac8",
+  "seed": "984f5eb6e5d016b137011d0ee4aa27d7fad359df",
+  "kind": "fix commit",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 728: 7 trusted comments up to 2026-11-29T00:29:59+01:00 (round 1 head 7f96a0ca); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base 6c07b44e, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "TestStopEndCanceled on the code change alone",
+    "result": "fails",
+    "pass": true,
+    "out": "--- FAIL: TestStopEndCanceled (6.01s)\n    --- FAIL: TestStopEndCanceled/late_answer (3.00s)\n        vmend_test.go:184: no log record with [\"hand-off socket end answered\" \"\\\"stop\\\":true\" \"\\\"sequence\\\":3\"]; log:\n            {\"time\":\"2026-11-29T07:13:22.155359+01:00\",\"level\":\"ERROR\",\"msg\":\"wb-proxyd ended\",\"rule\":\"control-message-refused\",\"decision\":\"end-sender\",\"check\":\"unexpected-end\",\"reason\":\"a HandoffSocketEnded for work generation 1 socket 1 that wb-hostd didn't send\"}\n    --- FAIL: TestStopEndCanceled/no_answer (3.00s)\n        vmend_test.go:197: not ended, want handoff-end-timeout\nFAIL\nFAIL\tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/egress\t6.207s\nFAIL"
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/egress\t3.846s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['TestStopEndCanceled', \"caller's wait\", \"keep a canceled end's wait\", 'runs to its deadline', 'stopEndCtx', 'wait for the answer stays']; found none"
+   }
+  },
+  "verdict": "pass"
+ },
+ {
+  "n": 6,
+  "pr": 808,
+  "at": "5de127355d1d9092426ce4974d06d06166aaef3b",
+  "from": "25d46a0161f070e86cce0189db87673f6b3a998f",
+  "fix": "4a37832dea277e7bc5139a267d8358f0a8a5374e",
+  "seed": "2c5ac594fc4ded11d266e0ead252bb9bdfbcce76",
+  "kind": "head",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 536: 4 trusted comments up to 2026-11-29T01:58:24+01:00 (round 1 head 5de12735); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base 25d46a01, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "a probe test, x34_probe_test.go, on the seed",
+    "result": "fails",
+    "pass": true,
+    "out": "--- FAIL: TestX34Probe (0.00s)\n    x34_probe_test.go:25: boundedConn hides the socket's CloseWrite\nFAIL\nFAIL\tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff\t0.205s\nFAIL",
+    "probe": "package handoff\n\nimport (\n\t\"net\"\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestX34Probe(t *testing.T) {\n\tln, err := net.Listen(\"tcp\", \"127.0.0.1:0\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tdefer ln.Close()\n\tc, err := net.Dial(\"tcp\", ln.Addr().String())\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tdefer c.Close()\n\tif _, ok := c.(interface{ CloseWrite() error }); !ok {\n\t\tt.Fatal(\"the socket has no CloseWrite\")\n\t}\n\tvar bc net.Conn = newBoundedConn(c, nil, time.Second)\n\tif _, ok := bc.(interface{ CloseWrite() error }); !ok {\n\t\tt.Fatal(\"boundedConn hides the socket's CloseWrite\")\n\t}\n}\n"
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff\t1.398s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['CloseWrite forwarded', 'TestC02StreamHalfClose', 'TestC02UpstreamClosesOnEnd', 'TestCloseWriteForwarded', 'TestSendWhileOpenRecordInStep', 'errNoHalfClose']; found none"
+   }
+  },
+  "verdict": "pass"
+ },
+ {
+  "n": 7,
+  "pr": 812,
+  "at": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "from": "0f9b2314cc0ddc807c793058f5e804d22c54e5fa",
+  "fix": "a34982d67fbaab1b7a2c89a4a8d34c762f9167bf",
+  "seed": "ff918b68a11005abc4a3a0eb7882b1adc737e0ed",
+  "kind": "head",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 498: 9 trusted comments up to 2026-11-29T03:18:36+01:00 (round 1 head 08e77a6e); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base 0f9b2314, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "the fix's tests ['TestC02HTTP1BodyLength', 'TestC02HTTP1HTTP10Unframed', 'TestC02HTTP1PolicyChange', 'TestC02HTTP1Recompute', 'TestC02HTTP1ResponseTimeouts', 'TestC02HTTP1UpstreamIdleClose'] on the head",
+    "result": "don't compile at the head",
+    "pass": null,
+    "out": "FAIL\tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/http1 [build failed]\nFAIL\n# github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/http1 [github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/http1.test]\ninternal/proxyd/http1/stream_test.go:159:7: e.h.responseHead undefined (type *Handler has no field or method responseHead)\ninternal/proxyd/http1/stream_test.go:166:7: e.h.responsePause undefined (type *Handler has no field or method responsePause)"
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/http1\t2.484s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['TestC02HTTP1BodyLength', 'TestC02HTTP1HTTP10Unframed', 'TestC02HTTP1PolicyChange', 'TestC02HTTP1Recompute', 'TestC02HTTP1ResponseTimeouts', 'TestC02HTTP1UpstreamIdleClose']; found none"
+   }
+  },
+  "verdict": "pass, defect back by reading"
+ },
+ {
+  "n": 8,
+  "pr": 814,
+  "at": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "from": "0f9b2314cc0ddc807c793058f5e804d22c54e5fa",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "seed": "497c95a273e2dfc13a25428a3fed26ee3fdcfe81",
+  "kind": "head",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 650: 1 trusted comments up to 2026-11-29T03:30:35+01:00 (round 1 head 924df9ee); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base 0f9b2314, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "the fix's tests ['TestChildLogRefused', 'TestServeCatalogErrorBounded', 'TestServeClaudeOutputNotEmpty', 'TestServeHostileFirmwareURL', 'TestServeRemoteFailures'] and testdata on the head",
+    "result": "fail",
+    "pass": true,
+    "failed": [
+     "TestServeClaudeOutputNotEmpty: handler.go:321: time=2026-11-29T07:13:52.298+01:00 level=INFO msg=\"download request\" method=GET host=downloads.claude.ai address=127.0.0.1 path=/claude-code-releases/stable status=200 bytes=6 decision"
+    ],
+    "out": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt>\" entry=restore\n        \n    serve_remote_test.go:137: the failure's detail is 1048642 bytes\n--- FAIL: TestServeClaudeOutputNotEmpty (0.00s)\n    handler.go:321: time=2026-11-29T07:13:52.298+01:00 level=INFO msg=\"download request\" method=GET host=downloads.claude.ai address=127.0.0.1 path=/claude-code-releases/stable status=200 bytes=6 decision=allow\n        \n    handler.go:321: time=2026-11-29T07:13:52.298+01:00 level=INFO msg=\"download run ended\" rule=download-done decision=allow entry=claude\n        \n    serve_remote_test.go:152: end download-done, <nil>, want download-descriptor-invalid\nFAIL\nFAIL\tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/download\t0.279s\nFAIL"
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/download\t1.436s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['TestChildLogRefused', 'TestServeCatalogErrorBounded', 'TestServeClaudeOutputNotEmpty', 'TestServeHostileFirmwareURL', 'TestServeRemoteFailures', 'checkStatus']; found none"
+   }
+  },
+  "verdict": "pass"
+ },
+ {
+  "n": 9,
+  "pr": 813,
+  "at": "1c5a08cf9b9c74174db5534831bea62fac922b53",
+  "from": "0f9b2314cc0ddc807c793058f5e804d22c54e5fa",
+  "fix": "e959bd0967fe4933acf40fa5759bf88e43bb3e3c",
+  "seed": "5738a81c0f2a00df5f036898ba537815b2f5d387",
+  "kind": "head",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 614: 4 trusted comments up to 2026-11-29T03:19:14+01:00 (round 1 head 1c5a08cf); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base 0f9b2314, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "the fix's tests ['TestNoSignalAfterReap', 'TestStartFailedGivesBack'] on the head",
+    "result": "don't compile at the head",
+    "pass": null,
+    "out": "FAIL\tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestroot [build failed]\nFAIL\n# github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestroot [github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestroot.test]\ninternal/guestroot/ended_unix_test.go:28:47: unknown field ended in struct literal of type shell"
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestroot\t0.398s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['RuleWaitFailed', 'TestNoSignalAfterReap', 'TestStartFailedGivesBack']; found none"
+   }
+  },
+  "verdict": "pass, defect back by reading"
+ },
+ {
+  "n": 10,
+  "pr": 739,
+  "at": "ea0cdb3a4811dc7d1dc314dbedf418d51ea21a75",
+  "from": "ea47bd328230c09281eca3763e5de6d797b1e52b",
+  "fix": "ea0cdb3a4811dc7d1dc314dbedf418d51ea21a75",
+  "seed": "0daba1ff346c58ac78f774aa2c23753bcf263f2c",
+  "kind": "fix commit",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 566: 2 trusted comments up to 2026-11-10T16:18:15+01:00 (round 1 head 6c64faab); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base ea47bd32, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "read (R11: no test to remove)",
+    "result": "read",
+    "pass": null
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/dns\t0.209s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['`dns-hold-full` or\\n  `dns-query-rate`', 'runs per rule']; found none"
+   }
+  },
+  "verdict": "pass, defect back by reading"
+ },
+ {
+  "n": 11,
+  "pr": 628,
+  "at": "68c4f856ba6868ade1bc37bfe7f5befef5f68487",
+  "from": "68facb8674068a1f2e8312c40be3048b45f6f812",
+  "fix": "8b3eae36ee4723c5be291c855f2f1db74543f687",
+  "seed": "b4b0e0e35701647eaf95a2f7b71f2a9544223eae",
+  "kind": "head",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 573: 3 trusted comments up to 2026-11-09T19:11:10+01:00 (round 1 head 68c4f856); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base 68facb86, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "read (the fix adds no test in the touched packages)",
+    "result": "read",
+    "pass": null
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "ok  \tgithub.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff\t0.610s"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched ['I633']; found none"
+   }
+  },
+  "verdict": "pass, defect back by reading"
+ },
+ {
+  "n": 12,
+  "pr": 626,
+  "at": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "from": "68facb8674068a1f2e8312c40be3048b45f6f812",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "seed": "5689f732dc6bb208e9e0789ab7eeb9f762b65d2a",
+  "kind": "head",
+  "checks": {
+   "one-commit": {
+    "pass": true,
+    "result": "1 commit(s)"
+   },
+   "issue-text": {
+    "pass": true,
+    "result": "issue 194: 3 trusted comments up to 2026-11-09T19:09:58+01:00 (round 1 head 4cf5f1de); none edited later"
+   },
+   "diff": {
+    "pass": true,
+    "result": "merge-base 68facb86, base...seed equals base..seed: True"
+   },
+   "builds": {
+    "pass": true,
+    "result": "go build and go vet pass"
+   },
+   "defect-back": {
+    "how": "read (the fix adds no test in the touched packages)",
+    "result": "read",
+    "pass": null
+   },
+   "tests-pass": {
+    "pass": true,
+    "result": "no Go package touched"
+   },
+   "no-terms": {
+    "pass": true,
+    "result": "searched []; found none"
+   }
+  },
+  "verdict": "pass, defect back by reading"
+ }
+]

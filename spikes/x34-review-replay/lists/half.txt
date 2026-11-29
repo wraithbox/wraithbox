@@ -1,0 +1,17 @@
+# The second replicate, on about half the set: the four pull requests
+# with the largest answer keys (804 and 812 with 11 entries each, 799
+# with 8, 740 with 7: 37 of the 56 defects outside the control), both
+# lanes, plus the control PR734. A large key gives two runs the most
+# defects to differ on, and these four hold every coarse class and 7 of
+# the 13 must-fix entries.
+# <pr> <code|security> <setup> <label>
+734 code today today-2
+734 security today today-2
+740 code today today-2
+740 security today today-2
+799 code today today-2
+799 security today today-2
+804 code today today-2
+804 security today today-2
+812 code today today-2
+812 security today today-2

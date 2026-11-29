@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(gh)",
+      "Bash(gh *)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(git clone *)",
+      "Bash(git remote *)",
+      "Bash(git fetch http*)",
+      "Bash(git fetch git@*)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:www.github.com)",
+      "WebFetch(domain:api.github.com)",
+      "WebFetch(domain:gist.github.com)",
+      "WebFetch(domain:codeload.github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:objects.githubusercontent.com)",
+      "WebFetch(domain:githubusercontent.com)",
+      "WebFetch(domain:wraithbox.nl)",
+      "WebFetch(domain:www.wraithbox.nl)"
+    ]
+  }
+}
