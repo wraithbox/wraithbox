@@ -26,6 +26,7 @@ var migrations = []migration{
 	{name: "project-users", apply: createProjectUsers},
 	{name: "vm-mac-addresses", apply: createVMMACAddresses},
 	{name: "ca-records", apply: createCARecords},
+	{name: "sessions", apply: createSessions},
 }
 
 // createVMSlots is version 1: one row per VM slot with the last VM
