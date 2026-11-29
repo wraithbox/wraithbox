@@ -81,9 +81,17 @@ ledger), or `/campaign land <n>` ("Land").
    `git merge --no-ff origin/main`, run `mise run ci` there, and push. A
    conflict ends the campaign, with the conflict on the report.
 7. Update the narrative and render the report into the train worktree,
-   run `mise run doc:index` and `mise run doc:refs` there, commit
-   `docs(campaigns): W<n> after wave <k> (#<n>)`, and push.
-8. Stop when `stop` is set, the wave picked nothing, or nothing merged
+   run `mise run doc:index` and `mise run doc:refs` there, then
+   `mise run prose:lint`, `mise run prose:spell` and `mise run doc:check`,
+   and fix what they report. A report word has turned a train red on
+   cspell. Commit `docs(campaigns): W<n> after wave <k> (#<n>)`, and push.
+8. Wait for the CI run of that push on `train/<n>`
+   (`gh run list --branch train/<n> --workflow ci.yml`, then
+   `gh run watch <run>`), and apply step 5's rules to it. The Windows Go
+   leg runs only on the train's own pull request and on `main`, so this
+   push is the first time the train runs on Windows (S02-02-ci). Start no
+   wave before it is green.
+9. Stop when `stop` is set, the wave picked nothing, or nothing merged
    into the train in the wave. Otherwise run the next wave.
 
 ## Vetoes
@@ -135,8 +143,9 @@ same command puts them first ("End", step 4).
    commands). Set `description` in the narrative from its final text,
    render the report, and read the page: every item of `waiting` and
    `attended` is under "What needs you". Run `mise run doc:index` and
-   `doc:refs`, commit `docs(campaigns): W<n> report (#<n>)` with the
-   SVG, push, and wait for the train's CI. When the agent fails, render
+   `doc:refs`, then `prose:lint`, `prose:spell` and `doc:check`, commit
+   `docs(campaigns): W<n> report (#<n>)` with the SVG, push, and wait for
+   the train's CI. When the agent fails, render
    the status layout and say so in the summary.
 5. Mark the train pull request ready (`gh pr ready`). Its body: the
    report's site path, the summary, the pull requests on it and

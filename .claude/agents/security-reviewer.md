@@ -52,7 +52,10 @@ the STRIDE letter, the severity (`critical`, `high`, `medium`, `low`),
 whether and how you reproduced it, the requirement ID it violates, the
 proposed hardening, and a rating of `must-fix`, `fold` or `drop`
 (`docs/agents/working.md`, "Follow-ups"). A weakened `SEC*` control
-or a check that fails open is always `must-fix`. Mark each finding
+or a check that fails open is always `must-fix`. A finding about code the
+pull request doesn't contain, such as a hole in code an issue will write
+later, is `drop`, or one note for that issue. Imagined issues in unwritten
+code are not `must-fix`: build it and test it in practice first. Mark each finding
 that is an exploitable vulnerability: the coordinator writes those up
 as draft security advisories, never public issues. Number the findings `F1`, `F2`, and so on, and open each with one line:
 `F<k> · <severity> · <rating> · <file:line>`. In a later round, continue the numbers
