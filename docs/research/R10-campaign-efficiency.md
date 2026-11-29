@@ -126,6 +126,11 @@ rounding.
   `must-fix` line is one finding (`mustfix.py`). PR740's code round 3
   was posted as an issue comment, so it isn't a review round here, and
   its `F12`, a `must-fix`, is added by hand.
+- **Totals in the sibling notes.** This note's four campaigns cost
+  520.48 transcript dollars, 9.83 more than the model-fit note's
+  510.65, because that note cuts each manager session when the
+  campaign's report was written and this one counts the whole session
+  (`extract.py`).
 - **Counts in the sibling notes.** The review overlap note (I818)
   counts 54 code and 39 security reviews and 8 security `must-fix` in
   I792, because it leaves some security findings out by its task. The
@@ -444,7 +449,9 @@ one `comp:` label into a wave. It is now under "Not recommended".
 
 Each changes a harness file and goes to `main` between campaigns
 (`docs/agents/campaigns.md`, "What may ride the train"). Ranked by
-saving at the same quality.
+what each saves, wave minutes and lost waves first and dollars second,
+and then by risk: a change that needs a trial for a known failure
+ranks below the ones that don't.
 
 1. **Fill the wave from the next milestone whenever a place is empty.**
    In `.claude/skills/wave/SKILL.md`, "Fill the wave": take from the
@@ -566,4 +573,4 @@ All under I816.
 - `harness: replay a fresh, scoped security re-check against I792's
   must-fix findings` (recommendation 5, after I818).
 
-**Status:** Measured 2026-11-29 over campaigns I604, I622, I720 and I792 (178 agents, 35 pull requests). A pull request costs about 8.80 dollars plus 5.25 per 1,000 code lines, and I792's larger pull requests explain its higher cost per pull request. Recommends five harness changes, ranked by saving at the same quality, and keeps the `comp:` rule.
+**Status:** Measured 2026-11-29 over campaigns I604, I622, I720 and I792 (178 agents, 35 pull requests). A pull request costs about 8.80 dollars plus 5.25 per 1,000 code lines, and I792's larger pull requests explain its higher cost per pull request. Recommends five harness changes, ranked by wave minutes and lost waves saved, then dollars, then risk, and keeps the `comp:` rule.
