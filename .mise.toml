@@ -859,11 +859,21 @@ depends = ["doc:install-frozen"]
 run = """
 set -e
 files=$(git ls-files --cached --others --exclude-standard -- '*.go' '*.swift' '*.proto' '*.mjs' '*.js' '*.ts' '*.tsx' '*.astro' '*.css' '*.sh' '*.s' '*.jq' '*.sb')
+cspell=packages/wraithbox-doc/node_modules/.bin/cspell
+if [ ! -f "$cspell" ]; then
+  echo "prose:spell-code: $cspell is missing; run mise run install" >&2
+  exit 1
+fi
 rc=0
 # shellcheck disable=SC2086 # word splitting is the point: one argument per file
-bun packages/wraithbox-doc/node_modules/.bin/cspell --no-progress --no-summary $files || rc=$?
-if [ "$rc" -ne 0 ]; then
-  echo "WARNING: prose:spell-code found words above. It only warns." >&2
+bun "$cspell" --no-progress --no-summary $files || rc=$?
+# cspell exits 1 when it finds words. Any other status is a crash or a
+# configuration error, which must not pass as a finding.
+if [ "$rc" -eq 1 ]; then
+  echo "WARNING: prose:spell-code found the words above. It only warns." >&2
+elif [ "$rc" -ne 0 ]; then
+  echo "prose:spell-code: cspell failed with exit status $rc, which isn't a finding" >&2
+  exit "$rc"
 fi
 exit 0
 """
