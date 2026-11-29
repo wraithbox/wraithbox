@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { changedFiles, classify, decide, detect, full, GATED, globToRegExp, pushFiles, RULES, verdict } from './ci-changes.mjs';
+import { changedFiles, classify, decide, detect, full, GATED, globToRegExp, pushFiles, RULES, symlinks, verdict, withLinkPaths } from './ci-changes.mjs';
 
 /** @param {string[]} files */
 const jobsFor = (files) => [...decide(files).jobs].sort();
@@ -102,6 +102,73 @@ describe('decide', () => {
 		expect(decide(['.golangci.yml']).log).toEqual(['.golangci.yml: go (.golangci.yml)']);
 		expect(decide(['.claude/settings.json']).log).toEqual(['.claude/settings.json: none (.claude/**)']);
 		expect(classify('LICENSE').rules).toEqual(['no rule matches: every job']);
+	});
+});
+
+describe('the vuln rules and vuln:osv', () => {
+	const mise = Bun.TOML.parse(fs.readFileSync(path.join(import.meta.dir, '../.mise.toml'), 'utf8'));
+	const run = /** @type {string} */ (mise.tasks['vuln:osv'].run);
+	const patterns = /patterns="([^"]+)"/.exec(run)?.[1].split(' ') ?? [];
+
+	test('the task lists lockfile patterns', () => {
+		expect(patterns.length).toBeGreaterThan(0);
+	});
+
+	test.each(patterns)('a tracked file matching %s runs the scan, wherever it is', (pattern) => {
+		for (const dir of ['', 'docs/', '.claude/tools/', 'packages/wraithbox-swift/', 'a/b/c/']) {
+			for (const stem of ['', 'x-']) {
+				const file = `${dir}${pattern.replace('*', stem)}`;
+				expect(jobsFor([file])).toContain('vuln');
+			}
+		}
+	});
+});
+
+describe('symlinks', () => {
+	/** @param {Record<string, string>} blobs link path to target */
+	const gitWith = (blobs) => {
+		const ids = Object.keys(blobs).map((link, i) => [link, String(i + 1).padStart(40, '0')]);
+		return (/** @type {string[]} */ ...args) => {
+			if (args[0] === 'ls-files') {
+				const lines = ids.map(([link, id]) => `120000 ${id} 0\t${link}`);
+				return [...lines, '100644 ' + 'f'.repeat(40) + ' 0\tREADME.md'].join('\0') + '\0';
+			}
+			const link = ids.find(([, id]) => id === args[2])?.[0];
+			return blobs[/** @type {string} */ (link)];
+		};
+	};
+
+	test('lists the link and its target, relative to the root', () => {
+		const links = symlinks(gitWith({ 'CLAUDE.md': 'AGENTS.md', 'packages/wraithbox-go/doc/x.md': '../../../docs/x.md' }));
+		expect([...links]).toEqual([
+			['CLAUDE.md', 'AGENTS.md'],
+			['packages/wraithbox-go/doc/x.md', 'docs/x.md'],
+		]);
+	});
+
+	test('a link to an absolute path or outside the repository has no entry', () => {
+		expect(symlinks(gitWith({ a: '/etc/passwd', 'b/c': '../../outside' })).size).toBe(0);
+	});
+
+	test('a change to the target adds the link, and a change to the link or an unrelated file does not', () => {
+		const links = new Map([['packages/wraithbox-go/internal/x/data.go', 'docs/data.go']]);
+		expect(withLinkPaths(['docs/data.go'], links)).toEqual(['docs/data.go', 'packages/wraithbox-go/internal/x/data.go']);
+		expect(withLinkPaths(['docs/other.md'], links)).toEqual(['docs/other.md']);
+		expect(withLinkPaths(['packages/wraithbox-go/internal/x/data.go'], links)).toEqual(['packages/wraithbox-go/internal/x/data.go']);
+	});
+
+	test('a change below a linked directory adds the link', () => {
+		const links = new Map([['packages/wraithbox-go/internal/shared', 'docs/shared']]);
+		expect(withLinkPaths(['docs/shared/a.go'], links)).toContain('packages/wraithbox-go/internal/shared');
+	});
+
+	test('a docs-only change that a Go link points at runs the Go jobs', () => {
+		const links = new Map([['packages/wraithbox-go/internal/x/data.go', 'docs/data.go']]);
+		expect(jobsFor(withLinkPaths(['docs/data.go'], links))).toEqual(['bundle', 'docs', 'go', 'vuln']);
+	});
+
+	test('AGENTS.md also changes CLAUDE.md', () => {
+		expect(withLinkPaths(['AGENTS.md'], new Map([['CLAUDE.md', 'AGENTS.md']]))).toEqual(['AGENTS.md', 'CLAUDE.md']);
 	});
 });
 
@@ -452,6 +519,11 @@ describe('ci.yml', () => {
 			{ os: "${{ (needs.changes.result == 'success' && needs.changes.outputs.full == 'false') && 'windows-2025' || '' }}" },
 		]);
 		expect(workflow.jobs.changes.outputs.full).toBe('${{ steps.detect.outputs.full }}');
+	});
+
+	test('each push to main has its own concurrency group and is never cancelled', () => {
+		expect(workflow.concurrency.group).toBe("${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}");
+		expect(workflow.concurrency['cancel-in-progress']).toBe("${{ github.ref != 'refs/heads/main' }}");
 	});
 
 	test('the actions, vuln and scripts jobs run unless detection succeeded and skipped them', () => {

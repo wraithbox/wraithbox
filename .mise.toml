@@ -169,9 +169,11 @@ run = "gofumpt -w ."
 dir = "packages/wraithbox-go"
 run = "go vet ./..."
 
-# Checks the modules in the Go module cache against go.sum. Go checks a
-# module when it downloads it, not when it reads it from the cache, and
-# the CI jobs restore that cache (S02-02-ci, #723). The CI jobs run this
+# Checks the modules in the Go module cache against go.sum. Go checks the
+# cached .mod and .ziphash files against go.sum when it downloads and
+# reads a module, but it doesn't hash the extracted files and the zip
+# again, and `go mod verify` does. The CI jobs restore that cache
+# (S02-02-ci, #723). The CI jobs run this
 # right after the restore. With a cold cache it fetches the modules'
 # go.mod files first, like any other Go task.
 [tasks."go:modverify"]
