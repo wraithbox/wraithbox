@@ -110,6 +110,12 @@ type harness struct {
 // version records.
 func newHarness(t *testing.T, caps Caps) *harness {
 	t.Helper()
+	return newHarnessWith(t, Config{Caps: caps})
+}
+
+// newHarnessWith is newHarness with the caps and the bounds of cfg.
+func newHarnessWith(t *testing.T, cfg Config) *harness {
+	t.Helper()
 	h := &harness{
 		t:       t,
 		handler: &fakeHandler{streams: make(chan *Stream, 64)},
@@ -118,11 +124,10 @@ func newHarness(t *testing.T, caps Caps) *harness {
 		logs:    &syncBuffer{},
 		served:  make(chan error, 1),
 	}
-	r, err := NewReceiver(Config{
-		Version: testVersion, Caps: caps, Handler: h.handler, Wildcard: h.wild, Audit: h.audit,
-		Log:       slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
-		LogWindow: time.Nanosecond,
-	})
+	cfg.Version, cfg.Handler, cfg.Wildcard, cfg.Audit = testVersion, h.handler, h.wild, h.audit
+	cfg.Log = slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	cfg.LogWindow = time.Nanosecond
+	r, err := NewReceiver(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

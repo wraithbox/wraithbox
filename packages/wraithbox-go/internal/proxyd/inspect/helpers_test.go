@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"io"
 	"log/slog"
 	"math/big"
 	"net"
@@ -153,6 +154,19 @@ func (c *fakeCtl) Done() <-chan struct{}                                        
 func (c *fakeCtl) SendWhileOpen(send func() error) error                         { return send() }
 func (c *fakeCtl) AddCheck(func(*policy.Policy) egressmsg.Check) egressmsg.Check { return "" }
 func (c *fakeCtl) Policy() *policy.Policy                                        { return c.p }
+
+// CloseOnEnd keeps nothing: this package registers no connection with
+// it. It closes cl at once on a stream that ended, as a
+// handoff.Stream does.
+func (c *fakeCtl) CloseOnEnd(cl io.Closer) bool {
+	select {
+	case <-c.done:
+		_ = cl.Close()
+		return false
+	default:
+		return true
+	}
+}
 
 // fakeHTTP takes each stream that reaches the HTTP handler.
 type fakeHTTP struct {

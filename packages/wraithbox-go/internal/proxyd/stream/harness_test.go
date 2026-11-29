@@ -61,17 +61,21 @@ func testPolicy(t testing.TB) *policy.Policy {
 // reset, and record how the stream ended. Only the first end counts, as
 // on a handoff.Stream. setPolicy runs the checks as a recompute does,
 // and resets the stream with policy-recomputed when one fails, and
-// AddCheck does when its check fails at once. SendWhileOpen checks the
-// end and sends under endMu, which end takes too, as on a
-// handoff.Stream. beforeSend, when set, runs as SendWhileOpen is
-// called, before its check. The hand-off's own log records aren't
+// AddCheck does when its check fails at once. As on a handoff.Stream,
+// the end closes what CloseOnEnd holds before done closes, and
+// SendWhileOpen checks the end and then sends without a lock, so an end
+// never waits on the send. beforeSend, when set, runs as SendWhileOpen
+// is called, before its check. The hand-off's own log records aren't
 // written.
 type fakeCtl struct {
 	conn  net.Conn
 	ended chan string
 	done  chan struct{}
 	once  sync.Once
-	endMu sync.Mutex
+
+	endMu   sync.Mutex
+	isEnded bool
+	closers []io.Closer
 
 	beforeSend func()
 
@@ -81,11 +85,17 @@ type fakeCtl struct {
 }
 
 func (c *fakeCtl) end(how string) bool {
-	c.endMu.Lock()
-	defer c.endMu.Unlock()
 	did := false
 	c.once.Do(func() {
 		did = true
+		c.endMu.Lock()
+		c.isEnded = true
+		closers := c.closers
+		c.closers = nil
+		c.endMu.Unlock()
+		for _, cl := range closers {
+			_ = cl.Close()
+		}
 		close(c.done)
 		if how != "close" {
 			if tc, ok := c.conn.(*net.TCPConn); ok {
@@ -102,16 +112,27 @@ func (c *fakeCtl) Reset() bool           { return c.end("reset") }
 func (c *fakeCtl) Close() bool           { return c.end("close") }
 func (c *fakeCtl) Done() <-chan struct{} { return c.done }
 
+func (c *fakeCtl) CloseOnEnd(cl io.Closer) bool {
+	c.endMu.Lock()
+	if !c.isEnded {
+		c.closers = append(c.closers, cl)
+		c.endMu.Unlock()
+		return true
+	}
+	c.endMu.Unlock()
+	_ = cl.Close()
+	return false
+}
+
 func (c *fakeCtl) SendWhileOpen(send func() error) error {
 	if c.beforeSend != nil {
 		c.beforeSend()
 	}
 	c.endMu.Lock()
-	defer c.endMu.Unlock()
-	select {
-	case <-c.done:
+	ended := c.isEnded
+	c.endMu.Unlock()
+	if ended {
 		return handoff.ErrEnded
-	default:
 	}
 	return send()
 }

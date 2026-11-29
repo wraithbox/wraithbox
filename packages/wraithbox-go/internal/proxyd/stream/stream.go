@@ -32,6 +32,7 @@ package stream
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"slices"
@@ -131,10 +132,9 @@ const (
 	// wb-proxyd reads before its ServerHello.
 	ServerFlightCap = 64 << 10
 	// FirstSendTimeout bounds the write of a pass relay's ClientHello
-	// upstream. The stream's end waits for that write
-	// (Control.SendWhileOpen), so it waits at most this long per
-	// stream. A recompute that resets several streams in turn can wait
-	// this long for each whose write is stalled.
+	// upstream (SEC13-bounded-resources). The stream's end doesn't wait
+	// for that write: it closes the upstream connection, which ends the
+	// write at once (Control.CloseOnEnd).
 	FirstSendTimeout = 5 * time.Second
 )
 
@@ -173,14 +173,18 @@ type Dialer interface {
 // *handoff.Stream implements it. Reset and Close report whether the
 // call ended the stream, so a stream that a recompute, an address
 // conflict or the socket's end ended first isn't logged again. Done is
-// closed when the stream ends. SendWhileOpen runs a send unless the
-// stream has ended, as one step with the end, and returns
-// handoff.ErrEnded otherwise. AddCheck resets the stream itself, and
-// logs it, when the check fails at once.
+// closed when the stream ends. CloseOnEnd closes the upstream
+// connection when the stream ends, before Done closes, or at once when
+// it has ended, and then returns false. SendWhileOpen runs a send
+// unless the stream has ended, and returns handoff.ErrEnded otherwise.
+// An end during the send doesn't wait for it, and the send's write to
+// a connection CloseOnEnd holds fails. AddCheck resets the stream
+// itself, and logs it, when the check fails at once.
 type Control interface {
 	Reset() bool
 	Close() bool
 	Done() <-chan struct{}
+	CloseOnEnd(c io.Closer) bool
 	SendWhileOpen(send func() error) error
 	AddCheck(check func(*policy.Policy) egressmsg.Check) egressmsg.Check
 	Policy() *policy.Policy
@@ -498,9 +502,10 @@ func (h *Handler) inspect(st *stream, r route, first firstBytes) {
 // upstream-connect-failed. The dial is cancelled when the stream ends,
 // and a connection that opens after the stream ended is closed unused,
 // so a stream a recompute reset sends nothing upstream
-// (S07-01-per-vm-policy, "Open streams"). A reset that comes after this
-// check is caught by the pass relay's first send, which checks the end
-// again in one step with the send (relay.sendHello).
+// (S07-01-per-vm-policy, "Open streams"). The connection is registered
+// with Control.CloseOnEnd, so it closes when the stream ends, by
+// whatever ends it (S07-20-handoff-sockets, "Stream bounds"), and a
+// write to it after the end fails.
 func (h *Handler) dial(st *stream) (net.Conn, bool) {
 	if st.isEnded() {
 		return nil, false
@@ -515,12 +520,9 @@ func (h *Handler) dial(st *stream) (net.Conn, bool) {
 		}
 	}()
 	up, err := h.dialer.Dial(ctx, st.name.String(), st.port)
-	if err == nil && st.isEnded() {
-		_ = up.Close()
-		return nil, false
-	}
 	if err == nil {
-		return up, true
+		// CloseOnEnd closes up itself when the stream ended already.
+		return up, st.ctl.CloseOnEnd(up)
 	}
 	rule := string(upstream.RuleConnectFailed)
 	if ref, ok := errors.AsType[*upstream.Refusal](err); ok {
