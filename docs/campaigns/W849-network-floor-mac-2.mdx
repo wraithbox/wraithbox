@@ -1,36 +1,48 @@
 ---
 title: "Campaign 849: network floor, lane mac, second run"
-description: "A campaign of waves of six on the dedicated Mac, in milestone V1-M3-network-floor."
+description: "A campaign of waves of six on the dedicated Mac, from V1-M3-network-floor into V1-M7-image-build and V1-M4-claude-end-to-end."
 ---
 
 **Running.** Campaign I849, train `train/849` in PR850, started 2026-11-29 15:05 UTC. Rendered by `scripts/campaign.mjs` (docs/agents/campaigns.md).
 
 ## Summary
 
-The campaign started on 2026-11-29 with waves of six issues in V1-M3-network-floor, lane mac, two VM slots. Nothing has merged into the train yet.
+The campaign runs waves of six issues, lane mac, two VM slots, from V1-M3-network-floor and then V1-M7-image-build and V1-M4-claude-end-to-end in the order of the implementation plan, as the maintainer asked. Wave 1 merged four pull requests into the train: the terminfo fallback (PR851), the project resolution checks (PR852), a flaky netd test (PR854) and host-side agent sessions (PR855). PR812, HTTP/1.1 on inspected streams, is out of review rounds with one must-fix race left, and I414 waits for a decision.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 0.0 | 6 |
-| Dollars | $0.00 | $300.00 |
-| Issues | 0 | 40 |
-| Pull requests | 0 | 40 |
+| Hours | 1.5 | 6 |
+| Dollars | $67.94 | $300.00 |
+| Issues | 6 | 40 |
+| Pull requests | 5 | 40 |
 
 ## Pull requests
 
-No pull requests yet.
+| Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
+|---|---|---|---|---|---|---|
+| PR812 | I498 | feat(proxyd): HTTP/1.1 on inspected streams | open | 2 | S04-08, S07-08, S07-15, S07-16 | 23 |
+| PR851 | I474 | fix(guestd): replace a TERM the guest has no terminfo entry for | on the train | 1 | S06-02, S16-03 | 11 |
+| PR852 | I616 | feat(wb): refuse alternates and config includes in project resolution | on the train | 1 | S05-04 | 9 |
+| PR854 | I797 | test(netd): tie TestAnswerBlocked's refusal to SendTimeout by its cause | on the train | 1 | none | 1 |
+| PR855 | I699 | feat(hostd): agent sessions from open to end with a fake guest | on the train | 2 | S04-08, S06-09, `guest.proto`, `session.proto` | 35 |
 
 ## Choices to veto
 
 To veto a pull request on the train, comment `veto #<pr>` on PR850.
 
-None.
+- PR851: I474 took option 1, a fallback to xterm-256color in wb-guestd, and the terminfo lookup follows no symbolic links. Terminfo in the image is left to V1-M7.
+- PR854: I797's test passes when the fastest of three attempts refuses within 1 s.
 
 ## Waiting for you
 
-Nothing.
+- PR812 (I498): allow a third review round for code F9 and security F11, the same race: a policy recompute between `Steps.Run` and `watch` on a later request of a kept stream lets a newly forbidden request go upstream (`http1.go:251-303`). Also decide whether three additions beyond I498 stay: the `http-trace` rule, a recompute check on every request (decision 7 asked for WebSocket only), and refusing `_` in field names.
+- I414: pick A (a Shutdown RPC in wb-guestd, still forced after the timeout, recommended), B (wb-guestd watches the power button) or C (accept the forced stop without the 30 s wait). The issue is `ready-for-human`.
+- I858: method-override headers bypass the method rules, a decision that blocks I512.
+- I859: a hangup frame behind a send to a guest that stopped reading, a decision that blocks I713.
+- The shell relay's `readClient` likely has the blind spot for a guest that stops reading that PR855 fixed in sessions. It predates the wave and wasn't reproduced. Choose an advisory or an issue.
+- Refused commands in wave 1: the worktree guard refused reviewers' scratch test files written by heredoc and a `find -exec` over `/usr/share/terminfo`, and the harness once pinned the lead to a builder worktree and refused a `cd` to the main checkout.
 
 ## Attended queue
 
@@ -38,10 +50,12 @@ Nothing.
 
 ## Health
 
-- First code review approved: 0 of 0 pull requests.
-- Code review rounds per reviewed pull request: none.
-- Follow-ups filed: 0.
-- Flaky tests filed: none.
+- First code review approved: 3 of 5 pull requests.
+- Code review rounds per reviewed pull request: 1.4.
+- Follow-ups filed: 5.
+- Flaky tests filed: I853, I856.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
-No waves yet.
+| Wave | Length | Cost | Issues | Pull requests | Session ended |
+|---|---|---|---|---|---|
+| 1 | 86 min | $67.94 | 6 | 5 | success |
