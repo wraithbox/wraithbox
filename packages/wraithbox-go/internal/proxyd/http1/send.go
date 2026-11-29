@@ -65,7 +65,8 @@ func (c *conn) send(req *httpreq.Request) bool {
 		})
 		return false
 	}
-	err := c.ctl.SendWhileOpen(func() { c.h.forwarded(c.s.Inspected, req) }, func() error { return c.write(head) })
+	c.readBefore = c.ul.read
+	err := c.ctl.SendWhileOpen(c.h.forwarded(c.s.Inspected, req), func() error { return c.write(head) })
 	if err != nil {
 		c.upstreamFailed(err, "the request head could not be sent upstream")
 		return false
@@ -117,8 +118,40 @@ func (e *sendError) Unwrap() error { return e.err }
 // sendBody sends the body as it arrives: a chunked body chunked again,
 // the chunked reader's framing checked on the way, and a body with a
 // length as that length. The body step reads it before it goes. Each
-// wait for the guest's next bytes is bounded by BodyPause.
+// wait for the guest's next bytes is bounded by BodyPause. A read that
+// fails sends none of its bytes, and a body with a length that the body
+// step changed to another length fails with errBodyLength, so the
+// upstream never gets a request framed one way and sent another
+// (S07-08-requests-and-credentials, "Transfer coding"; I498, the
+// security review of PR #812, finding F4).
 func (c *conn) sendBody(req *httpreq.Request) error {
+	body := c.bodyReader(req)
+	defer func() { _ = c.s.Conn.SetReadDeadline(time.Time{}) }()
+	buf := make([]byte, 32<<10)
+	for {
+		n, err := body.Read(buf)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		if n > 0 {
+			if writeErr := c.write(chunk(buf[:n], req.Chunked)); writeErr != nil {
+				return writeErr
+			}
+		}
+		if err != nil {
+			break
+		}
+	}
+	if req.Chunked {
+		return c.write([]byte("0\r\n\r\n"))
+	}
+	return nil
+}
+
+// bodyReader is the body of req as it goes upstream: read from the
+// guest under BodyPause, decoded from its framing, through the body
+// step, and checked against its length.
+func (c *conn) bodyReader(req *httpreq.Request) io.Reader {
 	var body io.Reader
 	if req.Chunked {
 		body = httpreq.NewChunkedReader(c.gr)
@@ -126,29 +159,62 @@ func (c *conn) sendBody(req *httpreq.Request) error {
 		body = &lengthReader{r: c.gr, left: req.ContentLength}
 	}
 	body = &pausedReader{r: body, c: c}
-	defer func() { _ = c.s.Conn.SetReadDeadline(time.Time{}) }()
 	if c.steps.Body != nil {
 		body = c.steps.Body.Body(req, body)
 	}
-	buf := make([]byte, 32<<10)
+	if !req.Chunked {
+		body = &exactReader{r: body, left: req.ContentLength}
+	}
+	return body
+}
+
+// exactReader reads a body that must be left bytes after the body step.
+// A body that ends short, or has more, fails with errBodyLength, and the
+// read that reaches the length reads on to see the body end before it
+// returns its bytes, so the upstream never gets a whole request whose
+// body the body step made longer.
+type exactReader struct {
+	r    io.Reader
+	left int64
+}
+
+func (e *exactReader) Read(p []byte) (int, error) {
+	if e.left == 0 {
+		return 0, io.EOF
+	}
+	n, err := e.r.Read(p)
+	e.left -= int64(n)
+	switch {
+	case e.left < 0:
+		return 0, errBodyLength
+	case e.left == 0 && err == nil:
+		err = bodyEnds(e.r)
+	case e.left > 0 && errors.Is(err, io.EOF):
+		err = errBodyLength
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		return 0, err
+	}
+	return n, err
+}
+
+// errBodyLength is a body with a length whose bytes, after the body
+// step, aren't that length.
+var errBodyLength = errors.New("http1: the request body is not its Content-Length")
+
+// bodyEnds reads body once more after its length: io.EOF when it ends
+// there, errBodyLength when it has another byte, or its error.
+func bodyEnds(body io.Reader) error {
+	var probe [1]byte
 	for {
-		n, err := body.Read(buf)
-		if n > 0 {
-			if writeErr := c.write(chunk(buf[:n], req.Chunked)); writeErr != nil {
-				return writeErr
-			}
-		}
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
+		n, err := body.Read(probe[:])
+		switch {
+		case n > 0:
+			return errBodyLength
+		case err != nil:
 			return err
 		}
 	}
-	if req.Chunked {
-		return c.write([]byte("0\r\n\r\n"))
-	}
-	return nil
 }
 
 // chunk frames b as one chunk, or returns it as it is.
@@ -181,6 +247,10 @@ func (c *conn) bodyFailed(err error) {
 	}
 	if errors.Is(err, os.ErrDeadlineExceeded) {
 		c.reset(RuleBodyTimeout, "the request body paused for longer than "+c.h.bodyPause.String())
+		return
+	}
+	if errors.Is(err, errBodyLength) {
+		c.reset(httpreq.RuleTransferCoding, "the request body after the body step is not its Content-Length")
 		return
 	}
 	c.closeQuietly("the guest's stream ended inside a request body")

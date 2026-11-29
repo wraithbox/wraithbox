@@ -6,12 +6,15 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guesttext"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/httpreq"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/inspect"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
 )
 
@@ -62,17 +65,51 @@ func (c *conn) reset(rule, detail string) {
 
 // upstreamFailed ends a request whose upstream connection failed. Before
 // any byte of the response went to the guest it gets a 502 with
-// upstream-request-failed. A stream that had ended already, which closed
-// the upstream connection, is closed quietly.
+// upstream-request-failed, or the rule of an upstream TLS refusal. A
+// stream that had ended already, which closed the upstream connection,
+// is closed quietly. So is a kept connection that failed before any
+// byte of its next response: the server closed it while it was idle,
+// and the guest's client retries on a new stream as it would after a
+// server's own idle close (I498, the code review of PR #812, finding
+// F2).
 func (c *conn) upstreamFailed(err error, detail string) {
 	if errors.Is(err, handoff.ErrEnded) || isEnded(c.ctl) {
 		c.closeQuietly("the stream ended while a request was upstream")
 		return
 	}
+	if c.idleClosed(err) {
+		c.closeQuietly("the server closed the kept upstream connection before the response")
+		return
+	}
 	// The error can hold the server's text, so it goes to the log cut, as
 	// guest text, and never into the answer.
 	c.h.log.Debug("upstream request failed", slog.String("error", guesttext.LogField(err.Error(), logCut)))
-	c.refuse(&httpreq.Refusal{Status: http.StatusBadGateway, Rule: RuleUpstreamRequestFailed, Detail: detail})
+	rule := RuleUpstreamRequestFailed
+	if _, ok := errors.AsType[*inspect.Refusal](err); ok {
+		rule = upstreamRule(err)
+	}
+	c.refuse(&httpreq.Refusal{Status: http.StatusBadGateway, Rule: rule, Detail: detail})
+}
+
+// idleClosed reports whether err is the end of a kept upstream
+// connection before any byte of the response in flight: a response came
+// whole on it before, and nothing was read since. A deadline isn't one.
+func (c *conn) idleClosed(err error) bool {
+	return c.responses > 0 && c.ul.read == c.readBefore && !errors.Is(err, os.ErrDeadlineExceeded)
+}
+
+// currentMode is the stream's mode under the policy in effect now,
+// which the steps decided by, or the mode at the hand-off when there is
+// no policy (I498, the security review of PR #812, finding F3).
+func currentMode(s *stream.Inspected) stream.Mode {
+	p := s.Control.Policy()
+	if p == nil {
+		return s.Mode
+	}
+	if policy.Mode(p.Endpoints, s.Name, s.Port) == policy.ModeAudit {
+		return stream.ModeAudit
+	}
+	return stream.ModeInspect
 }
 
 // isEnded reports whether the stream has ended.
@@ -112,14 +149,15 @@ func (h *Handler) closedIdle(s *stream.Inspected, requests int) {
 			streamAttrs(s, slog.Int("requests", requests))...)...)
 }
 
-// forwarded logs a request that passed the steps as it goes upstream. It
-// runs inside Control.SendWhileOpen, so it only logs. The policy step
-// logs its own decision (S07-19-request-decisions), so this record is
-// at debug level.
-func (h *Handler) forwarded(s *stream.Inspected, req *httpreq.Request) {
-	h.log.LogAttrs(context.Background(), slog.LevelDebug, "request sent upstream",
-		streamAttrs(s, slog.String("method", guesttext.LogField(req.Method, logCut)),
-			slog.String("path", guesttext.LogField(req.CanonicalPath, logCut)))...)
+// forwarded returns the record step that logs a request that passed the
+// steps as it goes upstream. Its attributes are built here, before
+// Control.SendWhileOpen runs the step, so the step only logs. The policy
+// step logs its own decision (S07-19-request-decisions), so this record
+// is at debug level.
+func (h *Handler) forwarded(s *stream.Inspected, req *httpreq.Request) func() {
+	attrs := streamAttrs(s, slog.String("method", guesttext.LogField(req.Method, logCut)),
+		slog.String("path", guesttext.LogField(req.CanonicalPath, logCut)))
+	return func() { h.log.LogAttrs(context.Background(), slog.LevelDebug, "request sent upstream", attrs...) }
 }
 
 // relayed logs the end of a WebSocket relay.
@@ -137,7 +175,7 @@ func (h *Handler) relayed(s *stream.Inspected, closed bool, toUpstream, toGuest 
 func streamAttrs(s *stream.Inspected, attrs ...slog.Attr) []slog.Attr {
 	all := make([]slog.Attr, 0, len(attrs)+6)
 	all = append(all,
-		slog.String("mode", s.Mode.String()),
+		slog.String("mode", currentMode(s).String()),
 		slog.String("vm", s.VM),
 		slog.Uint64("generation", s.Generation),
 		slog.Uint64("stream_id", s.ID),

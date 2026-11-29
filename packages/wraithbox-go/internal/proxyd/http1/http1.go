@@ -14,9 +14,11 @@
 // stream's binding, no hop-by-hop field and the framing of the body as
 // it is sent. The response goes back with its header fields through the
 // response step. A WebSocket upgrade that the steps allowed relays both
-// ways unchanged after the upstream's 101, as an open stream that the
-// policy's recompute checks again (S07-01-per-vm-policy, "Open
-// streams"). Any other 101 resets the stream with http-tunnel.
+// ways unchanged after the upstream's 101. Any other 101 resets the
+// stream with http-tunnel. Each recompute of the policy checks the
+// request in flight again, a WebSocket relay included, and resets the
+// stream when the new policy no longer allows it (S07-01-per-vm-policy,
+// "Open streams").
 //
 // Every byte read here is the guest's, or a server's the guest picked,
 // so each check fails closed (SEC05-default-deny). A refused request
@@ -34,6 +36,8 @@ import (
 	"context"
 	"log/slog"
 	"net"
+	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
@@ -82,8 +86,16 @@ const (
 	IdleTimeout = 2 * time.Minute
 	// BodyPause bounds each wait for the next bytes of a request body.
 	BodyPause = 30 * time.Second
-	// UpstreamWriteTimeout bounds each write upstream.
+	// UpstreamWriteTimeout bounds each write upstream but the first on
+	// plain HTTP, which inspect.Terminator.Upstream bounds by
+	// stream.FirstSendTimeout.
 	UpstreamWriteTimeout = 30 * time.Second
+	// ResponseHeadTimeout bounds the wait from a request's end to its
+	// response head. A model's answer can take minutes before its head.
+	ResponseHeadTimeout = 10 * time.Minute
+	// ResponsePause bounds each wait for the next bytes of a response
+	// body.
+	ResponsePause = 5 * time.Minute
 	// AnswerTimeout bounds the write of a refusal's answer to the guest.
 	AnswerTimeout = 5 * time.Second
 	// ResponseHeadCap caps the bytes read from upstream for a response's
@@ -92,12 +104,14 @@ const (
 	ResponseHeadCap = 1 << 20
 )
 
-// OpenChecker is what the HTTP policy step implements to let a
-// WebSocket upgrade it allowed stay open after the upstream's 101.
-// OpenCheck returns the check that each recompute runs on the stream
-// (S07-01-per-vm-policy, "Open streams"): it returns a check name when
-// the new policy no longer allows the request. Without it no upgrade
-// relays, and an upstream 101 resets the stream with http-tunnel.
+// OpenChecker is what the HTTP policy step implements so that each
+// recompute checks the request in flight again (S07-01-per-vm-policy,
+// "Open streams"). OpenCheck returns the check for req: it returns a
+// check name when the new policy no longer allows req. The stream
+// registers one check at its first request that passed the steps, and
+// it checks the request whose response is in flight, a WebSocket relay
+// included, and passes between requests. Without it no request goes
+// upstream: each is refused with http-step-missing (SEC05-default-deny).
 type OpenChecker interface {
 	OpenCheck(req *httpreq.Request) func(*policy.Policy) egressmsg.Check
 }
@@ -105,7 +119,10 @@ type OpenChecker interface {
 // Config is what New needs.
 type Config struct {
 	// Steps gives the steps for a stream's requests. A nil Steps, or a
-	// nil result, refuses every request with http-step-missing.
+	// nil result, refuses every request with http-step-missing. Serve
+	// calls it once per stream, so each step's Apply decides by
+	// Control.Policy() at the moment it runs, never by the policy at the
+	// hand-off: a recompute between two requests decides the second.
 	Steps func(s *stream.Inspected) *httpreq.Steps
 	// Audit takes each refusal, or is nil until M3.10 connects it.
 	Audit handoff.Audit
@@ -129,6 +146,8 @@ type Handler struct {
 	idleTimeout   time.Duration
 	bodyPause     time.Duration
 	writeTimeout  time.Duration
+	responseHead  time.Duration
+	responsePause time.Duration
 }
 
 var _ inspect.HTTPHandler = (*Handler)(nil)
@@ -152,6 +171,8 @@ func New(cfg Config) *Handler {
 		idleTimeout:   IdleTimeout,
 		bodyPause:     BodyPause,
 		writeTimeout:  UpstreamWriteTimeout,
+		responseHead:  ResponseHeadTimeout,
+		responsePause: ResponsePause,
 	}
 }
 
@@ -169,9 +190,21 @@ type conn struct {
 	// that passed the steps.
 	up net.Conn
 	ur *bufio.Reader
-	// ul caps what ur reads from up while a response head is read.
-	ul       *headLimit
-	requests int
+	// ul caps what ur reads from up while a response head is read, and
+	// counts what it read.
+	ul *headLimit
+	// checker is the policy step's OpenChecker, nil without one.
+	checker OpenChecker
+	// watched reports that the stream's recompute check is registered.
+	watched bool
+	// inFlight is the request whose response is in flight, which each
+	// recompute checks, or nil between requests.
+	inFlight atomic.Pointer[httpreq.Request]
+	// responses counts the responses read whole on up, and readBefore
+	// is ul.read when the request in flight began to go upstream.
+	responses  int
+	readBefore int64
+	requests   int
 }
 
 // Serve serves the stream's requests until it ends. It ends the stream
@@ -188,11 +221,15 @@ func (h *Handler) Serve(s *inspect.Stream) {
 		}
 	}()
 	var steps *httpreq.Steps
+	var checker OpenChecker
 	if h.steps != nil {
 		steps = h.steps(s.Inspected)
 	}
+	if steps != nil {
+		checker, _ = steps.Policy.(OpenChecker)
+	}
 	c := &conn{
-		h: h, s: s, ctl: s.Inspected.Control, steps: steps, ctx: ctx,
+		h: h, s: s, ctl: s.Inspected.Control, steps: steps, ctx: ctx, checker: checker,
 		binding: httpreq.Binding{Name: s.Inspected.Name, Port: s.Inspected.Port, TLS: s.TLS},
 		gr:      bufio.NewReader(s.Conn),
 	}
@@ -215,11 +252,53 @@ func (c *conn) next() bool {
 		c.refuse(ref)
 		return false
 	}
+	if !c.watch(req) {
+		return false
+	}
 	if c.up == nil && !c.open() {
 		return false
 	}
 	if !c.send(req) {
 		return false
 	}
-	return c.respond(req)
+	if !c.respond(req) {
+		return false
+	}
+	c.inFlight.Store(nil)
+	c.responses++
+	return true
+}
+
+// watch marks req as the request in flight, and at the stream's first
+// request registers the check each recompute runs on it
+// (S07-01-per-vm-policy, "Open streams"; I498, the security review of
+// PR #812, finding F1). A policy step with no OpenChecker gives no such
+// check, so the request is refused with http-step-missing
+// (SEC05-default-deny). AddCheck resets and logs the stream itself
+// when the check fails at once.
+func (c *conn) watch(req *httpreq.Request) bool {
+	if c.checker == nil {
+		c.refuse(&httpreq.Refusal{
+			Status: http.StatusInternalServerError, Rule: httpreq.RuleStepMissing,
+			Detail: "the HTTP policy step gives no check for a policy recompute",
+		})
+		return false
+	}
+	c.inFlight.Store(req)
+	if c.watched {
+		return true
+	}
+	c.watched = true
+	return c.ctl.AddCheck(c.recheck) == ""
+}
+
+// recheck is the stream's recompute check: the policy step's check of
+// the request in flight, or "" between requests, when the next request
+// passes the steps under the new policy.
+func (c *conn) recheck(p *policy.Policy) egressmsg.Check {
+	req := c.inFlight.Load()
+	if req == nil {
+		return ""
+	}
+	return c.checker.OpenCheck(req)(p)
 }

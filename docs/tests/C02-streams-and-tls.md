@@ -716,7 +716,9 @@ loop:
   framing that fails to decode ends the body with the same rule
   (`TestC02ChunkedFraming`).
 - `CONNECT` and `Upgrade: h2c` get a `403` with `http-tunnel` before
-  any step (`TestC02Tunnels`). Without the credential removal step or
+  any step (`TestC02Tunnels`). `TRACE` and `TRACK` get a `403` with
+  `http-trace`, and `trace` reaches the policy step's own check
+  (`TestC02Trace`). Without the credential removal step or
   the HTTP policy step, a request gets `http-step-missing`
   (`TestC02StepMissing`).
 - `FuzzHTTP1RequestHead` and `FuzzCanonicalPath` fuzz the head parser
@@ -746,21 +748,35 @@ with `text/plain` that names the rule and the host and
   step removes `Set-Cookie` (`TestC02HTTP1Bodies`).
 - Three requests reach the upstream on one connection, opened once
   (`TestC02HTTP1KeepAlive`). A refused first request opens none
-  (`TestC02HTTP1RefusedOpensNothing`). A missing step gets a `500`
-  with `http-step-missing` (`TestC02HTTP1StepMissing`).
+  (`TestC02HTTP1RefusedOpensNothing`). A missing step, or a policy
+  step with no recompute check, gets a `500` with `http-step-missing`
+  (`TestC02HTTP1StepMissing`). A request after a policy change that
+  refuses it never reaches the upstream, and its refusal is logged
+  with the current mode (`TestC02HTTP1PolicyChange`).
 - A head past its deadline resets with `http-header-timeout`, on the
   first request and on a later one (`TestC02HTTP1HeaderTimeout`).
 - A refused upstream connection gets a `502` that names its rule, and
   neither the answer nor the log holds a certificate name from the
   error (`TestC02HTTP1UpstreamRefused`). An upstream that closes
   without a response gets a `502` with `upstream-request-failed`
-  (`TestC02HTTP1UpstreamBroken`).
-- An allowed WebSocket upgrade registers an open-stream check and
-  relays (`TestC02HTTP1WebSocket`). An upstream `101` to another
-  request, one answered with another `Upgrade`, and one whose policy
-  step gives no open-stream check reset with `http-tunnel`
-  (`TestC02HTTP1Unexpected101`), and an open-stream check that fails at
-  once resets (`TestC02HTTP1OpenCheckRefuses`).
+  (`TestC02HTTP1UpstreamBroken`). A kept upstream connection that the
+  server closed between requests closes the guest's stream with no
+  answer (`TestC02HTTP1UpstreamIdleClose`). A response head past its
+  bound gets a `502`, and a response body that pauses past its bound
+  resets (`TestC02HTTP1ResponseTimeouts`).
+- An HTTP/1.0 guest that asked to keep the stream gets a body of
+  unknown length unframed, and the stream closes after it
+  (`TestC02HTTP1HTTP10Unframed`). A body that the body step made
+  longer than its length resets with `http-transfer-coding`, and the
+  upstream never gets a whole request (`TestC02HTTP1BodyLength`).
+- Each stream registers one recompute check. A recompute that no
+  longer allows the request in flight resets the stream inside its
+  response, and one between requests doesn't (`TestC02HTTP1Recompute`).
+  A check that fails at its registration resets with nothing sent
+  upstream (`TestC02HTTP1OpenCheckRefuses`).
+- An allowed WebSocket upgrade relays (`TestC02HTTP1WebSocket`). An
+  upstream `101` to another request, or one answered with another
+  `Upgrade`, resets with `http-tunnel` (`TestC02HTTP1Unexpected101`).
 - `FuzzHTTP1Conn` feeds the loop any guest bytes and any upstream
   bytes, and checks that it returns with the stream ended.
 

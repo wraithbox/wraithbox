@@ -121,9 +121,8 @@ A client with no ALPN list gets HTTP/1.1.
 - **Protocol switches.** An upstream `101 Switching Protocols` answer
   resets the stream with the rule `http-tunnel`. The exception is a
   WebSocket upgrade that the host's policy allowed, answered with
-  `Upgrade: websocket`. It relays both ways unchanged, as an open
-  stream that each policy recompute checks again
-  (S07-01-per-vm-policy, "Open streams").
+  `Upgrade: websocket`. It relays both ways unchanged. Each
+  policy recompute checks it again ("HTTP/1.1 connections").
 
 ### HTTP/1.1 connections
 
@@ -138,7 +137,18 @@ These bounds are fixed in code (SEC13-bounded-resources):
 | A request's head, from its first byte | 10 s | reset, `http-header-timeout` |
 | From a response's end to the next request | 2 min | close, `http-idle-timeout` |
 | Each pause inside a request body | 30 s | reset, `http-body-timeout` |
-| Each write upstream | 30 s | `502`, `upstream-request-failed` |
+| The first write upstream on plain HTTP, the first request head | 5 s | `502`, `upstream-request-failed` |
+| Each later write upstream | 30 s | `502`, `upstream-request-failed` |
+| From a request's end to its response head | 10 min | `502`, `upstream-request-failed` |
+| Each pause inside a response body | 5 min | reset, `upstream-request-failed` |
+
+Each recompute checks the request whose response is in flight, a
+WebSocket relay or a server-sent event stream included, and resets the
+stream when the new policy no longer allows it (S07-01-per-vm-policy,
+"Open streams"). The policy step gives this check, and without one every
+request gets `http-step-missing` and none goes upstream. Between
+requests there is nothing to check, because the next request passes
+the steps under the policy in effect when it arrives.
 
 A body has no total cap: it streams through with constant memory. A
 response head, with the interim answers before it, is capped at 1 MiB,
@@ -152,15 +162,20 @@ An upstream connection that fails to open gets a `502` that names its
 rule (S07-07-hosts-and-modes). The answer never holds the error's
 text, which can hold names from the server's certificate. When the
 upstream fails before its response began, the guest gets a `502` with the
-rule `upstream-request-failed`. A response body that breaks off resets
+rule `upstream-request-failed`. The exception is a kept connection that
+the server closed before any byte of the response: the guest's stream
+closes without an answer, as a server's idle close would. The
+client then retries on a new stream. A response body that breaks off resets
 the stream, so the guest can't take it for whole.
 
 The response goes to the guest with HTTP/1.1, the reason phrase of its
 status code, the server's fields without the hop-by-hop ones, through
 the response step, and with the framing `wb-proxyd` sends the body
 with. Interim `1xx` answers other than `101` are dropped, at most 16 of
-them. An upstream `Connection: close`, or a body that runs to the
-connection's end, closes the guest's stream after the response.
+them. An upstream `Connection: close`, a body that runs to the
+connection's end, or a body the guest can't read the end of, such as an
+unframed body to an HTTP/1.0 client, closes the guest's stream after
+the response.
 
 ### SSH
 

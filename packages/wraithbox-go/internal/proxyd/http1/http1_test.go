@@ -250,7 +250,7 @@ func TestC02HTTP1RefusedOpensNothing(t *testing.T) {
 		t.Run(mode.String(), func(t *testing.T) {
 			o := newOrigin(t, nil)
 			e := newEnv(t, o)
-			e.policy.refuse = &httpreq.Refusal{Status: 403, Rule: "http-no-rule", Detail: "test"}
+			e.policy.refuse.Store(&httpreq.Refusal{Status: 403, Rule: "http-no-rule", Detail: "test"})
 			g := e.start(mode)
 			g.send(get("/"))
 			e.wantRefusal(g, mode, http.StatusForbidden, "http-no-rule")
@@ -262,7 +262,7 @@ func TestC02HTTP1RefusedOpensNothing(t *testing.T) {
 // TestC02HTTP1StepMissing: without the policy step, or without the
 // credential removal step, a request gets a 500 with http-step-missing.
 func TestC02HTTP1StepMissing(t *testing.T) {
-	for _, missing := range []string{"policy", "removal", "all"} {
+	for _, missing := range []string{"policy", "removal", "all", "recompute check"} {
 		for _, mode := range modes {
 			t.Run(missing+"/"+mode.String(), func(t *testing.T) {
 				o := newOrigin(t, nil)
@@ -272,6 +272,8 @@ func TestC02HTTP1StepMissing(t *testing.T) {
 					e.steps.Policy = nil
 				case "removal":
 					e.steps.RemoveCredentials = nil
+				case "recompute check":
+					e.steps.Policy = &passStep{}
 				default:
 					e.steps = nil
 				}
@@ -427,7 +429,7 @@ func TestC02HTTP1WebSocket(t *testing.T) {
 		t.Fatalf("got %d %v", resp.StatusCode, resp.Header)
 	}
 	if n := g.ctl.checks.Load(); n != 1 {
-		t.Errorf("%d open-stream checks, want 1", n)
+		t.Errorf("%d recompute checks, want 1 per stream", n)
 	}
 	g.send("\x81\x02hi")
 	buf := make([]byte, 4)
@@ -446,22 +448,15 @@ func TestC02HTTP1WebSocket(t *testing.T) {
 // an allowed WebSocket upgrade resets the stream with http-tunnel, and
 // relays nothing.
 func TestC02HTTP1Unexpected101(t *testing.T) {
-	cases := []struct {
-		name, head, upgrade string
-		noCheck             bool
-	}{
-		{"plain GET", get("/"), "websocket", false},
-		{"WebSocket answered with h2c", wsRequest, "h2c", false},
-		{"policy step with no open-stream check", wsRequest, "websocket", true},
+	cases := []struct{ name, head, upgrade string }{
+		{"plain GET", get("/"), "websocket"},
+		{"WebSocket answered with h2c", wsRequest, "h2c"},
 	}
 	for _, tc := range cases {
 		for _, mode := range modes {
 			t.Run(tc.name+"/"+mode.String(), func(t *testing.T) {
 				o := websocketOrigin(t, tc.upgrade)
 				e := newEnv(t, o)
-				if tc.noCheck {
-					e.steps.Policy = &passStep{}
-				}
 				g := e.start(mode)
 				g.send(tc.head)
 				g.wantEnd("reset")
@@ -475,8 +470,9 @@ func TestC02HTTP1Unexpected101(t *testing.T) {
 	}
 }
 
-// TestC02HTTP1OpenCheckRefuses: an upgrade whose open-stream check fails
-// at once is reset by AddCheck, and relays nothing.
+// TestC02HTTP1OpenCheckRefuses: a stream whose recompute check fails
+// at its registration, at the first request that passed the steps, is
+// reset by AddCheck, and nothing goes upstream.
 func TestC02HTTP1OpenCheckRefuses(t *testing.T) {
 	o := websocketOrigin(t, "websocket")
 	e := newEnv(t, o)
@@ -484,6 +480,7 @@ func TestC02HTTP1OpenCheckRefuses(t *testing.T) {
 	g.ctl.check = "policy-recomputed"
 	g.send(wsRequest)
 	g.wantEnd("reset")
+	e.wantNoUpstream(o)
 }
 
 // TestHTTP1ResponseHeadCap: a response head over ResponseHeadCap gets
