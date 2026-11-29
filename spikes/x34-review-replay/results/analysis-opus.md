@@ -29,6 +29,8 @@ Cells are `A/B/both of n`: reference entries found by run A, by run B, and by bo
 | PR804 | security | today-1 | today-2 | 5/6/5 of 11 | 3/4/3 of 6 | 1/1/1 of 3 | 1/1/1 of 1 | 0/0/0 of 1 | - | 1/1/1 of 1 |
 | PR812 | code | today-1 | today-2 | 4/3/2 of 11 | 2/1/1 of 8 | 1/2/1 of 2 | - | 1/0/0 of 1 | - | 1/2/1 of 3 |
 | PR812 | security | today-1 | today-2 | 3/5/2 of 11 | 1/4/1 of 8 | 2/1/1 of 2 | - | 0/0/0 of 1 | - | 2/2/1 of 3 |
+| Total | code | today-1 | today-2 | 13/12/9 of 38 | 7/6/5 of 23 | 3/3/2 of 7 | 1/2/1 of 4 | 2/1/1 of 4 | - | 3/5/3 of 7 |
+| Total | security | today-1 | today-2 | 18/24/17 of 38 | 9/15/9 of 23 | 4/3/3 of 7 | 3/4/3 of 4 | 2/2/2 of 4 | - | 5/6/4 of 7 |
 
 ### Both reviewers together (the union per pull request)
 
@@ -41,6 +43,7 @@ A replicate of the setup is one code run and one security run, and the key is th
 | PR799 | 6/7/6 of 8 | 2/3/2 of 4 | 1/1/1 of 1 | 1/1/1 of 1 | 2/2/2 of 2 | - | 1/2/1 of 2 | 2 | 6 to 7 / 6 to 7 / 6 to 6 of 8 |
 | PR804 | 7/7/6 of 11 | 4/5/4 of 6 | 2/1/1 of 3 | 1/1/1 of 1 | 0/0/0 of 1 | - | 1/1/1 of 1 | 6 | 6 to 8 / 6 to 7 / 6 to 6 of 11 |
 | PR812 | 5/6/4 of 11 | 2/4/2 of 8 | 2/2/2 of 2 | - | 1/0/0 of 1 | - | 2/3/2 of 3 | 2 | 5 to 6 / 3 to 6 / 2 to 4 of 11 |
+| Total | 23/26/21 of 39 | 11/16/11 of 23 | 5/4/4 of 7 | 4/4/4 of 5 | 3/2/2 of 4 | - | 5/7/5 of 7 | | |
 
 ### Range of recall per pull request and reviewer, over every valid replicate
 
@@ -62,11 +65,19 @@ A replicate of the setup is one code run and one security run, and the key is th
 | PR812 | security | 2 | 3, 5 | 11 |
 | PR812 | both | 2 x 2 | 3 to 6 | 11 |
 
-### How large a difference one run can show
+### How large a difference is more than chance
 
-- code: two runs of one setup disagree on 13% of reference entries (mean over 5 pull requests). Over the 57 entries of the nine pull requests the difference of two totals has a standard deviation of 2.8 entries, so one run of each setup shows a difference of about 6 entries (10% of the key), and two runs of each about 4 (7%).
-- security: two runs of one setup disagree on 17% of reference entries (mean over 5 pull requests). Over the 57 entries of the nine pull requests the difference of two totals has a standard deviation of 3.1 entries, so one run of each setup shows a difference of about 6 entries (11% of the key), and two runs of each about 4 (8%).
-- both reviewers: two runs of one setup disagree on 16% of reference entries (mean over 5 pull requests). Over the 58 entries of the nine pull requests the difference of two totals has a standard deviation of 3.0 entries, so one run of each setup shows a difference of about 6 entries (10% of the key), and two runs of each about 4 (7%).
+The rate is pooled over the today-1 and today-2 runs of the five pull requests that ran twice. The cutoff is twice the standard deviation of the difference of two totals over the nine pull requests: two setups that are the same differ by more about 1 time in 20. The range comes from the exact 95% range of the disagreeing count. A real difference is seen 80% of the time when it is 2.84 standard deviations. Two runs per setup compare the means of two runs.
+
+| Reviewer | Disagreeing entries | Rate | Rate, 95% range | Entries, nine PRs | Cutoff, one run | Range | Cutoff, two runs | Range | Seen 80% of the time, one run | Two runs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| code | 7 of 38 | 18% | 8% to 34% | 57 | 6.5 | 4.2 to 8.8 | 4.6 | 3.0 to 6.3 | 9.2 | 6.5 |
+| security | 8 of 38 | 21% | 10% to 37% | 57 | 6.9 | 4.7 to 9.2 | 4.9 | 3.3 to 6.5 | 9.8 | 7.0 |
+| both reviewers | 7 of 39 | 18% | 8% to 34% | 58 | 6.5 | 4.2 to 8.8 | 4.6 | 3.0 to 6.2 | 9.2 | 6.5 |
+
+On the five pull requests alone, the cutoff for one run is twice the square root of the disagreeing count:
+- code: 7 disagreeing entries of 38, cutoff 5.3.
+- security: 8 disagreeing entries of 38, cutoff 5.7.
 
 ## Replay against the original round 1 reviews
 

@@ -115,8 +115,10 @@ valid judging shows `(not judged)` and counts no finds.
   its first line and link its location at the head.
 - `results/analysis-opus.md` and `results/analysis-sonnet.md`: the
   output of `analysis.py [<judge>]`. Replay against replay on PR734,
-  PR740, PR799, PR804 and PR812 per reviewer and for both together, the
-  difference one run can show, replay against the originals, the
+  PR740, PR799, PR804 and PR812 per reviewer and for both together,
+  with the today-1 against today-2 totals, the cutoff on a difference
+  from the pooled disagreement rate of those runs (with its 95% range
+  and the size seen 80% of the time), replay against the originals, the
   today-1 scorecard, the cost per setup, and the judges split into
   matching and validity.
 - `results/today-1-lists.md`: the output of `lists.py <this directory>`.
@@ -124,6 +126,11 @@ valid judging shows `(not judged)` and counts no finds.
   valid findings, and the rating differences by direction.
 - `results/judges.md`: the output of `judges claude-opus-5-5-medium
   claude-sonnet-5-5-medium`, finding by finding.
+- `results/shift.md`: the output of `shift.py`. The security reviewer's
+  today-1 and today-2 runs on the five pull requests that ran twice,
+  under both judges, with the pool size each judging saw, the verdict
+  mix, and for each entry only one run found, the other run's findings
+  in the same file.
 
 `analysis.py` reads the runs and judgings in `X34_HOME` and starts no
 session. Key ids are compared without their rating suffix

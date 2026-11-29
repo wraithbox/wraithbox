@@ -39,17 +39,29 @@ def in_group(e, g):
     return e["rating"] == "must-fix" if g == "must-fix" else e["coarse"] == g
 
 
-def ab_row(key, fa, fb):
-    """Found by A, by B and by both, per group, as `a/b/both of n`."""
-    cells = []
+def ab_counts(key, fa, fb):
+    """Found by A, by B and by both, and the entries, per group."""
+    counts = {}
     for g in ("all",) + GROUPS:
         ids = {i for i, e in key.items() if g == "all" or in_group(e, g)}
-        if not ids:
-            cells.append("-")
-            continue
         a, b = fa & ids, fb & ids
-        cells.append(f"{len(a)}/{len(b)}/{len(a & b)} of {len(ids)}")
-    return cells
+        counts[g] = (len(a), len(b), len(a & b), len(ids))
+    return counts
+
+
+def cells_of(counts):
+    """`a/b/both of n` per group, `-` for an empty group."""
+    return [f"{a}/{b}/{both} of {n}" if n else "-" for a, b, both, n in counts.values()]
+
+
+def add_counts(total, counts):
+    for g, c in counts.items():
+        total[g] = tuple(x + y for x, y in zip(total.get(g, (0, 0, 0, 0)), c))
+
+
+def ab_row(key, fa, fb):
+    """Found by A, by B and by both, per group, as `a/b/both of n`."""
+    return cells_of(ab_counts(key, fa, fb))
 
 
 def noise(scored):
@@ -60,7 +72,8 @@ def noise(scored):
     hdr = "| PR | Reviewer | Run A | Run B | All | " + " | ".join(GROUPS) + " |"
     out(hdr)
     out("|" + "---|" * (hdr.count("|") - 1))
-    sym = []  # (pr, reviewer, entries found by one run only, key size)
+    sym = []  # (pr, reviewer, entries found by one run only, key size), today-1 against today-2
+    totals = {"code": {}, "security": {}}
     for pr in NOISE_PRS:
         for review in ("code", "security"):
             reps = sorted([(r, s) for r, s in scored if r["pr"] == pr and r["review"] == review],
@@ -69,7 +82,11 @@ def noise(scored):
                 key = key_of(ra)
                 fa, fb = set(sa["found"]), set(sb["found"])
                 out(f"| PR{pr} | {review} | {ra['label']} | {rb['label']} | " + " | ".join(ab_row(key, fa, fb)) + " |")
-                sym.append((pr, review, len(fa ^ fb), len(key)))
+                if (ra["label"], rb["label"]) == ("today-1", "today-2"):
+                    sym.append((pr, review, len(fa ^ fb), len(key)))
+                    add_counts(totals[review], ab_counts(key, fa, fb))
+    for review, total in totals.items():
+        out(f"| Total | {review} | today-1 | today-2 | " + " | ".join(cells_of(total)) + " |")
     out("\n### Both reviewers together (the union per pull request)\n")
     out("A replicate of the setup is one code run and one security run, and the key is the union of both "
         "reviewers' keys (PR734's two reviews ran at different heads, so its union key has two entries). "
@@ -78,7 +95,8 @@ def noise(scored):
     out("| PR | All, today-1 against today-2 | " + " | ".join(GROUPS) +
         " | Disjoint pairs | A/B/both, range |")
     out("|" + "---|" * (len(GROUPS) + 4))
-    usym = []
+    usym = []  # (pr, entries found by one replicate only, key size), today-1 against today-2
+    utotal = {}
     for pr in NOISE_PRS:
         code = [(r, s) for r, s in scored if r["pr"] == pr and r["review"] == "code"]
         sec = [(r, s) for r, s in scored if r["pr"] == pr and r["review"] == "security"]
@@ -91,7 +109,9 @@ def noise(scored):
         for c, s in itertools.product(code, sec):
             if c[0]["label"] == s[0]["label"]:
                 by_label[c[0]["label"]] = found(c, s)
-        canon = ab_row(key, by_label["today-1"], by_label["today-2"])
+        canon_counts = ab_counts(key, by_label["today-1"], by_label["today-2"])
+        add_counts(utotal, canon_counts)
+        canon = cells_of(canon_counts)
         pairs = []
         for (ca, sa), (cb, sb) in itertools.combinations(list(itertools.product(code, sec)), 2):
             if ca[0]["run"] != cb[0]["run"] and sa[0]["run"] != sb[0]["run"]:
@@ -99,7 +119,8 @@ def noise(scored):
                 pairs.append((len(fa), len(fb), len(fa & fb), len(fa ^ fb)))
         rng = [f"{min(p[i] for p in pairs)} to {max(p[i] for p in pairs)}" for i in range(3)]
         out(f"| PR{pr} | " + " | ".join(canon) + f" | {len(pairs)} | {rng[0]} / {rng[1]} / {rng[2]} of {len(key)} |")
-        usym.append((pr, sum(p[3] for p in pairs) / len(pairs), len(key)))
+        usym.append((pr, len(by_label["today-1"] ^ by_label["today-2"]), len(key)))
+    out("| Total | " + " | ".join(cells_of(utotal)) + " | | |")
     return sym, usym
 
 
@@ -122,35 +143,74 @@ def ranges(scored):
             out(f"| PR{pr} | {review} | {len(ss)} | {', '.join(map(str, vals))} | {ss[0]['key']} |")
 
 
+def binom_cdf(k, n, p):
+    return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k + 1))
+
+
+def rate_range(d, n, level=0.95):
+    """The exact (Clopper-Pearson) range of a rate seen as d of n, by bisection."""
+    tail = (1 - level) / 2
+
+    def solve(f):
+        lo, hi = 0.0, 1.0
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if f(mid) else (lo, mid)
+        return (lo + hi) / 2
+
+    low = 0.0 if d == 0 else solve(lambda p: 1 - binom_cdf(d - 1, n, p) < tail)
+    high = 1.0 if d == n else solve(lambda p: binom_cdf(d, n, p) > tail)
+    return low, high
+
+
+Z_CUT = 2.0  # the cutoff: about 1 in 20 identical setups differ by more, both ways together
+Z_POWER = 0.8416  # added to Z_CUT, a real difference of that size is seen 80% of the time
+
+
 def threshold(sym, usym, scored):
-    """How far apart two setups' totals over the nine pull requests must be
-    before one run of each shows it. Two runs of one setup differ, entry by
-    entry, in the entries only one of them found: for an entry found with
-    chance p, a run pair disagrees on it with chance 2p(1-p), which is also
-    the variance of the difference. So the variance of the difference of two
-    totals is the expected count of entries found by one run only."""
-    out("\n### How large a difference one run can show\n")
+    """How far apart two setups' totals over the nine pull requests can be
+    by chance alone. Two runs of one setup differ, entry by entry, in the
+    entries only one of them found: for an entry found with chance p, a run
+    pair disagrees on it with chance 2p(1-p), which is also the variance of
+    the difference. So, with entries independent of each other and the same
+    rate for both setups, the variance of the difference of two totals is
+    the expected count of entries found by one run only. The rate is pooled
+    over the today-1 and today-2 runs of the five pull requests that ran
+    twice: disagreeing entries over entries."""
+    out("\n### How large a difference is more than chance\n")
+    out("The rate is pooled over the today-1 and today-2 runs of the five pull requests that ran twice. "
+        "The cutoff is twice the standard deviation of the difference of two totals over the nine pull "
+        "requests: two setups that are the same differ by more about 1 time in 20. The range comes from the "
+        "exact 95% range of the disagreeing count. A real difference is seen 80% of the time when it is "
+        f"{Z_CUT + Z_POWER:.2f} standard deviations. Two runs per setup compare the means of two runs.\n")
+    out("| Reviewer | Disagreeing entries | Rate | Rate, 95% range | Entries, nine PRs | Cutoff, one run "
+        "| Range | Cutoff, two runs | Range | Seen 80% of the time, one run | Two runs |")
+    out("|" + "---|" * 11)
     t1 = [r for r, s in scored if r["label"] == "today-1"]
     n9s = {review: sum(len(key_of(r)) for r in t1 if r["review"] == review) for review in ("code", "security")}
     n9s["both reviewers"] = sum(len(key_of(next(r for r in t1 if r["pr"] == pr and r["review"] == "code"))
                                     | key_of(next(r for r in t1 if r["pr"] == pr and r["review"] == "security")))
                                 for pr in {r["pr"] for r in t1})
-    for name, rows in (("code", [x for x in sym if x[1] == "code"]),
-                       ("security", [x for x in sym if x[1] == "security"]),
-                       ("both reviewers", [(p, "u", d, n) for p, d, n in usym])):
+    for name, rows in (("code", [(d, n) for _, rv, d, n in sym if rv == "code"]),
+                       ("security", [(d, n) for _, rv, d, n in sym if rv == "security"]),
+                       ("both reviewers", [(d, n) for _, d, n in usym])):
+        d, n = sum(x[0] for x in rows), sum(x[1] for x in rows)
         n9 = n9s[name]
-        # Average each pull request's pairs first, so a PR with more replicates doesn't weigh more.
-        per_pr = {}
-        for pr, _, d, n in rows:
-            per_pr.setdefault(pr, []).append(d / n)
-        rate = sum(sum(v) / len(v) for v in per_pr.values()) / len(per_pr)
-        var = rate * n9
-        sd = math.sqrt(var)
-        out(f"- {name}: two runs of one setup disagree on {rate:.0%} of reference entries "
-            f"(mean over {len(per_pr)} pull requests). Over the {n9} entries of the nine pull requests the "
-            f"difference of two totals has a standard deviation of {sd:.1f} entries, so one run of each setup "
-            f"shows a difference of about {2 * sd:.0f} entries ({2 * sd / n9:.0%} of the key), and two runs of "
-            f"each about {2 * sd / math.sqrt(2):.0f} ({2 * sd / math.sqrt(2) / n9:.0%}).")
+        rate = d / n
+        lo, hi = rate_range(d, n)
+
+        def cut(r, z=Z_CUT, runs=1):
+            return z * math.sqrt(r * n9 / runs)
+
+        out(f"| {name} | {d} of {n} | {rate:.0%} | {lo:.0%} to {hi:.0%} | {n9} | {cut(rate):.1f} | "
+            f"{cut(lo):.1f} to {cut(hi):.1f} | {cut(rate, runs=2):.1f} | {cut(lo, runs=2):.1f} to "
+            f"{cut(hi, runs=2):.1f} | {cut(rate, Z_CUT + Z_POWER):.1f} | {cut(rate, Z_CUT + Z_POWER, 2):.1f} |")
+    out("\nOn the five pull requests alone, the cutoff for one run is twice the square root of the "
+        "disagreeing count:")
+    for name, rows in (("code", [x for x in sym if x[1] == "code"]),
+                       ("security", [x for x in sym if x[1] == "security"])):
+        d, n = sum(x[2] for x in rows), sum(x[3] for x in rows)
+        out(f"- {name}: {d} disagreeing entries of {n}, cutoff {2 * math.sqrt(d):.1f}.")
 
 
 def scorecard(scored, label="today-1"):
