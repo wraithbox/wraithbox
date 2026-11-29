@@ -286,9 +286,9 @@ func (e *env) start(mode stream.Mode) *guest {
 		e.t.Fatalf("the client is a %T", client)
 	}
 	ctl := newFakeCtl(server)
-	n, nref := dnsname.FromHost(testName)
-	if nref != nil {
-		e.t.Fatal(nref)
+	n, nameErr := dnsname.FromHost(testName)
+	if nameErr != nil {
+		e.t.Fatal(nameErr)
 	}
 	s := &inspect.Stream{
 		Inspected: &stream.Inspected{

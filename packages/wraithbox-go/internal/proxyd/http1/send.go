@@ -134,8 +134,8 @@ func (c *conn) sendBody(req *httpreq.Request) error {
 	for {
 		n, err := body.Read(buf)
 		if n > 0 {
-			if werr := c.write(chunk(buf[:n], req.Chunked)); werr != nil {
-				return werr
+			if writeErr := c.write(chunk(buf[:n], req.Chunked)); writeErr != nil {
+				return writeErr
 			}
 		}
 		if errors.Is(err, io.EOF) {

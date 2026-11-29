@@ -1,7 +1,8 @@
 // Package http1 serves HTTP/1.1 on an inspected stream, TLS that
 // internal/proxyd/inspect terminated or plain HTTP on port 80
 // (S07-08-requests-and-credentials, "Request form";
-// S07-15-non-http-streams, "Inside TLS on an inspected host";
+// S07-15-non-http-streams, "Inside TLS on an inspected host" and "HTTP/1.1
+// connections";
 // S07-16-tls-and-tunnels). Its Handler is inspect's HTTPHandler.
 //
 // For each request on the stream it reads the head with httpreq's
@@ -60,8 +61,8 @@ const (
 	RuleIdleTimeout = "http-idle-timeout"
 	// RuleUpstreamRequestFailed: the upstream connection failed while
 	// wb-proxyd sent a request or read its response, or the response
-	// wasn't in the form of RFC 9112 (S07-08-requests-and-credentials,
-	// "Request form").
+	// wasn't in the form of RFC 9112 (S07-15-non-http-streams,
+	// "HTTP/1.1 connections").
 	RuleUpstreamRequestFailed = "upstream-request-failed"
 	// RuleTunnel: an upstream 101 to a request that wasn't a WebSocket
 	// upgrade the steps allowed (S07-15-non-http-streams, "Protocol
@@ -69,8 +70,8 @@ const (
 	RuleTunnel = httpreq.RuleTunnel
 )
 
-// Bounds fixed in code (SEC13-bounded-resources; S04-08-records-and-bounds,
-// "Host work the guest can cause").
+// Bounds fixed in code (SEC13-bounded-resources; S07-15-non-http-streams,
+// "HTTP/1.1 connections"; S04-08-records-and-bounds).
 const (
 	// HeaderTimeout runs from a request's first byte to the end of its
 	// head. On the first request it runs from the hand-over to Serve,

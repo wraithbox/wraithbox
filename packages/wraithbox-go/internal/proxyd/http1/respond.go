@@ -191,8 +191,8 @@ func (c *conn) toGuest(head []byte, req *httpreq.Request, resp *http.Response) e
 	for {
 		n, err := resp.Body.Read(buf)
 		if n > 0 {
-			if _, werr := c.s.Conn.Write(chunk(buf[:n], chunked)); werr != nil {
-				return &guestWriteError{err: werr}
+			if _, writeErr := c.s.Conn.Write(chunk(buf[:n], chunked)); writeErr != nil {
+				return &guestWriteError{err: writeErr}
 			}
 		}
 		if errors.Is(err, io.EOF) {
