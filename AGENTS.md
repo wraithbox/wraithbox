@@ -61,6 +61,8 @@ Fresh clone: `mise trust && mise install`, then `mise run install`.
 | `mise run vuln` | osv-scanner + govulncheck; network, no token; govulncheck findings warn |
 | `mise run doc:index` | Rewrite the tables of the indexes in `docs/` (S00-index, …); the build fails when one is stale |
 | `mise run gh:labels` | Create/update GitHub labels from `.github/labels.yml` |
+| `mise run scripts:test` | `bun test ./scripts`: the tests of `scripts/`; part of `mise run test` and `ci` |
+| `mise run spike:clean [x<NN>...]` | Remove a spike's VM bundles from the spike cache; without arguments, list the cache (`docs/agents/spikes.md`) |
 | `mise run campaign <cmd> <n>` | A campaign's ledger, limits, headless waves and report (`docs/agents/campaigns.md`) |
 
 Tasks are namespaced `<lang>:<verb>`: `go:test`, `swift:lint`,
