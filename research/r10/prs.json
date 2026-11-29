@@ -1,0 +1,1623 @@
+[
+ {
+  "number": 608,
+  "title": "docs(spec): explain the testmanagerd failure in the guest instructions, not on the host",
+  "campaign": "604",
+  "base": "train/604",
+  "head": "docs/224-testmanagerd-process",
+  "state": "MERGED",
+  "created": "2026-11-08T20:04:51Z",
+  "merged": "2026-11-08T20:59:43Z",
+  "closed": "2026-11-08T20:59:43Z",
+  "size": 125,
+  "code": 0,
+  "files": 7,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-08T20:45:47Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-08T20:52:51Z",
+   "2026-11-08T20:57:13Z"
+  ]
+ },
+ {
+  "number": 612,
+  "title": "feat(wb): refuse a git directory that holds a link resolving outside it",
+  "campaign": "604",
+  "base": "train/604",
+  "head": "feat/388-git-dir-symlinks",
+  "state": "MERGED",
+  "created": "2026-11-08T20:53:05Z",
+  "merged": "2026-11-08T21:39:16Z",
+  "closed": "2026-11-08T21:39:16Z",
+  "size": 484,
+  "code": 393,
+  "files": 9,
+  "commits": 6,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-08T20:57:00Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-08T21:10:33Z",
+   "2026-11-08T21:31:13Z"
+  ]
+ },
+ {
+  "number": 613,
+  "title": "feat(proxyd): strict HTTP/1.1 request head, request form and steps",
+  "campaign": "604",
+  "base": "main",
+  "head": "feat/498-proxyd-http1-inspected",
+  "state": "MERGED",
+  "created": "2026-11-08T20:57:07Z",
+  "merged": "2026-11-28T18:07:24Z",
+  "closed": "2026-11-28T18:07:24Z",
+  "size": 1666,
+  "code": 1613,
+  "files": 15,
+  "commits": 4,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-08T21:01:42Z",
+    "verdict": "needs changes",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-08T21:08:28Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-08T21:21:55Z",
+    "verdict": "needs changes",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-08T21:24:02Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 3,
+    "at": "2026-11-08T21:29:15Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-08T21:27:37Z"
+  ]
+ },
+ {
+  "number": 619,
+  "title": "docs(spikes): X31-admin-channel answered yes, with conditions",
+  "campaign": "604",
+  "base": "train/604",
+  "head": "docs/x31-admin-channel-result",
+  "state": "MERGED",
+  "created": "2026-11-08T21:05:54Z",
+  "merged": "2026-11-08T21:27:54Z",
+  "closed": "2026-11-08T21:27:54Z",
+  "size": 412,
+  "code": 0,
+  "files": 8,
+  "commits": 5,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-08T21:12:07Z",
+    "verdict": "needs changes",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-08T21:14:03Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-08T21:21:33Z",
+    "verdict": "needs changes",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 3,
+    "at": "2026-11-08T21:27:03Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-08T21:19:48Z",
+   "2026-11-08T21:25:47Z"
+  ]
+ },
+ {
+  "number": 620,
+  "title": "docs(spikes): X30 result, the installer refuses a changed restore image",
+  "campaign": "604",
+  "base": "train/604",
+  "head": "docs/x30-installer-trust-result",
+  "state": "MERGED",
+  "created": "2026-11-08T21:14:26Z",
+  "merged": "2026-11-08T21:46:59Z",
+  "closed": "2026-11-08T21:46:59Z",
+  "size": 358,
+  "code": 0,
+  "files": 11,
+  "commits": 4,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-08T21:19:46Z",
+    "verdict": "needs changes",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-08T21:29:04Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-08T21:44:36Z"
+  ]
+ },
+ {
+  "number": 625,
+  "title": "fix(swift): wb-vmd-layer gets a layer slot of its own",
+  "campaign": "622",
+  "base": "train/622",
+  "head": "fix/463-vmd-layer-slot",
+  "state": "MERGED",
+  "created": "2026-11-09T18:06:48Z",
+  "merged": "2026-11-09T18:46:25Z",
+  "closed": "2026-11-09T18:46:25Z",
+  "size": 170,
+  "code": 126,
+  "files": 13,
+  "commits": 3,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-09T18:22:58Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 4
+   }
+  ],
+  "rechecks": [
+   "2026-11-09T18:28:50Z"
+  ]
+ },
+ {
+  "number": 626,
+  "title": "docs(spec): Xcode image from a host-built read-only disk",
+  "campaign": "622",
+  "base": "train/622",
+  "head": "docs/194-xcode-image-variant",
+  "state": "MERGED",
+  "created": "2026-11-09T18:10:31Z",
+  "merged": "2026-11-09T20:14:49Z",
+  "closed": "2026-11-09T20:14:50Z",
+  "size": 582,
+  "code": 0,
+  "files": 15,
+  "commits": 6,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-09T18:23:02Z",
+    "verdict": "needs changes",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-09T18:23:03Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 6,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-09T18:37:52Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-09T18:38:25Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 3,
+    "at": "2026-11-09T20:08:08Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 3,
+    "at": "2026-11-09T20:08:40Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 3,
+    "at": "2026-11-09T20:13:51Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-09T18:43:00Z",
+   "2026-11-09T20:13:53Z"
+  ]
+ },
+ {
+  "number": 628,
+  "title": "feat(proxyd): a fresh hand-off socket and ActivePeriodStart clear a VM's state",
+  "campaign": "622",
+  "base": "train/622",
+  "head": "feat/573-proxyd-fresh-start",
+  "state": "MERGED",
+  "created": "2026-11-09T18:12:09Z",
+  "merged": "2026-11-09T18:45:54Z",
+  "closed": "2026-11-09T18:45:54Z",
+  "size": 892,
+  "code": 853,
+  "files": 18,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-09T18:22:59Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 3
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-09T18:23:01Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 2,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-09T18:29:13Z"
+  ]
+ },
+ {
+  "number": 638,
+  "title": "fix(go): keep a passed socket open until its receiver holds it",
+  "campaign": "622",
+  "base": "train/622",
+  "head": "fix/633-fresh-handoff-einval",
+  "state": "MERGED",
+  "created": "2026-11-09T21:07:31Z",
+  "merged": "2026-11-09T21:19:36Z",
+  "closed": "2026-11-09T21:19:36Z",
+  "size": 39,
+  "code": 39,
+  "files": 4,
+  "commits": 1,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-09T21:15:25Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-09T21:19:03Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 0
+   }
+  ],
+  "rechecks": []
+ },
+ {
+  "number": 722,
+  "title": "fix(netd): record a refusal before the guest can see it",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "fix/569-netd-record-before-reset",
+  "state": "MERGED",
+  "created": "2026-11-10T12:50:51Z",
+  "merged": "2026-11-10T13:31:43Z",
+  "closed": "2026-11-10T13:31:43Z",
+  "size": 127,
+  "code": 127,
+  "files": 6,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T13:16:03Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 3,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T13:16:04Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 2
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-10T13:26:42Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-10T13:26:43Z"
+  ]
+ },
+ {
+  "number": 725,
+  "title": "test(swift): wait for wb-hostd's close before the hand-off send fails",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "fix/580-vmd-sendfailed-flake",
+  "state": "MERGED",
+  "created": "2026-11-10T12:52:39Z",
+  "merged": "2026-11-10T13:32:49Z",
+  "closed": "2026-11-10T13:32:49Z",
+  "size": 25,
+  "code": 25,
+  "files": 3,
+  "commits": 1,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T13:16:01Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 2
+   }
+  ],
+  "rechecks": []
+ },
+ {
+  "number": 726,
+  "title": "test(guestlink): wait through CONNECTING before the drop in TestDialerRefusesSecondCall",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "chore/547-flaky-ci-2026-10-26",
+  "state": "MERGED",
+  "created": "2026-11-10T12:52:52Z",
+  "merged": "2026-11-10T13:33:00Z",
+  "closed": "2026-11-10T13:33:00Z",
+  "size": 8,
+  "code": 8,
+  "files": 1,
+  "commits": 1,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T13:16:00Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 2
+   }
+  ],
+  "rechecks": []
+ },
+ {
+  "number": 727,
+  "title": "fix(hostd): keep a passed hand-off socket until wb-proxyd holds it",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "fix/637-descriptor-close-after-receive",
+  "state": "MERGED",
+  "created": "2026-11-10T12:58:29Z",
+  "merged": "2026-11-10T13:32:28Z",
+  "closed": "2026-11-10T13:32:28Z",
+  "size": 385,
+  "code": 333,
+  "files": 14,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T13:16:06Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 2,
+    "drop": 2
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T13:16:07Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 6,
+    "drop": 1
+   }
+  ],
+  "rechecks": [
+   "2026-11-10T13:23:10Z"
+  ]
+ },
+ {
+  "number": 733,
+  "title": "test(netd): decide TestAnswerFails slow cases with a synctest clock",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "fix/589-report-slow-deterministic",
+  "state": "MERGED",
+  "created": "2026-11-10T14:02:36Z",
+  "merged": "2026-11-10T14:55:05Z",
+  "closed": "2026-11-10T14:55:05Z",
+  "size": 93,
+  "code": 93,
+  "files": 1,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T14:13:32Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T14:41:07Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 2,
+    "drop": 1
+   }
+  ],
+  "rechecks": [
+   "2026-11-10T14:44:59Z"
+  ]
+ },
+ {
+  "number": 734,
+  "title": "test(hostd): TestShellOpenHeld waits for the handler's end before the kills",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "fix/634-shell-open-held-kill-wait",
+  "state": "MERGED",
+  "created": "2026-11-10T14:02:36Z",
+  "merged": "2026-11-10T14:55:48Z",
+  "closed": "2026-11-10T14:55:48Z",
+  "size": 29,
+  "code": 29,
+  "files": 1,
+  "commits": 3,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T14:13:34Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 2
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T14:41:08Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-10T14:19:36Z",
+   "2026-11-10T14:47:24Z"
+  ]
+ },
+ {
+  "number": 735,
+  "title": "fix(proxyd): refuse a GitLab project id with an empty segment",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "fix/577-gitlab-empty-segment",
+  "state": "MERGED",
+  "created": "2026-11-10T14:02:52Z",
+  "merged": "2026-11-10T14:29:38Z",
+  "closed": "2026-11-10T14:29:38Z",
+  "size": 31,
+  "code": 27,
+  "files": 5,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T14:13:35Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 2,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T14:13:36Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 2,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-10T14:17:22Z"
+  ]
+ },
+ {
+  "number": 738,
+  "title": "fix(proxyd): check a pass stream's end in one step with its ClientHello send",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "fix/598-proxyd-clienthello-reset",
+  "state": "MERGED",
+  "created": "2026-11-10T15:18:14Z",
+  "merged": "2026-11-10T16:43:15Z",
+  "closed": "2026-11-10T16:43:15Z",
+  "size": 340,
+  "code": 332,
+  "files": 8,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T15:45:09Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T15:45:10Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 2
+   }
+  ],
+  "rechecks": [
+   "2026-11-10T15:51:35Z"
+  ]
+ },
+ {
+  "number": 739,
+  "title": "feat(netd): drop DNS queries over the rate at once, not held",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "feat/566-dns-rate-no-hold",
+  "state": "MERGED",
+  "created": "2026-11-10T15:22:09Z",
+  "merged": "2026-11-10T16:48:22Z",
+  "closed": "2026-11-10T16:48:22Z",
+  "size": 276,
+  "code": 182,
+  "files": 9,
+  "commits": 3,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T15:45:11Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 3,
+    "drop": 3
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T15:45:13Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 1
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-10T15:53:24Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 2,
+    "drop": 1
+   }
+  ],
+  "rechecks": [
+   "2026-11-10T15:53:26Z"
+  ]
+ },
+ {
+  "number": 740,
+  "title": "feat(hostd): hold back an event sender that ignores its budget",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "feat/541-audit-backpressure",
+  "state": "MERGED",
+  "created": "2026-11-10T15:23:32Z",
+  "merged": "2026-11-10T20:12:47Z",
+  "closed": "2026-11-10T20:12:47Z",
+  "size": 1450,
+  "code": 1384,
+  "files": 16,
+  "commits": 7,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T15:45:14Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 3,
+    "drop": 4
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T15:45:16Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 5,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-10T16:05:54Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 2,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-10T16:08:48Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 4,
+    "at": "2026-11-10T20:12:30Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-10T16:17:39Z"
+  ]
+ },
+ {
+  "number": 746,
+  "title": "fix(netd): keep a handed-off stream's end open until wb-proxyd holds it",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "fix/647-netd-stream-keep",
+  "state": "MERGED",
+  "created": "2026-11-10T17:27:16Z",
+  "merged": "2026-11-10T20:00:46Z",
+  "closed": "2026-11-10T20:00:46Z",
+  "size": 409,
+  "code": 365,
+  "files": 7,
+  "commits": 4,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T17:45:34Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 4,
+    "drop": 4
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T17:45:36Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 3,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-10T18:02:02Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-10T18:04:08Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 0
+   }
+  ],
+  "rechecks": []
+ },
+ {
+  "number": 747,
+  "title": "fix(vmd): keep a passed descriptor until wb-hostd acknowledges it",
+  "campaign": "720",
+  "base": "train/720",
+  "head": "fix/648-vmd-descriptor-ack",
+  "state": "MERGED",
+  "created": "2026-11-10T17:32:09Z",
+  "merged": "2026-11-10T20:19:11Z",
+  "closed": "2026-11-10T20:19:11Z",
+  "size": 1870,
+  "code": 1789,
+  "files": 23,
+  "commits": 4,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-10T17:45:37Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 3,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-10T17:45:38Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 1
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-10T18:03:10Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-10T20:16:22Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-10T18:01:38Z"
+  ]
+ },
+ {
+  "number": 794,
+  "title": "fix(netd): send the hand-off refusals to the event channel",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "fix/730-netd-handoff-audit-events",
+  "state": "MERGED",
+  "created": "2026-11-28T20:01:27Z",
+  "merged": "2026-11-28T20:38:33Z",
+  "closed": "2026-11-28T20:38:33Z",
+  "size": 714,
+  "code": 712,
+  "files": 15,
+  "commits": 5,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-28T20:14:04Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 3
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-28T20:14:06Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 1
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-28T20:23:46Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-28T20:27:13Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-28T20:31:14Z"
+  ]
+ },
+ {
+  "number": 795,
+  "title": "fix(proxyd): write a wildcard name again when a period starts during its write",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "fix/630-wildcard-report-period-race",
+  "state": "MERGED",
+  "created": "2026-11-28T20:01:51Z",
+  "merged": "2026-11-28T20:39:06Z",
+  "closed": "2026-11-28T20:39:07Z",
+  "size": 536,
+  "code": 504,
+  "files": 8,
+  "commits": 6,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-28T20:14:07Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 2
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-28T20:14:09Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 1
+   }
+  ],
+  "rechecks": [
+   "2026-11-28T20:21:50Z"
+  ]
+ },
+ {
+  "number": 798,
+  "title": "fix(netd): decide a late write or send on the clock, not ctx.Err()",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "fix/736-pool-within-deadline",
+  "state": "MERGED",
+  "created": "2026-11-28T21:09:39Z",
+  "merged": "2026-11-28T22:22:38Z",
+  "closed": "2026-11-28T22:22:38Z",
+  "size": 555,
+  "code": 554,
+  "files": 15,
+  "commits": 4,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-28T21:38:33Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 2,
+    "drop": 3
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-28T21:38:34Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 2,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-28T21:46:15Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 1
+   }
+  ],
+  "rechecks": [
+   "2026-11-28T21:44:52Z"
+  ]
+ },
+ {
+  "number": 799,
+  "title": "feat(hostd): stop the VM whose event sender ignores its budget",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "feat/741-per-sender-event-margin",
+  "state": "MERGED",
+  "created": "2026-11-28T21:23:57Z",
+  "merged": "2026-11-28T22:23:43Z",
+  "closed": "2026-11-28T22:23:43Z",
+  "size": 1985,
+  "code": 1605,
+  "files": 27,
+  "commits": 4,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-28T21:38:35Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 5,
+    "drop": 2
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-28T21:38:37Z",
+    "verdict": "needs changes",
+    "must": 2,
+    "fold": 4,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-28T22:04:00Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-28T22:04:27Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 2,
+    "drop": 2
+   },
+   {
+    "kind": "code",
+    "round": 3,
+    "at": "2026-11-28T22:16:29Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-28T22:13:41Z"
+  ]
+ },
+ {
+  "number": 801,
+  "title": "docs: list the V1 limits on a user docs page",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "docs/611-v1-limits",
+  "state": "MERGED",
+  "created": "2026-11-28T22:43:08Z",
+  "merged": "2026-11-29T00:29:14Z",
+  "closed": "2026-11-29T00:29:14Z",
+  "size": 81,
+  "code": 18,
+  "files": 5,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-28T23:20:51Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 2
+   }
+  ],
+  "rechecks": [
+   "2026-11-28T23:25:18Z"
+  ]
+ },
+ {
+  "number": 802,
+  "title": "docs(spikes): X33-restore-downgrade result, no",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "docs/x33-restore-downgrade-result",
+  "state": "MERGED",
+  "created": "2026-11-28T23:15:46Z",
+  "merged": "2026-11-29T00:29:50Z",
+  "closed": "2026-11-29T00:29:50Z",
+  "size": 337,
+  "code": 0,
+  "files": 6,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-28T23:20:53Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 3
+   }
+  ],
+  "rechecks": [
+   "2026-11-28T23:24:37Z"
+  ]
+ },
+ {
+  "number": 803,
+  "title": "fix(guestd): hold back two guestsock conformance checks and record T22",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "fix/615-guest-panic-gate",
+  "state": "OPEN",
+  "created": "2026-11-28T23:30:35Z",
+  "merged": null,
+  "closed": null,
+  "size": 113,
+  "code": 44,
+  "files": 7,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-28T23:34:47Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 2
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-28T23:41:31Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 5,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-28T23:48:15Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 1
+   }
+  ],
+  "rechecks": [
+   "2026-11-28T23:46:29Z",
+   "2026-11-28T23:57:49Z"
+  ]
+ },
+ {
+  "number": 804,
+  "title": "feat(egress): number hand-off sockets, acknowledge both ends, run the end exchange",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "feat/728-handoff-socket-number",
+  "state": "MERGED",
+  "created": "2026-11-28T23:30:54Z",
+  "merged": "2026-11-29T00:28:23Z",
+  "closed": "2026-11-29T00:28:23Z",
+  "size": 4927,
+  "code": 4879,
+  "files": 43,
+  "commits": 14,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-28T23:38:21Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 4,
+    "drop": 2
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-28T23:45:33Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 6,
+    "drop": 1
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-29T00:03:18Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 1
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-29T00:09:09Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 2,
+    "drop": 0
+   },
+   {
+    "kind": "security",
+    "round": 3,
+    "at": "2026-11-29T00:18:56Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 2
+   }
+  ],
+  "rechecks": [
+   "2026-11-29T00:17:31Z"
+  ]
+ },
+ {
+  "number": 806,
+  "title": "feat(netd): ActivePeriodStart clears a running wb-netd's wildcard debits",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "feat/627-netd-active-period",
+  "state": "OPEN",
+  "created": "2026-11-29T00:54:18Z",
+  "merged": null,
+  "closed": null,
+  "size": 660,
+  "code": 643,
+  "files": 23,
+  "commits": 2,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-29T01:11:37Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 3
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-29T01:11:39Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 1
+   }
+  ],
+  "rechecks": [
+   "2026-11-29T01:21:43Z"
+  ]
+ },
+ {
+  "number": 808,
+  "title": "feat(proxyd): bound stream writes and close upstream on a stream's end",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "feat/536-proxyd-stream-write-timeout",
+  "state": "MERGED",
+  "created": "2026-11-29T00:59:17Z",
+  "merged": "2026-11-29T01:38:36Z",
+  "closed": "2026-11-29T01:38:36Z",
+  "size": 1112,
+  "code": 1112,
+  "files": 16,
+  "commits": 3,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-29T01:11:35Z",
+    "verdict": "needs changes",
+    "must": 2,
+    "fold": 2,
+    "drop": 3
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-29T01:11:36Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 3,
+    "drop": 2
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-29T01:21:09Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 0,
+    "drop": 3
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-29T01:22:33Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 3,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-29T01:30:34Z"
+  ]
+ },
+ {
+  "number": 810,
+  "title": "feat(swift): run ProvisioningCheck in wb-vmd's start path",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "feat/629-vmd-provisioning-check",
+  "state": "MERGED",
+  "created": "2026-11-29T02:07:29Z",
+  "merged": "2026-11-29T03:17:30Z",
+  "closed": "2026-11-29T03:17:30Z",
+  "size": 592,
+  "code": 541,
+  "files": 19,
+  "commits": 3,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-29T02:52:28Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 3
+   }
+  ],
+  "rechecks": [
+   "2026-11-29T02:57:47Z"
+  ]
+ },
+ {
+  "number": 812,
+  "title": "feat(proxyd): HTTP/1.1 on inspected streams",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "feat/498-proxyd-http11",
+  "state": "OPEN",
+  "created": "2026-11-29T02:19:17Z",
+  "merged": null,
+  "closed": null,
+  "size": 2880,
+  "code": 2722,
+  "files": 23,
+  "commits": 7,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-29T02:52:29Z",
+    "verdict": "needs changes",
+    "must": 2,
+    "fold": 4,
+    "drop": 2
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-29T02:52:31Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 7,
+    "drop": 2
+   }
+  ],
+  "rechecks": []
+ },
+ {
+  "number": 813,
+  "title": "feat(guestroot): add wb-guestroot, the guest end of the admin path",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "feat/614-admin-path",
+  "state": "OPEN",
+  "created": "2026-11-29T02:19:58Z",
+  "merged": null,
+  "closed": null,
+  "size": 1933,
+  "code": 1902,
+  "files": 25,
+  "commits": 4,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-29T02:52:33Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 1,
+    "drop": 4
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-29T02:52:34Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 4,
+    "drop": 0
+   },
+   {
+    "kind": "code",
+    "round": 2,
+    "at": "2026-11-29T02:59:23Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 1
+   }
+  ],
+  "rechecks": [
+   "2026-11-29T02:58:23Z"
+  ]
+ },
+ {
+  "number": 814,
+  "title": "feat(download): wb-download, its entries, confinement, fetches and records",
+  "campaign": "792",
+  "base": "train/792",
+  "head": "feat/650-wb-download",
+  "state": "OPEN",
+  "created": "2026-11-29T02:34:34Z",
+  "merged": null,
+  "closed": null,
+  "size": 6385,
+  "code": 6174,
+  "files": 43,
+  "commits": 9,
+  "labels": [],
+  "issues": [],
+  "reviews": [
+   {
+    "kind": "code",
+    "round": 1,
+    "at": "2026-11-29T02:52:35Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 6,
+    "drop": 4
+   },
+   {
+    "kind": "security",
+    "round": 1,
+    "at": "2026-11-29T02:52:36Z",
+    "verdict": "needs changes",
+    "must": 1,
+    "fold": 6,
+    "drop": 2
+   },
+   {
+    "kind": "security",
+    "round": 2,
+    "at": "2026-11-29T03:09:16Z",
+    "verdict": "approve",
+    "must": 0,
+    "fold": 1,
+    "drop": 0
+   }
+  ],
+  "rechecks": [
+   "2026-11-29T03:07:00Z"
+  ]
+ }
+]

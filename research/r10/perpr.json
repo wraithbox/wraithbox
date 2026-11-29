@@ -1,0 +1,978 @@
+{
+ "rows": [
+  {
+   "number": 608,
+   "campaign": "604",
+   "code": 0,
+   "size": 125,
+   "build": 1.1661797999999999,
+   "fix": 0.37335979999999996,
+   "fix_rounds": 1,
+   "code_review": 0.7956542,
+   "code_rounds": 1,
+   "skill": 0.33200419999999997,
+   "sec": 0,
+   "sec_rounds": 0,
+   "overhead": 0.15463536,
+   "compactions": 0,
+   "code_round_costs": [
+    0.46365
+   ],
+   "sec_round_costs": [],
+   "fix_costs": [
+    0.37335979999999996
+   ],
+   "manager_side": 1.169014,
+   "total": 2.4898291599999998
+  },
+  {
+   "number": 612,
+   "campaign": "604",
+   "code": 393,
+   "size": 484,
+   "build": 2.3172428,
+   "fix": 2.9221244,
+   "fix_rounds": 1,
+   "code_review": 1.0396076,
+   "code_rounds": 1,
+   "skill": 0.3976672,
+   "sec": 0,
+   "sec_rounds": 0,
+   "overhead": 0.15463536,
+   "compactions": 0,
+   "code_round_costs": [
+    0.6419404
+   ],
+   "sec_round_costs": [],
+   "fix_costs": [
+    2.9221244
+   ],
+   "manager_side": 3.961732,
+   "total": 6.433610160000001
+  },
+  {
+   "number": 613,
+   "campaign": "604",
+   "code": 1613,
+   "size": 1666,
+   "build": 2.560562,
+   "fix": 3.0377870000000002,
+   "fix_rounds": 1,
+   "code_review": 2.4700198,
+   "code_rounds": 1,
+   "skill": 0.58108,
+   "sec": 5.3948015,
+   "sec_rounds": 1,
+   "overhead": 0.15463536,
+   "compactions": 0,
+   "code_round_costs": [
+    1.8889398
+   ],
+   "sec_round_costs": [
+    5.3948015
+   ],
+   "fix_costs": [
+    3.0377870000000002
+   ],
+   "manager_side": 10.9026083,
+   "total": 13.617805660000002
+  },
+  {
+   "number": 619,
+   "campaign": "604",
+   "code": 0,
+   "size": 412,
+   "build": 2.6854954,
+   "fix": 4.3336212000000005,
+   "fix_rounds": 1,
+   "code_review": 2.6311426000000004,
+   "code_rounds": 1,
+   "skill": 0.5919486,
+   "sec": 3.40196575,
+   "sec_rounds": 1,
+   "overhead": 0.15463536,
+   "compactions": 0,
+   "code_round_costs": [
+    2.039194
+   ],
+   "sec_round_costs": [
+    3.40196575
+   ],
+   "fix_costs": [
+    4.3336212000000005
+   ],
+   "manager_side": 10.36672955,
+   "total": 13.206860310000001
+  },
+  {
+   "number": 620,
+   "campaign": "604",
+   "code": 0,
+   "size": 358,
+   "build": 2.4180114,
+   "fix": 5.505959,
+   "fix_rounds": 1,
+   "code_review": 2.2469312,
+   "code_rounds": 1,
+   "skill": 0.4788136,
+   "sec": 0,
+   "sec_rounds": 0,
+   "overhead": 0.15463536,
+   "compactions": 1,
+   "code_round_costs": [
+    1.7681176
+   ],
+   "sec_round_costs": [],
+   "fix_costs": [
+    5.505959
+   ],
+   "manager_side": 7.7528901999999995,
+   "total": 10.32553696
+  },
+  {
+   "number": 625,
+   "campaign": "622",
+   "code": 126,
+   "size": 170,
+   "build": 2.1189006,
+   "fix": 0.436139,
+   "fix_rounds": 1,
+   "code_review": 0.9474663999999999,
+   "code_rounds": 1,
+   "skill": 0.359821,
+   "sec": 0,
+   "sec_rounds": 0,
+   "overhead": 1.3639388666666667,
+   "compactions": 0,
+   "code_round_costs": [
+    0.5876454
+   ],
+   "sec_round_costs": [],
+   "fix_costs": [
+    0.436139
+   ],
+   "manager_side": 0,
+   "total": 4.866444866666666
+  },
+  {
+   "number": 626,
+   "campaign": "622",
+   "code": 0,
+   "size": 582,
+   "build": 3.5047536,
+   "fix": 3.9926562,
+   "fix_rounds": 3,
+   "code_review": 3.6180538,
+   "code_rounds": 3,
+   "skill": 1.0036658,
+   "sec": 8.353277,
+   "sec_rounds": 3,
+   "overhead": 1.3639388666666667,
+   "compactions": 1,
+   "code_round_costs": [
+    1.0043832000000001,
+    0.7380559999999999,
+    0.8719488
+   ],
+   "sec_round_costs": [
+    3.18151275,
+    2.40944225,
+    2.762322
+   ],
+   "fix_costs": [
+    2.2414038,
+    0.7380842,
+    1.0131682
+   ],
+   "manager_side": 5.0787704,
+   "total": 20.83267946666667
+  },
+  {
+   "number": 628,
+   "campaign": "622",
+   "code": 853,
+   "size": 892,
+   "build": 4.8245358,
+   "fix": 0.6909022,
+   "fix_rounds": 1,
+   "code_review": 1.4192212,
+   "code_rounds": 1,
+   "skill": 0.584527,
+   "sec": 2.8780900000000003,
+   "sec_rounds": 1,
+   "overhead": 1.3639388666666667,
+   "compactions": 1,
+   "code_round_costs": [
+    0.8346941999999999
+   ],
+   "sec_round_costs": [
+    2.8780900000000003
+   ],
+   "fix_costs": [
+    0.6909022
+   ],
+   "manager_side": 0,
+   "total": 11.176688066666665
+  },
+  {
+   "number": 638,
+   "campaign": "622",
+   "code": 39,
+   "size": 39,
+   "build": 0,
+   "fix": 3.2700952,
+   "fix_rounds": 1,
+   "code_review": 1.3535046,
+   "code_rounds": 1,
+   "skill": 0.3471658,
+   "sec": 4.0781445,
+   "sec_rounds": 1,
+   "overhead": 0,
+   "compactions": 0,
+   "code_round_costs": [
+    1.0063388
+   ],
+   "sec_round_costs": [
+    4.0781445
+   ],
+   "fix_costs": [
+    3.2700952
+   ],
+   "manager_side": 8.7017443,
+   "total": 8.7017443
+  },
+  {
+   "number": 722,
+   "campaign": "720",
+   "code": 127,
+   "size": 127,
+   "build": 1.199574,
+   "fix": 1.138594,
+   "fix_rounds": 1,
+   "code_review": 1.083766,
+   "code_rounds": 2,
+   "skill": 0.4201104,
+   "sec": 6.47675825,
+   "sec_rounds": 1,
+   "overhead": 0.9552902,
+   "compactions": 0,
+   "code_round_costs": [
+    0.3718586,
+    0.291797
+   ],
+   "sec_round_costs": [
+    6.47675825
+   ],
+   "fix_costs": [
+    1.138594
+   ],
+   "manager_side": 0,
+   "total": 10.85398245
+  },
+  {
+   "number": 725,
+   "campaign": "720",
+   "code": 25,
+   "size": 25,
+   "build": 1.2177242,
+   "fix": 0,
+   "fix_rounds": 0,
+   "code_review": 0.6406778,
+   "code_rounds": 1,
+   "skill": 0.266994,
+   "sec": 0,
+   "sec_rounds": 0,
+   "overhead": 0.9552902,
+   "compactions": 0,
+   "code_round_costs": [
+    0.3736838
+   ],
+   "sec_round_costs": [],
+   "fix_costs": [],
+   "manager_side": 0,
+   "total": 2.8136921999999998
+  },
+  {
+   "number": 726,
+   "campaign": "720",
+   "code": 8,
+   "size": 8,
+   "build": 1.9323786,
+   "fix": 0,
+   "fix_rounds": 0,
+   "code_review": 0.6862182,
+   "code_rounds": 1,
+   "skill": 0.2870868,
+   "sec": 0,
+   "sec_rounds": 0,
+   "overhead": 0.9552902,
+   "compactions": 0,
+   "code_round_costs": [
+    0.3991314
+   ],
+   "sec_round_costs": [],
+   "fix_costs": [],
+   "manager_side": 0,
+   "total": 3.573887
+  },
+  {
+   "number": 727,
+   "campaign": "720",
+   "code": 333,
+   "size": 385,
+   "build": 3.5378378,
+   "fix": 0.8872654,
+   "fix_rounds": 1,
+   "code_review": 1.039579,
+   "code_rounds": 1,
+   "skill": 0.43223860000000003,
+   "sec": 5.665129,
+   "sec_rounds": 1,
+   "overhead": 0.9552902,
+   "compactions": 1,
+   "code_round_costs": [
+    0.6073404
+   ],
+   "sec_round_costs": [
+    5.665129
+   ],
+   "fix_costs": [
+    0.8872654
+   ],
+   "manager_side": 0,
+   "total": 12.085101400000001
+  },
+  {
+   "number": 733,
+   "campaign": "720",
+   "code": 93,
+   "size": 93,
+   "build": 0.584917,
+   "fix": 0.6690024,
+   "fix_rounds": 2,
+   "code_review": 0.5922476,
+   "code_rounds": 1,
+   "skill": 0.2752502,
+   "sec": 4.3266415,
+   "sec_rounds": 1,
+   "overhead": 1.3663443333333334,
+   "compactions": 0,
+   "code_round_costs": [
+    0.3169974
+   ],
+   "sec_round_costs": [
+    4.3266415
+   ],
+   "fix_costs": [
+    0.3439926,
+    0.3250098
+   ],
+   "manager_side": 0,
+   "total": 7.5391528333333335
+  },
+  {
+   "number": 734,
+   "campaign": "720",
+   "code": 29,
+   "size": 29,
+   "build": 0.6694640000000001,
+   "fix": 0.8493822,
+   "fix_rounds": 2,
+   "code_review": 0.66818,
+   "code_rounds": 1,
+   "skill": 0.2546882,
+   "sec": 2.99893775,
+   "sec_rounds": 1,
+   "overhead": 1.3663443333333334,
+   "compactions": 0,
+   "code_round_costs": [
+    0.4134918
+   ],
+   "sec_round_costs": [
+    2.99893775
+   ],
+   "fix_costs": [
+    0.407736,
+    0.44164620000000004
+   ],
+   "manager_side": 0,
+   "total": 6.552308283333333
+  },
+  {
+   "number": 735,
+   "campaign": "720",
+   "code": 27,
+   "size": 31,
+   "build": 0.7016366,
+   "fix": 0.20767660000000002,
+   "fix_rounds": 1,
+   "code_review": 0.7331544,
+   "code_rounds": 1,
+   "skill": 0.39776,
+   "sec": 3.6354745,
+   "sec_rounds": 1,
+   "overhead": 1.3663443333333334,
+   "compactions": 0,
+   "code_round_costs": [
+    0.3353944
+   ],
+   "sec_round_costs": [
+    3.6354745
+   ],
+   "fix_costs": [
+    0.20767660000000002
+   ],
+   "manager_side": 0,
+   "total": 6.644286433333333
+  },
+  {
+   "number": 738,
+   "campaign": "720",
+   "code": 332,
+   "size": 340,
+   "build": 1.4130816,
+   "fix": 0.658154,
+   "fix_rounds": 1,
+   "code_review": 0.934479,
+   "code_rounds": 1,
+   "skill": 0.39844959999999996,
+   "sec": 5.3335165,
+   "sec_rounds": 1,
+   "overhead": 1.9937732,
+   "compactions": 0,
+   "code_round_costs": [
+    0.5360294
+   ],
+   "sec_round_costs": [
+    5.3335165
+   ],
+   "fix_costs": [
+    0.658154
+   ],
+   "manager_side": 0,
+   "total": 10.333004299999999
+  },
+  {
+   "number": 739,
+   "campaign": "720",
+   "code": 182,
+   "size": 276,
+   "build": 2.2053562,
+   "fix": 1.1015474,
+   "fix_rounds": 2,
+   "code_review": 1.679792,
+   "code_rounds": 2,
+   "skill": 0.4982882,
+   "sec": 4.152173,
+   "sec_rounds": 1,
+   "overhead": 1.9937732,
+   "compactions": 0,
+   "code_round_costs": [
+    0.583665,
+    0.5978388
+   ],
+   "sec_round_costs": [
+    4.152173
+   ],
+   "fix_costs": [
+    1.022434,
+    0.0791134
+   ],
+   "manager_side": 0,
+   "total": 11.1326418
+  },
+  {
+   "number": 740,
+   "campaign": "720",
+   "code": 1384,
+   "size": 1450,
+   "build": 3.4473764,
+   "fix": 7.55693,
+   "fix_rounds": 3,
+   "code_review": 3.7791315999999995,
+   "code_rounds": 3,
+   "skill": 1.094829,
+   "sec": 11.75225225,
+   "sec_rounds": 2,
+   "overhead": 1.9937732,
+   "compactions": 2,
+   "code_round_costs": [
+    0.6929286,
+    0.8771998,
+    1.1141742
+   ],
+   "sec_round_costs": [
+    6.8852155,
+    4.86703675
+   ],
+   "fix_costs": [
+    4.6666726,
+    1.1602712,
+    1.7299862000000001
+   ],
+   "manager_side": 3.3347536,
+   "total": 28.52946345
+  },
+  {
+   "number": 746,
+   "campaign": "720",
+   "code": 365,
+   "size": 409,
+   "build": 2.2084276,
+   "fix": 1.8289182000000002,
+   "fix_rounds": 1,
+   "code_review": 1.971242,
+   "code_rounds": 2,
+   "skill": 0.4541358,
+   "sec": 7.4279485,
+   "sec_rounds": 2,
+   "overhead": 1.8632713,
+   "compactions": 0,
+   "code_round_costs": [
+    0.9040096,
+    0.6130966
+   ],
+   "sec_round_costs": [
+    4.50214475,
+    2.92580375
+   ],
+   "fix_costs": [
+    1.8289182000000002
+   ],
+   "manager_side": 0,
+   "total": 15.299807600000001
+  },
+  {
+   "number": 747,
+   "campaign": "720",
+   "code": 1789,
+   "size": 1870,
+   "build": 4.725412,
+   "fix": 3.1887476,
+   "fix_rounds": 2,
+   "code_review": 3.6336231999999997,
+   "code_rounds": 3,
+   "skill": 1.6720086,
+   "sec": 10.140595999999999,
+   "sec_rounds": 2,
+   "overhead": 1.8632713,
+   "compactions": 1,
+   "code_round_costs": [
+    0.736112,
+    0.6359808,
+    0.5895218
+   ],
+   "sec_round_costs": [
+    5.34923375,
+    4.79136225
+   ],
+   "fix_costs": [
+    2.4505072,
+    0.7382404
+   ],
+   "manager_side": 7.021240649999999,
+   "total": 23.5516501
+  },
+  {
+   "number": 794,
+   "campaign": "792",
+   "code": 712,
+   "size": 714,
+   "build": 3.8548392000000002,
+   "fix": 2.0088328,
+   "fix_rounds": 2,
+   "code_review": 1.8550836,
+   "code_rounds": 2,
+   "skill": 0.692184,
+   "sec": 8.083590000000001,
+   "sec_rounds": 2,
+   "overhead": 1.6457658,
+   "compactions": 1,
+   "code_round_costs": [
+    0.6122042,
+    0.5506954000000001
+   ],
+   "sec_round_costs": [
+    6.5629425,
+    1.5206475
+   ],
+   "fix_costs": [
+    1.4062026,
+    0.6026302
+   ],
+   "manager_side": 0,
+   "total": 17.448111400000002
+  },
+  {
+   "number": 795,
+   "campaign": "792",
+   "code": 504,
+   "size": 536,
+   "build": 2.1843896,
+   "fix": 1.5042532,
+   "fix_rounds": 1,
+   "code_review": 0.7604801999999999,
+   "code_rounds": 1,
+   "skill": 0.2842146,
+   "sec": 5.36569525,
+   "sec_rounds": 1,
+   "overhead": 1.6457658,
+   "compactions": 0,
+   "code_round_costs": [
+    0.4762656
+   ],
+   "sec_round_costs": [
+    5.36569525
+   ],
+   "fix_costs": [
+    1.5042532
+   ],
+   "manager_side": 0,
+   "total": 11.46058405
+  },
+  {
+   "number": 798,
+   "campaign": "792",
+   "code": 554,
+   "size": 555,
+   "build": 2.0426762,
+   "fix": 1.193649,
+   "fix_rounds": 1,
+   "code_review": 0.8360888000000001,
+   "code_rounds": 1,
+   "skill": 0.46467400000000003,
+   "sec": 6.74401825,
+   "sec_rounds": 2,
+   "overhead": 2.0161012,
+   "compactions": 0,
+   "code_round_costs": [
+    0.37141480000000004
+   ],
+   "sec_round_costs": [
+    4.35175475,
+    2.3922635
+   ],
+   "fix_costs": [
+    1.193649
+   ],
+   "manager_side": 0,
+   "total": 12.832533449999998
+  },
+  {
+   "number": 799,
+   "campaign": "792",
+   "code": 1605,
+   "size": 1985,
+   "build": 7.0665094,
+   "fix": 6.876475,
+   "fix_rounds": 2,
+   "code_review": 3.9696854,
+   "code_rounds": 3,
+   "skill": 0.6551158,
+   "sec": 11.46760125,
+   "sec_rounds": 2,
+   "overhead": 2.0161012,
+   "compactions": 3,
+   "code_round_costs": [
+    0.9361544,
+    1.4177766,
+    0.9606386
+   ],
+   "sec_round_costs": [
+    6.258722,
+    5.20887925
+   ],
+   "fix_costs": [
+    5.6542374,
+    1.2222376
+   ],
+   "manager_side": 0,
+   "total": 31.39637225
+  },
+  {
+   "number": 801,
+   "campaign": "792",
+   "code": 18,
+   "size": 81,
+   "build": 0.9377078,
+   "fix": 0.27227,
+   "fix_rounds": 1,
+   "code_review": 0.9047904,
+   "code_rounds": 1,
+   "skill": 0.3849046,
+   "sec": 0,
+   "sec_rounds": 0,
+   "overhead": 1.3476100500000001,
+   "compactions": 0,
+   "code_round_costs": [
+    0.5198858
+   ],
+   "sec_round_costs": [],
+   "fix_costs": [
+    0.27227
+   ],
+   "manager_side": 0,
+   "total": 3.46237825
+  },
+  {
+   "number": 802,
+   "campaign": "792",
+   "code": 0,
+   "size": 337,
+   "build": 5.2577846,
+   "fix": 0.2728588,
+   "fix_rounds": 1,
+   "code_review": 1.1581284,
+   "code_rounds": 1,
+   "skill": 0.3194886,
+   "sec": 0,
+   "sec_rounds": 0,
+   "overhead": 1.3476100500000001,
+   "compactions": 1,
+   "code_round_costs": [
+    0.8386398
+   ],
+   "sec_round_costs": [],
+   "fix_costs": [
+    0.2728588
+   ],
+   "manager_side": 0,
+   "total": 8.03638185
+  },
+  {
+   "number": 803,
+   "campaign": "792",
+   "code": 44,
+   "size": 113,
+   "build": 2.8635686,
+   "fix": 1.083213,
+   "fix_rounds": 2,
+   "code_review": 0.8688317999999999,
+   "code_rounds": 1,
+   "skill": 0.2809584,
+   "sec": 8.221659,
+   "sec_rounds": 2,
+   "overhead": 1.3476100500000001,
+   "compactions": 0,
+   "code_round_costs": [
+    0.5878734
+   ],
+   "sec_round_costs": [
+    5.350658,
+    2.871001
+   ],
+   "fix_costs": [
+    0.8193933999999999,
+    0.2638196
+   ],
+   "manager_side": 0,
+   "total": 14.38488245
+  },
+  {
+   "number": 804,
+   "campaign": "792",
+   "code": 4879,
+   "size": 4927,
+   "build": 12.9567992,
+   "fix": 9.6137704,
+   "fix_rounds": 3,
+   "code_review": 3.6540842,
+   "code_rounds": 2,
+   "skill": 1.0293116,
+   "sec": 22.08776075,
+   "sec_rounds": 3,
+   "overhead": 1.3476100500000001,
+   "compactions": 6,
+   "code_round_costs": [
+    1.4815530000000001,
+    1.1432196000000001
+   ],
+   "sec_round_costs": [
+    9.1633885,
+    7.522748,
+    5.401624249999999
+   ],
+   "fix_costs": [
+    3.4785888,
+    4.7996664,
+    1.3355152000000001
+   ],
+   "manager_side": 0,
+   "total": 49.6600246
+  },
+  {
+   "number": 806,
+   "campaign": "792",
+   "code": 643,
+   "size": 660,
+   "build": 3.8127882,
+   "fix": 1.7345454,
+   "fix_rounds": 1,
+   "code_review": 1.3089156,
+   "code_rounds": 1,
+   "skill": 0.5884864,
+   "sec": 4.96127675,
+   "sec_rounds": 1,
+   "overhead": 1.6498490000000001,
+   "compactions": 1,
+   "code_round_costs": [
+    0.7204292
+   ],
+   "sec_round_costs": [
+    4.96127675
+   ],
+   "fix_costs": [
+    1.7345454
+   ],
+   "manager_side": 0,
+   "total": 13.46737495
+  },
+  {
+   "number": 808,
+   "campaign": "792",
+   "code": 1112,
+   "size": 1112,
+   "build": 4.516135,
+   "fix": 2.832409,
+   "fix_rounds": 2,
+   "code_review": 1.9333307999999998,
+   "code_rounds": 2,
+   "skill": 0.604224,
+   "sec": 9.2372355,
+   "sec_rounds": 2,
+   "overhead": 1.6498490000000001,
+   "compactions": 1,
+   "code_round_costs": [
+    0.789269,
+    0.5398378
+   ],
+   "sec_round_costs": [
+    5.527999,
+    3.7092365
+   ],
+   "fix_costs": [
+    2.1964114,
+    0.6359976
+   ],
+   "manager_side": 0,
+   "total": 20.1689593
+  },
+  {
+   "number": 810,
+   "campaign": "792",
+   "code": 541,
+   "size": 592,
+   "build": 3.5897074,
+   "fix": 0.6487206,
+   "fix_rounds": 1,
+   "code_review": 1.0395712,
+   "code_rounds": 1,
+   "skill": 0.462979,
+   "sec": 0,
+   "sec_rounds": 0,
+   "overhead": 1.0155500499999999,
+   "compactions": 0,
+   "code_round_costs": [
+    0.5765922
+   ],
+   "sec_round_costs": [],
+   "fix_costs": [
+    0.6487206
+   ],
+   "manager_side": 0,
+   "total": 6.29354925
+  },
+  {
+   "number": 812,
+   "campaign": "792",
+   "code": 2722,
+   "size": 2880,
+   "build": 6.6162156,
+   "fix": 4.6090512,
+   "fix_rounds": 1,
+   "code_review": 1.6310988,
+   "code_rounds": 1,
+   "skill": 0.7573354,
+   "sec": 8.6493955,
+   "sec_rounds": 1,
+   "overhead": 1.0155500499999999,
+   "compactions": 2,
+   "code_round_costs": [
+    0.8737634
+   ],
+   "sec_round_costs": [
+    8.6493955
+   ],
+   "fix_costs": [
+    4.6090512
+   ],
+   "manager_side": 0,
+   "total": 22.521311150000002
+  },
+  {
+   "number": 813,
+   "campaign": "792",
+   "code": 1902,
+   "size": 1933,
+   "build": 8.7709588,
+   "fix": 1.1966834,
+   "fix_rounds": 1,
+   "code_review": 2.1225183999999997,
+   "code_rounds": 2,
+   "skill": 0.9921206,
+   "sec": 5.63412525,
+   "sec_rounds": 1,
+   "overhead": 1.0155500499999999,
+   "compactions": 2,
+   "code_round_costs": [
+    0.6625794,
+    0.46781839999999997
+   ],
+   "sec_round_costs": [
+    5.63412525
+   ],
+   "fix_costs": [
+    1.1966834
+   ],
+   "manager_side": 0,
+   "total": 18.739835900000003
+  },
+  {
+   "number": 814,
+   "campaign": "792",
+   "code": 6174,
+   "size": 6385,
+   "build": 12.087111,
+   "fix": 3.6264416,
+   "fix_rounds": 1,
+   "code_review": 1.93899,
+   "code_rounds": 1,
+   "skill": 0.848758,
+   "sec": 10.56070025,
+   "sec_rounds": 2,
+   "overhead": 1.0155500499999999,
+   "compactions": 3,
+   "code_round_costs": [
+    1.090232
+   ],
+   "sec_round_costs": [
+    6.8806185,
+    3.68008175
+   ],
+   "fix_costs": [
+    3.6264416
+   ],
+   "manager_side": 0,
+   "total": 29.228792900000002
+  }
+ ],
+ "unmapped": [
+  [
+   "720",
+   2,
+   "builder",
+   "Build #648 vmd descriptor keep",
+   0.76
+  ]
+ ]
+}
