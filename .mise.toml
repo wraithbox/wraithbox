@@ -107,7 +107,7 @@ depends = ["go:vet", "doc:check"]
 
 [tasks.test]
 description = "Run all tests"
-depends = ["go:test", "go:fuzz", "swift:test"]
+depends = ["go:test", "go:fuzz", "swift:test", "scripts:test"]
 
 # On macOS, `build` also builds the app bundle (app:bundle). On Linux and
 # Windows the Swift and bundle tasks print that they need macOS, and
@@ -991,8 +991,8 @@ run = 'b=packages/wraithbox-swift/.build/dev-bundle/wb-dev-bundle; [ -x "$b" ] |
 description = "Campaign ledger, limits, headless waves and report (args: start|status|wave|report <campaign issue> ...)"
 run = "bun scripts/campaign.mjs"
 
-# Tests for the scripts in scripts/. Not in `test` yet: the CI workflow
-# runs each task by name, and both lists must name the same checks.
+# Tests for the scripts in scripts/. Part of `test`, and so of `ci`, and
+# the `scripts` job of ci.yml runs it (#320).
 [tasks."scripts:test"]
 description = "bun test for the scripts in scripts/"
 run = "bun test ./scripts"

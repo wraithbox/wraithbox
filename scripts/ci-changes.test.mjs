@@ -45,7 +45,7 @@ describe('decide', () => {
 		['a Go program runs Go and only the bundle steps of Swift', ['packages/wraithbox-go/cmd/wb/main.go'], ['bundle', 'go', 'vuln']],
 		['the bundle layout and check run Go and the bundle steps', ['packages/wraithbox-go/internal/appbundle/check.go'], ['bundle', 'go', 'vuln']],
 		['a Go program and a Swift file run all of Swift', ['packages/wraithbox-go/cmd/wb/main.go', 'packages/wraithbox-swift/Package.swift'], ['bundle', 'go', 'swift', 'vuln']],
-		['the bundle script runs everything', ['scripts/app-bundle.sh'], ['actions', 'bundle', 'docs', 'go', 'swift', 'vuln']],
+		['the bundle script runs everything', ['scripts/app-bundle.sh'], ['actions', 'bundle', 'docs', 'go', 'scripts', 'swift', 'vuln']],
 		['the Go sources run the scan, which reads reachability', ['packages/wraithbox-go/internal/x/x.go'], ['bundle', 'go', 'vuln']],
 		['a harness change runs nothing filtered', ['.claude/settings.json'], []],
 		['an agent file is Markdown', ['.claude/agents/builder.md'], ['docs']],
@@ -68,7 +68,7 @@ describe('decide', () => {
 		'packages/wraithbox-dotnet/A.cs',
 		'spikes/vm.entitlements',
 	])('%s runs every job', (file) => {
-		expect(jobsFor([file])).toEqual(['actions', 'bundle', 'docs', 'go', 'swift', 'vuln']);
+		expect(jobsFor([file])).toEqual(['actions', 'bundle', 'docs', 'go', 'scripts', 'swift', 'vuln']);
 	});
 
 	test('only a workflow, renovate.json, a tool pin or a script runs the actions job', () => {
@@ -77,8 +77,15 @@ describe('decide', () => {
 		expect(jobsFor(['docs/a.md', 'packages/wraithbox-go/a.go', 'packages/wraithbox-swift/Package.swift'])).not.toContain('actions');
 	});
 
+	test('only a script, a workflow, a tool pin or an unmatched path runs the scripts job', () => {
+		const rules = RULES.filter((rule) => rule.jobs.includes('scripts')).map((rule) => rule.glob);
+		expect(rules).toEqual(['.mise.toml', 'mise.lock', '.github/workflows/**', '.github/actions/**', 'renovate.json', 'scripts/**']);
+		expect(jobsFor(['scripts/spike-clean.mjs'])).toContain('scripts');
+		expect(jobsFor(['docs/a.md', 'packages/wraithbox-go/a.go', 'packages/wraithbox-swift/Package.swift'])).not.toContain('scripts');
+	});
+
 	test('an empty diff runs every job', () => {
-		expect(jobsFor([])).toEqual(['actions', 'bundle', 'docs', 'go', 'swift', 'vuln']);
+		expect(jobsFor([])).toEqual(['actions', 'bundle', 'docs', 'go', 'scripts', 'swift', 'vuln']);
 	});
 
 	test('every rule for a file of the Go module runs the bundle steps', () => {
@@ -103,7 +110,7 @@ describe('verdict', () => {
 	 * A `needs` context where detection ran and every job passed.
 	 * @param {Record<string, string>} outputs
 	 */
-	const passing = (outputs = { go: 'true', swift: 'true', bundle: 'true', docs: 'true', actions: 'true', vuln: 'true', full: 'true' }) =>
+	const passing = (outputs = { go: 'true', swift: 'true', bundle: 'true', docs: 'true', actions: 'true', vuln: 'true', scripts: 'true', full: 'true' }) =>
 		/** @type {Record<string, {result: string, outputs?: Record<string, string>}>} */ (
 			Object.fromEntries(GATED.map((job) => [job, job === 'changes' ? { result: 'success', outputs } : { result: 'success' }]))
 		);
@@ -198,6 +205,18 @@ describe('verdict', () => {
 		expect(verdict(needs)).toEqual(['actions: skipped']);
 	});
 
+	test('the scripts job skipped because detection said so passes, and fails otherwise', () => {
+		const skipped = passing({ go: 'true', swift: 'true', bundle: 'true', docs: 'true', actions: 'true', vuln: 'true', scripts: 'false', full: 'true' });
+		skipped.scripts.result = 'skipped';
+		expect(verdict(skipped)).toEqual([]);
+		const wrongly = passing();
+		wrongly.scripts.result = 'skipped';
+		expect(verdict(wrongly)).toEqual(['scripts: skipped']);
+		const missing = passing({ go: 'true', swift: 'true', bundle: 'true', docs: 'true', actions: 'true', vuln: 'true', full: 'true' });
+		missing.scripts.result = 'skipped';
+		expect(verdict(missing)).toEqual(['scripts: skipped']);
+	});
+
 	test('the actions job skipped because detection said so passes', () => {
 		const needs = passing({ go: 'true', swift: 'true', bundle: 'true', docs: 'true', actions: 'false', full: 'true' });
 		needs.actions.result = 'skipped';
@@ -243,7 +262,7 @@ describe('detect', () => {
 
 	test('a pull request turns on the jobs its files need', () => {
 		const { log, outputs } = detect({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'feat/1-x', GITHUB_BASE_REF: 'main' }, prFiles);
-		expect(outputs).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=false', 'actions=false', 'vuln=true', 'full=false']);
+		expect(outputs).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=false', 'actions=false', 'vuln=true', 'scripts=false', 'full=false']);
 		expect(log).toEqual([
 			'packages/wraithbox-go/a.go: go bundle vuln (packages/wraithbox-go/**)',
 			'full=false: head "feat/1-x" into base "main" is not a train\'s pull request into main (fuzz smoke and Windows Go leg, #753)',
@@ -252,49 +271,49 @@ describe('detect', () => {
 
 	test('a pull request that changes only a daemon package turns on the bundle steps', () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'pull_request' }, () => ['packages/wraithbox-go/internal/hostd/session.go']);
-		expect(outputs).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=false', 'actions=false', 'vuln=true', 'full=false']);
+		expect(outputs).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=false', 'actions=false', 'vuln=true', 'scripts=false', 'full=false']);
 	});
 
 	test("a train's pull request into main turns on full, and lists its files", () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'train/720', GITHUB_BASE_REF: 'main' }, () => ['docs/a.md']);
-		expect(outputs).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'full=true']);
+		expect(outputs).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false', 'full=true']);
 	});
 
 	test.each(['workflow_dispatch', 'schedule', undefined])('event %p runs every job without listing files', (event) => {
 		const { log, outputs } = detect({ GITHUB_EVENT_NAME: event }, () => {
 			throw new Error('listed files for an event other than pull_request or push');
 		});
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
 		expect(log[0]).toEndWith('is neither pull_request nor push: every job');
 		expect(log[1]).toStartWith('full=true: event ');
 	});
 
 	test('a docs-only push turns on only the docs site, and keeps full', () => {
 		const { log, outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => ['docs/a.md']);
-		expect(outputs).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'full=true']);
+		expect(outputs).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false', 'full=true']);
 		expect(log[0]).toBe('docs/a.md: docs (docs/**, **/*.md)');
 	});
 
 	test('a push that changes a workflow runs every job', () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => ['docs/a.md', '.github/workflows/ci.yml']);
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
 	});
 
 	test('a push with a file no rule matches runs every job', () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => ['LICENSE']);
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
 	});
 
 	test('a push with no changed file runs every job', () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => []);
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
 	});
 
 	test('an error listing the files of a push runs every job, and says why', () => {
 		const { log, outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => {
 			throw new Error('before is not a commit ID');
 		});
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
 		expect(log[0]).toBe('cannot list the files of the push (before is not a commit ID): every job');
 	});
 
@@ -435,8 +454,8 @@ describe('ci.yml', () => {
 		expect(workflow.jobs.changes.outputs.full).toBe('${{ steps.detect.outputs.full }}');
 	});
 
-	test('the actions and vuln jobs run unless detection succeeded and skipped them', () => {
-		for (const job of ['actions', 'vuln']) {
+	test('the actions, vuln and scripts jobs run unless detection succeeded and skipped them', () => {
+		for (const job of ['actions', 'vuln', 'scripts']) {
 			expect(workflow.jobs[job].needs).toBe('changes');
 			expect(workflow.jobs[job].if).toBe(
 				`\${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.${job} == 'false') }}`,
