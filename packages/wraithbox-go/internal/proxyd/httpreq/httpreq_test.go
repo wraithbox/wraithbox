@@ -320,6 +320,34 @@ func TestC02Trace(t *testing.T) {
 	}
 }
 
+// TestC02MethodOverride sees a request with a method-override field
+// refused with a 403 and http-method-override by the reader, before any
+// step, in any case of the field's name, with any value, repeated, and
+// named in `Connection` (S07-16-tls-and-tunnels, "Method overrides").
+func TestC02MethodOverride(t *testing.T) {
+	var fields []string
+	for _, name := range []string{"X-HTTP-Method-Override", "X-HTTP-Method", "X-Method-Override"} {
+		fields = append(fields,
+			name+": DELETE\r\n",
+			strings.ToLower(name)+": PUT\r\n",
+			strings.ToUpper(name)+": PATCH\r\n",
+			name+":\r\n",
+			name+": GET\r\n"+name+": DELETE\r\n",
+			"Connection: "+name+"\r\n"+name+": DELETE\r\n",
+		)
+	}
+	for _, field := range fields {
+		_, err := read(t, "POST / HTTP/1.1\r\n"+host+field+"Content-Length: 0\r\n\r\n")
+		wantRefusal(t, err, http.StatusForbidden, RuleMethodOverride)
+	}
+	// Fields whose names only resemble one go on to the steps.
+	for _, field := range []string{"X-HTTP-Method-Overrides: DELETE\r\n", "X-Method: DELETE\r\n", "Method-Override: DELETE\r\n"} {
+		if _, err := read(t, "POST / HTTP/1.1\r\n"+host+field+"Content-Length: 0\r\n\r\n"); err != nil {
+			t.Errorf("%q: %v, want the head read", field, err)
+		}
+	}
+}
+
 // TestC02StepMissing sees every request refused with http-step-missing
 // when the credential removal step or the HTTP policy step is missing,
 // before any step runs (S07-08-requests-and-credentials, "Order of the

@@ -457,3 +457,9 @@ func (e *env) wantNoUpstream(o *origin) {
 func get(path string) string {
 	return "GET " + path + " HTTP/1.1\r\nHost: " + testName + "\r\n\r\n"
 }
+
+// post is a POST to / with no body and the header field lines fields,
+// each ended by CRLF.
+func post(fields string) string {
+	return "POST / HTTP/1.1\r\nHost: " + testName + "\r\n" + fields + "Content-Length: 0\r\n\r\n"
+}

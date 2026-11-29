@@ -137,6 +137,18 @@ injection step added (SEC04-no-guest-secrets). Any other spelling of
 them fails the policy step's `http-method-form`
 (S07-19-request-decisions).
 
+### Method overrides
+
+HTTP policy matches the method of the request line. Some servers and
+frameworks take the method from a header field instead, so an allowed
+`POST` could reach them as a `DELETE` on the same path. A request with
+an `X-HTTP-Method-Override`, `X-HTTP-Method` or
+`X-Method-Override` field is refused with a `403` and the rule
+`http-method-override`, whatever policy allows. The check matches the
+field name without case, refuses any value, an empty one included, and
+runs before HTTP policy and before anything goes upstream. A field that
+a `Connection` names is refused too, though it would never go upstream.
+
 ### Not relaxed by audit mode or approvals
 
 A host and port in `audit` relaxes exactly two refusals:
@@ -163,7 +175,8 @@ the rule `audit-allowed` and the rule it broke
 - `anonymous-binding-read-only`;
 - the dependency gate's refusals (S07-12-dependency-gate);
 - `port-not-allowed`;
-- the `http-tunnel` and `http-trace` refusals;
+- the `http-tunnel`, `http-trace` and `http-method-override`
+  refusals;
 - the `tls-*` refusals;
 - the `stream-*` resets;
 - `http-header-timeout`, `http-header-size`, `http-transfer-coding`,
