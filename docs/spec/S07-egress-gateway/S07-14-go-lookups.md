@@ -61,7 +61,8 @@ is refused with `go-clock-lookup-failed`.
 
 #### Recovery
 
-The operator recovers with `wb gate reset go-clock` (S05-cli).
+The operator recovers with `wb gate reset go-clock`, a command of
+S05-cli. It follows a `go-sumdb-inconsistent` finding.
 
 1. `wb` prints both heads and their receipt times, and asks for
    confirmation.
@@ -73,6 +74,8 @@ The operator recovers with `wb gate reset go-clock` (S05-cli).
 5. `wb-hostd` restarts `wb-proxyd`, which then starts from a fresh
    head. No RPC to `wb-proxyd` is added for it.
 
+The dependency gate then allows Go downloads again.
+
 The restart resets every proxied stream of both VMs, `claude` API
 streams included. It starts a new wait of up to 30 seconds for the
 first point. It doesn't count toward the restart limit
@@ -80,7 +83,8 @@ first point. It doesn't count toward the restart limit
 asked for it.
 
 The command refuses to run without a terminal, because the
-confirmation has to come from a person.
+confirmation has to come from a person. It asks in its own terminal,
+never in a session's stream (SEC14-no-fake-approvals).
 
 ### Events
 
