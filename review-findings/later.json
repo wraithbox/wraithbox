@@ -1,0 +1,47 @@
+[
+ {
+  "campaign": 622,
+  "pr": 628,
+  "findings": ["issue #633 (CI on train/622)"],
+  "head": "68c4f856ba6868ade1bc37bfe7f5befef5f68487",
+  "class": "flaky-test",
+  "coarse": "correctness",
+  "rating": null,
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/harness_darwin_test.go:311",
+  "description": "The test harness closes its copy of a passed hand-off socket right after the send, so on macOS 27 the socket can arrive dead and TestFreshStartClears, added by this PR, fails with fdchan send EINVAL.",
+  "outcome": "fixed",
+  "fix": "8b3eae36ee4723c5be291c855f2f1db74543f687",
+  "found_by": ["ci"],
+  "hand": "read at head: handoffWith sends and then calls a.Close() at once (lines 310-311)"
+ },
+ {
+  "campaign": 720,
+  "pr": 740,
+  "findings": ["issue #780 (local mise run ci, 2026-11-28)"],
+  "head": "1dd013573130d98a39da2eb3ebaa167eb1a3ad20",
+  "class": "flaky-test",
+  "coarse": "correctness",
+  "rating": null,
+  "location": "packages/wraithbox-go/internal/hostd/events/flood_darwin_test.go:146",
+  "description": "TestFloodHeldBack takes a full socket to mean the receiver has read up to the audit queue's cap, so a receiver that falls behind under load fails the test with a queue of 3.",
+  "outcome": "fixed",
+  "fix": "adf80cbac08ee314025f10a5a65aeaa000c05d9c",
+  "found_by": ["ci"],
+  "hand": "read at head: the check at line 146 follows the flood with no wait for the receiver's hold"
+ },
+ {
+  "campaign": 720,
+  "pr": 740,
+  "findings": ["CI run 42853548938 on the PR, after fold round 2"],
+  "head": "c37439fe19cbd660e257e5b4f835518cc46b3595",
+  "class": "flaky-test",
+  "coarse": "correctness",
+  "rating": null,
+  "location": "packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go:385",
+  "description": "TestStopBoundsASenderThatIgnoresIt, added in the fold commit, relies on flood-netd writing past the stop allowance within the 1 s StopTimeout, which a slow runner misses.",
+  "outcome": "fixed",
+  "fix": "58cbad59eeb4b2cfc1ce389b5078c92befbb1f4a",
+  "found_by": ["ci"],
+  "hand": "read at head: the test sets StopTimeout to stopTimeout and expects event-stop-allowance (lines 385-417)"
+ }
+]

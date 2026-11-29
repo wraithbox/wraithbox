@@ -1,0 +1,4461 @@
+[
+ {
+  "kind": "must-fix",
+  "campaign": 604,
+  "pr": 620,
+  "findings": [
+   "code r1 F1 (must-fix)"
+  ],
+  "head": "609f3000e3f95a6b30f5ff9f76c5c079e91389dc",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "must-fix",
+  "location": "docs/spec/S17-install-and-upgrade/S17-04-restore-and-release.md:93",
+  "description": "The new S17-04 text contradicts three specs and a recorded decision that the PR leaves unchanged.",
+  "outcome": "fixed",
+  "fix": "5a7d7b2cb2b2a9a6391b6c242a68793c02c294d2",
+  "found_by": [
+   "code"
+  ],
+  "hand": "read at head: lines 93-98 say every install asks Apple's signing server over the host's network (which other specs it contradicts is taken from the review)",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 620,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "609f3000e3f95a6b30f5ff9f76c5c079e91389dc",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S17-install-and-upgrade/S17-04-restore-and-release.md:83",
+  "description": "The conclusions in the spec are wider than the evidence.",
+  "outcome": "fixed",
+  "fix": "5a7d7b2cb2b2a9a6391b6c242a68793c02c294d2",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 620,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "609f3000e3f95a6b30f5ff9f76c5c079e91389dc",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spikes/X30-installer-trust.md:90",
+  "description": "Two quoted log strings aren't in the kept evidence.",
+  "outcome": "fixed",
+  "fix": "5a7d7b2cb2b2a9a6391b6c242a68793c02c294d2",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 620,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "609f3000e3f95a6b30f5ff9f76c5c079e91389dc",
+  "class": "rule",
+  "coarse": "other",
+  "rating": "fold",
+  "location": "packages/wraithbox-doc/src/data/github-refs.json",
+  "description": "The github-refs entry for #262 has no `brief` field , so `doc:check` warns `B262-installer-trust: issue #262 doesn't link it`.",
+  "outcome": "fixed",
+  "fix": "f1da1affcc2eaee42d5748017215cfac1b132a6f",
+  "found_by": [
+   "code"
+  ],
+  "hand": "location from the finding's body: the entry for #262",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 620,
+  "findings": [
+   "code r1 F5 (fold)"
+  ],
+  "head": "609f3000e3f95a6b30f5ff9f76c5c079e91389dc",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spikes/X30-installer-trust.md:98",
+  "description": "X30 claims more flows were seen than nettop recorded.",
+  "outcome": "fixed",
+  "fix": "5a7d7b2cb2b2a9a6391b6c242a68793c02c294d2",
+  "found_by": [
+   "code"
+  ],
+  "hand": "location from the finding's body",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 620,
+  "findings": [
+   "code r1 F6 (fold)"
+  ],
+  "head": "609f3000e3f95a6b30f5ff9f76c5c079e91389dc",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/briefs/B262-installer-trust.mdx:98",
+  "description": "One brief claim has no source.",
+  "outcome": "fixed",
+  "fix": "5a7d7b2cb2b2a9a6391b6c242a68793c02c294d2",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 604,
+  "pr": 619,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F1 (fold)"
+  ],
+  "head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "must-fix",
+  "location": "docs/tests/C09-guest-and-sessions.md:705",
+  "description": "`docs/tests/C09-guest-and-sessions.md:705-707` still asks to check that \"a connection from the guest's own CID is closed\".",
+  "outcome": "fixed",
+  "fix": "bd499f0896bee4abbb007cb7771b601904047641",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: lines 705-707 still ask that a connection from the guest's own CID is closed",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 604,
+  "pr": 619,
+  "findings": [
+   "code r1 F2 (must-fix)",
+   "security r1 F4 (fold)"
+  ],
+  "head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "must-fix",
+  "location": "docs/briefs/B448-admin-channel.mdx:63",
+  "description": "`docs/briefs/B448-admin-channel.mdx:63,73,89` misquotes SEC12-least-privilege as \"each process gets only the rights it needs\".",
+  "outcome": "fixed",
+  "fix": "bd499f0896bee4abbb007cb7771b601904047641",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: the badges at line 63 cite SEC12-least-privilege for option A, and the misquote follows at lines 73 and 89",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 619,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spikes/X31-admin-channel.md:100",
+  "description": "`docs/spikes/X31-admin-channel.md:100-110,134`: `race.json` and `install.log` come from the stopped run's WIP commit 17b253e, and only the PR body says so.",
+  "outcome": "fixed",
+  "fix": "bd499f0896bee4abbb007cb7771b601904047641",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 619,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spikes/X31-admin-channel.md:59",
+  "description": "`X31-admin-channel.md:59-60`: per `results/squat.out`, launchd hadn't restarted the stand-in, so the 2902 tries ran against a port with no listener, not during a restart.",
+  "outcome": "fixed",
+  "fix": "bd499f0896bee4abbb007cb7771b601904047641",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 619,
+  "findings": [
+   "code r1 F5 (fold)"
+  ],
+  "head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spikes/X31-admin-channel.md:72",
+  "description": "`X31-admin-channel.md:72-74`: the panic times are from the report file names, and `up2.out` boottime 12:51:29 puts the second panic before then.",
+  "outcome": "fixed",
+  "fix": "bd499f0896bee4abbb007cb7771b601904047641",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 619,
+  "findings": [
+   "code r1 F6 (fold)"
+  ],
+  "head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/briefs/B448-admin-channel.mdx:80",
+  "description": "`B448-admin-channel.mdx:80`: the confidence line says \"the checks I420 needs (mounts, users, groups) all worked\".",
+  "outcome": "fixed",
+  "fix": "bd499f0896bee4abbb007cb7771b601904047641",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 619,
+  "findings": [
+   "code r1 F7 (fold)"
+  ],
+  "head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00",
+  "class": "rule",
+  "coarse": "other",
+  "rating": "fold",
+  "location": "docs/briefs/B00-index.md:67",
+  "description": "`docs/briefs/B00-index.md:67,84`: the B448 row doesn't show the open decision, and \"Order to decide\" says \"No decision is open\".",
+  "outcome": "fixed",
+  "fix": "bd499f0896bee4abbb007cb7771b601904047641",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 619,
+  "findings": [
+   "code r1 F8 (fold)"
+  ],
+  "head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00",
+  "class": "prose",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/briefs/B448-admin-channel.mdx:97",
+  "description": "`B448-admin-channel.mdx:97` and result item 1: \"killed whenever it ran for 40 s\" reads as \"after running 40 s\".",
+  "outcome": "fixed",
+  "fix": "bd499f0896bee4abbb007cb7771b601904047641",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 604,
+  "pr": 619,
+  "findings": [
+   "code r2 F11 (must-fix)"
+  ],
+  "head": "bd499f0896bee4abbb007cb7771b601904047641",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "must-fix",
+  "location": "docs/spec/S15-least-privilege/S15-05-admin-path.md:142",
+  "description": "`docs/spec/S15-least-privilege/S15-05-admin-path.md:142-143`, \"This isn't a boundary: root in the shell can obtain that access.\" As written, it contradicts the result and the brief the spec cites.",
+  "outcome": "fixed",
+  "fix": "72ca3dcf47b13f1b9b9ada3fe6696da0c5a4796c",
+  "found_by": [
+   "code"
+  ],
+  "hand": "read at head: lines 142-143 say the missing Full Disk Access isn't a boundary while root can obtain it",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 612,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "1b2b05497a22b815deecc2b0910ecddfbba0c087",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S05-cli/S05-04-naming.md:71",
+  "description": "`S05-04-naming.md:71-74`, `resolve.go:35-38`, `resolve.go:222-223`, `gitlinks_darwin_test.go:340-345` say the check runs \"before git reads `core.worktree`\".",
+  "outcome": "fixed",
+  "fix": "7bf915cd162a991d6ca8cebf22238b0d1ec159ed",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 612,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "1b2b05497a22b815deecc2b0910ecddfbba0c087",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/project/gitlinks.go:170",
+  "description": "`gitlinks.go:170-201`.",
+  "outcome": "fixed",
+  "fix": "7bf915cd162a991d6ca8cebf22238b0d1ec159ed",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 612,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "1b2b05497a22b815deecc2b0910ecddfbba0c087",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/project/gitlinks.go:199",
+  "description": "No test feeds the walk a link loop (`project-git-dir-link-unresolved`), or a `.git` subdirectory that can't be read (`chmod 000 .git/logs`, `RuleDirUnreadable` from `gitlinks.go:199`).",
+  "outcome": "fixed",
+  "fix": "7bf915cd162a991d6ca8cebf22238b0d1ec159ed",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 612,
+  "findings": [
+   "code r1 F6 (fold)"
+  ],
+  "head": "1b2b05497a22b815deecc2b0910ecddfbba0c087",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/project/gitlinks.go:179",
+  "description": "`gitlinks.go:179` skips only the top-level `hooks`, but the spec's \"at any depth but `hooks`\" reads as if every hooks directory is skipped.",
+  "outcome": "fixed",
+  "fix": "7bf915cd162a991d6ca8cebf22238b0d1ec159ed",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 608,
+  "findings": [
+   "code r1 F1 (fold)"
+  ],
+  "head": "d43961af9689e11568d2b7786d74ed35924c2ca9",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-04-vms-and-placement.md:53",
+  "description": "md:53-55`, `S14-04-commands-and-endpoints.md:44`).",
+  "outcome": "fixed",
+  "fix": "ce6daef66d7c97ed8641d759efa9981947d376c5",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 608,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "d43961af9689e11568d2b7786d74ed35924c2ca9",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S14-claude-in-guest/S14-04-commands-and-endpoints.md:63",
+  "description": "md:63-66`). \"No user setting replaces it\" is true, since the file can't be excluded.",
+  "outcome": "fixed",
+  "fix": "ce6daef66d7c97ed8641d759efa9981947d376c5",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 608,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "d43961af9689e11568d2b7786d74ed35924c2ca9",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-01-image-layers.md:42",
+  "description": "md:42`, which the PR doesn't touch).",
+  "outcome": "fixed",
+  "fix": "ce6daef66d7c97ed8641d759efa9981947d376c5",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 604,
+  "pr": 608,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "d43961af9689e11568d2b7786d74ed35924c2ca9",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/briefs/B20-guest-xcode.mdx:55",
+  "description": "mdx:55`, untouched). The brief still says \"`wb` turns the `testmanagerd` error into an explained message\".",
+  "outcome": "fixed",
+  "fix": "ce6daef66d7c97ed8641d759efa9981947d376c5",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 628,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "68c4f856ba6868ade1bc37bfe7f5befef5f68487",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "proto/wraithbox/egress/v1/control.proto:267",
+  "description": "`PolicyChange.sequence` still says \"increasing per VM\", and S07-05-stream-hand-off:264 says \"a sequence number per VM\".",
+  "outcome": "fixed",
+  "fix": "9241a73526c18f344c0e18c00f86e6bdb19cdac0",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 628,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "68c4f856ba6868ade1bc37bfe7f5befef5f68487",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/egress/proxyd.go:385",
+  "description": "A failed `NewActivePeriod` send goes through `send` and `setupFailed`: it is logged as \"VM start's message to wb-proxyd failed\" with `decision=fail-start` and returns a `*SetupError` for a VM that is running.",
+  "outcome": "fixed",
+  "fix": "9241a73526c18f344c0e18c00f86e6bdb19cdac0",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F1 (must-fix)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "must-fix",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:21",
+  "description": "The spec contradicts itself and S06-01 on where the Xcode step runs.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code"
+  ],
+  "hand": "read at head: line 21 puts the Xcode step before the recipe's steps, and the finding's other line places it elsewhere",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F2 (must-fix)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "docs/spec/S04-architecture/S04-04-vm-processes.md:111",
+  "description": "S04 says which process owns and may do what, and S06-14 gives two processes work S04 still forbids or leaves out: - **`wb-vmd-layer` (line 111).** S04-04 still says only \"The Claude Code layer build boots a clone\".",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code"
+  ],
+  "hand": "read at head: S04-04 line 111 onward gives wb-vmd-layer no rule for xcode.img",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F3 (fold)",
+   "security r1 F6 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:177",
+  "description": "\"Never shared with another machine\" cites S06-02 \"Storage and distribution\", which says no such thing, and the brief's status line (`B194-xcode-image.mdx:8`) says the PR changes S06-02, which it doesn't.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:98",
+  "description": "The S06-13 kill rule bounds wb-hostd's wait as \"longer than the sum of the deadlines\" of the `diskutil` steps.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F5 (fold)",
+   "security r1 F3 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:94",
+  "description": "The shim writes \"the `wb-xcode` volume it made, while it is mounted\" but no fixed mount point is named.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F6 (fold)",
+   "security r1 F4 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:169",
+  "description": "The layer-only path compares recorded runtime hashes with \"the host's current ones\", but nothing says who computes those: wb-hostd runs no `xcodebuild`, and the recorded values come from the untrusted shim (line 114).",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F7 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:116",
+  "description": "S06-14 says the host mount in step 2 \"is no exception to SEC15-no-guest-disk-mount\", while S06-13 and S06-05:140 call the same act on a data disk \"the one exception SEC15-no-guest-disk-mount makes\".",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F8 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "rule",
+  "coarse": "other",
+  "rating": "fold",
+  "location": "packages/wraithbox-doc/src/data/github-refs.json",
+  "description": "I624 is cited in S06-14 and B194 but isn't in the snapshot.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F9 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "rule",
+  "coarse": "other",
+  "rating": "fold",
+  "location": "docs/briefs/B194-xcode-image.mdx:96",
+  "description": "Option D says \"Weakens\" SEC05-default-deny but uses `variant=\"caution\"`.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r1 F10 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S04-architecture/S04-04-vm-processes.md:159",
+  "description": "After the edit, \"Each has an instance cap of one, and its shim is started as the leader of a new process group\" reads as if only data disk entries get them.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "security r1 F1 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:61",
+  "description": "Boundary 1, STRIDE T.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "security r1 F2 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:106",
+  "description": "Boundary 1 to 2, STRIDE I.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "security r1 F5 (fold)"
+  ],
+  "head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:53",
+  "description": "Boundary 1, STRIDE D.",
+  "outcome": "fixed",
+  "fix": "d646b781ae4204f8aea8d17506468b2c5e91e633",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r2 F16 (fold)"
+  ],
+  "head": "e7ac32537fd2c162917e078d60619f6c3f458ee3",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S04-architecture/S04-04-vm-processes.md:195",
+  "description": "The start interface's steps 2 and 3 still say the shim \"receives the disk's size in GiB\" and sends back a volume UUID.",
+  "outcome": "fixed",
+  "fix": "35ee77640087ba87f6ade48c01bd9431991e2995",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r2 F17 (drop)",
+   "security r2 F10 (fold)"
+  ],
+  "head": "e7ac32537fd2c162917e078d60619f6c3f458ee3",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-01-image-layers.md:99",
+  "description": "\"Built in two sealed steps\" doesn't say where the Xcode step's sealed result is kept between the two steps, or when it is removed.",
+  "outcome": "fixed",
+  "fix": "35ee77640087ba87f6ade48c01bd9431991e2995",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "security r2 F7 (fold)"
+  ],
+  "head": "e7ac32537fd2c162917e078d60619f6c3f458ee3",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:148",
+  "description": "Boundary 1, STRIDE I.",
+  "outcome": "fixed",
+  "fix": "35ee77640087ba87f6ade48c01bd9431991e2995",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "security r2 F8 (fold)"
+  ],
+  "head": "e7ac32537fd2c162917e078d60619f6c3f458ee3",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:143",
+  "description": "Boundary 1, STRIDE D.",
+  "outcome": "fixed",
+  "fix": "35ee77640087ba87f6ade48c01bd9431991e2995",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "security r2 F9 (fold)"
+  ],
+  "head": "e7ac32537fd2c162917e078d60619f6c3f458ee3",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:193",
+  "description": "Boundary 2, STRIDE E.",
+  "outcome": "fixed",
+  "fix": "35ee77640087ba87f6ade48c01bd9431991e2995",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r3 F18 (fold)"
+  ],
+  "head": "c816db6b4fae7b66c0052e4e0257dc4a522c8262",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S04-architecture/S04-04-vm-processes.md:56",
+  "description": "\"Any entry but `wb-vmd-layer` refuses the Xcode flag (`vmd-xcode-disk-refused`)\" has two problems: - It is keyed on the entry, but `wb-vmd` only learns its slot.",
+  "outcome": "fixed",
+  "fix": "34a861750ffac4bffc946091d9fd439d9c66dd92",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r3 F19 (fold)",
+   "security r3 F14 (fold)"
+  ],
+  "head": "c816db6b4fae7b66c0052e4e0257dc4a522c8262",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S04-architecture/S04-04-vm-processes.md:157",
+  "description": "S04-04 says each `wb-diskfmt` entry \"has its slot's bundle as its profile parameter, the build bundle for `xcode`\".",
+  "outcome": "fixed",
+  "fix": "34a861750ffac4bffc946091d9fd439d9c66dd92",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r3 F20 (fold)",
+   "security r3 F13 (fold)"
+  ],
+  "head": "c816db6b4fae7b66c0052e4e0257dc4a522c8262",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S04-architecture/S04-04-vm-processes.md:131",
+  "description": "The Xcode step needs two things in the same fixed build bundle: `xcode.img`, which the shim creates there, and the parent clone, which `wb-hostd` puts \"into the new, empty build bundle\".",
+  "outcome": "fixed",
+  "fix": "34a861750ffac4bffc946091d9fd439d9c66dd92",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "code r3 F21 (fold)"
+  ],
+  "head": "c816db6b4fae7b66c0052e4e0257dc4a522c8262",
+  "class": "rule",
+  "coarse": "other",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:7",
+  "description": "The decision \"Runtimes exported on the host\" and option C in the brief (B194:86) rest on keeping SEC05-default-deny.",
+  "outcome": "fixed",
+  "fix": "34a861750ffac4bffc946091d9fd439d9c66dd92",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "security r3 F11 (fold)"
+  ],
+  "head": "c816db6b4fae7b66c0052e4e0257dc4a522c8262",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md:203",
+  "description": "Boundary 3, STRIDE E.",
+  "outcome": "fixed",
+  "fix": "34a861750ffac4bffc946091d9fd439d9c66dd92",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 626,
+  "findings": [
+   "security r3 F12 (fold)"
+  ],
+  "head": "c816db6b4fae7b66c0052e4e0257dc4a522c8262",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "docs/tests/C11-host-daemons.md:18",
+  "description": "Boundary 2, STRIDE E.",
+  "outcome": "fixed",
+  "fix": "34a861750ffac4bffc946091d9fd439d9c66dd92",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 625,
+  "findings": [
+   "code r1 F1 (fold)"
+  ],
+  "head": "0334a46a46654fb1cb88a3962a4693e5b3e87cda",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-swift/Sources/WraithBoxVMD/ProvisioningCheck.swift:10",
+  "description": "No production code calls `ProvisioningCheck.check`, only its tests do.",
+  "outcome": "fixed",
+  "fix": "219179c55bbd5d7d57d562540f696363e1e8d590",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 625,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "0334a46a46654fb1cb88a3962a4693e5b3e87cda",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/tests/C11-host-daemons.md:20",
+  "description": "The \"Device set\" case still lists only \"a file-handle network in the build slot\".",
+  "outcome": "fixed",
+  "fix": "219179c55bbd5d7d57d562540f696363e1e8d590",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 622,
+  "pr": 625,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "0334a46a46654fb1cb88a3962a4693e5b3e87cda",
+  "class": "prose",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S04-architecture/S04-04-vm-processes.md:62",
+  "description": "\"`wb-vmd-layer` alone serves `layer`, without either, though both slots use the build bundle\" is hard to parse.",
+  "outcome": "fixed",
+  "fix": "219179c55bbd5d7d57d562540f696363e1e8d590",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 720,
+  "pr": 747,
+  "findings": [
+   "code r1 F1 (must-fix)"
+  ],
+  "head": "47c9dcfb3d23b579534f0167b190dc580d0c2b9a",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "must-fix",
+  "location": "docs/spec/S04-architecture/S04-02-vm-provider.md:51",
+  "description": "The rule for each case is gone.",
+  "outcome": "fixed",
+  "fix": "312ee3f686e4a0d35361fa254f754c15040af17f",
+  "found_by": [
+   "code"
+  ],
+  "hand": "read at head: lines 51-56 list the rules but no longer say what each refused case does",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 747,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "47c9dcfb3d23b579534f0167b190dc580d0c2b9a",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-swift/Sources/WraithBoxVMD/VMSupervisor.swift:222",
+  "description": "`HandoffKeeper.send` returns `EINVAL` both for \"didn't encode\" and for a real `EINVAL` from `sendmsg`, so error states and refusal details mislead.",
+  "outcome": "fixed",
+  "fix": "312ee3f686e4a0d35361fa254f754c15040af17f",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 747,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "47c9dcfb3d23b579534f0167b190dc580d0c2b9a",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-swift/Sources/WraithBoxVMD/HandoffKeeper.swift:87",
+  "description": "`deinit` cancels the read source but closes no kept descriptor; timers hold `self` weakly and return without closing.",
+  "outcome": "fixed",
+  "fix": "312ee3f686e4a0d35361fa254f754c15040af17f",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 747,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "47c9dcfb3d23b579534f0167b190dc580d0c2b9a",
+  "class": "flaky-test",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/HostConnectionTests.swift:211",
+  "description": "The fixture closes the hand-off fds while the keeper's `DispatchSourceRead` on `handoffPair.0` is still registered; libdispatch requires cancel before close.",
+  "outcome": "fixed",
+  "fix": "312ee3f686e4a0d35361fa254f754c15040af17f",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 747,
+  "findings": [
+   "security r1 F2 (fold)"
+  ],
+  "head": "47c9dcfb3d23b579534f0167b190dc580d0c2b9a",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/HandoffKeeperTests.swift:166",
+  "description": "The \"with a descriptor\" case only checks `handoff-ack-malformed` is logged.",
+  "outcome": "fixed",
+  "fix": "312ee3f686e4a0d35361fa254f754c15040af17f",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 747,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "47c9dcfb3d23b579534f0167b190dc580d0c2b9a",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S04-architecture/S04-08-records-and-bounds.md:207",
+  "description": "The SEC13 bounds table still says wb-vmd bounds \"connections opened and not yet passed\"; the code now counts a passed connection until its copy closes.",
+  "outcome": "fixed",
+  "fix": "312ee3f686e4a0d35361fa254f754c15040af17f",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 720,
+  "pr": 746,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F4 (fold)"
+  ],
+  "head": "f51e347453039c93e5a7e4e87d47ae4081f8f6a8",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/netd/handoff/stream.go:113",
+  "description": "S07-05 \"Transport\" says a sender \"keeps its copy until an acknowledgment or the receiver's first record or byte on the socket shows the receiver holds it\".",
+  "outcome": "fixed",
+  "fix": "4d1a491fa8306ea4210ecc40b8d31f74b64c1f48",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: the hold timer at line 113 releases the copy on a timer, not on an acknowledgment or the receiver's first byte as S07-05 says",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 746,
+  "findings": [
+   "code r1 F2 (fold)",
+   "security r1 F2 (fold)"
+  ],
+  "head": "f51e347453039c93e5a7e4e87d47ae4081f8f6a8",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/handoff/stream.go:236",
+  "description": "The read path skips its record on `net.ErrClosed`; the write path doesn't.",
+  "outcome": "fixed",
+  "fix": "4d1a491fa8306ea4210ecc40b8d31f74b64c1f48",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 746,
+  "findings": [
+   "code r1 F3 (fold)",
+   "security r1 F3 (fold)"
+  ],
+  "head": "f51e347453039c93e5a7e4e87d47ae4081f8f6a8",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/handoff/stream.go:250",
+  "description": "`proxyd-stream-read-failed` has no test.",
+  "outcome": "fixed",
+  "fix": "4d1a491fa8306ea4210ecc40b8d31f74b64c1f48",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 746,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "f51e347453039c93e5a7e4e87d47ae4081f8f6a8",
+  "class": "flaky-test",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/handoff/handoff_darwin_test.go:84",
+  "description": "The StreamReset case asserts the whole span takes under 300 ms under `-race`; on a slow runner (I637) it can flake.",
+  "outcome": "fixed",
+  "fix": "4d1a491fa8306ea4210ecc40b8d31f74b64c1f48",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 746,
+  "findings": [
+   "code r1 F5 (fold)"
+  ],
+  "head": "f51e347453039c93e5a7e4e87d47ae4081f8f6a8",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/handoff/stream.go:115",
+  "description": "On client-speaks-first streams (TLS), wb-proxyd writes nothing until the ClientHello, so an idle guest connection logs an info-level `stream-hold-expired` per connection that reads like a wb-proxyd fault.",
+  "outcome": "fixed",
+  "fix": "4d1a491fa8306ea4210ecc40b8d31f74b64c1f48",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 720,
+  "pr": 746,
+  "findings": [
+   "security r1 F1 (must-fix)"
+  ],
+  "head": "f51e347453039c93e5a7e4e87d47ae4081f8f6a8",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/netd/handoff/stream.go:261",
+  "description": "The guest stops acknowledging for `GuestWriteTimeout` (60 s).",
+  "outcome": "fixed",
+  "fix": "4d1a491fa8306ea4210ecc40b8d31f74b64c1f48",
+  "found_by": [
+   "security"
+  ],
+  "hand": "read at head: guestWriteRule at line 261 tests only errors.Is(err, os.ErrDeadlineExceeded), which gonet's timeout error doesn't match",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F2 (fold)"
+  ],
+  "head": "1dd013573130d98a39da2eb3ebaa167eb1a3ad20",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/hostd/netdproc/process.go:320",
+  "description": "`Stop` calls `p.receiver.SenderGone()` only after wb-netd has exited, but wb-netd's own shutdown waits on that receiver.",
+  "outcome": "fixed",
+  "fix": "2184ba1b2ad9a924a003d74a4bc3832a864f9573",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: SenderGone at line 320 runs after the wait for p.exited at line 315",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "1dd013573130d98a39da2eb3ebaa167eb1a3ad20",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/events.go:316",
+  "description": "The `holdQueue` doc comment says \"the queue holds at most the cap plus one record per receiver\".",
+  "outcome": "fixed",
+  "fix": "2184ba1b2ad9a924a003d74a4bc3832a864f9573",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "code r1 F4 (fold)",
+   "security r1 F4 (fold)"
+  ],
+  "head": "1dd013573130d98a39da2eb3ebaa167eb1a3ad20",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/events.go:283",
+  "description": "After `SenderGone`, both holds still run their checks and log on every drained record (`holdQueue` Warn \"held\" then Info \"drain\"; `holdBudget` the same pair plus a ticker).",
+  "outcome": "fixed",
+  "fix": "2184ba1b2ad9a924a003d74a4bc3832a864f9573",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "1dd013573130d98a39da2eb3ebaa167eb1a3ad20",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/events.go:198",
+  "description": "`SenderGone` turns both holds off for good on the word that nothing can write any more, but `Stop` knows only that the direct child exited.",
+  "outcome": "fixed",
+  "fix": "2184ba1b2ad9a924a003d74a4bc3832a864f9573",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "security r1 F5 (fold)"
+  ],
+  "head": "1dd013573130d98a39da2eb3ebaa167eb1a3ad20",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/netdproc/process.go:320",
+  "description": "No test in `internal/hostd/netdproc` sees `Stop` release a held receiver.",
+  "outcome": "fixed",
+  "fix": "2184ba1b2ad9a924a003d74a4bc3832a864f9573",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "code r2 F9 (fold)",
+   "security r2 F6 (fold)"
+  ],
+  "head": "19de4952e6cdfc440efc0b2c837432fb27fceb39",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S09-policy-credentials-audit/S09-11-audit.md:111",
+  "description": "S09-11 still opens with \"none of its records is dropped\".",
+  "outcome": "fixed",
+  "fix": "c37439fe19cbd660e257e5b4f835518cc46b3595",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "code r2 F10 (fold)"
+  ],
+  "head": "19de4952e6cdfc440efc0b2c837432fb27fceb39",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/audit/writer.go:419",
+  "description": "`drain` syncs once `len(w.unsynced) >= QueueCap`.",
+  "outcome": "fixed",
+  "fix": "c37439fe19cbd660e257e5b4f835518cc46b3595",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "security r2 F7 (fold)"
+  ],
+  "head": "19de4952e6cdfc440efc0b2c837432fb27fceb39",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/netdproc/process.go:324",
+  "description": "Boundary:** VM stop. STRIDE: D.",
+  "outcome": "fixed",
+  "fix": "c37439fe19cbd660e257e5b4f835518cc46b3595",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "code r3 F12 (must-fix)"
+  ],
+  "head": "58cbad59",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "must-fix",
+  "location": "docs/tests/C11-host-daemons.md:357",
+  "description": "C11 still says `TestStopBoundsASenderThatIgnoresIt` \"sees the stop kill it at `StopTimeout` and return\".",
+  "outcome": "fixed",
+  "fix": "738557c8a20b2ec980087fb699334bba841085de",
+  "found_by": [
+   "code"
+  ],
+  "hand": "read at head: lines 355-358 still say the test sees the stop kill the sender at StopTimeout",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "code r3 F13 (fold)"
+  ],
+  "head": "58cbad59",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go:431",
+  "description": "If `waitWithin` fails, nothing kills the ignore-stop flood-netd, and the backstop is 2 minutes away.",
+  "outcome": "fixed",
+  "fix": "738557c8a20b2ec980087fb699334bba841085de",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 720,
+  "pr": 739,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F3 (fold)"
+  ],
+  "head": "6c64faab7e7ba9cc3b2415faf249c1a0551b8be5",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "must-fix",
+  "location": "docs/spec/S07-egress-gateway/S07-02-packet-path.md:102",
+  "description": "The new \"Over the rate\" section (S07-04-dns-refusals.md:118-119) says a rate drop \"is logged and counted with the rule `dns-query-rate`, in runs per rule (S07-02-packet-path, \"Events and rate limits\")\".",
+  "outcome": "fixed",
+  "fix": "ea0cdb3a4811dc7d1dc314dbedf418d51ea21a75",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: the list at lines 101-105 has no dns-query-rate",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 739,
+  "findings": [
+   "code r1 F2 (fold)",
+   "security r1 F2 (fold)"
+  ],
+  "head": "6c64faab7e7ba9cc3b2415faf249c1a0551b8be5",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/spec/S07-egress-gateway/S07-04-dns-refusals.md:121",
+  "description": "\"So a flood over the rate holds at most the burst and the rate for one hold, well under the cap\" holds only at the default cap of 1,024.",
+  "outcome": "fixed",
+  "fix": "ea0cdb3a4811dc7d1dc314dbedf418d51ea21a75",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 739,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "6c64faab7e7ba9cc3b2415faf249c1a0551b8be5",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S07-egress-gateway/S07-04-dns-refusals.md:212",
+  "description": "The \"Same answer\" list now ends \"A query over the query rate is dropped, not refused with this answer\", while the re-run bullet at :60-64 has re-runs over the rate \"refused with `dns-query-rate`\" keeping their bytes and timers.",
+  "outcome": "fixed",
+  "fix": "ea0cdb3a4811dc7d1dc314dbedf418d51ea21a75",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 739,
+  "findings": [
+   "code r1 F4 (fold)",
+   "security r1 F1 (fold)"
+  ],
+  "head": "6c64faab7e7ba9cc3b2415faf249c1a0551b8be5",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/tests/C01-network-and-dns.md:129",
+  "description": "The TCP close on a rate drop is a claim about code that doesn't exist yet (no `ServeDNSOverTCP` in `internal/netd/dns`).",
+  "outcome": "fixed",
+  "fix": "ea0cdb3a4811dc7d1dc314dbedf418d51ea21a75",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 738,
+  "findings": [
+   "code r1 F2 (fold)",
+   "security r1 F1 (fold)"
+  ],
+  "head": "a4f0a96204be7e2868de4b1d03fe03929bd52c65",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/send_test.go:62",
+  "description": "`TestSendWhileOpenEndWaits` checks `isClosed(s.Done())` right after it starts `go s.Close()`, before that goroutine has run.",
+  "outcome": "fixed",
+  "fix": "b7a071f07faa8705d3223711789dbb7e3294e868",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 738,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "a4f0a96204be7e2868de4b1d03fe03929bd52c65",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/tests/C02-streams-and-tls.md:177",
+  "description": "C02 doesn't list the new reset point (after the dial, before the ClientHello send) or `TestC02ResetBeforeHelloSend`.",
+  "outcome": "fixed",
+  "fix": "b7a071f07faa8705d3223711789dbb7e3294e868",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 738,
+  "findings": [
+   "security r1 F2 (fold)"
+  ],
+  "head": "a4f0a96204be7e2868de4b1d03fe03929bd52c65",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/stream/pass.go:69",
+  "description": "No test sees `FirstSendTimeout` fire.",
+  "outcome": "fixed",
+  "fix": "b7a071f07faa8705d3223711789dbb7e3294e868",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 738,
+  "findings": [
+   "security r1 F4 (fold)"
+  ],
+  "head": "a4f0a96204be7e2868de4b1d03fe03929bd52c65",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/stream/pass.go:84",
+  "description": "When the new timeout resets an allowed stream, the only record is `egress relay ended ...",
+  "outcome": "fixed",
+  "fix": "b7a071f07faa8705d3223711789dbb7e3294e868",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 735,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "0748de37e7132faf227daa847899d875a4c61846",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/httppolicy/fuzz_test.go",
+  "description": "The committed seed is the minimized fuzzer input, with method `\"0\"`.",
+  "outcome": "fixed",
+  "fix": "084e8b3a1de6f0588f9b77f9f295e126759c7e60",
+  "found_by": [
+   "code"
+  ],
+  "hand": "location corrected: the fix seeds the httppolicy fuzz target, not egressmsg's",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 735,
+  "findings": [
+   "security r1 F1 (fold)"
+  ],
+  "head": "0748de37e7132faf227daa847899d875a4c61846",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/httppolicy/profiles_test.go:65",
+  "description": "Boundary: guest to `wb-proxyd`.",
+  "outcome": "fixed",
+  "fix": "084e8b3a1de6f0588f9b77f9f295e126759c7e60",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 734,
+  "findings": [
+   "code r1 F1 (fold)"
+  ],
+  "head": "b65a31efa444a9fbd9252310990bdaea3a565f64",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/hostservice/shell_unix_test.go:293",
+  "description": "`wantKilledOnce` still depends on its caller having seen the handler return, and only a comment says so.",
+  "outcome": "fixed",
+  "fix": "40019502af4120f6a593673a2a5c1abdcabbf59e",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 734,
+  "findings": [
+   "security r1 F1 (fold)"
+  ],
+  "head": "40019502af4120f6a593673a2a5c1abdcabbf59e",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/hostservice/shell_unix_test.go:292",
+  "description": "Boundary: local IPC, `wb-hostd` to `wb`.",
+  "outcome": "fixed",
+  "fix": "e7c2867e5807d9c4ad1148d2dce632be787abe78",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 733,
+  "findings": [
+   "security r1 F2 (fold)"
+  ],
+  "head": "dac4248e715cd981aa68bd81c0279744371c2cfd",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/synth/pool_test.go:251",
+  "description": "What: no `synth` test sees a slow release refused.",
+  "outcome": "fixed",
+  "fix": "4d2d74fda91ac13704889accd92850871c853273",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 727,
+  "findings": [
+   "code r1 F1 (fold)",
+   "security r1 F4 (fold)"
+  ],
+  "head": "784cfbe9d46bb96489797909093da5072b4b91eb",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/egress/proxyd_test.go:517",
+  "description": "`TestConfirm`'s last block says \"Confirm after a new start\", but it never calls `State.Start`.",
+  "outcome": "fixed",
+  "fix": "efb93727b578fe5bca424dc5f027e11b621fd450",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 727,
+  "findings": [
+   "code r1 F2 (fold)",
+   "security r1 F1 (fold)"
+  ],
+  "head": "784cfbe9d46bb96489797909093da5072b4b91eb",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/egress/proxyd.go:265",
+  "description": "`closed` sends any notice whose `(vm, gen)` matches a pending wait to `failWait` before `endOnce`.",
+  "outcome": "fixed",
+  "fix": "efb93727b578fe5bca424dc5f027e11b621fd450",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 727,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "784cfbe9d46bb96489797909093da5072b4b91eb",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/egress/proxyd.go:299",
+  "description": "The no-wb-netd branch logs `decision: fail-start`, but only a later `Confirm` makes that true, and #490 has no note that it must call `Confirm`.",
+  "outcome": "fixed",
+  "fix": "efb93727b578fe5bca424dc5f027e11b621fd450",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 727,
+  "findings": [
+   "security r1 F5 (fold)"
+  ],
+  "head": "784cfbe9d46bb96489797909093da5072b4b91eb",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "proto/wraithbox/egress/v1/control.proto:232",
+  "description": "The spec and code now say wb-proxyd acks before it reads the socket, and that a notice before wb-netd holds its end fails the start.",
+  "outcome": "fixed",
+  "fix": "efb93727b578fe5bca424dc5f027e11b621fd450",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 727,
+  "findings": [
+   "security r1 F6 (fold)"
+  ],
+  "head": "784cfbe9d46bb96489797909093da5072b4b91eb",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S07-egress-gateway/S07-05-stream-hand-off.md:56",
+  "description": "At merge, the spec states a rule that the wb-netd stream sender (`defer theirs.Close()`) and wb-vmd still break, and the \"Transport\" paragraph names only I637.",
+  "outcome": "fixed",
+  "fix": "efb93727b578fe5bca424dc5f027e11b621fd450",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 720,
+  "pr": 722,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F3 (fold)"
+  ],
+  "head": "202f204d79da76a65366652fccd09b089bb5fd21",
+  "class": "concurrency",
+  "coarse": "correctness",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/netd/handoff/socket.go:74",
+  "description": "`end` sets `k.ended = true` and unlocks `k.mu` before it calls `k.s.rec.Note(RuleHandoffSocketEnded, \u2026)`.",
+  "outcome": "fixed",
+  "fix": "32771b32003a70447bb2a4360779779ff15406c3",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: end sets ended and unlocks at lines 74-79, and the Note call follows the unlock",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 720,
+  "pr": 722,
+  "findings": [
+   "security r1 F5 (fold)"
+  ],
+  "head": "202f204d79da76a65366652fccd09b089bb5fd21",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/stack/stack.go:385",
+  "description": "No test references `RuleTCPHandshakeFailed`.",
+  "outcome": "fixed",
+  "fix": "32771b32003a70447bb2a4360779779ff15406c3",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 814,
+  "findings": [
+   "code r1 F1 (fold)"
+  ],
+  "head": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "class": "concurrency",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/download/serve.go:117",
+  "description": "`versions()` selects on the version record and `ctx.Done()`.",
+  "outcome": "fixed",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 814,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/cmd/wb-download/start.go:116",
+  "description": "Descriptor 2 is only checked for being open; S17-03 step 5 refuses the wrong kind or access mode.",
+  "outcome": "fixed",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 814,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/download/run.go:165",
+  "description": "Channel and release files are written from offset 0 with no check that the output is empty.",
+  "outcome": "fixed",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 814,
+  "findings": [
+   "code r1 F5 (fold)"
+  ],
+  "head": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/tests/C12-install-and-downloads.md:36",
+  "description": "C12 lists \"plain HTTP, and a redirect (`download-redirect-refused`)\", but plain HTTP gets `download-host-refused` (S17-03, `TestC12DownloadURLRefused`).",
+  "outcome": "fixed",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 814,
+  "findings": [
+   "code r1 F6 (fold)",
+   "security r1 F6 (fold)"
+  ],
+  "head": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/cmd/wb-download/child_darwin_test.go:351",
+  "description": "The issue's Done-when asks the self-check to show Keychain services denied.",
+  "outcome": "fixed",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 814,
+  "findings": [
+   "security r1 F1 (must-fix)"
+  ],
+  "head": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/download/fetch.go:198",
+  "description": "A server answering `HTTP/1.1 600 x` (Go accepts any three digits) puts that status in `rep.Status`; the `Checker` refuses it (`record/check.go:211`), `finish` returns `download-record-form` and writes no report.",
+  "outcome": "fixed",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "found_by": [
+   "security"
+  ],
+  "hand": "read at head: line 198 copies any status code into rep.Status, which the checker refuses",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 814,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/download/run.go:72",
+  "description": "A catalog with a megabyte-long key or tag puts that text in the plist/xml error, copied with `%v` into `Failure.Detail` and written to fd 2 as one record (SEC13-bounded-resources, `maxLogText`).",
+  "outcome": "fixed",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 814,
+  "findings": [
+   "security r1 F4 (fold)"
+  ],
+  "head": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/download/run.go:40",
+  "description": "No test sees a run deny a hostile catalog `FirmwareURL` (other host, IP literal, port, user, plain HTTP), or end with `download-catalog-invalid`, `download-response-invalid`, `upstream-resolve-failed` or `upstream-connect-failed`.",
+  "outcome": "fixed",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 814,
+  "findings": [
+   "security r1 F5 (fold)"
+  ],
+  "head": "924df9ee85984f74b5b70f4ffbe72b679edd240d",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/download/catalog/catalog.go:83",
+  "description": "`Parse` silently leaves out a `VirtualMac2,1` build with no SHA-1 elsewhere or fields outside their form, and `Pick` returns an older build with no log line.",
+  "outcome": "fixed",
+  "fix": "9dc47719389c893e208e853221e9323356a13ab8",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 813,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F1 (fold)"
+  ],
+  "head": "1c5a08cf9b9c74174db5534831bea62fac922b53",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/guestroot/shell.go:225",
+  "description": "Root signals the shell's process group after the shell has been reaped.",
+  "outcome": "fixed",
+  "fix": "e959bd0967fe4933acf40fa5759bf88e43bb3e3c",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: lines 225-226 signal the process group after the shell is reaped",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 813,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "1c5a08cf9b9c74174db5534831bea62fac922b53",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/guestroot/shell.go:354",
+  "description": "When `sessionproc.Wait` fails, the error becomes a made-up `Exited, Code: 255`, with no log and no rule.",
+  "outcome": "fixed",
+  "fix": "e959bd0967fe4933acf40fa5759bf88e43bb3e3c",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 813,
+  "findings": [
+   "code r1 F6 (drop)",
+   "security r1 F2 (fold)"
+  ],
+  "head": "1c5a08cf9b9c74174db5534831bea62fac922b53",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/guestd/shell.go:307",
+  "description": "Hangup or kill reaches only zsh's own group; background jobs under job control outlive it.",
+  "outcome": "fixed",
+  "fix": "e959bd0967fe4933acf40fa5759bf88e43bb3e3c",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "fix commit changes guestroot and S15-05, not guestd/shell.go: the fix ends the group from the other side",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": false
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 813,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "1c5a08cf9b9c74174db5534831bea62fac922b53",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/guestroot/shell.go:33",
+  "description": "`envPath` is called fixed, but `zsh -l` runs `/etc/zprofile` and `path_helper` rebuilds `PATH` from `/etc/paths.d`.",
+  "outcome": "fixed",
+  "fix": "e959bd0967fe4933acf40fa5759bf88e43bb3e3c",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 813,
+  "findings": [
+   "security r1 F4 (fold)"
+  ],
+  "head": "1c5a08cf9b9c74174db5534831bea62fac922b53",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/guestroot/shell.go:59",
+  "description": "No committed test sees `guestroot-start-failed` refuse or the shell count returned after a failed start.",
+  "outcome": "fixed",
+  "fix": "e959bd0967fe4933acf40fa5759bf88e43bb3e3c",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F8 (fold)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/proxyd/http1/respond.go:42",
+  "description": "An HTTP/1.0 guest with `Connection: keep-alive`, answered `Transfer-Encoding: chunked` upstream, gets a body with no `Content-Length`, no chunking and no `Connection: close` on a stream that stays open.",
+  "outcome": "fixed",
+  "fix": "a34982d67fbaab1b7a2c89a4a8d34c762f9167bf",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: closeAfter at line 42 doesn't close an HTTP/1.0 keep-alive answer that has no length",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "code r1 F2 (must-fix)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/proxyd/http1/http1.go:218",
+  "description": "The upstream connection opens once per stream, and `waitIdle` watches only the guest.",
+  "outcome": "fixed",
+  "fix": "a34982d67fbaab1b7a2c89a4a8d34c762f9167bf",
+  "found_by": [
+   "code"
+  ],
+  "hand": "read at head: line 218 opens upstream once per stream, and nothing watches it while idle",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/http1/answer.go:75",
+  "description": "`upstreamFailed` always answers `upstream-request-failed`, even when the error holds an `inspect.Refusal` such as `tls-client-cert-unsupported`, so log and answer disagree (NFR06-explained-refusals).",
+  "outcome": "fixed",
+  "fix": "a34982d67fbaab1b7a2c89a4a8d34c762f9167bf",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "code r1 F4 (fold)",
+   "security r1 F5 (fold)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/http1/respond.go:62",
+  "description": "No bound on the wait for an upstream response head or a pause inside a response body; the guest's FIN goes unnoticed meanwhile.",
+  "outcome": "fixed",
+  "fix": "a34982d67fbaab1b7a2c89a4a8d34c762f9167bf",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "code r1 F5 (fold)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/inspect/upstream.go:94",
+  "description": "A stream that ends during the upstream handshake is logged and audited as `upstream-tls-failed`.",
+  "outcome": "fixed",
+  "fix": "6518447263468a2f682fe1fd682c6bffbe81cb2d",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "code r1 F6 (fold)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/inspect/upstream.go:101",
+  "description": "On plain HTTP, `firstSend` replaces the 30 s write deadline with the 5 s `FirstSendTimeout` for the first head.",
+  "outcome": "fixed",
+  "fix": "a34982d67fbaab1b7a2c89a4a8d34c762f9167bf",
+  "found_by": [
+   "code"
+  ],
+  "hand": "fix commit changes the caller in http1, not inspect/upstream.go",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": false
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "security r1 F1 (must-fix)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/proxyd/http1/respond.go:230",
+  "description": "Policy recompute registers a check only for WebSocket.",
+  "outcome": "fixed",
+  "fix": "a34982d67fbaab1b7a2c89a4a8d34c762f9167bf",
+  "found_by": [
+   "security"
+  ],
+  "hand": "read at head: only upgrade (lines 224-236) registers an open-stream check, so a plain request in flight isn't checked at a recompute",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "security r1 F2 (fold)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/httpreq/head.go:85",
+  "description": "Only `CONNECT` is refused by method.",
+  "outcome": "fixed",
+  "fix": "6518447263468a2f682fe1fd682c6bffbe81cb2d",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "sec-control",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/http1/http1.go:190",
+  "description": "`Config.Steps` is called once per stream with the hand-off-time `*stream.Inspected`, whose `Mode` never changes.",
+  "outcome": "fixed",
+  "fix": "a34982d67fbaab1b7a2c89a4a8d34c762f9167bf",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 812,
+  "findings": [
+   "security r1 F4 (fold)"
+  ],
+  "head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720",
+  "class": "guest-input",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/http1/send.go:134",
+  "description": "`sendBody` writes `n` bytes before looking at the error, so a body step that returns the last bytes with its `*Refusal` sends a complete refused request.",
+  "outcome": "fixed",
+  "fix": "a34982d67fbaab1b7a2c89a4a8d34c762f9167bf",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 810,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "e4ff56c2d4cf873ea5044bfb128d696eafb871ca",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/ProvisioningStartTests.swift",
+  "description": "No test checks the wipe when `machine.start` fails.",
+  "outcome": "fixed",
+  "fix": "7f56794aa0f2c208625b920128fc3a660ba8aa8c",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 808,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F1 (must-fix)"
+  ],
+  "head": "5de127355d1d9092426ce4974d06d06166aaef3b",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/writebound.go:28",
+  "description": "After this change, wb-proxyd never sends the guest a FIN when upstream ends.",
+  "outcome": "fixed",
+  "fix": "4a37832dea277e7bc5139a267d8358f0a8a5374e",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: boundedConn embeds net.Conn, so the CloseWrite assertion in stream/relay.go:145 fails and no FIN reaches the guest",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 808,
+  "findings": [
+   "code r1 F2 (must-fix)",
+   "security r1 F2 (fold)"
+  ],
+  "head": "5de127355d1d9092426ce4974d06d06166aaef3b",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/stream.go:169",
+  "description": "`SendWhileOpen` no longer holds `endMu`.",
+  "outcome": "fixed",
+  "fix": "4a37832dea277e7bc5139a267d8358f0a8a5374e",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: SendWhileOpen at lines 169-174 checks ended and calls send without endMu",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 808,
+  "findings": [
+   "code r1 F3 (fold)",
+   "security r1 F5 (fold)"
+  ],
+  "head": "5de127355d1d9092426ce4974d06d06166aaef3b",
+  "class": "prose",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/writebound.go:52",
+  "description": "The bound covers the whole `Write`, not a stall with no progress.",
+  "outcome": "fixed",
+  "fix": "4a37832dea277e7bc5139a267d8358f0a8a5374e",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 808,
+  "findings": [
+   "code r1 F4 (fold)",
+   "security r1 F3 (fold)"
+  ],
+  "head": "5de127355d1d9092426ce4974d06d06166aaef3b",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/inspect/upstream.go:48",
+  "description": "Only `stream.Handler.dial` registers the upstream with `CloseOnEnd`.",
+  "outcome": "fixed",
+  "fix": "4a37832dea277e7bc5139a267d8358f0a8a5374e",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 808,
+  "findings": [
+   "security r2 F7 (fold)"
+  ],
+  "head": "4a37832dea277e7bc5139a267d8358f0a8a5374e",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/stream/relay.go:27",
+  "description": "Boundary:** control channel and audit.",
+  "outcome": "fixed",
+  "fix": "051feca72349953e1c01cc4921050f3d12617a4a",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 808,
+  "findings": [
+   "security r2 F8 (fold)"
+  ],
+  "head": "4a37832dea277e7bc5139a267d8358f0a8a5374e",
+  "class": "concurrency",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/stream.go:174",
+  "description": "Boundary:** control channel, between VMs.",
+  "outcome": "fixed",
+  "fix": "051feca72349953e1c01cc4921050f3d12617a4a",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 808,
+  "findings": [
+   "security r2 F9 (fold)"
+  ],
+  "head": "4a37832dea277e7bc5139a267d8358f0a8a5374e",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/writebound.go:35",
+  "description": "Boundary:** stream socket.",
+  "outcome": "fixed",
+  "fix": "051feca72349953e1c01cc4921050f3d12617a4a",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 806,
+  "findings": [
+   "code r1 F1 (fold)",
+   "security r1 F4 (drop)"
+  ],
+  "head": "f28c6e0f831af31cf7e9b39452aba9dd58e658cd",
+  "class": "concurrency",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/netdproc/process.go:333",
+  "description": "`proc.NewActivePeriod` calls `Accounting.NewNetdPeriod(vmName)` without checking anything first.",
+  "outcome": "fixed",
+  "fix": "17851f66a242ffa4cd17699c7923b0d8166a00a7",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 806,
+  "findings": [
+   "code r1 F3 (fold)",
+   "security r1 F2 (fold)"
+  ],
+  "head": "f28c6e0f831af31cf7e9b39452aba9dd58e658cd",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/netdproc/process.go:444",
+  "description": "The branch where a failed send (not stopping) ends wb-netd with `netd-ended` has no test.",
+  "outcome": "fixed",
+  "fix": "17851f66a242ffa4cd17699c7923b0d8166a00a7",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 806,
+  "findings": [
+   "security r1 F1 (fold)"
+  ],
+  "head": "f28c6e0f831af31cf7e9b39452aba9dd58e658cd",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/egress/kept.go:313",
+  "description": "Boundary:** `wb-netd` to `wb-hostd` accounting channel, driven by guest DNS queries.",
+  "outcome": "fixed",
+  "fix": "17851f66a242ffa4cd17699c7923b0d8166a00a7",
+  "found_by": [
+   "security"
+  ],
+  "hand": "fix commit changes netdproc and S07-03, not egress/kept.go: the fix stops the clear at its source",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": false
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 806,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "f28c6e0f831af31cf7e9b39452aba9dd58e658cd",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/hostlink/fuzz_test.go:111",
+  "description": "Boundary:** `wb-hostd` to `wb-netd` control.",
+  "outcome": "fixed",
+  "fix": "17851f66a242ffa4cd17699c7923b0d8166a00a7",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F1 (must-fix)"
+  ],
+  "head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/hostd/egress/vmend.go:118",
+  "description": "`End` promises \"a cancel only gives up the wait\" (line 102), but on `ctx.Done()` `waitEnd` calls `dropEnd`, deleting the wait.",
+  "outcome": "fixed",
+  "fix": "e63754c5af77dacb0dfc4f760d6a2a9d556f2ac8",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: the ctx.Done case at lines 118-120 calls dropEnd, which deletes the wait",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/hostlink/control.go:267",
+  "description": "`wb-netd` sends `HandoffSocketHeld` for a socket it has already ended: `Sender.Replace` calls `sock.end` when the version record can't be sent but returns nothing.",
+  "outcome": "fixed",
+  "fix": "1467db8fb283d6d351c625a0c0e26e595aee7109",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/egress/sockets.go:191",
+  "description": "`sortNotice` treats any number in `[floor, latest)` with `gen <= latest.gen` as stale without checking that the socket was sent to that peer with that generation (a failed `offer`'s number, a wrong generation, or for Held another `wb-netd`'s socket).",
+  "outcome": "fixed",
+  "fix": "e63754c5af77dacb0dfc4f760d6a2a9d556f2ac8",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/socket.go:550",
+  "description": "`resetUnsent` charges every unrecognized send error to `wb-netd` as `buffer-full`.",
+  "outcome": "fixed",
+  "fix": "1467db8fb283d6d351c625a0c0e26e595aee7109",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "code r1 F5 (fold)"
+  ],
+  "head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/handoff.go:81",
+  "description": "New `wb-proxyd` log rule `handoff-socket-end` isn't named in S07-20 \"Audit\".",
+  "outcome": "fixed",
+  "fix": "1467db8fb283d6d351c625a0c0e26e595aee7109",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "security r1 F2 (fold)"
+  ],
+  "head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/egress/sockets.go:142",
+  "description": "`offer` never consults `stopEnded`.",
+  "outcome": "fixed",
+  "fix": "e63754c5af77dacb0dfc4f760d6a2a9d556f2ac8",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "security r1 F5 (fold)"
+  ],
+  "head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/netdproc/process.go:290",
+  "description": "No test sees a refused Held end the `wb-netd` (only `State.Held`'s error is tested).",
+  "outcome": "fixed",
+  "fix": "1467db8fb283d6d351c625a0c0e26e595aee7109",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "security r1 F6 (fold)"
+  ],
+  "head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/egress/sockets.go:242",
+  "description": "For Held the floor is 1, so a compromised `wb-netd` can send unbounded stale Held (and unsolicited `PolicyAck`, pre-existing) without a charge.",
+  "outcome": "fixed",
+  "fix": "e63754c5af77dacb0dfc4f760d6a2a9d556f2ac8",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "security r2 F9 (must-fix)"
+  ],
+  "head": "d6478d2ead202356a3a7f18ec18c172eb0fbc215",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/socket.go:552",
+  "description": "Regression from 1467db8f.",
+  "outcome": "fixed",
+  "fix": "d7de43354f9e715300097cf836ee41867f750936",
+  "found_by": [
+   "security"
+  ],
+  "hand": "read at head: resetUnsent at line 552 defaults any other error to handoff-socket-ended charged to wb-proxyd",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 804,
+  "findings": [
+   "security r2 F10 (fold)"
+  ],
+  "head": "d6478d2ead202356a3a7f18ec18c172eb0fbc215",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/egress/sockets.go:418",
+  "description": "When `stopEnd` returns `errNoSocket`, `stopEnded` isn't set, so the round 1 F2 window stays open after a skipped stop end.",
+  "outcome": "fixed",
+  "fix": "c92707c33e865876311c213deba8f81b6f57a2bd",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 803,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "7dd36335b5c11b26c6902538abe0405cfd7fe13a",
+  "class": "prose",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/threats/T00-index.md:380",
+  "description": "T22 says \"the details stay out of the public docs until the maintainer says otherwise\", while other changed files say more than that.",
+  "outcome": "fixed",
+  "fix": "6a469323a3804ed4e381b8564cda7332d4893376",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 803,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "7dd36335b5c11b26c6902538abe0405cfd7fe13a",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spikes/X31-admin-channel.md:175",
+  "description": "X31's \"Drift, left to I615\" item still says S04-02, the `guestsock.go` header and the C09 tests are unchanged.",
+  "outcome": "fixed",
+  "fix": "6a469323a3804ed4e381b8564cda7332d4893376",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 803,
+  "findings": [
+   "security r1 F2 (fold)"
+  ],
+  "head": "7dd36335b5c11b26c6902538abe0405cfd7fe13a",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/threats/T00-index.md:383",
+  "description": "T22 says the cost is that VM's availability and that lost sessions' work waits on the data disk.",
+  "outcome": "fixed",
+  "fix": "6a469323a3804ed4e381b8564cda7332d4893376",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 803,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "7dd36335b5c11b26c6902538abe0405cfd7fe13a",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/threats/T00-index.md:393",
+  "description": "\"The session profile contains it\" is stated as fact, but the guest session profile isn't in code, the deny was measured on 27.0.1 only, and #615 holds open whether a session process can get outside the profile.",
+  "outcome": "fixed",
+  "fix": "6a469323a3804ed4e381b8564cda7332d4893376",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 803,
+  "findings": [
+   "security r1 F4 (fold)"
+  ],
+  "head": "7dd36335b5c11b26c6902538abe0405cfd7fe13a",
+  "class": "rule",
+  "coarse": "other",
+  "rating": "fold",
+  "location": "docs/threats/T00-index.md:29",
+  "description": "The PR body lists T22 as an accepted risk under \"Choices made\".",
+  "outcome": "fixed",
+  "fix": "body",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": null
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 803,
+  "findings": [
+   "security r1 F6 (fold)"
+  ],
+  "head": "7dd36335b5c11b26c6902538abe0405cfd7fe13a",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S04-architecture/S04-02-vm-provider.md:135",
+  "description": "Keep one version-independent sentence that a failed accept is logged and skipped and never stops the listener (X27 condition 3, `TestAcceptSkipsErrors`).",
+  "outcome": "fixed",
+  "fix": "6a469323a3804ed4e381b8564cda7332d4893376",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 802,
+  "findings": [
+   "code r1 F1 (fold)"
+  ],
+  "head": "567ba6dff91e81bb5d9c86f9e4f0052d9270d4ea",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/briefs/B618-restore-downgrade.mdx:20",
+  "description": "The title asks \"Can a compromised wb-download install an older macOS build?\" and the description answers \"Yes\", but the \"What we learned\" box opens with \"**No**\", answering a different question (can the image's own version stop a downgrade).",
+  "outcome": "fixed",
+  "fix": "47dc9db25f5236bd808e99608d9ed474c4ea2640",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 802,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "567ba6dff91e81bb5d9c86f9e4f0052d9270d4ea",
+  "class": "rule",
+  "coarse": "other",
+  "rating": "fold",
+  "location": "docs/briefs/B00-index.md:71",
+  "description": "B618 leaves a decision open, but its B00 row says only `Answered 2026-11-29` and it is missing from \"Order to decide\".",
+  "outcome": "fixed",
+  "fix": "47dc9db25f5236bd808e99608d9ed474c4ea2640",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 802,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "567ba6dff91e81bb5d9c86f9e4f0052d9270d4ea",
+  "class": "guest-input",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "docs/briefs/B618-restore-downgrade.mdx:84",
+  "description": "Option A makes a security decision on a value `wb-guestd` reports, and guest input is adversarial.",
+  "outcome": "fixed",
+  "fix": "47dc9db25f5236bd808e99608d9ed474c4ea2640",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 802,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "567ba6dff91e81bb5d9c86f9e4f0052d9270d4ea",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S17-install-and-upgrade/S17-04-restore-and-release.md:112",
+  "description": "The edit removed the `(I618)` pointer and ends with \"nothing in this design stops it\".",
+  "outcome": "fixed",
+  "fix": "47dc9db25f5236bd808e99608d9ed474c4ea2640",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 801,
+  "findings": [
+   "code r1 F1 (fold)"
+  ],
+  "head": "e295855f0d0a3a0f8e86dd7429ee57e84c21b437",
+  "class": "evidence",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-doc/src/content/docs/limits.md:10",
+  "description": "The intro says, in the present tense, that the image gives Claude Code instructions naming the limit.",
+  "outcome": "fixed",
+  "fix": "ce4361b76ba19d1cd9a31f03692872cc2d0b6855",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 801,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "e295855f0d0a3a0f8e86dd7429ee57e84c21b437",
+  "class": "correctness",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-doc/src/plugins/specs.mjs:94",
+  "description": "The new `fromContent` branch rewrites any `.md`/`.mdx` path under `src/content/docs/` without checking that the file exists, so a typo or a later rename gives a dead site link with a passing build (before, the link went to GitHub).",
+  "outcome": "fixed",
+  "fix": "ce4361b76ba19d1cd9a31f03692872cc2d0b6855",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 801,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "e295855f0d0a3a0f8e86dd7429ee57e84c21b437",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-doc/src/content/docs/limits.md:23",
+  "description": "The page quotes spec section names (`\"No GUI login session\"`, `\"Guest instructions\"`), and `sections.mjs` doesn't scan hand-written pages, so a renamed heading goes unnoticed.",
+  "outcome": "fixed",
+  "fix": "ce4361b76ba19d1cd9a31f03692872cc2d0b6855",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "code r1 F1 (must-fix)",
+   "security r1 F2 (must-fix)"
+  ],
+  "head": "7d42ae523ccf2929bcc207ec1717185dba3209d7",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/hostd/events/margin.go:47",
+  "description": "While a VM is over the bytes budget, the margin no longer bounds how many records the VM's senders send, and it counts the wrong bytes.",
+  "outcome": "fixed",
+  "fix": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: passed at line 47 counts bytes only for RuleBytes and not the records sent while over it",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "code r1 F3 (fold)",
+   "security r1 F3 (fold)"
+  ],
+  "head": "7d42ae523ccf2929bcc207ec1717185dba3209d7",
+  "class": "concurrency",
+  "coarse": "correctness",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/margin.go:78",
+  "description": "The live check and the stop are not atomic.",
+  "outcome": "fixed",
+  "fix": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "7d42ae523ccf2929bcc207ec1717185dba3209d7",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/audit/writer.go:224",
+  "description": "The new `audit.Writer.ForceStop` has no test.",
+  "outcome": "fixed",
+  "fix": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "code r1 F5 (fold)",
+   "security r1 F6 (fold)"
+  ],
+  "head": "7d42ae523ccf2929bcc207ec1717185dba3209d7",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/events.go:173",
+  "description": "`hasRun` accepts any generation at or below the highest one that ended for the slot.",
+  "outcome": "fixed",
+  "fix": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "security r1 F1 (must-fix)"
+  ],
+  "head": "7d42ae523ccf2929bcc207ec1717185dba3209d7",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/hostd/events/margin.go:57",
+  "description": "Boundary: `wb-netd` event channel into `wb-hostd`.",
+  "outcome": "fixed",
+  "fix": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "found_by": [
+   "security"
+  ],
+  "hand": "read at head: countOverrun (line 60 onward) stops the VM and reads on with no hold",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "security r1 F4 (fold)"
+  ],
+  "head": "7d42ae523ccf2929bcc207ec1717185dba3209d7",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/margin.go:116",
+  "description": "Drops past the allowance are logged through `holdLog.due`, which logs the first drop and then at most one line a second.",
+  "outcome": "fixed",
+  "fix": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "security r1 F5 (fold)"
+  ],
+  "head": "7d42ae523ccf2929bcc207ec1717185dba3209d7",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/threats/T00-index.md:222",
+  "description": "A `wb-proxyd` under a guest's control can name a live VM past the margin and get it stopped with `event-budget-ignored`, for both VMs.",
+  "outcome": "fixed",
+  "fix": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "security r2 F7 (fold)"
+  ],
+  "head": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/margin.go:49",
+  "description": "Boundary: `wb-netd` event channel (and `wb-proxyd` after #512).",
+  "outcome": "fixed",
+  "fix": "542119997041e2da24f1e6f5643b5c712ffb4668",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "security r2 F8 (fold)",
+   "code r2 F11 (fold)"
+  ],
+  "head": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/events.go:162",
+  "description": "Boundary: `wb-proxyd` event channel.",
+  "outcome": "fixed",
+  "fix": "542119997041e2da24f1e6f5643b5c712ffb4668",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "security r2 F10 (fold)"
+  ],
+  "head": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/margin.go:68",
+  "description": "Boundary: `wb-netd` event channel.",
+  "outcome": "fixed",
+  "fix": "542119997041e2da24f1e6f5643b5c712ffb4668",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "code r2 F9 (must-fix)"
+  ],
+  "head": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "class": "flaky-test",
+  "coarse": "correctness",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/hostd/events/flood_darwin_test.go:236",
+  "description": "`TestFloodStopsVM` is flaky.",
+  "outcome": "fixed",
+  "fix": "542119997041e2da24f1e6f5643b5c712ffb4668",
+  "found_by": [
+   "code"
+  ],
+  "hand": "read at head: the loop at line 236 races the stop against the budget count",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 799,
+  "findings": [
+   "code r2 F10 (fold)"
+  ],
+  "head": "0aeb02cf882189b279ab79534ad8eef39bc21f2e",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/hostd/events/margin.go:156",
+  "description": "After a stop decided for wb-netd's overrun, an honest wb-proxyd's records of the same VM share one late allowance of 8192, including the records of the VM's end, which S07-21's stop read gives extra room.",
+  "outcome": "fixed",
+  "fix": "542119997041e2da24f1e6f5643b5c712ffb4668",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "must-fix",
+  "campaign": 792,
+  "pr": 798,
+  "findings": [
+   "code r1 F1 (fold)",
+   "security r1 F1 (must-fix)"
+  ],
+  "head": "12dc7251d0278886e560cdd8b78b6ec359f5cb49",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "must-fix",
+  "location": "packages/wraithbox-go/internal/netd/within.go:25",
+  "description": "`allowed := time.Until(deadline)` is read before `start := now()`.",
+  "outcome": "fixed",
+  "fix": "38a84d8f72d504aa140478d1cdfed4755aff99d5",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "hand": "read at head: line 26 reads time.Until(deadline) before start := now() at line 27",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 798,
+  "findings": [
+   "code r1 F2 (fold)"
+  ],
+  "head": "12dc7251d0278886e560cdd8b78b6ec359f5cb49",
+  "class": "prose",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/dns/resolver.go:98",
+  "description": "The new `Now` fields only say \"Nil is time.Now\".",
+  "outcome": "fixed",
+  "fix": "38a84d8f72d504aa140478d1cdfed4755aff99d5",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 798,
+  "findings": [
+   "security r1 F2 (fold)"
+  ],
+  "head": "12dc7251d0278886e560cdd8b78b6ec359f5cb49",
+  "class": "fail-closed",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/within.go:25",
+  "description": "A ctx without a deadline is never timed: `bounded` is false, and a call of any length returns nil.",
+  "outcome": "fixed",
+  "fix": "38a84d8f72d504aa140478d1cdfed4755aff99d5",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 798,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "12dc7251d0278886e560cdd8b78b6ec359f5cb49",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/handoff/late_test.go:21",
+  "description": "No test sees a late stream send deny.",
+  "outcome": "fixed",
+  "fix": "38a84d8f72d504aa140478d1cdfed4755aff99d5",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 795,
+  "findings": [
+   "code r1 F1 (fold)"
+  ],
+  "head": "decc01d6de81732419486ce0af91f32122ef9575",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S07-egress-gateway/S07-20-handoff-sockets.md:239",
+  "description": "`wildcard-name-rewritten` is a wb-proxyd rule (logged only in `internal/proxyd/handoff/socket.go:444`), but the PR adds it to a sentence that starts \"`wb-hostd` writes its own decisions\u2026\".",
+  "outcome": "fixed",
+  "fix": "adf7b3b3fd69b4ea00734f6f706d1d885f970977",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 795,
+  "findings": [
+   "code r1 F2 (fold)",
+   "security r1 F4 (drop)"
+  ],
+  "head": "decc01d6de81732419486ce0af91f32122ef9575",
+  "class": "prose",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S07-egress-gateway/S07-06-name-mapping.md:178",
+  "description": "Typo: \"logs the each write after the first\" should be \"logs each write after the first\".",
+  "outcome": "fixed",
+  "fix": "adf7b3b3fd69b4ea00734f6f706d1d885f970977",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 795,
+  "findings": [
+   "code r1 F3 (fold)"
+  ],
+  "head": "decc01d6de81732419486ce0af91f32122ef9575",
+  "class": "spec-drift",
+  "coarse": "docs",
+  "rating": "fold",
+  "location": "docs/spec/S07-egress-gateway/S07-06-name-mapping.md:175",
+  "description": "The spec says that when a fresh `HandoffSocket` applies during a write, wb-proxyd \"writes the name again and decides the report once more\".",
+  "outcome": "fixed",
+  "fix": "adf7b3b3fd69b4ea00734f6f706d1d885f970977",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 795,
+  "findings": [
+   "code r1 F4 (fold)"
+  ],
+  "head": "decc01d6de81732419486ce0af91f32122ef9575",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/socket.go:444",
+  "description": "The `wildcard-name-rewritten` log record lacks the name, so an operator can't link rewrite lines to a later `wildcard-budget` refusal.",
+  "outcome": "fixed",
+  "fix": "92e6627202868ef3627a35d0967fb046d611bcaf",
+  "found_by": [
+   "code"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 795,
+  "findings": [
+   "security r1 F1 (fold)"
+  ],
+  "head": "decc01d6de81732419486ce0af91f32122ef9575",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/period_test.go:24",
+  "description": "The test's `hostdSet` puts a name in the set before the write returns, but the real channel is a buffered datagram `wb-hostd` reads later.",
+  "outcome": "fixed",
+  "fix": "a8be01e3f08e3abe474cae3a1924ff5b0ff57928",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 795,
+  "findings": [
+   "security r1 F2 (fold)"
+  ],
+  "head": "decc01d6de81732419486ce0af91f32122ef9575",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/receiver.go:339",
+  "description": "No test sees `clear()`'s `st.period++`; with that line removed the whole package suite passes under `-race`.",
+  "outcome": "fixed",
+  "fix": "a8be01e3f08e3abe474cae3a1924ff5b0ff57928",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 794,
+  "findings": [
+   "code r1 F1 (fold)",
+   "security r1 F1 (fold)"
+  ],
+  "head": "84a8ba4fca51b085aa74d624cf7d871f4d8858b2",
+  "class": "audit",
+  "coarse": "security",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/cmd/wb-netd/serve.go:192",
+  "description": "Stream events raised after `EndVM` are lost without any log line.",
+  "outcome": "fixed",
+  "fix": "356e74027de2293f540c39844cf2d7de9deeabed",
+  "found_by": [
+   "code",
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 794,
+  "findings": [
+   "security r1 F3 (fold)"
+  ],
+  "head": "84a8ba4fca51b085aa74d624cf7d871f4d8858b2",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/internal/netd/hostlink/fuzz_test.go:183",
+  "description": "`FuzzNetdControl` builds the `Control` and the `Sender` with no `Events`, so the new `Record` to `Events` path is never fuzzed.",
+  "outcome": "fixed",
+  "fix": "59c3455944baf18fc82d953f41e29b5f145e5979",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "kind": "fold-applied",
+  "campaign": 792,
+  "pr": 794,
+  "findings": [
+   "security r2 F5 (fold)"
+  ],
+  "head": "59c3455944baf18fc82d953f41e29b5f145e5979",
+  "class": "test-gap",
+  "coarse": "test",
+  "rating": "fold",
+  "location": "packages/wraithbox-go/cmd/wb-netd/serve.go:202",
+  "description": "Boundary: `wb-netd` to `wb-hostd` event channel.",
+  "outcome": "fixed",
+  "fix": "d1507c6a7a1f4e5c91f4d9012a4a3ff6f011a9ac",
+  "found_by": [
+   "security"
+  ],
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "campaign": 622,
+  "pr": 628,
+  "findings": [
+   "issue #633 (CI on train/622)"
+  ],
+  "head": "68c4f856ba6868ade1bc37bfe7f5befef5f68487",
+  "class": "flaky-test",
+  "coarse": "correctness",
+  "rating": null,
+  "location": "packages/wraithbox-go/internal/proxyd/handoff/harness_darwin_test.go:311",
+  "description": "The test harness closes its copy of a passed hand-off socket right after the send, so on macOS 27 the socket can arrive dead and TestFreshStartClears, added by this PR, fails with fdchan send EINVAL.",
+  "outcome": "fixed",
+  "fix": "8b3eae36ee4723c5be291c855f2f1db74543f687",
+  "found_by": [
+   "ci"
+  ],
+  "hand": "read at head: handoffWith sends and then calls a.Close() at once (lines 310-311)",
+  "kind": "later-found",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "issue #780 (local mise run ci, 2026-11-28)"
+  ],
+  "head": "1dd013573130d98a39da2eb3ebaa167eb1a3ad20",
+  "class": "flaky-test",
+  "coarse": "correctness",
+  "rating": null,
+  "location": "packages/wraithbox-go/internal/hostd/events/flood_darwin_test.go:146",
+  "description": "TestFloodHeldBack takes a full socket to mean the receiver has read up to the audit queue's cap, so a receiver that falls behind under load fails the test with a queue of 3.",
+  "outcome": "fixed",
+  "fix": "adf80cbac08ee314025f10a5a65aeaa000c05d9c",
+  "found_by": [
+   "ci"
+  ],
+  "hand": "read at head: the check at line 146 follows the flood with no wait for the receiver's hold",
+  "kind": "later-found",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ },
+ {
+  "campaign": 720,
+  "pr": 740,
+  "findings": [
+   "CI run 42853548938 on the PR, after fold round 2"
+  ],
+  "head": "c37439fe19cbd660e257e5b4f835518cc46b3595",
+  "class": "flaky-test",
+  "coarse": "correctness",
+  "rating": null,
+  "location": "packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go:385",
+  "description": "TestStopBoundsASenderThatIgnoresIt, added in the fold commit, relies on flood-netd writing past the stop allowance within the 1 s StopTimeout, which a slow runner misses.",
+  "outcome": "fixed",
+  "fix": "58cbad59eeb4b2cfc1ce389b5078c92befbb1f4a",
+  "found_by": [
+   "ci"
+  ],
+  "hand": "read at head: the test sets StopTimeout to stopTimeout and expects event-stop-allowance (lines 385-417)",
+  "kind": "later-found",
+  "check": {
+   "head": true,
+   "file_at_head": true,
+   "fix_touches_file": true
+  }
+ }
+]

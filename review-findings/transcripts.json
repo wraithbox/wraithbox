@@ -1,0 +1,3014 @@
+[
+ {
+  "pr": 734,
+  "reviewer": "security",
+  "start": "2026-11-10T14:30:14.997Z",
+  "usage": {
+   "input": 60,
+   "cw5m": 101563,
+   "cw1h": 0,
+   "cr": 2277801,
+   "out": 23187,
+   "cost": 299893.775,
+   "calls": 30,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   7.2
+  ],
+  "fork": []
+ },
+ {
+  "pr": 735,
+  "reviewer": "security",
+  "start": "2026-11-10T14:03:43.555Z",
+  "usage": {
+   "input": 46,
+   "cw5m": 111920,
+   "cw1h": 0,
+   "cr": 1789658,
+   "out": 35772,
+   "cost": 363547.45000000007,
+   "calls": 23,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   8.8
+  ],
+  "fork": []
+ },
+ {
+  "pr": 733,
+  "reviewer": "code",
+  "start": "2026-11-10T14:03:43.557Z",
+  "usage": {
+   "input": 20,
+   "cw5m": 30569,
+   "cw1h": 0,
+   "cr": 221362,
+   "out": 5990,
+   "cost": 79249.35,
+   "calls": 10,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   3.4
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 18,
+     "cw5m": 25742,
+     "cw1h": 0,
+     "cr": 180041,
+     "out": 5523,
+     "cost": 68812.54999999999,
+     "calls": 9,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.1
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/netd/synth/pool.go",
+      "line": 392
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/synth/pool_test.go",
+      "line": 170
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/synth/pool_test.go",
+      "line": 536
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/synth/pool_test.go",
+      "line": 161
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 735,
+  "reviewer": "code",
+  "start": "2026-11-10T14:03:43.548Z",
+  "usage": {
+   "input": 24,
+   "cw5m": 31925,
+   "cw1h": 0,
+   "cr": 290867,
+   "out": 5875,
+   "cost": 83848.6,
+   "calls": 12,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.3
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 28,
+     "cw5m": 34208,
+     "cw1h": 0,
+     "cr": 358740,
+     "out": 7743,
+     "cost": 99440.0,
+     "calls": 14,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.6
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/httppolicy/hosts.go",
+      "line": 170
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/httppolicy/write.go",
+      "line": 211
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/httppolicy/write.go",
+      "line": 211
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/httppolicy/write.go",
+      "line": 211
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/httppolicy/testdata/fuzz/FuzzHTTPDecision/gitlab-trailing-encoded-slash",
+      "line": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 734,
+  "reviewer": "code",
+  "start": "2026-11-10T14:03:43.558Z",
+  "usage": {
+   "input": 30,
+   "cw5m": 35179,
+   "cw1h": 0,
+   "cr": 383184,
+   "out": 8042,
+   "cost": 103372.95000000001,
+   "calls": 15,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.1
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 24,
+     "cw5m": 25559,
+     "cw1h": 0,
+     "cr": 251086,
+     "out": 3829,
+     "cost": 63672.04999999999,
+     "calls": 12,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     0.9
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/hostd/hostservice/shell_unix_test.go",
+      "line": 293
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/hostservice/shell_unix_test.go",
+      "line": 489
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/hostservice/shell_unix_test.go",
+      "line": 291
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 733,
+  "reviewer": "security",
+  "start": "2026-11-10T14:30:14.993Z",
+  "usage": {
+   "input": 68,
+   "cw5m": 122119,
+   "cw1h": 0,
+   "cr": 2860296,
+   "out": 41688,
+   "cost": 432664.1500000001,
+   "calls": 34,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   10.1
+  ],
+  "fork": []
+ },
+ {
+  "pr": 810,
+  "reviewer": "code",
+  "start": "2026-11-29T02:35:51.571Z",
+  "usage": {
+   "input": 30,
+   "cw5m": 53481,
+   "cw1h": 0,
+   "cr": 539836,
+   "out": 10055,
+   "cost": 144148.05,
+   "calls": 15,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.4
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 16,
+     "cw5m": 48478,
+     "cw1h": 0,
+     "cr": 232725,
+     "out": 8699,
+     "cost": 115744.75,
+     "calls": 8,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.5
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/VMSupervisor.swift",
+      "line": 226
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/VMSupervisor.swift",
+      "line": 210
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/VMSupervisor.swift",
+      "line": 226
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/VirtualizationEngine.swift",
+      "line": 466
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/ProvisioningInput.swift",
+      "line": 24
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/VMSupervisor.swift",
+      "line": 406
+     },
+     {
+      "file": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/VMServiceTests.swift",
+      "line": 836
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 813,
+  "reviewer": "code",
+  "start": "2026-11-29T02:35:51.582Z",
+  "usage": {
+   "input": 48,
+   "cw5m": 134950,
+   "cw1h": 0,
+   "cr": 1001379,
+   "out": 12759,
+   "cost": 282599.44999999995,
+   "calls": 23,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   7.6,
+   0.0,
+   1.0
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 46,
+     "cw5m": 78839,
+     "cw1h": 0,
+     "cr": 1306708,
+     "out": 16820,
+     "cost": 248030.14999999997,
+     "calls": 23,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     3.2
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/guestroot/shell.go",
+      "line": 589
+     },
+     {
+      "file": "packages/wraithbox-go/internal/guestroot/shell.go",
+      "line": 718
+     },
+     {
+      "file": "packages/wraithbox-go/internal/guestroot/shell.go",
+      "line": 628
+     },
+     {
+      "file": "packages/wraithbox-go/internal/guestroot/shell.go",
+      "line": 650
+     },
+     {
+      "file": "packages/wraithbox-go/internal/guestroot/shell.go",
+      "line": 621
+     },
+     {
+      "file": "packages/wraithbox-go/internal/guestroot/shell.go",
+      "line": 422
+     },
+     {
+      "file": "packages/wraithbox-go/internal/platform/guesttools/tools_darwin_test.go",
+      "line": 1025
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 814,
+  "reviewer": "security",
+  "start": "2026-11-29T02:35:51.586Z",
+  "usage": {
+   "input": 112,
+   "cw5m": 425750,
+   "cw1h": 0,
+   "cr": 7269021,
+   "out": 68409,
+   "cost": 1056070.0249999997,
+   "calls": 55,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   12.3,
+   0.0,
+   2.2
+  ],
+  "fork": []
+ },
+ {
+  "pr": 812,
+  "reviewer": "code",
+  "start": "2026-11-29T02:35:51.577Z",
+  "usage": {
+   "input": 36,
+   "cw5m": 78111,
+   "cw1h": 0,
+   "cr": 971422,
+   "out": 14439,
+   "cost": 218440.84999999998,
+   "calls": 18,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   6.7
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 28,
+     "cw5m": 63674,
+     "cw1h": 0,
+     "cr": 593667,
+     "out": 16006,
+     "cost": 189333.85000000003,
+     "calls": 14,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     2.8
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/http1/respond.go",
+      "line": 42
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/http1/http1.go",
+      "line": 219
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/http1/answer.go",
+      "line": 66
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/http1/respond.go",
+      "line": 62
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/inspect/upstream.go",
+      "line": 131
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/inspect/upstream.go",
+      "line": 72
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/inspect/inspect.go",
+      "line": 103
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/httpreq/head.go",
+      "line": 239
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 812,
+  "reviewer": "security",
+  "start": "2026-11-29T02:35:51.584Z",
+  "usage": {
+   "input": 88,
+   "cw5m": 226687,
+   "cw1h": 0,
+   "cr": 6384512,
+   "out": 84376,
+   "cost": 864939.5500000002,
+   "calls": 44,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   14.6
+  ],
+  "fork": []
+ },
+ {
+  "pr": 813,
+  "reviewer": "security",
+  "start": "2026-11-29T02:35:51.584Z",
+  "usage": {
+   "input": 66,
+   "cw5m": 172603,
+   "cw1h": 0,
+   "cr": 3939311,
+   "out": 49822,
+   "cost": 563412.525,
+   "calls": 33,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   9.8
+  ],
+  "fork": []
+ },
+ {
+  "pr": 814,
+  "reviewer": "code",
+  "start": "2026-11-29T02:35:51.585Z",
+  "usage": {
+   "input": 46,
+   "cw5m": 94978,
+   "cw1h": 0,
+   "cr": 1468190,
+   "out": 16076,
+   "cost": 272558.0,
+   "calls": 23,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   6.3
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 26,
+     "cw5m": 77553,
+     "cw1h": 0,
+     "cr": 689545,
+     "out": 16149,
+     "cost": 212189.5,
+     "calls": 13,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     2.9
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/download/serve.go",
+      "line": 117
+     },
+     {
+      "file": "packages/wraithbox-go/cmd/wb-download/start.go",
+      "line": 156
+     },
+     {
+      "file": "packages/wraithbox-go/internal/download/run.go",
+      "line": 165
+     },
+     {
+      "file": "packages/wraithbox-go/cmd/wb-download/start.go",
+      "line": 150
+     },
+     {
+      "file": "packages/wraithbox-go/cmd/wb-download/start.go",
+      "line": 116
+     },
+     {
+      "file": "packages/wraithbox-go/internal/download/serve.go",
+      "line": 92
+     },
+     {
+      "file": "packages/wraithbox-go/internal/download/catalog/catalog.go",
+      "line": 205
+     },
+     {
+      "file": "packages/wraithbox-go/cmd/wb-download/main.go",
+      "line": 34
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 740,
+  "reviewer": "code",
+  "start": "2026-11-10T15:24:21.925Z",
+  "usage": {
+   "input": 72,
+   "cw5m": 145267,
+   "cw1h": 0,
+   "cr": 1927727,
+   "out": 22898,
+   "cost": 392532.1,
+   "calls": 35,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   5.9,
+   0.0,
+   3.0
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 32,
+     "cw5m": 54781,
+     "cw1h": 0,
+     "cr": 641914,
+     "out": 10091,
+     "cost": 151058.94999999998,
+     "calls": 16,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     2.0
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/process.go",
+      "line": 320
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/process.go",
+      "line": 159
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/events.go",
+      "line": 320
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/events.go",
+      "line": 330
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/events.go",
+      "line": 266
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/audit/audittest/audittest.go",
+      "line": 36
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/events.go",
+      "line": 316
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 739,
+  "reviewer": "code",
+  "start": "2026-11-10T15:38:38.121Z",
+  "usage": {
+   "input": 54,
+   "cw5m": 115068,
+   "cw1h": 0,
+   "cr": 1046439,
+   "out": 19833,
+   "cost": 295375.95,
+   "calls": 27,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.8,
+   0.0,
+   1.8
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 24,
+     "cw5m": 49093,
+     "cw1h": 0,
+     "cr": 397536,
+     "out": 8661,
+     "cost": 124572.04999999999,
+     "calls": 12,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.6
+    ],
+    "findings": [
+     {
+      "file": "docs/spec/S07-egress-gateway/S07-04-dns-refusals.md",
+      "line": 122
+     },
+     {
+      "file": "docs/spec/S07-egress-gateway/S07-04-dns-refusals.md",
+      "line": 60
+     },
+     {
+      "file": "docs/spec/S07-egress-gateway/S07-02-packet-path.md",
+      "line": 102
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/netd.go",
+      "line": 155
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/dns/serve.go",
+      "line": 47
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/dns/resolver.go",
+      "line": 216
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/dns/resolver_test.go",
+      "line": 409
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/dns/resolver_test.go",
+      "line": 349
+     },
+     {
+      "file": "docs/spec/S07-egress-gateway/S07-04-dns-refusals.md",
+      "line": 133
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 738,
+  "reviewer": "security",
+  "start": "2026-11-10T15:24:21.924Z",
+  "usage": {
+   "input": 60,
+   "cw5m": 153787,
+   "cw1h": 0,
+   "cr": 3246716,
+   "out": 51978,
+   "cost": 533351.65,
+   "calls": 30,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   12.0
+  ],
+  "fork": []
+ },
+ {
+  "pr": 738,
+  "reviewer": "code",
+  "start": "2026-11-10T15:24:21.923Z",
+  "usage": {
+   "input": 32,
+   "cw5m": 48200,
+   "cw1h": 0,
+   "cr": 535707,
+   "out": 9388,
+   "cost": 134007.34999999998,
+   "calls": 16,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.0
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 20,
+     "cw5m": 38791,
+     "cw1h": 0,
+     "cr": 270973,
+     "out": 7511,
+     "cost": 99612.40000000001,
+     "calls": 10,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.2
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/stream/relay.go",
+      "line": 27
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/receiver.go",
+      "line": 376
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/socket.go",
+      "line": 288
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/stream.go",
+      "line": 148
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/stream/pass.go",
+      "line": 68
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/send_test.go",
+      "line": 58
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/stream.go",
+      "line": 135
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/stream/stream.go",
+      "line": 136
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/stream/pass.go",
+      "line": 80
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 739,
+  "reviewer": "security",
+  "start": "2026-11-10T15:24:21.925Z",
+  "usage": {
+   "input": 56,
+   "cw5m": 120170,
+   "cw1h": 0,
+   "cr": 1985952,
+   "out": 43060,
+   "cost": 415217.3,
+   "calls": 28,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   9.0
+  ],
+  "fork": []
+ },
+ {
+  "pr": 740,
+  "reviewer": "security",
+  "start": "2026-11-10T15:24:21.925Z",
+  "usage": {
+   "input": 80,
+   "cw5m": 449415,
+   "cw1h": 0,
+   "cr": 5853859,
+   "out": 93406,
+   "cost": 1175225.225,
+   "calls": 39,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   14.0,
+   0.0,
+   5.8
+  ],
+  "fork": []
+ },
+ {
+  "pr": 619,
+  "reviewer": "code",
+  "start": "2026-11-08T21:06:36.214Z",
+  "usage": {
+   "input": 84,
+   "cw5m": 198852,
+   "cw1h": 0,
+   "cr": 2640990,
+   "out": 25820,
+   "cost": 509798.4999999998,
+   "calls": 40,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   5.2,
+   2.0,
+   1.3
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 32,
+     "cw5m": 50307,
+     "cw1h": 0,
+     "cr": 562128,
+     "out": 11393,
+     "cost": 147987.15000000002,
+     "calls": 16,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     2.1
+    ],
+    "findings": [
+     {
+      "file": "docs/tests/C09-guest-and-sessions.md",
+      "line": 705
+     },
+     {
+      "file": "docs/briefs/B448-admin-channel.mdx",
+      "line": 89
+     },
+     {
+      "file": "docs/briefs/B00-index.md",
+      "line": 84
+     },
+     {
+      "file": "docs/briefs/B00-index.md",
+      "line": 67
+     },
+     {
+      "file": "docs/briefs/B448-admin-channel.mdx",
+      "line": 80
+     },
+     {
+      "file": "docs/spikes/X31-admin-channel.md",
+      "line": 131
+     },
+     {
+      "file": "docs/spikes/X31-admin-channel.md",
+      "line": 130
+     },
+     {
+      "file": "docs/briefs/B448-admin-channel.mdx",
+      "line": 97
+     },
+     {
+      "file": "docs/spikes/X31-admin-channel.md",
+      "line": 5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 612,
+  "reviewer": "code",
+  "start": "2026-11-08T20:53:26.523Z",
+  "usage": {
+   "input": 24,
+   "cw5m": 55164,
+   "cw1h": 0,
+   "cr": 451222,
+   "out": 13789,
+   "cost": 160485.09999999998,
+   "calls": 12,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   3.2
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 12,
+     "cw5m": 40220,
+     "cw1h": 0,
+     "cr": 142696,
+     "out": 8399,
+     "cost": 99416.8,
+     "calls": 6,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.5
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/project/gitlinks.go",
+      "line": 42
+     },
+     {
+      "file": "packages/wraithbox-go/internal/project/resolve.go",
+      "line": 224
+     },
+     {
+      "file": "packages/wraithbox-go/internal/project/gitlinks.go",
+      "line": 51
+     },
+     {
+      "file": "packages/wraithbox-go/internal/project/gitlinks.go",
+      "line": 17
+     },
+     {
+      "file": "packages/wraithbox-go/internal/project/gitlinks.go",
+      "line": 47
+     },
+     {
+      "file": "packages/wraithbox-go/internal/project/gitlinks.go",
+      "line": 94
+     },
+     {
+      "file": "packages/wraithbox-go/internal/project/resolve.go",
+      "line": 232
+     },
+     {
+      "file": "packages/wraithbox-go/internal/project/gitlinks.go",
+      "line": 97
+     },
+     {
+      "file": "docs/spec/S05-cli/S05-04-naming.md",
+      "line": 51
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 620,
+  "reviewer": "code",
+  "start": "2026-11-08T21:15:05.240Z",
+  "usage": {
+   "input": 80,
+   "cw5m": 186011,
+   "cw1h": 0,
+   "cr": 2381313,
+   "out": 18074,
+   "cost": 442029.39999999997,
+   "calls": 39,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.1,
+   1.3
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 30,
+     "cw5m": 44901,
+     "cw1h": 0,
+     "cr": 464443,
+     "out": 8065,
+     "cost": 119703.4,
+     "calls": 15,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.7
+    ],
+    "findings": [
+     {
+      "file": "docs/spec/S17-install-and-upgrade/S17-03-downloads.md",
+      "line": 3
+     },
+     {
+      "file": "docs/spec/S04-architecture/S04-08-records-and-bounds.md",
+      "line": 261
+     },
+     {
+      "file": "docs/spec/S12-platforms/S12-01-platform-interfaces.md",
+      "line": 24
+     },
+     {
+      "file": "docs/spec/S17-install-and-upgrade/S17-04-restore-and-release.md",
+      "line": 83
+     },
+     {
+      "file": "docs/spec/S17-install-and-upgrade/S17-04-restore-and-release.md",
+      "line": 93
+     },
+     {
+      "file": "docs/spec/S17-install-and-upgrade/S17-04-restore-and-release.md",
+      "line": 93
+     },
+     {
+      "file": "docs/spikes/X30-installer-trust.md",
+      "line": 101
+     },
+     {
+      "file": "packages/wraithbox-doc/src/data/github-refs.json",
+      "line": 1628
+     },
+     {
+      "file": "docs/briefs/B262-installer-trust.mdx",
+      "line": 8
+     },
+     {
+      "file": "docs/briefs/B262-installer-trust.mdx",
+      "line": 97
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 608,
+  "reviewer": "code",
+  "start": "2026-11-08T20:42:51.163Z",
+  "usage": {
+   "input": 34,
+   "cw5m": 39130,
+   "cw1h": 0,
+   "cr": 414320,
+   "out": 9250,
+   "cost": 115912.5,
+   "calls": 16,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   1.9,
+   0.4
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 22,
+     "cw5m": 30682,
+     "cw1h": 0,
+     "cr": 239431,
+     "out": 6531,
+     "cost": 83001.05000000002,
+     "calls": 11,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.2
+    ],
+    "findings": [
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-01-image-layers.md",
+      "line": 42
+     },
+     {
+      "file": "docs/spec/S14-claude-in-guest/S14-04-commands-and-endpoints.md",
+      "line": 64
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-04-vms-and-placement.md",
+      "line": 66
+     },
+     {
+      "file": "docs/spec/S14-claude-in-guest/S14-04-commands-and-endpoints.md",
+      "line": 46
+     },
+     {
+      "file": "docs/spec/S14-claude-in-guest/S14-04-commands-and-endpoints.md",
+      "line": 56
+     },
+     {
+      "file": "docs/spec/S14-claude-in-guest/S14-04-commands-and-endpoints.md",
+      "line": 57
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-04-vms-and-placement.md",
+      "line": 146
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-04-vms-and-placement.md",
+      "line": 57
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 619,
+  "reviewer": "security",
+  "start": "2026-11-08T21:06:36.261Z",
+  "usage": {
+   "input": 290,
+   "cw5m": 148544,
+   "cw1h": 0,
+   "cr": 655863,
+   "out": 27566,
+   "cost": 340196.575,
+   "calls": 10,
+   "model": "claude-fable-5-1"
+  },
+  "turns": [
+   0.0,
+   6.8
+  ],
+  "fork": []
+ },
+ {
+  "pr": 806,
+  "reviewer": "security",
+  "start": "2026-11-29T00:59:54.182Z",
+  "usage": {
+   "input": 70,
+   "cw5m": 160404,
+   "cw1h": 0,
+   "cr": 3699107,
+   "out": 40615,
+   "cost": 496127.67499999993,
+   "calls": 35,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   9.8
+  ],
+  "fork": []
+ },
+ {
+  "pr": 808,
+  "reviewer": "security",
+  "start": "2026-11-29T00:59:54.182Z",
+  "usage": {
+   "input": 78,
+   "cw5m": 386067,
+   "cw1h": 0,
+   "cr": 4789872,
+   "out": 64263,
+   "cost": 923723.5499999999,
+   "calls": 38,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   9.9,
+   0.0,
+   2.4
+  ],
+  "fork": []
+ },
+ {
+  "pr": 806,
+  "reviewer": "code",
+  "start": "2026-11-29T00:59:54.179Z",
+  "usage": {
+   "input": 34,
+   "cw5m": 67697,
+   "cw1h": 0,
+   "cr": 839641,
+   "out": 10694,
+   "cost": 180107.3,
+   "calls": 17,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   5.6
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 28,
+     "cw5m": 59074,
+     "cw1h": 0,
+     "cr": 629222,
+     "out": 8358,
+     "cost": 147121.6,
+     "calls": 14,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.6
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/process.go",
+      "line": 333
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/kept.go",
+      "line": 169
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/process.go",
+      "line": 461
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/vm/period.go",
+      "line": 26
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/process.go",
+      "line": 470
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/hostlink/control.go",
+      "line": 685
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 808,
+  "reviewer": "code",
+  "start": "2026-11-29T00:59:54.169Z",
+  "usage": {
+   "input": 58,
+   "cw5m": 143106,
+   "cw1h": 0,
+   "cr": 1226024,
+   "out": 18407,
+   "cost": 332276.70000000007,
+   "calls": 28,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   5.2,
+   0.0,
+   1.1
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 20,
+     "cw5m": 59680,
+     "cw1h": 0,
+     "cr": 399720,
+     "out": 11290,
+     "cost": 151055.99999999997,
+     "calls": 10,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.8
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/writebound.go",
+      "line": 28
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/stream.go",
+      "line": 169
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/writebound.go",
+      "line": 54
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/stream/stream.go",
+      "line": 525
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/stream.go",
+      "line": 149
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/writebound.go",
+      "line": 64
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 638,
+  "reviewer": "security",
+  "start": "2026-11-09T21:08:07.924Z",
+  "usage": {
+   "input": 356,
+   "cw5m": 154279,
+   "cw1h": 0,
+   "cr": 1153788,
+   "out": 37153,
+   "cost": 407814.44999999995,
+   "calls": 13,
+   "model": "claude-fable-5-1"
+  },
+  "turns": [
+   0.0,
+   9.7
+  ],
+  "fork": []
+ },
+ {
+  "pr": 626,
+  "reviewer": "security",
+  "start": "2026-11-09T20:03:14.137Z",
+  "usage": {
+   "input": 292,
+   "cw5m": 98728,
+   "cw1h": 0,
+   "cr": 665008,
+   "out": 27181,
+   "cost": 276232.19999999995,
+   "calls": 11,
+   "model": "claude-fable-5-1"
+  },
+  "turns": [
+   0.0,
+   4.8,
+   0.8
+  ],
+  "fork": []
+ },
+ {
+  "pr": 638,
+  "reviewer": "code",
+  "start": "2026-11-09T21:08:07.913Z",
+  "usage": {
+   "input": 62,
+   "cw5m": 72296,
+   "cw1h": 0,
+   "cr": 1496454,
+   "out": 17266,
+   "cost": 251584.6999999999,
+   "calls": 31,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   6.9
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 18,
+     "cw5m": 36536,
+     "cw1h": 0,
+     "cr": 217669,
+     "out": 6044,
+     "cost": 86791.45,
+     "calls": 9,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.1
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/proxyd.go",
+      "line": 364
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/harness_darwin_test.go",
+      "line": 366
+     },
+     {
+      "file": "packages/wraithbox-go/internal/platform/vmhandoff/vmhandoff_darwin_test.go",
+      "line": 251
+     },
+     {
+      "file": "packages/wraithbox-go/internal/platform/vmhandoff/network_darwin_test.go",
+      "line": 54
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/receiver_darwin_test.go",
+      "line": 220
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/harness_darwin_test.go",
+      "line": 317
+     },
+     {
+      "file": "packages/wraithbox-go/internal/platform/vmhandoff/vmhandoff_darwin_test.go",
+      "line": 86
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 626,
+  "reviewer": "code",
+  "start": "2026-11-09T20:03:14.129Z",
+  "usage": {
+   "input": 50,
+   "cw5m": 68356,
+   "cw1h": 0,
+   "cr": 1037044,
+   "out": 16128,
+   "cost": 217987.2,
+   "calls": 24,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   2.4,
+   1.0
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 8,
+     "cw5m": 41695,
+     "cw1h": 0,
+     "cr": 67222,
+     "out": 10469,
+     "cost": 107832.85,
+     "calls": 4,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.7
+    ],
+    "findings": [
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 125
+     },
+     {
+      "file": "docs/spec/S04-architecture/S04-04-vm-processes.md",
+      "line": 132
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 155
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 156
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-01-image-layers.md",
+      "line": 103
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 189
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 26
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 191
+     },
+     {
+      "file": "docs/spec/S04-architecture/S04-04-vm-processes.md",
+      "line": 238
+     },
+     {
+      "file": "docs/briefs/B194-xcode-image.mdx",
+      "line": 86
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 794,
+  "reviewer": "code",
+  "start": "2026-11-28T20:02:23.852Z",
+  "usage": {
+   "input": 48,
+   "cw5m": 133334,
+   "cw1h": 0,
+   "cr": 1116388,
+   "out": 13638,
+   "cost": 290724.9,
+   "calls": 24,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.1,
+   0.0,
+   1.7
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 40,
+     "cw5m": 62906,
+     "cw1h": 0,
+     "cr": 808870,
+     "out": 10786,
+     "cost": 173046.0,
+     "calls": 20,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.8
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/cmd/wb-netd/serve.go",
+      "line": 184
+     },
+     {
+      "file": "packages/wraithbox-go/cmd/wb-netd/serve.go",
+      "line": 189
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/rules.go",
+      "line": 309
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/hostlink/control.go",
+      "line": 316
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 795,
+  "reviewer": "security",
+  "start": "2026-11-28T20:02:23.862Z",
+  "usage": {
+   "input": 76,
+   "cw5m": 155855,
+   "cw1h": 0,
+   "cr": 4039191,
+   "out": 48139,
+   "cost": 536569.525,
+   "calls": 38,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   9.9
+  ],
+  "fork": []
+ },
+ {
+  "pr": 794,
+  "reviewer": "security",
+  "start": "2026-11-28T20:02:23.861Z",
+  "usage": {
+   "input": 106,
+   "cw5m": 248123,
+   "cw1h": 0,
+   "cr": 5611170,
+   "out": 71564,
+   "cost": 808358.9999999999,
+   "calls": 53,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   10.5,
+   0.0,
+   1.6,
+   3.4
+  ],
+  "fork": []
+ },
+ {
+  "pr": 795,
+  "reviewer": "code",
+  "start": "2026-11-28T20:02:23.859Z",
+  "usage": {
+   "input": 28,
+   "cw5m": 41969,
+   "cw1h": 0,
+   "cr": 427643,
+   "out": 9039,
+   "cost": 119066.4,
+   "calls": 14,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.3
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 8,
+     "cw5m": 32177,
+     "cw1h": 0,
+     "cr": 79788,
+     "out": 5367,
+     "cost": 71053.65,
+     "calls": 4,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     0.9
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/period_test.go",
+      "line": 271
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/socket.go",
+      "line": 312
+     },
+     {
+      "file": "docs/spec/S07-egress-gateway/S07-06-name-mapping.md",
+      "line": 179
+     },
+     {
+      "file": "docs/spec/S07-egress-gateway/S07-20-handoff-sockets.md",
+      "line": 242
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/socket.go",
+      "line": 314
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 798,
+  "reviewer": "security",
+  "start": "2026-11-28T21:24:32.438Z",
+  "usage": {
+   "input": 70,
+   "cw5m": 276146,
+   "cw1h": 0,
+   "cr": 3241173,
+   "out": 49624,
+   "cost": 674401.8250000001,
+   "calls": 35,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   8.5,
+   0.0,
+   1.5
+  ],
+  "fork": []
+ },
+ {
+  "pr": 799,
+  "reviewer": "security",
+  "start": "2026-11-28T21:24:32.439Z",
+  "usage": {
+   "input": 104,
+   "cw5m": 429683,
+   "cw1h": 0,
+   "cr": 7030295,
+   "out": 86759,
+   "cost": 1146760.125,
+   "calls": 51,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   12.0,
+   0.0,
+   5.8
+  ],
+  "fork": []
+ },
+ {
+  "pr": 799,
+  "reviewer": "code",
+  "start": "2026-11-28T21:24:32.436Z",
+  "usage": {
+   "input": 104,
+   "cw5m": 354705,
+   "cw1h": 0,
+   "cr": 4106643,
+   "out": 35965,
+   "cost": 828642.3999999999,
+   "calls": 50,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   7.4,
+   0.0,
+   6.1,
+   2.8
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 30,
+     "cw5m": 61437,
+     "cw1h": 0,
+     "cr": 640654,
+     "out": 10984,
+     "cost": 163778.95,
+     "calls": 15,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     2.1
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/margin.go",
+      "line": 89
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/events.go",
+      "line": 313
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/margin.go",
+      "line": 70
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/margin.go",
+      "line": 71
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/events.go",
+      "line": 176
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/events/margin.go",
+      "line": 112
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/audit/writer.go",
+      "line": 229
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 798,
+  "reviewer": "code",
+  "start": "2026-11-28T21:24:32.430Z",
+  "usage": {
+   "input": 16,
+   "cw5m": 37941,
+   "cw1h": 0,
+   "cr": 206729,
+   "out": 7015,
+   "cost": 92853.70000000001,
+   "calls": 8,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.1
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 24,
+     "cw5m": 41934,
+     "cw1h": 0,
+     "cr": 410340,
+     "out": 8642,
+     "cost": 116168.5,
+     "calls": 12,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.6
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/netd/within.go",
+      "line": 29
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/within.go",
+      "line": 25
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/within.go",
+      "line": 28
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/dns/resolver.go",
+      "line": 352
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/within.go",
+      "line": 28
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/dns/resolver.go",
+      "line": 98
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 747,
+  "reviewer": "security",
+  "start": "2026-11-10T20:07:11.579Z",
+  "usage": {
+   "input": 80,
+   "cw5m": 163390,
+   "cw1h": 0,
+   "cr": 3651949,
+   "out": 36704,
+   "cost": 479136.225,
+   "calls": 40,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   8.9
+  ],
+  "fork": []
+ },
+ {
+  "pr": 740,
+  "reviewer": "code",
+  "start": "2026-11-10T17:28:22.279Z",
+  "usage": {
+   "input": 44,
+   "cw5m": 123809,
+   "cw1h": 0,
+   "cr": 828466,
+   "out": 16463,
+   "cost": 278543.55,
+   "calls": 21,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.1,
+   1.8
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 24,
+     "cw5m": 46479,
+     "cw1h": 0,
+     "cr": 364111,
+     "out": 9264,
+     "cost": 122648.3,
+     "calls": 12,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.7
+    ],
+    "findings": [
+     {
+      "file": "docs/tests/C11-host-daemons.md",
+      "line": 357
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go",
+      "line": 431
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go",
+      "line": 440
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/testdata/flood-netd/main.go",
+      "line": 38
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/testdata/flood-netd/main.go",
+      "line": 114
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go",
+      "line": 421
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go",
+      "line": 443
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 747,
+  "reviewer": "code",
+  "start": "2026-11-10T20:07:11.568Z",
+  "usage": {
+   "input": 40,
+   "cw5m": 55998,
+   "cw1h": 0,
+   "cr": 659459,
+   "out": 8874,
+   "cost": 147380.44999999998,
+   "calls": 19,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   2.3,
+   0.0,
+   0.5
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 32,
+     "cw5m": 76722,
+     "cw1h": 0,
+     "cr": 784891,
+     "out": 18070,
+     "cost": 225529.05,
+     "calls": 16,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     3.2
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/HandoffKeeper.swift",
+      "line": 862
+     },
+     {
+      "file": "packages/wraithbox-go/internal/platform/vmhandoff/vmhandoff.go",
+      "line": 262
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/HandoffKeeper.swift",
+      "line": 775
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/HandoffChannel.swift",
+      "line": 576
+     },
+     {
+      "file": "packages/wraithbox-go/internal/platform/vmhandoff/vmhandoff_darwin.go",
+      "line": 284
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/HandoffKeeper.swift",
+      "line": 840
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/HandoffChannel.swift",
+      "line": 586
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/PacketTransport.swift",
+      "line": 120
+     },
+     {
+      "file": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/ConnectGuestTests.swift",
+      "line": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 746,
+  "reviewer": "code",
+  "start": "2026-11-10T17:32:48.190Z",
+  "usage": {
+   "input": 68,
+   "cw5m": 153999,
+   "cw1h": 0,
+   "cr": 1685196,
+   "out": 20490,
+   "cost": 379276.55000000005,
+   "calls": 34,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   8.2,
+   0.0,
+   2.3
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 16,
+     "cw5m": 42311,
+     "cw1h": 0,
+     "cr": 249584,
+     "out": 9630,
+     "cost": 113533.94999999998,
+     "calls": 8,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.7
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 112
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 113
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 237
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 251
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 42
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 28
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 113
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/handoff_darwin_test.go",
+      "line": 228
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 112
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 747,
+  "reviewer": "security",
+  "start": "2026-11-10T17:32:48.196Z",
+  "usage": {
+   "input": 60,
+   "cw5m": 167592,
+   "cw1h": 0,
+   "cr": 3421535,
+   "out": 47967,
+   "cost": 534923.375,
+   "calls": 30,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   11.1
+  ],
+  "fork": []
+ },
+ {
+  "pr": 747,
+  "reviewer": "code",
+  "start": "2026-11-10T17:32:48.194Z",
+  "usage": {
+   "input": 48,
+   "cw5m": 160844,
+   "cw1h": 0,
+   "cr": 1278604,
+   "out": 15598,
+   "cost": 343023.19999999995,
+   "calls": 23,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   7.2,
+   0.0,
+   1.5
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 28,
+     "cw5m": 74239,
+     "cw1h": 0,
+     "cr": 743727,
+     "out": 12492,
+     "cost": 192473.1,
+     "calls": 14,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     2.4
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/HostConnectionTests.swift",
+      "line": 211
+     },
+     {
+      "file": "docs/spec/S04-architecture/S04-02-vm-provider.md",
+      "line": 69
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/VMSupervisor.swift",
+      "line": 222
+     },
+     {
+      "file": "packages/wraithbox-go/internal/platform/vmhandoff/vmhandoff_darwin.go",
+      "line": 283
+     },
+     {
+      "file": "packages/wraithbox-go/internal/platform/vmhandoff/vmhandoff_darwin_test.go",
+      "line": 290
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/GuestConnector.swift",
+      "line": 157
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/HandoffKeeper.swift",
+      "line": 400
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/HandoffKeeper.swift",
+      "line": 447
+     },
+     {
+      "file": "packages/wraithbox-go/internal/platform/vmhandoff/fuzz_test.go",
+      "line": 61
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 746,
+  "reviewer": "security",
+  "start": "2026-11-10T17:32:48.193Z",
+  "usage": {
+   "input": 80,
+   "cw5m": 286159,
+   "cw1h": 0,
+   "cr": 3770244,
+   "out": 58152,
+   "cost": 742794.8499999996,
+   "calls": 40,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   9.5,
+   0.0,
+   4.4
+  ],
+  "fork": []
+ },
+ {
+  "pr": 803,
+  "reviewer": "security",
+  "start": "2026-11-28T23:31:03.485Z",
+  "usage": {
+   "input": 106,
+   "cw5m": 307471,
+   "cw1h": 0,
+   "cr": 4803446,
+   "out": 63527,
+   "cost": 822165.8999999998,
+   "calls": 52,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   10.1,
+   0.0,
+   1.8
+  ],
+  "fork": []
+ },
+ {
+  "pr": 803,
+  "reviewer": "code",
+  "start": "2026-11-28T23:31:03.476Z",
+  "usage": {
+   "input": 40,
+   "cw5m": 49211,
+   "cw1h": 0,
+   "cr": 688792,
+   "out": 10195,
+   "cost": 146968.34999999998,
+   "calls": 20,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   3.5
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 16,
+     "cw5m": 28785,
+     "cw1h": 0,
+     "cr": 169147,
+     "out": 5157,
+     "cost": 70239.6,
+     "calls": 8,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     0.9
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/conformance/guestsock/guestsock_test.go",
+      "line": 156
+     },
+     {
+      "file": "docs/threats/T00-index.md",
+      "line": 380
+     },
+     {
+      "file": "docs/spikes/X31-admin-channel.md",
+      "line": 175
+     },
+     {
+      "file": "docs/tests/C09-guest-and-sessions.md",
+      "line": 54
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 802,
+  "reviewer": "code",
+  "start": "2026-11-28T23:16:32.438Z",
+  "usage": {
+   "input": 56,
+   "cw5m": 66932,
+   "cw1h": 0,
+   "cr": 1356079,
+   "out": 11627,
+   "cost": 209659.95,
+   "calls": 28,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   3.9
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 14,
+     "cw5m": 32987,
+     "cw1h": 0,
+     "cr": 163388,
+     "out": 6091,
+     "cost": 79872.15,
+     "calls": 7,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.1
+    ],
+    "findings": [
+     {
+      "file": "docs/briefs/B00-index.md",
+      "line": 71
+     },
+     {
+      "file": "docs/briefs/B00-index.md",
+      "line": 88
+     },
+     {
+      "file": "docs/spikes/X33-restore-downgrade.md",
+      "line": 38
+     },
+     {
+      "file": "docs/briefs/B618-restore-downgrade.mdx",
+      "line": 75
+     },
+     {
+      "file": "docs/briefs/B618-restore-downgrade.mdx",
+      "line": 36
+     },
+     {
+      "file": "docs/spikes/X33-restore-downgrade.md",
+      "line": 9
+     },
+     {
+      "file": "packages/wraithbox-doc/src/data/github-refs.json",
+      "line": 4875
+     },
+     {
+      "file": "docs/spikes/X33-restore-downgrade.md",
+      "line": 38
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 801,
+  "reviewer": "code",
+  "start": "2026-11-28T23:16:32.433Z",
+  "usage": {
+   "input": 40,
+   "cw5m": 43335,
+   "cw1h": 0,
+   "cr": 600254,
+   "out": 9150,
+   "cost": 129971.45000000001,
+   "calls": 20,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   3.6
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 32,
+     "cw5m": 32697,
+     "cw1h": 0,
+     "cr": 410858,
+     "out": 6956,
+     "cost": 96226.15000000001,
+     "calls": 16,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.3
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-doc/src/plugins/specs.mjs",
+      "line": 94
+     },
+     {
+      "file": "packages/wraithbox-doc/src/content/docs/limits.md",
+      "line": 23
+     },
+     {
+      "file": "packages/wraithbox-doc/src/content/docs/limits.md",
+      "line": 19
+     },
+     {
+      "file": "packages/wraithbox-doc/src/content/docs/limits.md",
+      "line": 15
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 804,
+  "reviewer": "code",
+  "start": "2026-11-28T23:31:24.671Z",
+  "usage": {
+   "input": 72,
+   "cw5m": 294150,
+   "cw1h": 0,
+   "cr": 3398973,
+   "out": 23697,
+   "cost": 656193.15,
+   "calls": 35,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   6.7,
+   0.0,
+   1.4
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 34,
+     "cw5m": 98356,
+     "cw1h": 0,
+     "cr": 1126678,
+     "out": 15603,
+     "cost": 257327.9,
+     "calls": 17,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     3.0
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/vmend.go",
+      "line": 118
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/hostlink/control.go",
+      "line": 267
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/sockets.go",
+      "line": 191
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/sender.go",
+      "line": 182
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 804,
+  "reviewer": "security",
+  "start": "2026-11-28T23:31:24.676Z",
+  "usage": {
+   "input": 132,
+   "cw5m": 1010083,
+   "cw1h": 0,
+   "cr": 14037213,
+   "out": 119022,
+   "cost": 2208776.0750000007,
+   "calls": 64,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   13.8,
+   0.0,
+   7.1,
+   1.3
+  ],
+  "fork": []
+ },
+ {
+  "pr": 726,
+  "reviewer": "code",
+  "start": "2026-11-10T12:59:23.801Z",
+  "usage": {
+   "input": 26,
+   "cw5m": 34638,
+   "cw1h": 0,
+   "cr": 320587,
+   "out": 8086,
+   "cost": 99782.84999999999,
+   "calls": 13,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   3.9
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 20,
+     "cw5m": 23607,
+     "cw1h": 0,
+     "cr": 191959,
+     "out": 6529,
+     "cost": 71771.7,
+     "calls": 10,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.2
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/guestlink/link_unix_test.go",
+      "line": 238
+     },
+     {
+      "file": "packages/wraithbox-go/internal/guestlink/link_unix_test.go",
+      "line": 238
+     },
+     {
+      "file": "packages/wraithbox-go/internal/guestlink/link_unix_test.go",
+      "line": 234
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 722,
+  "reviewer": "code",
+  "start": "2026-11-10T12:59:23.797Z",
+  "usage": {
+   "input": 32,
+   "cw5m": 77024,
+   "cw1h": 0,
+   "cr": 415038,
+   "out": 9770,
+   "cost": 165913.9,
+   "calls": 16,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   5.7,
+   0.0,
+   1.7
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 34,
+     "cw5m": 38583,
+     "cw1h": 0,
+     "cr": 459397,
+     "out": 6759,
+     "cost": 105027.59999999998,
+     "calls": 17,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.3
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/socket.go",
+      "line": 81
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 183
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/stack/stack.go",
+      "line": 363
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/dns/serve.go",
+      "line": 40
+     },
+     {
+      "file": "packages/wraithbox-go/internal/netd/stack/stack.go",
+      "line": 404
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 722,
+  "reviewer": "security",
+  "start": "2026-11-10T12:59:23.799Z",
+  "usage": {
+   "input": 72,
+   "cw5m": 198202,
+   "cw1h": 0,
+   "cr": 4813253,
+   "out": 55904,
+   "cost": 647675.8250000001,
+   "calls": 36,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   14.4
+  ],
+  "fork": []
+ },
+ {
+  "pr": 727,
+  "reviewer": "security",
+  "start": "2026-11-10T12:59:23.795Z",
+  "usage": {
+   "input": 60,
+   "cw5m": 155045,
+   "cw1h": 0,
+   "cr": 3186466,
+   "out": 58597,
+   "cost": 566512.9,
+   "calls": 30,
+   "model": "claude-fable-5-2"
+  },
+  "turns": [
+   0.0,
+   13.1
+  ],
+  "fork": []
+ },
+ {
+  "pr": 727,
+  "reviewer": "code",
+  "start": "2026-11-10T12:59:23.789Z",
+  "usage": {
+   "input": 28,
+   "cw5m": 55346,
+   "cw1h": 0,
+   "cr": 545392,
+   "out": 11071,
+   "cost": 151835.1,
+   "calls": 14,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   6.3
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 24,
+     "cw5m": 44172,
+     "cw1h": 0,
+     "cr": 403413,
+     "out": 6530,
+     "cost": 108059.65,
+     "calls": 12,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.2
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/netd/handoff/stream.go",
+      "line": 98
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/GuestConnector.swift",
+      "line": 143
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/proxyd.go",
+      "line": 289
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/proxyd.go",
+      "line": 433
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/proxyd.go",
+      "line": 312
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/receiver.go",
+      "line": 255
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 725,
+  "reviewer": "code",
+  "start": "2026-11-10T12:59:23.800Z",
+  "usage": {
+   "input": 22,
+   "cw5m": 33859,
+   "cw1h": 0,
+   "cr": 272004,
+   "out": 7495,
+   "cost": 93420.95,
+   "calls": 11,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.0
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 14,
+     "cw5m": 23890,
+     "cw1h": 0,
+     "cr": 130640,
+     "out": 6068,
+     "cost": 66748.5,
+     "calls": 7,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.0
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/StartupTests.swift",
+      "line": 342
+     },
+     {
+      "file": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/Support.swift",
+      "line": 383
+     },
+     {
+      "file": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/VMServiceTests.swift",
+      "line": 70
+     },
+     {
+      "file": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/VMServiceTests.swift",
+      "line": 70
+     },
+     {
+      "file": "packages/wraithbox-swift/Tests/WraithBoxVMDTests/VMServiceTests.swift",
+      "line": 62
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 626,
+  "reviewer": "security",
+  "start": "2026-11-09T18:12:58.812Z",
+  "usage": {
+   "input": 358,
+   "cw5m": 255414,
+   "cw1h": 0,
+   "cr": 912200,
+   "out": 43333,
+   "cost": 559095.5,
+   "calls": 13,
+   "model": "claude-fable-5-1"
+  },
+  "turns": [
+   0.0,
+   7.4,
+   0.0,
+   2.1
+  ],
+  "fork": []
+ },
+ {
+  "pr": 626,
+  "reviewer": "code",
+  "start": "2026-11-09T18:12:58.811Z",
+  "usage": {
+   "input": 74,
+   "cw5m": 164971,
+   "cw1h": 0,
+   "cr": 2022741,
+   "out": 25637,
+   "cost": 435609.8,
+   "calls": 36,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   6.7,
+   0.0,
+   1.7
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 20,
+     "cw5m": 50665,
+     "cw1h": 0,
+     "cr": 320947,
+     "out": 12737,
+     "cost": 143083.59999999998,
+     "calls": 10,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     2.0
+    ],
+    "findings": [
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 177
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 21
+     },
+     {
+      "file": "docs/spec/S04-architecture/S04-04-vm-processes.md",
+      "line": 116
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 97
+     },
+     {
+      "file": "docs/spec/S04-architecture/S04-04-vm-processes.md",
+      "line": 212
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 105
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 169
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 170
+     },
+     {
+      "file": "docs/spec/S06-vm-lifecycle/S06-14-xcode-image.md",
+      "line": 140
+     },
+     {
+      "file": "docs/spec/S04-architecture/S04-04-vm-processes.md",
+      "line": 160
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 625,
+  "reviewer": "code",
+  "start": "2026-11-09T18:12:58.809Z",
+  "usage": {
+   "input": 42,
+   "cw5m": 48350,
+   "cw1h": 0,
+   "cr": 790037,
+   "out": 9386,
+   "cost": 146911.35,
+   "calls": 21,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   4.2
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 22,
+     "cw5m": 36244,
+     "cw1h": 0,
+     "cr": 293065,
+     "out": 5995,
+     "cost": 89955.25000000001,
+     "calls": 11,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.0
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/ProvisioningCheck.swift",
+      "line": 10
+     },
+     {
+      "file": "docs/spec/S04-architecture/S04-04-vm-processes.md",
+      "line": 56
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/SlotResolution.swift",
+      "line": 80
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVMD/VMSupervisor.swift",
+      "line": 68
+     },
+     {
+      "file": "packages/wraithbox-swift/Sources/WraithBoxVM/DeviceSet.swift",
+      "line": 18
+     },
+     {
+      "file": "docs/tests/C11-host-daemons.md",
+      "line": 20
+     },
+     {
+      "file": "docs/spec/S04-architecture/S04-04-vm-processes.md",
+      "line": 63
+     },
+     {
+      "file": "packages/wraithbox-swift/Tests/WraithBoxVMTests/DeviceSetCheckTests.swift",
+      "line": 104
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 628,
+  "reviewer": "code",
+  "start": "2026-11-09T18:12:58.803Z",
+  "usage": {
+   "input": 40,
+   "cw5m": 71154,
+   "cw1h": 0,
+   "cr": 1003521,
+   "out": 13903,
+   "cost": 208673.55,
+   "calls": 20,
+   "model": "claude-opus-5-5"
+  },
+  "turns": [
+   0.0,
+   6.2
+  ],
+  "fork": [
+   {
+    "usage": {
+     "input": 18,
+     "cw5m": 63260,
+     "cw1h": 0,
+     "cr": 315475,
+     "out": 10253,
+     "cost": 146131.75,
+     "calls": 9,
+     "model": "claude-opus-5-5"
+    },
+    "turns": [
+     1.8
+    ],
+    "findings": [
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/proxyd.go",
+      "line": 341
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/proxyd.go",
+      "line": 384
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/copy.go",
+      "line": 112
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/kept.go",
+      "line": 293
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/proxyd.go",
+      "line": 385
+     },
+     {
+      "file": "packages/wraithbox-go/internal/hostd/egress/proxyd.go",
+      "line": 383
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/receiver.go",
+      "line": 332
+     },
+     {
+      "file": "packages/wraithbox-go/internal/proxyd/handoff/receiver.go",
+      "line": 282
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "pr": 628,
+  "reviewer": "security",
+  "start": "2026-11-09T18:12:58.807Z",
+  "usage": {
+   "input": 290,
+   "cw5m": 108983,
+   "cw1h": 0,
+   "cr": 504210,
+   "out": 27737,
+   "cost": 287809.00000000006,
+   "calls": 10,
+   "model": "claude-fable-5-1"
+  },
+  "turns": [
+   0.0,
+   7.5
+  ],
+  "fork": []
+ }
+]
