@@ -31,7 +31,7 @@ func main() {
 	os.Exit(run(context.Background(), log, os.Args[1:], os.Getenv, version.Build()))
 }
 
-// run is wb-download's main, with own its build version. It returns the
+// run is wb-download's main, and own is its build version. It returns the
 // exit status: 0 after a run that ends with download-done, and 1 after
 // any refusal or failure, each logged with its rule.
 func run(ctx context.Context, log *slog.Logger, args []string, getenv func(string) string, own string) int {

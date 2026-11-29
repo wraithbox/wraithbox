@@ -195,13 +195,27 @@ func (f *Fetcher) fetch(ctx context.Context, req request, body func(*exchange) *
 	}
 	defer func() { _ = resp.Body.Close() }()
 	x.resp = resp
-	rep.Status = uint32(resp.StatusCode) //nolint:gosec // net/http keeps a status to three digits
-	fl := checkRedirect(resp)
+	fl := checkStatus(resp)
+	if fl == nil {
+		rep.Status = uint32(resp.StatusCode) //nolint:gosec // checkStatus kept it to 100-599
+		fl = checkRedirect(resp)
+	}
 	if fl == nil {
 		fl = body(x)
 	}
 	rep.Bytes = uint64(x.bytes) //nolint:gosec // x.bytes counts bytes read, never below 0
 	return f.finish(rep, fl)
+}
+
+// checkStatus refuses a status outside 100 to 599, which net/http
+// passes on from any three digits, with download-response-invalid
+// (S17-03-downloads, "Failures"). The report then has no status, so its
+// form holds and the request is still audited (SEC10-audit).
+func checkStatus(resp *http.Response) *Failure {
+	if resp.StatusCode >= 100 && resp.StatusCode <= 599 {
+		return nil
+	}
+	return fail(record.RuleResponseInvalid, "status %d is outside 100 to 599", resp.StatusCode)
 }
 
 // checkRedirect refuses every 3xx status (S17-03-downloads, "Hosts").
@@ -213,28 +227,48 @@ func checkRedirect(resp *http.Response) *Failure {
 }
 
 // finish logs the request and reports it, and returns fl. A report that
-// can't be written ends the run instead.
+// can't be written ends the run instead. A report outside its form is
+// replaced by a minimal one, so that no remote input drops a request's
+// audit record (SEC10-audit, S17-03-downloads, "Audit").
 func (f *Fetcher) finish(rep *downloadv1.RequestReport, fl *Failure) *Failure {
+	f.logRequest(rep, fl)
+	if fl != nil {
+		rep.Rule = string(fl.Rule)
+	}
+	err := f.report(rep)
+	if err == nil {
+		return fl
+	}
+	if _, ok := errors.AsType[*record.FormError](err); !ok {
+		return fail(record.RuleResultWrite, "the request's report: %v", err)
+	}
+	formFl := fail(record.RuleRecordForm, "the request's report: %v", err)
+	f.log.Error("download request report refused", "rule", string(formFl.Rule), "decision", "refuse", "reason", formFl.Detail)
+	if fl == nil {
+		fl = formFl
+	}
+	minimal := &downloadv1.RequestReport{Method: rep.GetMethod(), Host: rep.GetHost(), Path: rep.GetPath(), Rule: string(fl.Rule)}
+	if err := f.report(minimal); err != nil {
+		return fail(record.RuleRecordForm, "the request's minimal report: %v", err)
+	}
+	return fl
+}
+
+// logRequest logs a request with its outcome, and the rule when it was
+// refused.
+func (f *Fetcher) logRequest(rep *downloadv1.RequestReport, fl *Failure) {
 	attrs := []slog.Attr{
 		slog.String("method", rep.GetMethod()), slog.String("host", rep.GetHost()),
 		slog.String("address", rep.GetAddress()), slog.String("path", rep.GetPath()),
 		slog.Int("status", int(rep.GetStatus())), slog.Uint64("bytes", rep.GetBytes()),
 	}
-	if fl != nil {
-		rep.Rule = string(fl.Rule)
-		attrs = append(attrs, slog.String("rule", string(fl.Rule)), slog.String("decision", "refuse"), slog.String("reason", fl.Detail))
-		f.log.LogAttrs(context.Background(), slog.LevelWarn, "download request refused", attrs...)
-	} else {
+	if fl == nil {
 		attrs = append(attrs, slog.String("decision", "allow"))
 		f.log.LogAttrs(context.Background(), slog.LevelInfo, "download request", attrs...)
+		return
 	}
-	if err := f.report(rep); err != nil {
-		if _, ok := errors.AsType[*record.FormError](err); ok {
-			return fail(record.RuleRecordForm, "the request's report: %v", err)
-		}
-		return fail(record.RuleResultWrite, "the request's report: %v", err)
-	}
-	return fl
+	attrs = append(attrs, slog.String("rule", string(fl.Rule)), slog.String("decision", "refuse"), slog.String("reason", fl.Detail))
+	f.log.LogAttrs(context.Background(), slog.LevelWarn, "download request refused", attrs...)
 }
 
 // classify names the rule of a request that failed with err, before its

@@ -67,16 +67,18 @@ func (s *server) pick(ctx context.Context, host string) (catalog.Image, *Failure
 	if fl != nil {
 		return catalog.Image{}, fl
 	}
-	images, err := catalog.Parse(body)
+	images, err := catalog.Parse(body, s.cfg.Log)
 	if err != nil {
-		return catalog.Image{}, fail(record.RuleCatalogInvalid, "%v", err)
+		// The error can quote the catalog's text: it is bounded and
+		// escaped (SEC13-bounded-resources).
+		return catalog.Image{}, fail(record.RuleCatalogInvalid, "%s", serverText(err.Error()))
 	}
 	img, err := catalog.Pick(images, host)
 	if errors.Is(err, catalog.ErrNoImage) {
 		return catalog.Image{}, fail(record.RuleNoRestoreImage, "no restore image at or below macOS %s", host)
 	}
 	if err != nil {
-		return catalog.Image{}, fail(record.RuleCatalogInvalid, "%v", err)
+		return catalog.Image{}, fail(record.RuleCatalogInvalid, "%s", serverText(err.Error()))
 	}
 	s.cfg.Log.Info("restore image picked", "rule", string(record.RuleDone), "decision", "allow",
 		"macos_version", img.Version, "build", img.Build, "host_version", host)
@@ -118,10 +120,30 @@ func (s *server) claude(ctx context.Context) *Failure {
 	if start == nil {
 		return fail(record.RuleRequestInvalid, "the request isn't a Claude Code run")
 	}
+	if fl := s.emptyOutputs(); fl != nil {
+		return fl
+	}
 	if start.GetRun() == downloadv1.ClaudeRun_CLAUDE_RUN_CHANNEL {
 		return s.channel(ctx)
 	}
 	return s.release(ctx, start.GetVersion())
+}
+
+// emptyOutputs refuses a Claude Code output that already holds bytes,
+// with download-descriptor-invalid. The files are written from offset
+// 0, so what a shorter file left past its end would stay
+// (S17-03-downloads, "Start interface").
+func (s *server) emptyOutputs() *Failure {
+	for i, f := range s.cfg.Files {
+		info, err := f.Stat()
+		if err != nil {
+			return fail(record.RuleDescriptorInvalid, "output %d: %v", i+1, err)
+		}
+		if info.Size() != 0 {
+			return fail(record.RuleDescriptorInvalid, "output %d holds %d bytes, and a Claude Code output starts empty", i+1, info.Size())
+		}
+	}
+	return nil
 }
 
 func (s *server) channel(ctx context.Context) *Failure {

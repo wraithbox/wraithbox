@@ -26,9 +26,10 @@
 // descriptors 5, 6 and 7, and sends an End.
 //
 // wb-download sends a RequestReport for each request it sends, and for
-// each one it refuses (S17-03-downloads, "Audit"). The last record is
-// always an End, with the rule that ended the run. wb-hostd closes the
-// request pipe to cancel a run.
+// each one it refuses (S17-03-downloads, "Audit"). After the version
+// records matched, the last record is an End, with the rule that ended
+// the run. After a version refused, wb-download writes nothing more.
+// wb-hostd closes the request pipe to cancel a run.
 //
 // Both sides check the form of every field before they use it, with
 // internal/download/record, and a record outside its form ends the run

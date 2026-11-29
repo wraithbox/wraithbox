@@ -25,11 +25,14 @@ const testVersion = "0.0.1-test"
 
 // catalogXML is a catalog that lists image at imageURL for VirtualMac,
 // with its SHA-1 in another product's listing, as Apple's does.
-func catalogXML() string {
+func catalogXML() string { return catalogFor(imageURL) }
+
+// catalogFor is catalogXML with the image at firmwareURL.
+func catalogFor(firmwareURL string) string {
 	sum := sha1.Sum(image)
 	restore := func(sha string) string {
 		s := "<dict><key>Restore</key><dict><key>ProductVersion</key><string>27.2.1</string>" +
-			"<key>BuildVersion</key><string>26B131</string><key>FirmwareURL</key><string>" + imageURL + "</string>"
+			"<key>BuildVersion</key><string>26B131</string><key>FirmwareURL</key><string>" + firmwareURL + "</string>"
 		if sha != "" {
 			s += "<key>FirmwareSHA1</key><string>" + sha + "</string>"
 		}
@@ -79,6 +82,16 @@ type peer struct {
 // wb-hostd's end.
 func startServe(t *testing.T, entry string, s *httptest.Server, files ...File) *peer {
 	t.Helper()
+	_, pool := testTLS(t)
+	return startServeTuned(t, entry, func(f *Fetcher) {
+		f.roots = pool
+		f.dial = dialTo(s.Listener.Addr().String())
+	}, files...)
+}
+
+// startServeTuned is startServe with the run's Fetcher changed by tune.
+func startServeTuned(t *testing.T, entry string, tune func(*Fetcher), files ...File) *peer {
+	t.Helper()
 	reqR, reqW := io.Pipe()
 	resR, resW := io.Pipe()
 	p := &peer{
@@ -101,14 +114,9 @@ func startServe(t *testing.T, entry string, s *httptest.Server, files ...File) *
 			p.results <- rec
 		}
 	}()
-	_, pool := testTLS(t)
 	cfg := Config{
 		Entry: entry, Own: testVersion, Log: testLog(t),
-		Requests: reqR, Results: resW, Files: files,
-		tune: func(f *Fetcher) {
-			f.roots = pool
-			f.dial = dialTo(s.Listener.Addr().String())
-		},
+		Requests: reqR, Results: resW, Files: files, tune: tune,
 	}
 	go func() {
 		fl := Serve(t.Context(), cfg)

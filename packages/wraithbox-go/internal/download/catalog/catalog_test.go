@@ -3,6 +3,7 @@ package catalog
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -93,7 +94,7 @@ func realShape() []listing {
 }
 
 func TestParse(t *testing.T) {
-	images, err := Parse(fixture(realShape()...))
+	images, err := Parse(fixture(realShape()...), discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +117,8 @@ func TestParseLeavesOut(t *testing.T) {
 		listing{product: VirtualMac, build: "26C20", version: "27.3.x", url: ipsw("27.3", "26C20"), sha1: sha('d')},
 		listing{product: VirtualMac, build: "26C30", version: "27.3", url: ipsw("27.3", "26C30"), sha1: "ABC"},
 	)
-	images, err := Parse(fixture(ls...))
+	var logs strings.Builder
+	images, err := Parse(fixture(ls...), slog.New(slog.NewJSONHandler(&logs, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +127,15 @@ func TestParseLeavesOut(t *testing.T) {
 			t.Fatalf("image %+v should be left out", img)
 		}
 	}
+	for _, build := range []string{"26C10", "26C20", "26C30"} {
+		if !strings.Contains(logs.String(), `"msg":"restore image left out","rule":"download-catalog-invalid","decision":"skip","build":"\"`+build+`\""`) {
+			t.Errorf("build %s left out without a log line:\n%s", build, logs.String())
+		}
+	}
 }
+
+// discard is the logger of the tests that don't look at the log.
+var discard = slog.New(slog.DiscardHandler)
 
 func TestParseRefuses(t *testing.T) {
 	conflict := append(realShape(),
@@ -141,7 +151,7 @@ func TestParseRefuses(t *testing.T) {
 		"no product list": []byte(`<plist version="1.0"><dict><key>MobileDeviceSoftwareVersionsByVersion</key><dict><key>1</key><dict/></dict></dict></plist>`),
 	}
 	for name, b := range cases {
-		if _, err := Parse(b); !errors.Is(err, ErrInvalid) {
+		if _, err := Parse(b, discard); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: %v, want ErrInvalid", name, err)
 		}
 	}
@@ -202,7 +212,7 @@ func FuzzParse(f *testing.F) {
 	f.Add([]byte(`<plist version="1.0"><dict/></plist>`))
 	f.Add([]byte("bplist00"))
 	f.Fuzz(func(t *testing.T, b []byte) {
-		images, err := Parse(b)
+		images, err := Parse(b, discard)
 		if err != nil {
 			if !errors.Is(err, ErrInvalid) {
 				t.Fatalf("an error that isn't ErrInvalid: %v", err)

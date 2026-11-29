@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -22,6 +25,53 @@ import (
 
 // testVersion is the version both ends of a test use.
 const testVersion = "0.0.1-test"
+
+// inheritedLimit bounds the descriptors init marks close-on-exec.
+const inheritedLimit = 4096
+
+// init marks every descriptor the test process inherited, above 2,
+// close-on-exec, so that the children get only their ExtraFiles. A CI
+// runner leaves descriptors such as 131 open in the processes it
+// starts, and wb-download refuses its start on any descriptor beyond
+// its outputs. The children themselves keep theirs.
+func init() {
+	platformProbes = fileLimitProbe
+	if os.Getenv(childEnv) != "" {
+		return
+	}
+	for fd := 3; fd < inheritedLimit; fd++ {
+		syscall.CloseOnExec(fd)
+	}
+}
+
+// fileLimitProbe checks, in the running child, that wb-download set its
+// entry's file size limit, soft and hard, and can't raise it again
+// (S17-03-downloads, "Entries", SEC13-bounded-resources). TestConfined
+// runs the claude entry.
+func fileLimitProbe(add func(name string, ok bool, err error)) {
+	var lim syscall.Rlimit
+	err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &lim)
+	want := uint64(record.ClaudeFileLimit)
+	if err == nil && (lim.Cur != want || lim.Max != want) {
+		err = fmt.Errorf("limit %d soft, %d hard, want %d", lim.Cur, lim.Max, want)
+	}
+	add("file-limit-set", err == nil, err)
+	raised := syscall.Rlimit{Cur: want + 1, Max: want + 1}
+	err = syscall.Setrlimit(syscall.RLIMIT_FSIZE, &raised)
+	add("file-limit-fixed", err != nil, errors.New("the limit was raised"))
+}
+
+// childEnviron is the test's environment without GOCOVERDIR: a confined
+// child can't write coverage data, and would log that it couldn't.
+func childEnviron() []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "GOCOVERDIR=") {
+			env = append(env, kv)
+		}
+	}
+	return env
+}
 
 // lockedBuffer is the child's log, written by exec's copy and read by
 // the test.
@@ -105,16 +155,26 @@ func bundledCopy(t *testing.T) string {
 // child ends are in files.
 func startChild(t *testing.T, p *pipes, files []*os.File, vars ...string) *child {
 	t.Helper()
+	return startChildLog(t, p, nil, files, vars...)
+}
+
+// startChildLog is startChild with log, when not nil, as descriptor 2
+// instead of a pipe the test reads.
+func startChildLog(t *testing.T, p *pipes, log *os.File, files []*os.File, vars ...string) *child {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	t.Cleanup(cancel)
 	exe := bundledCopy(t)
 	cmd := exec.CommandContext(ctx, exe, "-test.run=^$")
 	// A childExe in vars replaces this one: exec keeps the last value.
-	cmd.Env = append(append(os.Environ(), childEnv+"=1", childVersion+"="+testVersion,
+	cmd.Env = append(append(childEnviron(), childEnv+"=1", childVersion+"="+testVersion,
 		childExe+"="+exe), vars...)
 	cmd.ExtraFiles = files
 	c := &child{t: t, cmd: cmd, log: &lockedBuffer{}, done: make(chan struct{})}
 	cmd.Stderr = c.log
+	if log != nil {
+		cmd.Stderr = log
+	}
 	if p != nil {
 		c.requests, c.results = p.requests, p.results
 	}
@@ -300,6 +360,36 @@ func TestChildDescriptors(t *testing.T) {
 	}
 }
 
+// TestChildLogRefused: a log that is a regular file, or not open for
+// writing, is refused with download-descriptor-invalid. The read-only
+// one can't carry the refusal, so only the exit status shows it. The
+// profile denies the fstat of a regular file there, which refuses it
+// as well.
+func TestChildLogRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "log")
+	for _, flag := range []int{os.O_WRONLY, os.O_RDONLY} {
+		log, err := os.OpenFile(path, flag|os.O_CREATE, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := newPipes(t)
+		code, _ := startChildLog(t, p, log, []*os.File{p.childRequests, p.childResults, outFile(t)},
+			record.EntryEnv+"="+record.EntryRestore).wait()
+		_ = log.Close()
+		if code != 1 {
+			t.Fatalf("open flag %d: exit %d, want 1", flag, code)
+		}
+	}
+	logs, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(logs), `"rule":"download-descriptor-invalid"`) ||
+		!strings.Contains(string(logs), "descriptor 2, the log pipe") {
+		t.Fatalf("the regular file log wasn't refused:\n%s", logs)
+	}
+}
+
 // startRun starts a child with a good set of descriptors for entry.
 func startRun(t *testing.T, entry string, outputs int, vars ...string) *child {
 	t.Helper()
@@ -366,7 +456,7 @@ func TestConfined(t *testing.T) {
 	if !strings.Contains(logs, `"rule":"sandbox-applied"`) {
 		t.Fatalf("the child didn't confine itself:\n%s", logs)
 	}
-	for _, name := range []string{"home-denied", "tcp-80-denied", "udp-123-denied", "exec-denied", "tcp-443-allowed", "interfaces-read"} {
+	for _, name := range []string{"home-denied", "tcp-80-denied", "udp-123-denied", "exec-denied", "tcp-443-allowed", "interfaces-read", "file-limit-set", "file-limit-fixed"} {
 		if !strings.Contains(logs, probeOK+name+"\n") {
 			t.Errorf("probe %s didn't pass:\n%s", name, logs)
 		}

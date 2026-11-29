@@ -11,12 +11,14 @@ package catalog
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/download/record"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guesttext"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/plist"
 )
 
@@ -61,8 +63,9 @@ var (
 // VirtualMac. The VirtualMac listing has no SHA-1, so each image takes
 // the SHA-1 of the other listings of the same URL, build and version.
 // Listings that disagree on it make the catalog invalid, and an image
-// with no SHA-1 is left out.
-func Parse(b []byte) ([]Image, error) {
+// with no SHA-1 is left out. Each build left out is logged with its
+// reason, so that a pick of an older build can be traced.
+func Parse(b []byte, log *slog.Logger) ([]Image, error) {
 	if len(b) > MaxSize {
 		return nil, fmt.Errorf("%w: %d bytes, above %d", ErrInvalid, len(b), MaxSize)
 	}
@@ -82,16 +85,30 @@ func Parse(b []byte) ([]Image, error) {
 	var out []Image
 	for _, build := range slices.Sorted(maps.Keys(vm)) {
 		img, ok := restoreOf(vm[build])
-		if !ok || img.Build != build {
-			continue
+		switch {
+		case !ok:
+			leftOut(log, build, img, "its fields are outside their forms")
+		case img.Build != build:
+			leftOut(log, build, img, "its listing names another build")
+		case sums[img.key()] == "":
+			leftOut(log, build, img, "no listing gives its SHA-1")
+		default:
+			img.SHA1 = sums[img.key()]
+			out = append(out, img)
 		}
-		img.SHA1 = sums[img.key()]
-		if img.SHA1 == "" {
-			continue
-		}
-		out = append(out, img)
 	}
 	return out, nil
+}
+
+// maxLogText bounds each catalog string Parse logs.
+const maxLogText = 64
+
+// leftOut logs a VirtualMac build Parse leaves out, with the reason.
+// The build and version are the catalog's, bounded and escaped.
+func leftOut(log *slog.Logger, build string, img Image, reason string) {
+	log.Info("restore image left out", "rule", string(record.RuleCatalogInvalid), "decision", "skip",
+		"build", guesttext.LogField(build, maxLogText), "macos_version", guesttext.LogField(img.Version, maxLogText),
+		"reason", reason)
 }
 
 // productTypes returns the product types of the catalog's one version.
@@ -183,11 +200,13 @@ func restoreOf(v any) (Image, bool) {
 	img.Build, _ = r[keyBuild].(string)
 	img.URL, _ = r[keyURL].(string)
 	img.SHA1, _ = r[keySHA1].(string)
+	// A listing outside the forms is returned with ok false, for the
+	// log line of Parse only.
 	if !record.MacOSVersion(img.Version) || !record.Build(img.Build) || img.URL == "" {
-		return Image{}, false
+		return img, false
 	}
 	if img.SHA1 != "" && !record.SHA1(img.SHA1) {
-		return Image{}, false
+		return img, false
 	}
 	return img, true
 }

@@ -17,23 +17,29 @@
   `getifaddrs` (`TestConfined` in `cmd/wb-download`). It completes a
   TLS fetch of the channel file on port 443 against the system roots
   (`TestLiveChannel`, which needs the internet and runs only with
-  `WB_DOWNLOAD_LIVE_TEST=1`). The Keychain services aren't probed: the
-  profile allows no `mach-lookup` but `trustd`'s, and Go reaches them
-  only through the Security framework, which the test binary doesn't
-  call.
+  `WB_DOWNLOAD_LIVE_TEST=1`). The child's file size limit is the
+  entry's, soft and hard, and it can't raise it (`TestConfined`).
+- **Self-check, not yet covered.** Confined, `wb-download` fails to
+  reach the Keychain services. The profile allows no `mach-lookup` but
+  `trustd`'s, so a Keychain call has no service to reach. No probe makes
+  one yet: Go's standard library calls the Security framework only to
+  evaluate a server's certificate, through `trustd`, which
+  `TestLiveChannel` covers. A probe needs a Keychain call such as
+  `SecItemCopyMatching` through cgo.
 - **Start.** An argument, an unknown entry, a program outside a
   bundle, a file size limit it can't set, and each descriptor set
   outside the start interface are refused with their rules
-  (`TestChildStartRefusals`, `TestChildDescriptors`, `TestCheckStart`,
-  `TestBundlePath`). A peer of another build version doesn't get an
+  (`TestChildStartRefusals`, `TestChildDescriptors`,
+  `TestChildLogRefused`, `TestCheckStart`, `TestBundlePath`). So is a
+  Claude Code output that isn't empty (`TestServeClaudeOutputNotEmpty`). A peer of another build version doesn't get an
   end record (`TestChildVersionRefused`, `TestServeVersionMismatch`). A
   child that set its limit can't write past it or raise it
   (`TestSetStopsWrites` in `internal/platform/filelimit`).
 - **Deny tests.** Through a local test server and a fake resolver, feed
   it each of these, and see each refused with its rule and a refused
   4002 record that names it:
-  - a host outside its entry (`download-host-refused`);
-  - plain HTTP, and a redirect (`download-redirect-refused`);
+  - a host outside its entry, and plain HTTP (`download-host-refused`);
+  - a redirect (`download-redirect-refused`);
   - a name that resolves to a private address, and a failure to list
     the host's interfaces (`upstream-address-refused`);
   - a server that doesn't accept the connection
@@ -57,6 +63,17 @@
   request are refused with `download-request-invalid`. A channel run
   and a release run each fill their files (`TestServe` in
   `internal/download`).
+- **Remote input in a run.** A catalog whose image URL names another
+  host, an IP address, a port, a user, or plain HTTP ends the run with
+  `download-catalog-invalid`, and no request reaches the image host
+  (`TestServeHostileFirmwareURL`). A status of `600` and a response that
+  isn't HTTP end it with `download-response-invalid`, and failed
+  lookups and connects with `upstream-resolve-failed` and
+  `upstream-connect-failed`. Each request is still reported
+  (`TestServeRemoteFailures`). A catalog error that quotes a megabyte
+  of the catalog is logged bounded (`TestServeCatalogErrorBounded`), and
+  each restore image left out is logged with its reason
+  (`TestParseLeavesOut`).
 
 ### wb-hostd
 
