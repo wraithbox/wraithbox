@@ -2,6 +2,7 @@ package http1
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -34,20 +35,26 @@ func hijacked(serve func(c net.Conn, rw *bufio.ReadWriter)) http.HandlerFunc {
 // TestC02HTTP1PipelinedLateBytes: a guest that sends its next request
 // with the last one, so the idle watch stops before its goroutine read,
 // still gets a 502 with upstream-request-failed when the server sent a
-// stale response behind a body too long for the first read to take.
-// The stale response never reaches the guest, and the request never
-// goes upstream, on plain HTTP and on TLS, where the body spans several
-// records (I869; I498, the reviews of PR #879, round 1, finding F1).
+// stale response right after the answer. The answer fills four whole
+// TLS records, so on TLS the stale response starts a record of its own,
+// which only the probe before the send reads. The stale response never
+// reaches the guest, and the request never goes upstream, on plain HTTP
+// and on TLS (I869; I498, the reviews of PR #879, round 1, finding F1,
+// and the security review's round 2, finding F5).
 func TestC02HTTP1PipelinedLateBytes(t *testing.T) {
-	body := strings.Repeat("x", 64<<10)
+	const answerSize = 4 * 16 << 10
+	head := "HTTP/1.1 200 OK\r\nContent-Length: %05d\r\n\r\n"
+	body := strings.Repeat("x", answerSize-len(fmt.Sprintf(head, 0)))
+	answer := fmt.Sprintf(head, len(body)) + body
+	stale := "HTTP/1.1 200 OK\r\nContent-Length: 65541\r\n\r\nstale" + strings.Repeat("y", 64<<10)
 	for _, useTLS := range []bool{false, true} {
 		t.Run(map[bool]string{false: "plain", true: "tls"}[useTLS], func(t *testing.T) {
 			for range 10 {
 				upstreamGot := make(chan string, 1)
-				o := startOrigin(t, hijacked(func(_ net.Conn, rw *bufio.ReadWriter) {
-					_, _ = rw.WriteString("HTTP/1.1 200 OK\r\nContent-Length: 65536\r\n\r\n" + body +
-						"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nstale")
-					_ = rw.Flush()
+				o := startOrigin(t, hijacked(func(c net.Conn, rw *bufio.ReadWriter) {
+					// One write to the connection, not through rw's 4 KiB
+					// buffer, so the TLS records split at each 16 KiB.
+					_, _ = c.Write([]byte(answer + stale))
 					b, _ := io.ReadAll(rw)
 					upstreamGot <- string(b)
 				}), useTLS)

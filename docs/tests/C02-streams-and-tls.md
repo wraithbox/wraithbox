@@ -791,8 +791,8 @@ the host, and its log record names the rule:
   after a response, in the socket before the next request goes, get
   that request a `502` with `upstream-request-failed` and never reach
   the guest. The tests send junk before a close, a whole response, bytes
-  a while after the response, and bytes behind a long body to a
-  pipelined guest
+  a while after the response, and a response in TLS records of its own
+  behind the answer to a pipelined guest
   (`TestC02HTTP1UpstreamJunkAfterResponse`,
   `TestC02HTTP1UnsolicitedResponse`,
   `TestC02HTTP1LateUnsolicitedResponse`,
