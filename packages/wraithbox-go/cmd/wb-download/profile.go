@@ -13,9 +13,12 @@ import "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/s
 // rule (S07-07-hosts-and-modes, "Upstream address"). The inherited
 // descriptors need no rule. It denies files, the secret store and
 // starting programs, so the deny probe's read of /etc/passwd fails
-// (internal/platform/selfsandbox). TestConfined, in
-// child_darwin_test.go, checks each of these. A rule beyond this list
-// is a change to S17-03-downloads first.
+// (internal/platform/selfsandbox). In child_darwin_test.go,
+// TestConfined checks the denied file, network and program probes and
+// the interface read, and TestLiveChannel, opt-in, checks DNS, TLS and
+// port 443. Without the sysctl rule the interface read fails with
+// EPERM (measured on macOS 27.2). A rule beyond this list is a change to
+// S17-03-downloads first.
 var profile = selfsandbox.Profile{
 	Name: "wb-download",
 	Text: `(version 1)
