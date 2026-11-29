@@ -52,11 +52,20 @@ function listFiles(dir, ext, prefix = '') {
 }
 
 /**
+ * The order of two paths, with the numbers in them compared as numbers:
+ * B15 before B101, I999 before I1000. A plain string sort puts B101
+ * first. Brief and campaign report IDs take the number of their issue
+ * (S01-spec-based-development), which has three digits and will have four.
+ */
+const byNumber = new Intl.Collator('en', { numeric: true }).compare;
+
+/**
  * Every design document (Markdown or MDX), or every file matching `ext`,
- * as a path relative to docs/ (`spec/S11-verification-and-spikes.md`).
+ * as a path relative to docs/ (`spec/S11-verification-and-spikes.md`),
+ * in number order (`byNumber`).
  */
 export function designFiles(ext = /\.mdx?$/) {
-	return designDirs.flatMap((dir) => listFiles(path.join(docsDir, dir), ext, dir)).sort();
+	return designDirs.flatMap((dir) => listFiles(path.join(docsDir, dir), ext, dir)).sort(byNumber);
 }
 
 /** The site path of a design document, from its path relative to docs/. */
@@ -160,6 +169,18 @@ export function specSidebar() {
 			items: [{ slug: slug(rel), label: 'Overview' }, ...pages.map((page) => ({ slug: slug(page) }))],
 		};
 	});
+}
+
+/**
+ * The sidebar entries of one directory of design documents other than
+ * the specs, in number order. Starlight's own `autogenerate` sorts by
+ * string, which puts B101 before B15.
+ * @returns {any[]}
+ */
+export function designSidebar(/** @type {string} */ directory) {
+	return designFiles()
+		.filter((rel) => path.dirname(rel) === directory)
+		.map((rel) => ({ slug: designUrl(rel).slice(1, -1) }));
 }
 
 /**
