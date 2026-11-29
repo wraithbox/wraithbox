@@ -211,29 +211,52 @@ func removeRecorded(h http.Header) {
 
 // methodOverrides are the header fields that some servers and
 // frameworks read as the request's method in place of the request
-// line's, under their canonical names (S07-16-tls-and-tunnels, "Method
+// line's, folded by foldFieldName (S07-16-tls-and-tunnels, "Method
 // overrides").
-var methodOverrides = []string{"X-Http-Method-Override", "X-Http-Method", "X-Method-Override"}
+var methodOverrides = []string{"x-http-method-override", "x-http-method", "x-method-override"}
 
 // checkMethodOverride refuses a request that carries a method-override
-// field, with any value, an empty one included, and in any case of its
-// name, which parseField made canonical. An upstream that honors the
-// field would turn a `POST` the method rules allowed into a `DELETE`
-// on the same path, so the request is refused with a 403 and
-// http-method-override before any step, the HTTP policy among them,
-// and before anything goes upstream (S07-16-tls-and-tunnels, "Method
-// overrides"; SEC05-default-deny). It runs before removeRecorded drops
+// field, with any value, an empty one included. It compares each name
+// folded by foldFieldName, so a name in another case, or with another
+// separator such as `X.HTTP.Method.Override` that a server maps to the
+// same variable, matches too. An upstream that honors the field would
+// turn a `POST` the method rules allowed into a `DELETE` on the same
+// path, so the request is refused with a 403 and http-method-override
+// before any step, the HTTP policy among them, and before anything goes
+// upstream (S07-16-tls-and-tunnels, "Method overrides";
+// SEC05-default-deny). The reader runs it before removeRecorded drops
 // the fields a `Connection` names, so naming the field there doesn't
-// hide it from the check.
+// hide it, and Steps.Run runs it again for a request from any reader.
 func checkMethodOverride(h http.Header) *Refusal {
-	for _, name := range methodOverrides {
-		if _, ok := h[name]; ok {
-			// The detail names the field from the list above, never the
-			// guest's bytes.
-			return refuse(http.StatusForbidden, RuleMethodOverride, "the request has a "+name+" field")
+	for name := range h {
+		folded := foldFieldName(name)
+		for _, override := range methodOverrides {
+			if folded == override {
+				// The detail names the entry of the list above, never
+				// the guest's bytes.
+				return refuse(http.StatusForbidden, RuleMethodOverride, "the request has a "+override+" field")
+			}
 		}
 	}
 	return nil
+}
+
+// foldFieldName lowers each ASCII letter of name and maps every byte
+// that isn't a letter or a digit to `-`, as servers that pass fields to
+// an application as variables do: lighttpd maps each such byte to `_`
+// for CGI, FastCGI and SCGI (S07-16-tls-and-tunnels, "Method
+// overrides").
+func foldFieldName(name string) string {
+	b := []byte(name)
+	for i, c := range b {
+		switch c = lower(c); {
+		case 'a' <= c && c <= 'z', '0' <= c && c <= '9':
+			b[i] = c
+		default:
+			b[i] = '-'
+		}
+	}
+	return string(b)
 }
 
 // maxLengthDigits keeps a Content-Length within an int64.

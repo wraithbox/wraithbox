@@ -731,10 +731,12 @@ loop:
   (`TestC02Trace`). Without the credential removal step or
   the HTTP policy step, a request gets `http-step-missing`
   (`TestC02StepMissing`).
-- Each method-override field, in any case, empty, repeated, and named
-  in `Connection`, gets a `403` with `http-method-override` before any
+- Each method-override field, in any case, with any other separator
+  such as `X.HTTP.Method.Override`, empty, repeated, and named in
+  `Connection`, gets a `403` with `http-method-override` before any
   step, and a field whose name only resembles one passes
-  (`TestC02MethodOverride`).
+  (`TestC02MethodOverride`). The request steps refuse it again when the
+  reader didn't check it (`TestC02MethodOverrideInSteps`).
 - `FuzzHTTP1RequestHead` and `FuzzCanonicalPath` fuzz the head parser
   and the canonicalize step. A head the parser accepts has no
   method-override field that net/http reads.
@@ -753,7 +755,8 @@ the host, and its log record names the rule:
 - A method that isn't a token, a `Host` other than the stream's name
   (the name its SNI gave), a field name with an `_`, `%2e%2e`,
   `TRACE`, `TRACK`, `CONNECT`, `Upgrade: h2c` and each method-override
-  field, in lower and upper case, repeated and named in `Connection`,
+  field, in lower and upper case, with other separators, repeated and
+  named in `Connection`,
   are refused with their rules before the HTTP policy step. No upstream connection opens for them
   (`TestC02HTTP1Refusals`).
 - The request upstream is in origin form with the canonical path,
