@@ -2,6 +2,14 @@ version: "2"
 
 run:
   timeout: 5m
+  # Builders lint in several worktrees at once. By default every
+  # golangci-lint on the machine takes one lock file in the OS temp
+  # directory and gives up after 5 seconds ("parallel golangci-lint is
+  # running"). Turn the lock off. The lint cache (GOLANGCI_LINT_CACHE)
+  # stays shared: it is the Go build cache's code (internal/go/cache in
+  # golangci-lint), which writes content-addressed files and treats a
+  # torn or mismatched entry as a miss, so concurrent runs are safe.
+  allow-parallel-runners: true
   # The in-guest conformance checks in packages/wraithbox-go/conformance/
   # are behind this tag (S11-verification-and-spikes, "Conformance
   # suite"). Lint them with the rest of the code.
