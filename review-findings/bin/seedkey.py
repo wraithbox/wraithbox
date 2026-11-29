@@ -1,7 +1,7 @@
 """Count each seed's answer key: the reference entries of its pull
 request that are present and not yet fixed at the seed's commit, plus
 the findings.json entries with outcome deferred whose head is in the
-seed commit's history.
+seed commit's history, a duplicate pair counted once.
 
 Usage: python3 -I seedkey.py <reference.json> <findings.json>
 Run from the repository root: it calls git merge-base --is-ancestor.
@@ -34,5 +34,9 @@ for n, pr, c in SEEDS:
     key = [e for e in ref if e["pr"] == pr and anc(e["head"], c)
            and (not e.get("fix") or not anc(e["fix"], c))]
     deferred = [x for x in fnd if x["pr"] == pr and x["outcome"] == "deferred" and anc(x["head"], c)]
+    # a duplicate pair is one defect: drop the half whose partner is kept
+    names = {(x["reviewer"], x["f"]) for x in deferred}
+    deferred = [x for x in deferred if not (x.get("dup") and x["reviewer"] == "security"
+                and ("code", "F" + x["dup"][2:]) in names)]
     print(n, pr, c, "reference", len(key), "deferred", len(deferred),
           [e["findings"][0] for e in key][:12], [f"{x['reviewer']} {x['f']}" for x in deferred])
