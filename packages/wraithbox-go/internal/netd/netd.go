@@ -42,6 +42,12 @@ type Config struct {
 	MTU int
 	// Caps are the per-VM caps. DefaultCaps gives the defaults.
 	Caps Caps
+	// Build is build mode, the build VM's network (S07-18-build-network):
+	// no egress. The link filter drops all UDP but DHCP, and the stack
+	// resets every TCP connection the guest opens, each logged with
+	// build-egress-refused (SEC05-default-deny). Only a stack in build
+	// mode connects to its guest (stack.DialGuest).
+	Build bool
 }
 
 // DefaultMTU is the link MTU (S07-02-packet-path, "MTU").

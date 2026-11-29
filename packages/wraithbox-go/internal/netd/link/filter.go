@@ -49,6 +49,7 @@ type Filter struct {
 	gateway, leased      [4]byte
 	subnetBroadcast      [4]byte
 	maxFrame             int
+	build                bool // netd.Config.Build
 }
 
 // NewFilter returns the filter of a link. cfg is valid (Config.Validate).
@@ -60,6 +61,7 @@ func NewFilter(cfg *netd.Config) *Filter {
 		leased:          cfg.Leased.As4(),
 		subnetBroadcast: netd.BroadcastOf(cfg.Subnet).As4(),
 		maxFrame:        packetlink.MaxFrame(cfg.MTU),
+		build:           cfg.Build,
 	}
 }
 
@@ -203,10 +205,15 @@ func (f *Filter) checkProtocol(ip ipv4, dhcp bool) (netd.Rule, bool) {
 }
 
 // checkUDP passes DHCP to the gateway or broadcast, and DNS to the
-// gateway's port 53.
+// gateway's port 53. In build mode it passes only DHCP, and drops the
+// rest, DNS included, with build-egress-refused (S07-18-build-network,
+// SEC05-default-deny).
 func (f *Filter) checkUDP(ip ipv4, dhcp, broadcast bool) (netd.Rule, bool) {
 	if dhcp && (broadcast || ip.dst == f.gateway) {
 		return "", true
+	}
+	if f.build {
+		return netd.RuleBuildEgressRefused, false
 	}
 	if ip.dst == f.gateway && len(ip.payload) >= udpHeader && binary.BigEndian.Uint16(ip.payload[2:4]) == portDNS {
 		return "", true
