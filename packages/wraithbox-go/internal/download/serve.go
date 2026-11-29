@@ -105,20 +105,35 @@ type server struct {
 // versions checks wb-hostd's version record, the first record on the
 // request pipe, within hostversion.Timeout (S04-08-records-and-bounds,
 // "Between host processes").
+//
+// The reader hands the version record on before it cancels the run, on
+// end of file or a bad frame right behind it. So a cancel looks once
+// more for a record already read, and when there is one, the run goes
+// on to end with the cancel's rule in an End record.
 func (s *server) versions(ctx context.Context) *Failure {
 	timer := time.NewTimer(hostversion.Timeout)
 	defer timer.Stop()
 	select {
 	case rec := <-s.q.version:
-		if _, err := hostversion.CheckRecord(s.cfg.Log, s.cfg.Own, rec); err != nil {
-			return versionFailure(err)
-		}
-		return nil
+		return s.checkVersion(rec)
 	case <-timer.C:
 		return versionFailure(hostversion.RecordTimeout(s.cfg.Log, s.cfg.Own, errors.New("no record on the request pipe")))
 	case <-ctx.Done():
-		return causeOf(ctx)
+		select {
+		case rec := <-s.q.version:
+			return s.checkVersion(rec)
+		default:
+			return causeOf(ctx)
+		}
 	}
+}
+
+// checkVersion checks wb-hostd's version record against the own one.
+func (s *server) checkVersion(rec []byte) *Failure {
+	if _, err := hostversion.CheckRecord(s.cfg.Log, s.cfg.Own, rec); err != nil {
+		return versionFailure(err)
+	}
+	return nil
 }
 
 // versionFailure names a refusal of hostversion by its rule. The rule

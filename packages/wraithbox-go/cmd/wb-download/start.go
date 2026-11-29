@@ -104,8 +104,8 @@ func openDescriptors(entry string) (*descriptors, *refusal) {
 	invalid := func(format string, args ...any) *refusal {
 		return &refusal{Rule: record.RuleDescriptorInvalid, Detail: fmt.Sprintf(format, args...)}
 	}
-	if _, err := fdmode.Of(logFD); err != nil {
-		return nil, invalid("descriptor %d, the log pipe: %v", logFD, err)
+	if err := checkLog(); err != nil {
+		return nil, invalid("%v", err)
 	}
 	requests, err := checkFD(requestFD, "request pipe", true, false)
 	if err != nil {
@@ -140,6 +140,29 @@ func openDescriptors(entry string) (*descriptors, *refusal) {
 		d.files = append(d.files, f)
 	}
 	return d, nil
+}
+
+// checkLog checks that descriptor 2, the log pipe, is a pipe open for
+// writing (S17-03-downloads, "Start interface", step 5): a log that
+// can't be written loses every decision (SEC10-audit). It uses
+// os.Stderr, which already holds descriptor 2, so that no second
+// *os.File closes it.
+func checkLog() error {
+	mode, err := fdmode.Of(logFD)
+	if err != nil {
+		return fmt.Errorf("descriptor %d, the log pipe: %w", logFD, err)
+	}
+	if !mode.CanWrite() {
+		return fmt.Errorf("descriptor %d, the log pipe, is %s", logFD, mode)
+	}
+	info, err := os.Stderr.Stat()
+	if err != nil {
+		return fmt.Errorf("descriptor %d, the log pipe: %w", logFD, err)
+	}
+	if info.Mode().Type() != os.ModeNamedPipe {
+		return fmt.Errorf("descriptor %d, the log pipe, is of type %s", logFD, info.Mode().Type())
+	}
+	return nil
 }
 
 // checkFD takes descriptor fd and checks its kind and access mode: a

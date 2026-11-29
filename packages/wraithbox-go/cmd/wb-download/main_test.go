@@ -122,8 +122,15 @@ func probes(home string) []string {
 	// (S07-07-hosts-and-modes, "Upstream address").
 	ifs, err := net.InterfaceAddrs()
 	add("interfaces-read", err == nil && len(ifs) > 0, err)
+	if platformProbes != nil {
+		platformProbes(add)
+	}
 	return lines
 }
+
+// platformProbes, when a platform's test file sets it, adds the probes
+// only that platform can make.
+var platformProbes func(add func(name string, ok bool, err error))
 
 func TestCheckStart(t *testing.T) {
 	env := func(v string) func(string) string {

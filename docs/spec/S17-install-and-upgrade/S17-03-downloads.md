@@ -60,7 +60,10 @@ order, and refuses with the rule named:
 5. a descriptor missing, of the wrong kind or access mode, or open
    beyond the outputs, with `download-descriptor-invalid`. So does a
    count of outputs that doesn't fit the entry, or a `claude` run whose
-   kind doesn't fit the count.
+   kind doesn't fit the count. The log must be a pipe open for writing.
+   A `claude` output must be empty, since `wb-download` writes it from
+   the start. One that holds bytes ends the run, when its request
+   arrives, with the same rule.
 
 A refusal of the start is logged with its rule, and `wb-download`
 exits 1 without writing a record.
@@ -189,7 +192,9 @@ For each request, and each refusal of one, `wb-download` reports:
 A request refused before a connection, because its URL was outside
 the entry, is reported with its rule and no host, path, address or
 status: none of them would fit the forms above. A refusal of an
-address reports the address.
+address reports the address. A report that would still fall outside
+its form is sent as the method, host, path and rule alone, so remote
+input never drops one.
 
 `wb-hostd` writes each as an HTTP Activity (4002) record, and a
 refusal as a refused one with its rule (SEC10-audit). These records
@@ -226,7 +231,7 @@ ends with:
 | Rule | When |
 |---|---|
 | `download-result-write-failed` | a record couldn't be written to the result pipe |
-| `download-response-invalid` | the connection ended before a whole response header, or the header couldn't be parsed |
+| `download-response-invalid` | the connection ended before a whole response header, the header couldn't be parsed, or its status is outside 100 to 599 |
 | `download-status-refused` | a status other than the one the request wants |
 | `download-size-invalid` | the `HEAD`'s `Content-Length` is missing or outside the size's form |
 | `download-write-failed` | a write to an output failed, such as past the file size limit |
