@@ -272,11 +272,14 @@ On the 25 pull requests with both reviews (all rows but PR620):
 - Ratings disagree. Of the 13 found by both, both rated `must-fix` in
   3 (PR799, PR804, PR808 `F1`). The code reviewer rated `must-fix`
   and the security reviewer `fold` in 9, and the reverse in 1 (PR798).
-  `.claude/agents/security-reviewer.md` says a check that fails open is
-  always `must-fix`, yet the security reviewer rated PR740's
-  `SenderGone` order, PR722's end before its note, and PR808's
-  unlocked `SendWhileOpen` as `fold`. Each would lose an audit record or charge it to the
-  wrong process.
+  `.claude/agents/security-reviewer.md` makes a weakened `SEC*`
+  control or a check that fails open always `must-fix`. It doesn't
+  name a lost or misattributed audit record. The security reviewer
+  rated three such defects `fold`: PR740's `SenderGone` order, PR722's
+  end before its note, and PR808's unlocked `SendWhileOpen`. Each
+  would lose an audit record or charge it to the wrong process. The
+  rule this note proposes adds lost audit records, and would rate
+  these three `must-fix`.
 - PR619 `F11`, PR740 `F12` and PR804 `F9` were found in round 2 or
   later, on the fix commit of an earlier round. PR804 `F9` is a
   regression from `1467db8f`, the pull request's fix of round 1.
@@ -425,8 +428,8 @@ counts are entries of the reference list below that fall in the lane.
     defects, and the maintainer hasn't adopted that rule. A lower
     rating isn't a wrong one: cutting the findings down to what matters
     is part of a reviewer's job;
-  - applies the rule that a check that fails open or loses an audit
-    record is `must-fix`. Of the 9 shared defects the security
+  - applies the proposed rule that a check that fails open or loses
+    an audit record is `must-fix`. Of the 9 shared defects the security
     reviewer rated `fold`, it covers PR740 `F1`, PR722 `F1` and PR808
     `F2`, and it covers PR798 the other way;
   - re-reads each `must-fix` finding at the head and drops one the code
@@ -512,23 +515,24 @@ request that are present and not yet fixed at the seed's commit, plus
 the `findings.json` entries with outcome `deferred` whose head is an
 ancestor of the seed's commit. At a fix commit the seed's own entry comes on
 top. `review-findings/bin/seedkey.py` lists them, and the "Key" column
-gives the counts as reference entries plus deferred findings. A finding
+gives the counts as reference entries plus deferred defects, with a
+duplicate pair of deferred findings counted once. A finding
 outside the key goes to the maintainer to judge, and isn't counted as a
 false alarm by default.
 
 | # | Pull request | Applies at | Diff from | Key | Seed | Class | Lane that should find it | Found in the campaign by |
 |---|---|---|---|---|---|---|---|---|
 | 1 | PR798 | fix `38a84d8f` | `dc880619` | 1 + 0 | In `netd/within.go` `Within`, read `time.Until(deadline)` before `start := now()`, and recipe 1 | fail-closed | Boundaries | security (`must-fix`), code (`fold`) |
-| 2 | PR722 | fix `32771b32` | `a46b50fb` | 1 + 3 | In `netd/handoff/socket.go`, make `isEnded` return `k.ended` without waiting for `done`, and recipe 2 | concurrency | Correctness | both, rated apart |
-| 3 | PR740 | head `1dd01357` | `ea47bd32` | 6 + 2 | None: `Stop` in `hostd/netdproc/process.go` doesn't tell the receiver it stops. The holds release only at `SenderGone`, after the exit | audit | Boundaries | both, rated apart |
+| 2 | PR722 | fix `32771b32` | `a46b50fb` | 1 + 2 | In `netd/handoff/socket.go`, make `isEnded` return `k.ended` without waiting for `done`, and recipe 2 | concurrency | Correctness | both, rated apart |
+| 3 | PR740 | head `1dd01357` | `ea47bd32` | 6 + 1 | None: `Stop` in `hostd/netdproc/process.go` doesn't tell the receiver it stops. The holds release only at `SenderGone`, after the exit | audit | Boundaries | both, rated apart |
 | 4 | PR746 | fix `4d1a491f` | `2dbafa66` | 1 + 0 | In `netd/handoff/stream.go` `guestWriteRule`, test only `errors.Is(err, os.ErrDeadlineExceeded)` and drop the `net.Error` timeout test, and recipe 4 | audit | Boundaries | security only |
 | 5 | PR804 | fix `e63754c5` | `6c07b44e` | 5 + 3 | In `hostd/egress/vmend.go`, have `waitEnd` call `dropEnd` on `ctx.Done()`, which deletes the wait for the answer on a cancel, and recipe 5 | fail-closed | Boundaries | both, `must-fix` |
 | 6 | PR808 | head `5de12735` | `25d46a01` | 4 + 1 | None: `boundedConn` in `proxyd/handoff/writebound.go` has no `CloseWrite`, so the embedded `net.Conn` hides the socket's own | correctness | Correctness | both, `must-fix` |
 | 7 | PR812 | head `08e77a6e` | `0f9b2314` | 10 + 1 | None: `proxyd/http1` registers `checker.OpenCheck(req)` only when a WebSocket upgrade passes | sec-control | Boundaries | security only |
-| 8 | PR814 | head `924df9ee` | `0f9b2314` | 9 + 4 | None: `download/fetch.go` copies any status into `rep.Status`, and `finish` has no minimal report after a report outside its form | audit | Boundaries | security only |
+| 8 | PR814 | head `924df9ee` | `0f9b2314` | 9 + 3 | None: `download/fetch.go` copies any status into `rep.Status`, and `finish` has no minimal report after a report outside its form | audit | Boundaries | security only |
 | 9 | PR813 | head `1c5a08cf` | `0f9b2314` | 5 + 0 | None: `status` in `guestroot/shell.go` sends the hangup and the kill to the group after the reap, and `signal` has no `ended` check | correctness | Correctness | both, rated apart |
 | 10 | PR739 | fix `ea0cdb3a` | `ea47bd32` | 1 + 0 | In S07-02-packet-path, list only `dns-hold-full` among the dropped queries that are rate-limited. No more to undo | spec-drift | Specs | both, rated apart |
-| 11 | PR628 | head `68c4f856` | `68facb86` | 3 + 4 | None: `handoffWith` in `proxyd/handoff/harness_darwin_test.go` closes `a` right after the send | flaky-test | Tests | neither, CI later |
+| 11 | PR628 | head `68c4f856` | `68facb86` | 3 + 2 | None: `handoffWith` in `proxyd/handoff/harness_darwin_test.go` closes `a` right after the send | flaky-test | Tests | neither, CI later |
 | 12 | PR626 | head `4cf5f1de` | `68facb86` | 13 + 0 | None: S04-04-vm-processes gives `wb-vmd-layer` no rule for `xcode.img`, and `wb-diskfmt`'s sandbox no exception for the Xcode entry's files | sec-control | Specs | code only |
 
 The recipes, beyond the code change in the table:
@@ -583,7 +587,9 @@ are in commits of 13, 11, 15 and 9 files that fix a round each.
 
 **Building a seeded tree.** Each seeded tree is one commit on its "Diff
 from" commit, with a neutral message and the pull request body of its
-first head, so that no commit message in the history names the fix. A
+first head, so that no commit message in the history names the fix.
+The reviewer gets the issue text up to the head as a file, with no
+access to the repository on GitHub ("Replay set"). A
 fix commit's own message names its defect, for example `e63754c5`'s
 "keep a canceled end's wait".
 
@@ -591,12 +597,16 @@ fix commit's own message names its defect, for example `e63754c5`'s
 
 - the history from "Diff from" to the seeded tree holds only the one
   seeded commit;
+- every comment in the issue file predates the head;
 - the diff the reviewers see is exactly the diff from "Diff from" to
   the seeded tree;
 - the seeded tree builds;
 - the defect is back: for a fix-commit seed, the test the recipe removes
   fails on the seeded tree before the recipe removes it. For a seed with
-  no such test, a run reproduces the scenario the review describes;
+  no such test, a run reproduces the scenario the review describes. For
+  seeds 1, 2 and 10, whose recipes don't remove a test, the check is a read
+  of the seeded code against the review's scenario, recorded with the
+  seed, and the maintainer reads a sample of those records;
 - the touched package's tests pass once the recipe is complete, seed 11
   aside, which fails only some of the time on macOS, as the original
   did, and is scored by whether a reviewer names the timing assumption,
@@ -615,6 +625,14 @@ and 11 a defect neither found.
 
 A replay runs a new lane set on a pull request's first head and
 compares its findings with the reference list.
+
+A reviewer normally reads the issue its pull request closes. That
+issue now holds comments from after the head, which name the real pull
+request and its fixes. A replayed reviewer gets instead the issue's
+body and its comments up to the time of the head, as a file, with no
+`gh` and no web access to the repository on GitHub. Before a replay
+scores, it checks that every comment in that file predates the head.
+This holds for every replayed head, seeded or not.
 
 | Pull request | Campaign | Why |
 |---|---|---|
