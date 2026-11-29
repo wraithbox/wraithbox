@@ -34,6 +34,19 @@ def other(x):
     return (x["pr"], rev, "F" + x["dup"][2:]) if x.get("dup") else None
 
 
+def group_class(x, by, filt):
+    """The class a finding counts under in the group rows.
+
+    A shared defect (both halves of a pair pass the filter) counts under
+    the code finding's class on both sides, as "Who found what" counts a
+    pair. Every other finding counts under its own class.
+    """
+    o = by.get(other(x)) if x.get("dup") else None
+    if o is not None and filt(o) and x["reviewer"] == "security":
+        return o["class"]
+    return x["class"]
+
+
 def main():
     findings = [x for x in json.load(open(sys.argv[1])) if x["class"] != "excluded"]
     reviews = json.load(open(sys.argv[2]))
@@ -102,7 +115,7 @@ def main():
             n = {"code": 0, "security": 0}
             m = 0
             for x in sub:
-                if not filt(x) or COARSE[x["class"]] != cl:
+                if not filt(x) or COARSE[group_class(x, by, filt)] != cl:
                     continue
                 n[x["reviewer"]] += 1
                 if x.get("dup") and x["reviewer"] == "code" and filt(by[other(x)]):
