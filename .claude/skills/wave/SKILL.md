@@ -237,8 +237,12 @@ above holds, except:
   the `diff` print nothing, and the conditions of "Each wave", step 4
   hold except the file list and the label conditions. Ignore the
   `issues` field: GitHub fills it only for pull requests into `main`.
-  Then merge with `gh pr merge <n> --rebase --match-head-commit <head>`,
-  and for each issue in the `closes` list:
+  Then merge with `gh pr merge <n> --rebase --match-head-commit <head>`.
+  That check is the whole test. A contract, a spec, a `SEC*` control that
+  moves inside the spec, or an accepted gap that the reviews rate `fold`
+  or `drop` is no extra reason to hold a pull request for the maintainer
+  (`campaigns.md`, "What may ride the train"). For each issue in the
+  `closes` list:
 
   ```bash
   gh issue close <issue> --reason completed --comment "Done on <train> by #<n>. Lands on main with the train.

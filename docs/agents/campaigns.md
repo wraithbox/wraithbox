@@ -96,6 +96,14 @@ so. After a limit is hit the manager still finishes up ("Ending").
   `Done on train/<n> by #<pr>. Lands on main with the train.` Closing it
   lifts the `blockedBy` of its dependents, so later waves can build on
   it.
+- **The report push is the train's own CI run.** The Windows Go leg and
+  the fuzz smoke run only on the train's pull request and on `main`, so
+  the manager's report push after a wave is the first time the train is
+  tested on Windows. Before each report push the manager runs
+  `prose:lint`, `prose:spell` and `doc:check` in the train worktree.
+  After the push it waits for that push's run on `train/<n>` and treats a
+  failure like any other CI failure on the train ("Ending"), before the
+  next wave starts.
 - **`main` moves.** When a pull request merges into `main` that the
   train needs, such as a harness change, the manager merges `main` into
   the train with a merge commit, never a rebase: branches are stacked on
@@ -137,7 +145,12 @@ harness change can loosen the controls on the agents themselves, so it
 is never mixed into a train.
 
 A pull request that fails the check stays open against the train and
-goes on the report.
+goes on the report. Nothing else holds one. A contract or spec change,
+a `SEC*` control whose enforcement moves inside the spec, and an
+accepted gap that the reviews rate `fold` or `drop` ride the train. The
+builder lists each under "Choices made", not "Needs the maintainer". What
+goes to the maintainer is a harness path, a weakened `SEC*` control, an
+accepted new threat, and a one-way decision with options to choose between (a brief).
 
 ## VM slots
 

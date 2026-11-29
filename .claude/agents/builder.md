@@ -59,6 +59,11 @@ body when your prompt names a campaign.
    in the foreground with `mise run ci-watch` (Bash timeout 600000 ms).
    Never `sleep` and never end your turn to wait: nothing wakes you. On
    failure `gh run view --log-failed`, fix, push, repeat.
+   A contract change, a spec change, a `SEC*` control whose enforcement
+   moves inside the spec, and an accepted gap go under "Choices made".
+   "Needs the maintainer" is for a harness path, a weakened `SEC*`
+   control, an accepted new threat, and a one-way decision with options
+   to choose between (a brief).
 7. Hand back in at most 150 words: the PR URL, the head's full hash,
    the result of `mise run ci`, what needs the maintainer, and the
    follow-ups you filed. The detail is in the PR body.

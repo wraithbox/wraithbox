@@ -63,6 +63,9 @@ Write scratch files only to `.scratch/`.
    Its first line is `Code review, round <k>` or
    `Security review, round <k>`: the dispatcher's merge check reads
    them.
+   A finding about code the pull request doesn't contain is rated
+   `drop`, or becomes one note on the issue that will write that code.
+   It is no `must-fix` and starts no round.
    Send the builder one message: the `must-fix` findings, the cheap
    `fold` findings, the findings to skip, and each failed check with
    its run link and the failing job. A check that fails before the
@@ -82,6 +85,12 @@ Write scratch files only to `.scratch/`.
    pull request whose checks still fail after the second fix round
    is reported the same way. It is `Ready` only when it is approved and
    every check on its head commit passed.
+   In a campaign, a pull request that passes the train merge check
+   (`campaigns.md`, "What may ride the train") is `Ready`. A contract, a
+   spec, a `SEC*` control that moves inside the spec, or an accepted gap
+   rated `fold` or `drop` is no reason to put it on `Open` or on `For the
+   maintainer`. Only a harness path, a weakened `SEC*` control, an
+   accepted new threat or a one-way decision with options to choose between goes there.
 6. A builder that stops because the work needs a VM or the host
    (`docs/agents/host-work.md`) has labeled the issue. Put its
    attended steps on your report's attended line.

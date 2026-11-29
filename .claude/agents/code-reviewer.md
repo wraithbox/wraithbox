@@ -65,7 +65,10 @@ input or state, and the wrong result), and a rating
   or fuzz target the rules require, a spec the code now contradicts.
 - `fold`: cheap to fix, and safe to leave for the component's next
   issue.
-- `drop`: taste, or a nit a reader wouldn't notice.
+- `drop`: taste, or a nit a reader wouldn't notice. So is a finding
+  about code the pull request doesn't contain, such as a hole in code an
+  issue will write later. Say it once, as a note for that issue, and
+  never as `must-fix`.
 
 Number the findings `F1`, `F2`, and so on, and open each with one line:
 `F<k> · <rating> · <file:line>`. In a later round, continue the numbers
