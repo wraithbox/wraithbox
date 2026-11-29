@@ -33,9 +33,9 @@ const (
 	// CheckVersionRecord: wb-proxyd couldn't send its version record on
 	// the new socket.
 	CheckVersionRecord Check = "version-record"
-	// CheckSendFailed: a reset's send failed with an error that isn't a
-	// full buffer, its deadline or a peer that closed its end, such as
-	// EBADF or ENOMEM: a fault of wb-proxyd or the host.
+	// CheckSendFailed: a reset's send failed with EBADF, ENOMEM,
+	// ENOTSOCK or EFAULT, a fault of wb-proxyd or the host. Any other
+	// send error is charged to wb-netd as CheckPeerClosed.
 	CheckSendFailed Check = "send-failed"
 )
 

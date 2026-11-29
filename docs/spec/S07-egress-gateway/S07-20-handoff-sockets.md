@@ -152,9 +152,9 @@ for one of these rules:
 |---|---|---|---|
 | `name-report-malformed` | `message-form`, `name-form`, `synthetic-range` | S07-06-name-mapping, "Malformed reports" | `wb-netd` |
 | `stream-reset-unsent` | `buffer-full`, `deadline` | a `StreamReset` it can't send, for want of room (`ENOBUFS`, `EAGAIN`) or by its deadline (S07-05-stream-hand-off, "Resets") | `wb-netd` |
-| `handoff-socket-ended` | `peer-closed`, `control-cut` | `wb-netd` closed its end, or sent control data that was cut | `wb-netd` |
+| `handoff-socket-ended` | `peer-closed`, `control-cut` | `wb-netd` closed or shut down its end, a `StreamReset`'s send failed with an error the other rows don't name (such as `EINVAL` or `EDESTADDRREQ`), or `wb-netd` sent control data that was cut | `wb-netd` |
 | `handoff-socket-ended` | `receive-failed`, `version-record` | a receive failed with an error, or step 3 above failed | `wb-proxyd` |
-| `handoff-socket-ended` | `send-failed` | a `StreamReset`'s send failed with another error, such as `EBADF` or `ENOMEM` | `wb-proxyd` |
+| `handoff-socket-ended` | `send-failed` | a `StreamReset`'s send failed with `EBADF`, `ENOMEM`, `ENOTSOCK` or `EFAULT`, faults of `wb-proxyd` or the host | `wb-proxyd` |
 
 For each, it sends one `HandoffSocketClosed` with the rule and the
 check, for the VM, generation and number. `wb-netd` resets every
