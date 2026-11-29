@@ -33,10 +33,21 @@ no GitHub.
   main checkout.
 - `X34_DATA`: the data branch, `origin/data/818-review-findings`.
 
+## While a batch runs
+
+`batch` and `judge-all` load `x34.py` once, when they start, so an edit
+to it changes nothing in a running batch, and the line numbers in its
+tracebacks no longer match the file. Each job reads its files from disk
+when it starts: `setups/*.json` (the judge too), `settings/replay.json`,
+`replayset.json`, and the cached prompts and metadata in `$X34_HOME`.
+Don't edit those while a batch runs, or the jobs after the edit run a
+different setup from the jobs before it.
+
 ## Lists
 
 `lists/full.txt` replays the whole set once, and `lists/half.txt` half
-of it a second time. A line is `<pr> <code|security> <setup> <label>`.
+of it a second time. `lists/spec.txt` replays R11's spec-drift cases
+(PR619, PR620 and PR626) for X36. PR620 has no security review. A line is `<pr> <code|security> <setup> <label>`.
 
 ## What a replay does
 
@@ -70,12 +81,28 @@ and a clone at the same head. It returns a verdict per finding as
 structured output. Valid new findings go to that judge's pool for the
 head, and later runs at the head are judged against it too.
 
-In step 5, a `cd` inside a command moves where the check resolves the
+In step 1, a pull request in `replayset.json` with `refs` also gets
+those branches, such as the spike branch a spike's result names. The
+clone refuses one with a commit newer than the head.
+
+In step 5, a read under Claude Code's project directory for the run's
+own clone is fine: the session reads back its own oversized tool output
+there (`<session>/tool-results/`). Any other project directory is void.
+A `cd` inside a command moves where the check resolves the
 relative paths after it. A heredoc's body is text written to a file,
 such as Go source with `github.com/...` import paths, so it only warns.
 A shell command reaches the web when it names a URL (`https://`,
 `git@`, `ssh://`), runs `gh`, `curl` or `wget`, or clones, pulls,
 pushes or fetches from a URL.
+
+## Labels on the scorecard
+
+A (pull request, review, label) counts once. When a check fix clears a
+void run whose retry is valid too, the first valid run by start time
+keeps the label, and the other is scored as `<label>-extra`: one more
+replicate for the noise measurement, never a second count in recall.
+`judge-all --label L` and `judges --label L` take both. A run without a
+valid judging shows `(not judged)` and counts no finds.
 
 ## Results
 

@@ -7,5 +7,8 @@
  {"pr": 799, "code": {"head": "7d42ae523ccf2929bcc207ec1717185dba3209d7"}, "security": {"head": "7d42ae523ccf2929bcc207ec1717185dba3209d7"}},
  {"pr": 804, "code": {"head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30"}, "security": {"head": "7f96a0ca9b5d23b9598aa8f42a3d5aab85896a30"}},
  {"pr": 808, "code": {"head": "5de127355d1d9092426ce4974d06d06166aaef3b"}, "security": {"head": "5de127355d1d9092426ce4974d06d06166aaef3b"}},
- {"pr": 812, "code": {"head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720"}, "security": {"head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720"}}
+ {"pr": 812, "code": {"head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720"}, "security": {"head": "08e77a6e366ceb56bfb69a45843fb9f3025c1720"}},
+ {"pr": 619, "spec_drift": true, "refs": {"spike/x31-admin-channel": "bc95cabc2d784b1f97e5ff064aad25f52ebb28a1"}, "code": {"head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00"}, "security": {"head": "cbb81372facccbd29c3aa33e1da48b12d89c7c00"}},
+ {"pr": 620, "spec_drift": true, "refs": {"spike/x30-installer-trust": "dfe4e28031b4be30154130491eb27cef6e9a9bc1"}, "code": {"head": "609f3000e3f95a6b30f5ff9f76c5c079e91389dc"}},
+ {"pr": 626, "spec_drift": true, "code": {"head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0"}, "security": {"head": "4cf5f1de13a9fd200a63c67a094b1516a044bec0"}}
 ]

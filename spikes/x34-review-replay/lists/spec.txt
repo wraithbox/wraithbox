@@ -1,0 +1,9 @@
+# R11's spec-drift cases, for X36, with today's setup. PR620 had no
+# security review, so it has a code lane only. PR619 and PR620 get their
+# spike branch in the clone, at its tip before the review started.
+# <pr> <code|security> <setup> <label>
+619 code today spec-1
+619 security today spec-1
+620 code today spec-1
+626 code today spec-1
+626 security today spec-1

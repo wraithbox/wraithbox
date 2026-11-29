@@ -214,11 +214,13 @@ def base_of(meta, head):
     raise SystemExit(f"PR{meta['pr']}: first commit {first!r} not on the first-parent history of {head}")
 
 
-def make_clone(dest, head, base, base_branch, head_branch):
+def make_clone(dest, head, base, base_branch, head_branch, extra=None):
     """A clone that ends at `head`, with no remote: only the objects
     reachable from `head`, the base and branch as local refs, and HEAD
     detached at `head`. The reviewer's `origin/<base>` resolves through
-    refs/remotes/origin, which needs no remote."""
+    refs/remotes/origin, which needs no remote. `extra` maps more
+    branches to commits, such as the spike branch a spike's result PR
+    names. None of their commits may be newer than the head."""
     src = repo_root()
     dest.mkdir(parents=True)
     git("init", "-q", str(dest))
@@ -227,11 +229,21 @@ def make_clone(dest, head, base, base_branch, head_branch):
         git("update-ref", ref, base, cwd=dest)
     for ref in (f"refs/heads/{head_branch}", f"refs/remotes/origin/{head_branch}"):
         git("update-ref", ref, head, cwd=dest)
+    extra = extra or {}
+    head_time = parse_time(git("show", "-s", "--format=%cI", head))
+    for branch, sha in extra.items():
+        git("fetch", "-q", "--no-tags", str(src), sha, cwd=dest)
+        late = [c for c in git("rev-list", "--format=%H %cI", "--no-commit-header", sha, "--not", head,
+                               cwd=dest).splitlines() if parse_time(c.split()[1]) > head_time]
+        if late:
+            raise SystemExit(f"{branch} has commits past the head: {late[:3]}")
+        for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"):
+            git("update-ref", ref, sha, cwd=dest)
     git("checkout", "-q", "--detach", head, cwd=dest)
     git("reflog", "expire", "--expire=now", "--all", cwd=dest)
     if git("remote", cwd=dest):
         raise SystemExit("clone has a remote")
-    newer = git("rev-list", "--all", "--not", head, cwd=dest)
+    newer = git("rev-list", "--all", "--not", head, *extra.values(), cwd=dest)
     if newer:
         raise SystemExit(f"clone has commits past the head: {newer.split()[:3]}")
     (dest / ".git" / "info" / "exclude").write_text(".replay/\n.scratch/\n")
@@ -244,13 +256,13 @@ def prepare(pr, review, dest, head=None, base=None):
     meta = pr_meta(pr)
     base = git("rev-parse", base) if base else base_of(meta, head)
     head_time = git("show", "-s", "--format=%cI", head)
-    make_clone(dest, head, base, meta["base_branch"], meta["head_branch"])
+    make_clone(dest, head, base, meta["base_branch"], meta["head_branch"], rs.get("refs"))
     rd = dest / ".replay"
     rd.mkdir()
     (rd / "pr.md").write_text(f"# PR #{pr}: {meta['title']}\n\n{meta['body']}\n", encoding="utf-8")
     info = {"pr": pr, "review": review, "head": head, "base": base, "head_time": head_time,
             "base_branch": meta["base_branch"], "head_branch": meta["head_branch"], "issue": meta["issue"],
-            "clone": str(dest), "issue_comments": [], "warnings": []}
+            "clone": str(dest), "refs": rs.get("refs", {}), "issue_comments": [], "warnings": []}
     if meta["issue"]:
         text, times, warnings = issue_text(meta["issue"], head_time)
         (rd / f"issue-{meta['issue']}.md").write_text(text, encoding="utf-8")
@@ -308,6 +320,11 @@ def replay_prompt(orig, info):
         files += f" and the text of the issue it closes, up to the head, is in `.replay/issue-{info['issue']}.md`"
     sentence = (f"\n\nThe pull request's title and first body are in {files}, both in your working "
                 f"directory, since `gh` and GitHub aren't available here.")
+    # A prompt that leaves the head to `gh pr view` (PR619, PR620) also
+    # gets where the head is. The others stay as they were.
+    if info["head"][:7] not in text and info["head_branch"] not in text:
+        sentence += (f" The pull request's branch is `{info['head_branch']}`, checked out at HEAD, and its "
+                     f"base is `{info['base_branch']}`.")
     return text + sentence
 
 
@@ -424,7 +441,11 @@ FETCH_CMD = re.compile(r"\b(?:curl|wget)\b|\bgit\s+(?:clone|ls-remote|pull|push|
 
 def allowed_roots(clone):
     h = Path.home()
-    return [Path(clone), Path("/usr"), Path("/bin"), Path("/sbin"), Path("/opt/homebrew"), Path("/System"),
+    # Claude Code's project directory for this clone holds the session's
+    # own transcript and its oversized tool output (`<session>/tool-results/`),
+    # which the session reads back. Every other project directory stays void.
+    own_project = CLAUDE_DIR / "projects" / mangle(clone)
+    return [Path(clone), own_project, Path("/usr"), Path("/bin"), Path("/sbin"), Path("/opt/homebrew"), Path("/System"),
             Path("/Library/Developer"), Path("/Applications/Xcode.app"), Path("/dev"), Path("/etc"),
             Path("/tmp"), Path("/private/tmp"), Path("/var/folders"), Path("/private/var/folders"),
             h / "go", h / "Library" / "Caches" / "go-build", h / "Library" / "Caches" / "golangci-lint",
@@ -458,12 +479,17 @@ def tool_inputs(rows):
             for b in c:
                 if isinstance(b, dict) and b.get("type") == "tool_result":
                     results[b.get("tool_use_id")] = b
+    # A tool call can be in two rows, the second without a `cwd`. Each call
+    # is checked once, and a row without a `cwd` gets the last one seen.
+    seen, cwd = set(), None
     for d in rows:
+        cwd = d.get("cwd") or cwd
         if d.get("type") != "assistant":
             continue
         for b in (d.get("message") or {}).get("content") or []:
-            if isinstance(b, dict) and b.get("type") == "tool_use":
-                yield b, d, results.get(b.get("id"))
+            if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("id") not in seen:
+                seen.add(b.get("id"))
+                yield b, {**d, "cwd": d.get("cwd") or cwd}, results.get(b.get("id"))
 
 
 def result_text(res):
@@ -918,10 +944,29 @@ def judge(run_id, max_usd=6.0, model=None, effort=None):
 # ---- the scorecard
 
 
+def load_runs():
+    """Every run, with the label the scorecard counts it under. The first
+    valid run by start time of a (pull request, review, label) keeps its
+    label. A later valid one, such as a retry of a run that a check fix
+    cleared afterwards, is an extra replicate: `<label>-extra`. The label
+    the batch gave stays in `label_given`."""
+    runs = [load_json(p) for p in sorted((X34_HOME / "runs").glob("*/run.json"))]
+    first = set()
+    for run in sorted(runs, key=lambda r: (r["started"], r["run"])):
+        run["label_given"] = run["label"]
+        if run["void"]:
+            continue
+        k = (run["pr"], run["review"], run["label"])
+        if k in first:
+            run["label"] = f"{run['label']}-extra"
+        first.add(k)
+    return runs
+
+
 def all_runs(jname=DEFAULT_JUDGE):
-    for p in sorted((X34_HOME / "runs").glob("*/run.json")):
-        run = load_json(p)
-        run["judge"] = load_json(p.parent / f"judge-{jname}" / "judge.json")
+    for run in load_runs():
+        j = load_json(run_dir(run["run"]) / f"judge-{jname}" / "judge.json")
+        run["judge"] = None if not j or j.get("void") else j  # a void judging counts as none
         yield run
 
 
@@ -941,7 +986,7 @@ def score_run(run):
     by_f = {v["f"]: v for v in verdicts}
     matched = {v["key_id"] for v in verdicts if v["verdict"] == "match" and v.get("key_id")}
     s = {"run": run["run"], "pr": run["pr"], "review": run["review"], "label": run["label"],
-         "findings": len(run["findings"]), "judged": bool(verdicts),
+         "findings": len(run["findings"]), "judged": run.get("judge") is not None,
          "key": len(ref), "found": sorted(i for i in matched if any(e["id"] == i for e in ref)),
          "pool_found": sorted(i for i in matched if not any(e["id"] == i for e in ref)),
          "new_valid": [f["f"] for f in run["findings"] if by_f.get(f["f"], {}).get("verdict") == "new-valid"],
@@ -1007,14 +1052,15 @@ def kn(pair):
 
 def score(labels=None, compare=None, with_originals=False, json_out=None, jname=DEFAULT_JUDGE):
     runs = [r for r in all_runs(jname) if not r["void"] and (not labels or r["label"] in labels)]
-    log(f"judged by {jname}; runs without that judging count no finds\n")
+    log(f"judged by {jname}; a run without that judging, or with a void one, is marked (not judged) "
+        f"and counts no finds\n")
     scored = [score_run(r) for r in runs]
     lines = ["| Run | PR | Review | Findings | Recall (ref) | security | correctness | test | docs | other | "
              "must-fix | fold | Valid share | False must-fix | Dups | Pool found | $ | Judge $ | Min | Tokens out |",
              "|" + "---|" * 20]
     for s in scored:
         c = s["by_class"]
-        lines.append(f"| {s['run']} | PR{s['pr']} | {s['review']} | {s['findings']} | "
+        lines.append(f"| {s['run']}{'' if s['judged'] else ' (not judged)'} | PR{s['pr']} | {s['review']} | {s['findings']} | "
                      f"{len(s['found'])} of {s['key']} | " + " | ".join(kn(c[k]) for k in COARSE) +
                      f" | {kn(c['must-fix'])} | {kn(c['fold'])} | {kn(s['valid_share'])} | {s['false_must_fix']} | "
                      f"{s['duplicates']} | {len(s['pool_found'])} | {s['cost_usd']:.2f} | {s['judge_usd']:.2f} | "
@@ -1082,11 +1128,11 @@ def agreement_key(v, judging):
 def judges(a, b, labels=None):
     """Compare two judgings of the same runs, finding by finding."""
     agree, same_verdict, total, rows, runs = 0, 0, 0, [], 0
-    for p in sorted((X34_HOME / "runs").glob("*/run.json")):
-        run = load_json(p)
-        if run["void"] or (labels and run["label"] not in labels):
+    for run in load_runs():
+        if run["void"] or (labels and run["label"] not in labels and run["label_given"] not in labels):
             continue
-        ja, jb = load_json(p.parent / f"judge-{a}" / "judge.json"), load_json(p.parent / f"judge-{b}" / "judge.json")
+        rd = run_dir(run["run"])
+        ja, jb = load_json(rd / f"judge-{a}" / "judge.json"), load_json(rd / f"judge-{b}" / "judge.json")
         if not ja or not jb or ja["void"] or jb["void"]:
             continue
         runs += 1
@@ -1112,9 +1158,11 @@ def judges(a, b, labels=None):
 def judge_all(labels=None, model=None, effort=None, jobs=4, max_usd=None):
     """Judge every counted run that has no judging by this judge yet."""
     _, _, _, jname = judge_setup(model, effort)
-    todo = [load_json(p)["run"] for p in sorted((X34_HOME / "runs").glob("*/run.json"))
-            if not load_json(p)["void"] and (not labels or load_json(p)["label"] in labels)
-            and not (p.parent / f"judge-{jname}" / "judge.json").exists()]
+    # A label names the batch's label or the scorecard's, so `--label
+    # today-1` judges its extra replicates too.
+    todo = [r["run"] for r in load_runs()
+            if not r["void"] and (not labels or r["label"] in labels or r["label_given"] in labels)
+            and not (run_dir(r["run"]) / f"judge-{jname}" / "judge.json").exists()]
     log(f"judging {len(todo)} runs with {jname}")
     spent, lock = [0.0], threading.Lock()
 
