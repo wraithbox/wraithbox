@@ -1,6 +1,6 @@
 # Implementation plan for V1
 
-**Status:** Draft, updated 2026-11-10. The specs in `docs/spec/` are
+**Status:** Draft, updated 2026-11-30. The specs in `docs/spec/` are
 authoritative. This page cuts the milestones of V1-initial into work
 packages, in the order V1-initial lists them. Each package is one
 capability that ends in tests, mostly in one component. A package is
@@ -37,6 +37,11 @@ Agents closed about 3 package issues a day.
 - **V1-M7-image-build and V1-M4-claude-end-to-end** were cut into
   issues on 2026-11-10. V1-M5-approvals and V1-M6-release-gate are
   still rows, and are cut when each is next.
+- **On 2026-11-30** the maintainer cut V1-M7 down to what `wb claude`
+  needs. Homebrew, named images and the Xcode variant (the rest of
+  IMG.6, and IMG.8) moved to V1-M10-named-images, after V1-M4. Work
+  off the path to `wb claude` moved to V1-M5, V1-M6 and V1-M8, and the
+  harness, CI and build tooling issues to V1-M9-harness.
 - **Code:** about 75,000 lines of Go source, 78,000 lines of Go tests
   and 16,000 lines generated from `.proto` files. Swift has about
   7,200 lines of source and 3,900 of tests. `wb-hostd`, `wb-netd`,
@@ -181,15 +186,17 @@ Cut into issues on 2026-11-10. The maintainer's decisions of that day:
 | IMG.3 | Build network (one inbound port 22, refused for session VMs) and `wb-build-ssh` | S04-05, S15-04, S07-18 | M3.1, and IMG.2b and #629 for IMG.3c | any, vm | #659 to #661 |
 | IMG.4 | `wb-guestadmin`: build, rotation, cleanup, first-contact gate, disk replacement, `wb vm reset-system`, `wb image use`, user recreation | S15-03, S15-04, S06-03; SEC04, SEC12; C09 | IMG.2, IMG.3b, M3.8 (#505), #539, #614 | any, vm, host | #662 to #666, folded: #154, #155, #142 |
 | IMG.5 | Named provisioning operations, `wb-guestroot`'s install, terminfo for Ghostty, kitty, WezTerm, Alacritty and foot, the sealing scan | S06-02; SEC04 | IMG.4d, SCAN, #614 | vm | #667 to #671, folded: #203 and the image half of #474 |
-| IMG.6 | Base layer: Command Line Tools from the host-fetched package, the toolchain user and prefix, the npm configuration; Homebrew from the built-in recipe; named images from recipes | S06-01, S06-16, S06-17, X20-shared-homebrew; FR06; C09 | #150, #180, #565, IMG.5, IMG.7b, IMG.7d, M3.12 (#513) | any, vm, host | #672 to #675 |
+| IMG.6a | Base layer: Command Line Tools from the host-fetched package, the toolchain user and prefix, the npm configuration. The rest of IMG.6 is in V1-M10 | S06-01, S06-16; C09 | #150, #565, IMG.5 | any | #672, #868 (the `installer` probe) |
 | IMG.7 | Claude Code in its own top layer: `wb-release-check`, `internal/agent`, install with the managed `CLAUDE.md`, `wb-vmd-layer`, `wb image list` | S14-01, S14-04, S17-04; FR01 | IMG.1c, IMG.2b, IMG.4d, IMG.5 | any, vm, host | #676 to #680, folded: #607 |
-| IMG.8 | Xcode variant from a host-built read-only disk image | S06-01, S06-14, S06-15; FR06 | #624, IMG.6c, IMG.7c | any, vm, host | #681 to #684 |
 
 Also in V1-M7: the admin path (#614, B448 option A, no Full Disk
 Access), the guest kernel panic found in X31-admin-channel (#615), the
-spike on restore image downgrades, X33-restore-downgrade (#618), the data
-mount's in-guest checks (#420, after #614), the user docs of the V1
-limits (#611) and the measurement of the Xcode export (#624).
+spike on restore image downgrades, X33-restore-downgrade (#618), the user
+docs of the V1 limits (#611) and the measurement of the Xcode export
+(#624). Moved to V1-M6 on 2026-11-30: the restore image's own version
+(IMG.2e, #658), terminfo (IMG.5c, #669, where #474's fallback to
+`xterm-256color` covers V1-M4), the build VM's audit events (#866) and
+the in-guest checks of the data mount (#420).
 
 ## V1-M4-claude-end-to-end
 
@@ -220,13 +227,23 @@ The maintainer's decisions of that day:
 | M4.7 | Session lifecycle, guest: reports, worktree, history link, WIP push, leftovers, the launchd domain check | S06-09, S06-10, S06-11, S13-01; C09 | M4.6, M4.12a, M4.2c, #128 | any, vm, host | #702 to #704, #196 (launchd domain check, measured here) |
 | M4.8 | Carry-in: collect, scan, apply | S08-01; FR04; C08 | SCAN, M4.12a | mac, vm | #705, #706 |
 | M4.9 | `~/.claude` carry-in: filter, caps, write as the user | S14-02, S14-03; FR13; C09 | SCAN, M4.8 | any, vm | #707, #708 |
-| M4.10 | Bindings and model credential: placeholders, injection, streaming scan; long-lived token and API key | S09-05, S07-08, S07-09; SEC04; C05, C06 | M4.6a, IMG.7a, #512, and #253, #498, #500 and #567 for M4.10b | any | #709, #710, #253 (folded: #226), #500, #504, #514, #567 |
+| M4.10 | Bindings and model credential: placeholders, injection, streaming scan; long-lived token and API key | S09-05, S07-08, S07-09; SEC04; C05, C06 | M4.6a, IMG.7a, #512, and #253, #498, #500 and #567 for M4.10b | any | #709, #710, #253 (folded: #226), #500, #504, #567 |
 | M4.11 | Terminal records and session summary | S09-12, S16-03, S05-01; SEC10 | M2.11, M3.10, M4.6, and M4.3b and M4.5b for M4.11b | any | #711, #712, folded: #199 |
 | M4.12 | `wb claude`: agent interface, environment, job control, the first prompt, C06 end to end | S14-00, S06-08, S05-01, S05-02; FR01, FR13 | M4.10, M2.12, #504. M4.12b also #513, H4 and IMG.7e. M4.12c the rest of V1-M4 | vm, host | #713 to #715, folded: #135 and the Claude Code part of #231 |
 
-Also in V1-M4: the GraphQL filter (#502), `wb cred` records (#514),
-the project resolution checks (#557, #616) and a test-only bundle root
-for VM tests (#413). H4 is #716.
+Also in V1-M4: the GraphQL filter (#502), the project resolution
+checks (#557, #616) and a test-only bundle root for VM tests (#413). H4
+is #716.
+
+## V1-M10-named-images
+
+Moved out of V1-M7 on 2026-11-30, so that `wb claude` doesn't wait on
+them.
+
+| # | Package | Specs and IDs | Deps | Lane | Issues |
+|---|---|---|---|---|---|
+| IMG.6 | Homebrew from the built-in recipe, named images from recipes, the recipe VM's egress, `wb image shell` | S06-01, S06-16, S06-17, X20-shared-homebrew; FR06; C09 | #180, IMG.6a, IMG.7b, IMG.7d, M3.12 (#513) | any, vm, host | #673 to #675, #861 to #863 |
+| IMG.8 | Xcode variant from a host-built read-only disk image | S06-01, S06-14, S06-15; FR06 | #624, IMG.6c, IMG.7c | any, vm, host | #681 to #684 |
 
 ## V1-M5-approvals
 
@@ -246,7 +263,9 @@ for VM tests (#413). H4 is #716.
 | M5.12 | Approval and gate conformance | C03, C07 | the rest of V1-M5 | vm, host | |
 
 Also in V1-M5: the per-VM union, modes and limits (#490), moved from
-V1-M3. Until M5.9, a guest push to a forge fails to authenticate,
+V1-M3, and moved from V1-M4 on 2026-11-30: `wb cred` records (#514),
+`raw.githubusercontent.com` under the GitHub kind (#560) and remotes
+with a one-segment path (#568). Until M5.9, a guest push to a forge fails to authenticate,
 because only the bindings a test supplies exist (M4.10b). V1-M4's exit
 criterion doesn't need that push.
 
@@ -266,25 +285,30 @@ criterion doesn't need that push.
 
 Also in V1-M6: HTTP/2 (#499) and DNS over TCP (#487), moved from
 V1-M3, and mutation testing and deeper fuzz corpora for the `wb-netd`
-and `wb-proxyd` parsers (#548, after #498 and #499).
+and `wb-proxyd` parsers (#548, after #498 and #499). Moved from V1-M7
+on 2026-11-30: IMG.2e (#658), IMG.5c (#669), the build VM's audit
+events (#866) and the in-guest checks of the data mount (#420). Moved from
+V1-M4: the note on `nohup` in guest sessions (#475).
 
 ## Critical path
 
 The `vm` lane, one VM builder at a time. The parts in order:
 
 - V1-M3: #513 (H1).
-- V1-M7: IMG.2a, IMG.2d, IMG.2e, IMG.3c, IMG.4b to IMG.4e, IMG.5a to
-  IMG.5e, IMG.7e, IMG.6d and IMG.8d. IMG.2, IMG.3c, IMG.4c to IMG.4e
-  and the VM runs of IMG.6 to IMG.8 also need the maintainer's Mac.
+- V1-M7: IMG.2a, IMG.2d, IMG.3c, IMG.4b to IMG.4e, IMG.5a, IMG.5b,
+  IMG.5d, IMG.5e and IMG.7e. IMG.2, IMG.3c, IMG.4c to IMG.4e and the
+  VM run of IMG.7 also need the maintainer's Mac.
 - V1-M4: M4.2c, M4.12b (H4), M4.7c, M4.5c, M4.8b, M4.9b and M4.12c.
   They run on a sealed image from IMG.7e, because IMG.4c refuses a
   system disk with no image record, such as the fixture bundles.
-- V1-M5 and V1-M6: M5.12, M6.3, M6.4, M6.7 and M6.8.
+- V1-M10: IMG.6d and IMG.8d, on the maintainer's Mac too.
+- V1-M5 and V1-M6: M5.12, M6.3, M6.4, M6.7 and M6.8, and in V1-M6
+  IMG.2e and IMG.5c.
 
 The VM parts of M3.9, M5.11 and M6.2 run in the same lane, between the
 packages they depend on. The admin path (#614), the guest kernel panic
-(#615) and the data mount's in-guest checks (#420) are VM work of
-V1-M7 too.
+(#615) are VM work of V1-M7 too, and the in-guest checks of the data mount
+(#420) are VM work of V1-M6.
 
 These parts have no open blocker and run beside the lane now: IMG.1a,
 IMG.2c, IMG.3a, IMG.4a, IMG.7a, IMG.7c, M4.4a, M4.5a and M4.6a. SCAN
