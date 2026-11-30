@@ -104,6 +104,30 @@ issue (body plus any `Decision (YYYY-MM-DD):` comment) holds:
 - Blockers, set as relationships.
 - Labels (`working.md`, "Labels") and a milestone as above.
 
+### Size
+
+Each review round costs more on a large pull request, and code that
+handles guest bytes draws the most rounds. #498 was planned as one
+issue and took four pull requests. The largest, #812, had about 1,400
+lines of source and needed nine reviews. So the issue that a builder
+gets has these limits, counted in lines of source without tests:
+
+- About 600 to 800 lines for security-sensitive code: anything that
+  parses guest bytes, `wb-netd`, `wb-proxyd`, the host-guest socket
+  handlers, git transport, credentials, the image seal, and whatever
+  runs as root in the guest. Each issue crosses one trust boundary.
+- About 1,200 lines for other code.
+- A run in a VM or on the maintainer's Mac is a part of its own.
+
+Estimate the size from the issue's list of work and from similar code
+on `main` (`wc -l`). An issue over its limit is split before a builder
+gets it. Name each part after what a reader would look for. A parser
+of guest bytes is one part, and so is the run in a VM. Each part ends in its own tests, merges on
+its own, and is useful in order. The parts are sub-issues
+(`--parent`), each one complete as above. The original issue's
+dependents are blocked by the parts they need. The original closes
+with a comment that names its parts.
+
 An issue that lacks a decision only the maintainer can make is
 `ready-for-human`, with the problem, the options with their cost, and one
 recommendation, so the maintainer can decide from the issue alone. When

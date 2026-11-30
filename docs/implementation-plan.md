@@ -10,8 +10,10 @@ filed as issues when the milestone is next. Until then they are rows
 here, and the issues folded into a row are cited by the package issue
 once it's filed.
 
-**Sizes.** One issue's source code is about 300 to 1,500 lines. A
-package is several issues. R09-v1-progress-and-quality measured the
+**Sizes.** One issue's source code stays within the limits of
+`docs/agents/planning.md`, "Size": about 600 to 800 lines for
+security-sensitive code, about 1,200 for other code. A package
+holds one issue or more. R09-v1-progress-and-quality measured the
 closed V1-M2 packages: the median package changed about 7,000 lines,
 3,900 of them source, and only 8 of 43 package issues were inside the
 range. The range fits one issue's source code, not a whole package.
