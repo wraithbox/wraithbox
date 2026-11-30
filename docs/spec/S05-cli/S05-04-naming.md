@@ -50,14 +50,12 @@ directory at another repository or add configuration. On Windows, Go's
 `os/exec` adds the caller's `SYSTEMROOT`, and reads `PATHEXT` for the
 binary's extension. The Windows host work (S12-platforms) sets it itself.
 
-The login environment belongs to the user's login session. A variable
-exported in a shell, or set by a `.envrc`, doesn't reach it. On macOS,
-`wb` reads launchd's with `/bin/launchctl getenv XDG_CONFIG_HOME`, run
-with an empty environment.
+The login environment belongs to the user's login session. A variable exported in a
+shell, or set by a `.envrc`, doesn't reach it. On macOS, `wb` reads launchd's with
+`/bin/launchctl getenv XDG_CONFIG_HOME`, run with an empty environment.
 
-A failed user database or `launchctl` lookup, or a relative temporary
-directory, refuses the command. `wb` doesn't take the caller's value
-in its place.
+A failed user database or `launchctl` lookup, or a relative temporary directory,
+refuses the command. `wb` doesn't take the caller's value in its place.
 
 Unlike `wb-git`, it reads the user's global git configuration. So remote
 URLs resolve as the user's git resolves them (`url.<base>.insteadOf`).
@@ -74,9 +72,11 @@ A link in the git directory but the top-level `hooks`, or in a `.git` file's
 common directory, that resolves out of it refuses the command too
 (`project-git-dir-link-outside`, `project-git-dir-link-unresolved`). So does a
 directory with too many entries to check in time (`project-git-dir-walk-incomplete`).
-`wb` checks before git runs, or for a `.git` file before it reads `core.worktree`.
-`git rev-parse` reads its `config` first. That doesn't widen its reach: the
-`.git` file can name any git directory.
+An `objects/info/alternates` file refuses it (`project-git-alternates`), as does the
+text of an `include` or `includeIf` header in a `config` or `config.worktree` git
+reads (`project-git-config-include`). `wb` checks before git runs, or for a `.git`
+file before it reads `core.worktree`. `git rev-parse` reads its `config` first,
+which lets git read no more: the `.git` file can name any git directory.
 
 git works in the tree `core.worktree` names. Each value of it, in the
 common directory's `config` or the git directory's `config.worktree`, read

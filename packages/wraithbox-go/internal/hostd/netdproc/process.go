@@ -292,6 +292,9 @@ func (p *proc) serveControl() {
 // and reports whether wb-netd may go on. A HandoffSocketHeld goes to
 // the hand-off socket's state, which refuses one for a socket wb-netd
 // wasn't given (S07-20-handoff-sockets, "Notices for another socket").
+// A BuildSocket or BuildConnectFailed is refused: wb-hostd sends a
+// session VM's wb-netd no BuildConnect, so neither answers one
+// (S07-18-build-network).
 func (p *proc) controlRecord(m *fdchan.Message) bool {
 	hasFD := m.File != nil
 	_ = m.Close()
@@ -299,6 +302,12 @@ func (p *proc) controlRecord(m *fdchan.Message) bool {
 	if ref != nil {
 		p.log.LogAttrs(context.Background(), slog.LevelWarn, "wb-netd record refused",
 			append(ref.LogAttrs(), slog.String("slot", string(p.slot)))...)
+		return false
+	}
+	if rec.GetBuildSocket() != nil || rec.GetBuildConnectFailed() != nil {
+		p.log.LogAttrs(context.Background(), slog.LevelWarn, "wb-netd build answer refused",
+			slog.String("rule", egress.RuleControlRefused), slog.String("decision", "end-sender"),
+			slog.String("check", CheckBuildNotAsked), slog.String("slot", string(p.slot)))
 		return false
 	}
 	held := rec.GetHandoffSocketHeld()

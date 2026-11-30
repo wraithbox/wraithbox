@@ -99,12 +99,13 @@ The second stage goes over the host-guest socket to `wb-guestd`:
 2. The build turns Remote Login and automatic login off.
 3. The build takes `wbadmin` out of every group, disables it, and
    deletes its keychains.
-4. The base layer is installed through `wb-guestd`.
+4. The base layer is installed through `wb-guestd` (S06-16-base-layer).
 5. `wb-guestd` installs `wb-guestroot` and its LaunchDaemon from the
    guest tools disk (S15-05-admin-path, "In the image").
 6. The image is sealed ("Sealing" below).
 
-That sealed image is the parent of the Claude Code layer. The build
+That sealed image is the base, the parent of each named image
+(S06-17-named-images) and of its own Claude Code layer. The build
 clones it into a new build bundle, boots the clone in `wb-vmd-layer`
 in its `layer` slot (S04-04-vm-processes), makes the layer, and
 seals it again (S06-01-image-layers, "The Claude Code layer"). A build
@@ -161,7 +162,7 @@ approved during the build, once spike X14-flow-attribution allows it.
 
 ### Terminfo
 
-Sessions get the host's `TERM` unchanged (S16-03-around-the-stream, "Terminfo"). The image describes it with a terminfo database that the
+Sessions get the host's `TERM`, or `xterm-256color` when the image has no entry for it (S16-03-around-the-stream, "Terminfo"). The image describes it with a terminfo database that the
 build compiles into `/usr/local/share/terminfo`. Root owns it, and no
 other user can write to it.
 
@@ -198,22 +199,8 @@ escapes it wherever it shows it. It does the same for the version
 `wb-guestd` sets `TERMINFO_DIRS=/usr/local/share/terminfo:` for
 project users. macOS's ncurses also falls back to
 `/usr/share/terminfo` without the empty last entry. The empty entry
-keeps that fallback explicit.
-
-#### macOS's ncurses
-
-`/usr/bin/less`, `vim` and `top` link macOS's own ncurses 6.0. It
-can't read an entry in the extended number format, which `tic` from
-ncurses 6.1 or later writes for an entry with a number above 32767.
-`kitty` and `xterm-kitty` (`pairs#0x10000`) are among them.
-
-- Those programs report an unknown terminal for kitty.
-- Programs that link Homebrew's ncurses read the entry.
-- For a name macOS ships, such as `xterm-256color`, macOS's ncurses
-  skips the file it can't read, and uses its own copy.
-
-This was measured on a macOS 27 host with ncurses 6.6 (I83). I203
-decides whether `xterm-kitty` gets an entry macOS can read.
+keeps that fallback explicit. Which programs can read which entries is
+in S16-03-around-the-stream, "macOS's ncurses".
 
 ### Sealing
 
@@ -241,6 +228,9 @@ project code has run. The host parses no guest filesystem
   doesn't ship, and SSH host keys left in `/etc/ssh`;
 - files outside `/Users` owned by a non-system user ID, other than the
   temporary folders of `wbadmin`;
+- a toolchain user, or a file of it, outside S06-16-base-layer, "At
+  sealing", and a Wraith Box CA (S06-17-named-images, "TLS during a
+  recipe build");
 - launchd jobs outside an allowlist: what macOS ships (`com.apple.*` and
   `amsdstat.plist` in `/Library/LaunchDaemons`), `wb-guestd`'s and
   `wb-guestroot`'s (S15-05-admin-path), and, in an image with the Xcode
@@ -263,6 +253,13 @@ The sealing scan accepts `wbadmin` only if all of these hold:
   when it disables an account.
 - Its `~/Library/LaunchAgents` is empty.
 - Its `~/Library/Keychains` is empty.
+
+#### The seal manifest
+
+When the scan passes, `wb-guestd` writes the seal manifest, and
+`wb-hostd` keeps its SHA-256 (S06-17-named-images, "The comparison").
+The base's seal writes one too. A named image's build compares the
+image with the manifest of its parent.
 
 ### Storage and distribution
 

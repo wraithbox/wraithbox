@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httputil"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,15 +40,21 @@ func (c *chunks) Read(p []byte) (int, error) {
 
 // FuzzHTTP1RequestHead feeds the head reader arbitrary bytes in
 // arbitrary chunks. It takes no byte past HeadCap, and a head it
-// accepts has one Host bound to the stream, a token method, and a
-// transfer coding that the step accepts or refuses with its rule
-// (S07-08-requests-and-credentials, "Request form", "Header cap",
-// "Transfer coding").
+// accepts has one Host bound to the stream, a token method other than
+// CONNECT, TRACE and TRACK, no `_` in a field name, no method-override
+// field that net/http reads, and a transfer coding that the step
+// accepts or refuses with its rule (S07-08-requests-and-credentials,
+// "Request form", "Header cap", "Transfer coding";
+// S07-16-tls-and-tunnels, "Method overrides").
 func FuzzHTTP1RequestHead(f *testing.F) {
 	f.Add([]byte("GET /a?b HTTP/1.1\r\nHost: example.com\r\n\r\n"), []byte{3, 7})
 	f.Add([]byte("POST https://u@example.com:443/x HTTP/1.1\r\nHost: example.com:443\r\nTransfer-Encoding: chunked\r\n\r\n"), []byte{0})
 	f.Add([]byte("GET / HTTP/1.1\r\nHost: example.com\r\nContent-Length: 3\r\nUpgrade: websocket\r\n\r\nabc"), []byte{})
 	f.Add([]byte("CONNECT example.com:443 HTTP/1.1\r\n\r\n"), []byte{1})
+	f.Add([]byte("TRACE / HTTP/1.1\r\nHost: example.com\r\n\r\n"), []byte{2})
+	f.Add([]byte("GET / HTTP/1.1\r\nHost: example.com\r\nX_Api_Key: k\r\n\r\n"), []byte{5})
+	f.Add([]byte("POST / HTTP/1.1\r\nHost: example.com\r\nConnection: x-http-method\r\nx-http-method: DELETE\r\n\r\n"), []byte{4})
+	f.Add([]byte("POST / HTTP/1.1\r\nHost: example.com\r\nX.HTTP.Method.Override: DELETE\r\n\r\n"), []byte{6})
 	f.Fuzz(func(t *testing.T, data, sizes []byte) {
 		src := &chunks{data: data, sizes: sizes}
 		r := bufio.NewReader(src)
@@ -76,9 +83,11 @@ func checkAcceptedHead(t *testing.T, req *Request) {
 			t.Fatalf("an accepted head's Header holds %s", name)
 		}
 	}
-	if !isToken(req.Method) || strings.EqualFold(req.Method, http.MethodConnect) {
+	if !isToken(req.Method) || strings.EqualFold(req.Method, http.MethodConnect) ||
+		slices.Contains([]string{"TRACE", "TRACK"}, req.Method) {
 		t.Fatalf("an accepted head has method %q", req.Method)
 	}
+	checkAcceptedFieldNames(t, req.Header)
 	ref := TransferCoding(req)
 	if ref != nil && ref.Rule != RuleTransferCoding {
 		t.Fatalf("TransferCoding refused with %s", ref.Rule)
@@ -88,6 +97,17 @@ func checkAcceptedHead(t *testing.T, req *Request) {
 	}
 	if ref == nil && req.Chunked && req.ContentLength >= 0 {
 		t.Fatal("an accepted head is chunked and has a Content-Length")
+	}
+}
+
+// checkAcceptedFieldNames checks that no field name of an accepted head
+// has a `_`, or folds to a method-override field.
+func checkAcceptedFieldNames(t *testing.T, h http.Header) {
+	t.Helper()
+	for name := range h {
+		if strings.IndexByte(name, '_') >= 0 || slices.Contains(methodOverrides, foldFieldName(name)) {
+			t.Fatalf("an accepted head has the field name %q", name)
+		}
 	}
 }
 
@@ -160,6 +180,11 @@ func checkAgainstNetHTTP(t *testing.T, req *Request, head []byte) {
 	}
 	if ref.Method != req.Method {
 		t.Fatalf("method %q, net/http %q", req.Method, ref.Method)
+	}
+	for name := range ref.Header {
+		if slices.Contains(methodOverrides, foldFieldName(name)) {
+			t.Fatalf("net/http reads a method-override field in an accepted head")
+		}
 	}
 	if checkAuthority(ref.Host, req.Binding, "Host") != nil {
 		t.Fatalf("net/http reads Host %q, not the stream's", ref.Host)

@@ -1,7 +1,7 @@
 # C12 - Install and Downloads
 
 **Purpose:** The test cases for installing and upgrading Wraith Box:
-`wb-download` and the checks `wb-hostd` makes on what it fetches,
+`wb-download`, `wb-release-check`, the checks `wb-hostd` makes on what it fetches,
 `wb setup`, and the migrations of `state.db` and configuration.
 
 **Verifies:** S17-install-and-upgrade
@@ -74,6 +74,71 @@
   of the catalog is logged bounded (`TestServeCatalogErrorBounded`), and
   each restore image left out is logged with its reason
   (`TestParseLeavesOut`).
+
+### wb-release-check
+
+- **Self-check** (S04-05-helper-programs, "`wb-release-check`").
+  Confined, `wb-release-check` reads its four descriptors and writes a
+  pass record. Its probes then fail to open a file under the home
+  directory or to connect to TCP port 443. Running `/bin/echo` fails
+  too (`TestConfined` in `cmd/wb-release-check`). It reads each release file from offset 0,
+  wherever the shared offset is (`TestConfined`, `TestFromStart`).
+- **Start.** An argument is refused before confinement
+  (`TestArguments`). Each descriptor set outside the start interface is
+  refused with `release-check-descriptor-invalid` after the deny probe,
+  and the child exits without a record (`TestDescriptorRefused`,
+  `TestLogRefused`). Those include an unconnected socket and one whose
+  peer closed, for the channel. A peer of another build version doesn't
+  get a record (`TestVersionRefused`). A release key that doesn't parse
+  refuses the start with `release-check-key-invalid` and no record
+  (`TestKeyRefused`). A host end closed after the request leaves the
+  record unwritten, logged with `release-check-record-failed`
+  (`TestRecordFailed`). Each exits 1. A failed check and a request
+  outside the form write the fail record of their rule
+  (`TestFailRecords`).
+- **Deny tests** (S14-01-install, "Check"). With a test key, feed the
+  check each of these, and see each refused with its rule:
+  - a changed manifest byte, a signature by another key, another key
+    naming the release key's fingerprint, a v3 signature, a text
+    signature, two signature packets, and a signature over 64 KiB
+    (`claude-release-signature-invalid`);
+  - an older version under a newer request, and the reverse
+    (`claude-release-version-mismatch`);
+  - versions 2.1.288 and 2.0.999 (`claude-release-below-minimum`);
+  - no `darwin-arm64` entry (`claude-release-no-platform`);
+  - another binary name (`claude-release-binary-name`);
+  - a short binary, a long one, and another checksum
+    (`claude-release-binary-mismatch`);
+  - a signed manifest that isn't JSON, and one over 1 MiB
+    (`claude-release-manifest-invalid`);
+  - a request outside the version form
+    (`release-check-request-invalid`).
+
+  The test is `TestC12ReleaseCheck` in `internal/releasecheck`.
+- **The real release.** The signed manifest of Claude Code 2.1.311 and
+  its signature, in `internal/releasecheck/testdata`, verify with the
+  compiled-in key. A stand-in binary then fails the size check, a
+  changed size fails the signature, and the test key refuses the
+  signature (`TestRealRelease`).
+- **Parsers.** The manifest parser refuses duplicate keys at each
+  level it reads, values of the wrong type, and checksums and sizes
+  outside their form (`TestParseManifest`). The OpenPGP subset refuses
+  each armor, packet, and subpacket outside its one form, including a
+  bare CR in the armor's body
+  (`TestDearmor`, `TestParseSignatureRefusals`, `TestParsePublicKey`
+  and `TestVerifyRefusals` in `internal/releasecheck/pgpsig`). The record and
+  request readers refuse each line outside their form, and every record
+  fits in `MaxRecord` (`TestParseRecordRefusals`, `TestRecordBound`,
+  `TestRequest` in `internal/releasecheck/record`). The one version
+  form refuses a leading zero and a number with too many digits
+  (`TestParseVersion`), and `wb-download`'s request check uses it.
+- **The agent.** The compiled-in key's fingerprint is
+  `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE`
+  (`TestReleaseKeyFingerprint` in `internal/agent/claude`). The guest
+  instructions file is at
+  `/Library/Application Support/ClaudeCode/CLAUDE.md`, and its text
+  names `xcodebuild`, the missing GUI login session, and `swift test`
+  (`TestGuestInstructions`).
 
 ### wb-hostd
 
@@ -173,5 +238,13 @@ Bytes from the internet: Apple's restore image catalog
 the result records `wb-hostd` reads from `wb-download`
 (`FuzzResults`). The requests `wb-download` reads from `wb-hostd` have
 `FuzzRequests`.
+
+A Claude Code release's signature and manifest: the armor
+(`FuzzDearmor`) and the signature packet (`FuzzParseSignature`) in
+`internal/releasecheck/pgpsig`, and the manifest parser
+(`FuzzParseManifest`) in `internal/releasecheck`. The result record
+`wb-hostd` reads from `wb-release-check` has `FuzzParseRecord`, and the
+request `wb-release-check` reads from `wb-hostd` has `FuzzReadRequest`,
+both in `internal/releasecheck/record`.
 
 **Status:** Draft

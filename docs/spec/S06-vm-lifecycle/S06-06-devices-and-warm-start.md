@@ -29,10 +29,11 @@ serial passthrough (SEC02-no-host-fs-share).
 #### Network device per slot
 
 The set is fixed per `wb-vmd` slot (S04-04-vm-processes, "The slot").
-The work and isolated VMs have exactly one network device, with a
-file-handle attachment. The build VM has none until V1-M7-image-build
-gives it its build network, and `wb-vmd` refuses every network device
-there (I160). Each other kind of network attachment stays refused in
+The work and isolated VMs, and the `recipe` VM of a named image's
+build (S06-17-named-images), have exactly one network device, with a
+file-handle attachment. The `layer` slot has none. The build VM has
+none until V1-M7-image-build gives it its build network, and `wb-vmd`
+refuses every network device there (I160). Each other kind of network attachment stays refused in
 every slot. A missing network device is refused with
 `device-set-count`, and a second one with `device-set-network`.
 

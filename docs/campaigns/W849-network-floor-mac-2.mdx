@@ -1,0 +1,347 @@
+---
+title: "Campaign 849: network floor, lane mac, second run"
+description: "HTTP/1.1 on inspected streams in wb-proxyd, agent sessions in wb-hostd, a confined Claude Code release check, a build mode with no egress in wb-netd, and a minimal base with named images that waits on B150."
+---
+
+**Ended 2026-11-29: The maintainer ended the campaign after wave 3 and I869, which the manager session built outside the waves..** Train `train/849` in PR850. To veto a pull request on the train, comment `veto #<pr>` on PR850.
+
+## In short
+
+The train gives `wb-proxyd` its HTTP/1.1 request loop and `wb-hostd` its agent sessions, with a confined check of Claude Code releases and a build mode in `wb-netd` that has no egress. It also rewrites the image design around a minimal base and named images, which waits on your decisions.
+
+- **A new confined program checks a Claude Code release before an image build installs it.** `wb-release-check` runs under a sandbox profile that allows nothing. It verifies the release's OpenPGP signature against Anthropic's key, which is compiled into the binary. It then checks the signed manifest against the requested version and the guest's binary. It reads signatures with a small subset of OpenPGP written for it, so `go.mod` is unchanged. `wb-hostd` doesn't start it yet.
+- **`wb-hostd` runs an agent session from open to end, against a fake guest.** It admits each session in a fixed order and records its states in the state database. It checks the guest's final report as adversarial input before believing it. Sessions and debug shells now share one limit of 64 per VM. A guest that stops reading can still keep a hung-up session open for as long as `wb` waits, and the fix waits on your decision.
+- **`wb-proxyd` serves HTTP/1.1 on an inspected stream.** Each request passes the strict head reader and the request steps before `wb-proxyd` sends upstream a request it builds itself, and a deadline bounds every wait. It goes beyond its issue in three ways that tighten controls, and you can veto each. `cmd/wb-proxyd` doesn't start the handler yet.
+- **`wb-netd` gets a build mode with no egress.** The build guest gets an address and nothing else, and on `wb-hostd`'s request `wb-netd` opens the one connection to the guest's SSH port. The build VM's events reach only `wb-netd`'s log, and whether they must reach the audit log waits on you.
+- **The image design shrinks the base and moves Homebrew into named images built from recipes.** The base becomes macOS, the guest agent, Apple's Command Line Tools, and an empty tool prefix, built with no guest network. A new recipe VM builds named images under a compiled-in build policy. This is spec only, written with the brief's recommended options, and **your decisions wait** on one choice of option and four yes-or-no questions.
+- **`wb-proxyd` reads a kept upstream connection between requests.** Bytes the server sends unasked can no longer become the answer to the guest's next request, which gets a 502 and never goes upstream. Each later request on a kept connection now waits 1 ms when the server didn't send a byte.
+- **`wb-guestd` takes an agent session's first message at the size `wb-hostd` may send, 1 MiB + 64 KiB.** Every other message stays at 64 KiB.
+- **Project resolution refuses git alternates and config includes,** which let git read another project's objects or config.
+- **`wb-proxyd` refuses method-override headers,** so an allowed `POST` can't act as a `DELETE` on a server that honors them. Decisions on the query, path, and separator forms wait on you.
+- **`wb-guestd` replaces a terminal name the guest has no description for with `xterm-256color`,** which fixes `clear` and line editing in sessions started from Ghostty.
+- **`wb-netd` logs the expiry of a stream hold before it acts on it.** A flaky test led to a real order bug.
+- **The spec deletes a build's admin password when that build ends,** not at the next start of `wb-hostd`.
+- **Flaky tests of a DNS refusal and of a `wb-netd` stop now check the cause instead of the clock.**
+
+Every pull request of the campaign is merged into the train, and none waits beside it.
+
+## What needs you
+
+**Decided 2026-11-30, before the train merged.** The maintainer kept every pull request on the train. B150-named-images is decided as A, with yes to each question, and the image design gets its security review once it is built. The build VM's events belong in the audit log, and I866 is in V1 and blocks nothing. The three additions of the HTTP/1.1 loop stay, and so do the idle watch's 1 ms and its gap, with no issue for the strict form. I876, I877 and I878 are closed for one research question, because a refusal of a request form needs evidence that a host Wraith Box uses reads that form. For I859, `wb` bounds its wait after `SIGHUP`, and the debug shell relay gets an issue, not an advisory. The items below are as the campaign left them.
+
+- **What the HTTP/1.1 loop adds beyond its issue.** Each tightens a control and has spec text. The `http-trace` rule refuses `TRACE` and `TRACK` with a 403 whatever the policy allows. A recompute check runs on every request of every inspected stream, where the issue's decision 7 asked for WebSocket streams only. A `_` in a field name is refused, so a server that reads `_` as `-` can't take a credential header past the removal step. Options: keep each, or veto it. The campaign kept all three for your veto. (PR812, I498, S07-16-tls-and-tunnels, S07-15-non-http-streams, S07-08-requests-and-credentials)
+- **The cost and the gap of the idle watch.** Each later request on a kept upstream connection waits 1 ms when the server didn't send a byte, because Go doesn't tell when the watch's read began. A gap remains: a stall of over 1 ms between the deadline and the read, or a TLS record split around the request, can still let stale bytes through. The security review rated it a drop, with 0 leaks in 2,400 pipelined probe streams. Options: accept both, or ask for the strict form, a non-blocking peek behind `internal/platform`, as an issue of its own. (PR879, I869)
+- **Which VM process runs a recipe, and four questions on named images.** Choose A, a new `wb-vmd-recipe` with a network of its own, or B, a network flag on `wb-vmd-layer`. Then answer four yes-or-no questions: a build CA installed at runtime and removed before the seal, recipes of formulae only, the newest Command Line Tools above a compiled-in floor, and `_wbtool` with UID 440 as the toolchain user. The brief recommends A and yes to each, the spec is written that way, and its Decisions entries say pending. Approving unblocks the image build packages and the recipe VM's egress contract. (B150-named-images, PR864, I150, I862)
+- **A security review of the image spec, if you want one before the train merges.** PR864 changes the text of six security controls, from sealing to the build policy, and merged in wave 2 with a code review only. Its issue has the label `comp:wb-guestd`. In wave 3 the dispatcher held PR875 for the lack of a security review because its issue has `comp:wb-hostd`. Options: read the brief as its review, or ask for a security review now. (PR864, I150)
+- **The build VM's events and the audit log.** The build VM's `wb-netd` doesn't open an event channel, because the audit contract has no slot for the build VM. So `build-egress-refused`, `build-connect-refused` and `build-mode-refused` reach only its standard error. Decide whether they must reach the audit log, which would change `audit.proto`. The security review recommends recording that I866 blocks I661, so no build VM runs before the decision, and that relationship isn't set. (I866, PR867, I661, SEC10-audit)
+- **A hung-up session behind a guest that stopped reading.** `wb` sends its hangup frame behind the stuck frames and then waits. The session is `running` with no deadline until `wb` is killed. Options, from the issue: `wb` bounds its wait after `SIGHUP` and closes its connection, the smallest change. An out-of-band hangup RPC next to the session stream. A bound on how long one send to the guest may block, which can end a session whose agent reads slowly. It blocks I713. (I859, PR855)
+- **The debug shell relay likely has the same defect.** Its `readClient` likely misses a guest that stops reading, the case PR855 fixed for sessions. It predates the campaign and wasn't reproduced. Choose an advisory or an issue. (PR855, security review round 2, "Not covered")
+- **Method overrides beyond the three headers.** You decided I858 during the campaign: refuse, built in PR872. Its security review left related decisions, each needed before `wb-proxyd` is wired: whether to refuse a `_method` parameter in the query or the body (I876), `X-Original-URL` and other path-override headers (I877), and field names with separators other than `-` in general (I878).
+- **A clean stop of the guest.** The VM test showed that the guest at the login window reads the stop request as a sleep, so every stop is forced after 32 s and the next boot finds an unclean unmount. Pick A, a `Shutdown` RPC in `wb-guestd`, still forced after the timeout, which the builder recommends. B, `wb-guestd` watches the power button itself through cgo. C, accept the forced stop without the 30 s wait. (I414, `ready-for-human`)
+- **Flaky tests.** `TestStopBoundsASenderThatIgnoresIt` hung for its full minute twice while PR875 was built, and its issue needs triage and isn't labeled `flaky` (I874). `TestPlaceRefusedWithSession`, from PR855, failed once on PR865 with a temporary folder cleanup race, and a rerun passed: decide whether it gets a `flaky` issue. `TestC02UpstreamEndBeforeHandshake` hung on an unbounded channel receive during PR879's code review, once parallel `-race` runs had used up the host's ephemeral ports, and no issue is filed. `TestBuildConnectRefused`, from PR867, is filed and ready for an agent (I870).
+- **Spend the ledger doesn't see, and the hours limit.** PR812's review rounds 3 and 4 and every round of PR879 ran from the manager's session outside the waves, with your approval. The ledger counts 183 dollars of the 300 for the waves alone. By your count the manager's session cost about 25 dollars before PR879, and PR879 more. PR879 merged at 22:14 UTC, about an hour past the 6-hour limit at 21:05.
+- **For the record, refused commands.** In wave 1 the worktree guard refused reviewers' scratch test files written by heredoc and a `find -exec` over `/usr/share/terminfo`, and the harness once pinned the lead to a builder's worktree and refused a `cd` to the main checkout. The permission system refused a builder's edit of PR812's body, which you applied by hand.
+- **Triage** of the follow-ups filed `needs-triage`: the boot paths for the seal comparison (I861, `needs-vm`), the recipe VM's egress contract (I862), `wb image shell` (I863), the build VM's audit events (I866), a probe of a tampered package of the Command Line Tools (I868, `needs-vm`), and I874 and I876 to I878 above.
+
+## What changed where
+
+![The components the train touches. On the host, wb changed in code to refuse git alternates and config includes. wb-hostd runs agent sessions from open to end against a fake guest and checks the guest's report. A new program, wb-release-check, checks a Claude Code release's signature and manifest. wb-netd gets a build mode with no egress and opens the one connection to the build guest's SSH port. wb-proxyd serves HTTP/1.1 on inspected streams, watches a kept upstream connection, and refuses method-override headers. The spec changed for wb-download, which gets a third entry for Apple's Command Line Tools, and for wb-guestadmin-cleanup, which also runs when each build ends. A new recipe VM process, wb-vmd-recipe, is designed. The debug shell relay likely has a defect, not reproduced. In the guest, wb-guestd changed in code, and the base and named images changed in the spec. Homebrew's bottles reach named images outside the dependency gate.](W849-network-floor-mac-2.svg)
+
+## The changes, largest first
+
+### `wb-release-check` checks a Claude Code release before an install
+
+*Code and spec. Security: a new confined program that parses bytes from the internet (SEC12-least-privilege, and SEC07-dep-gate isn't weakened). 1,832 lines of Go changed, the 29-line release key included, and 1,879 lines of tests, which hold the real 2.1.311 manifest and signature. 138 lines of spec and test plan. 6 lines of generated code left out.*
+
+**The problem.** An image build installs Claude Code, and the install design puts the check of the release's signature and manifest in a program of its own, so the parser of internet bytes runs confined (I676, S14-01-install).
+
+**What was built.**
+
+- `cmd/wb-release-check` confines itself first, then runs the host version exchange and reads one request line on descriptor 3 under a 30 s deadline. It reads the release's files from descriptors 4 to 6 with `pread` from offset 0, so the shared file offset is neither used nor moved. It doesn't read its environment, and the guest platform is compiled in as macOS arm64.
+- `internal/releasecheck/pgpsig` reads the one signature form Anthropic publishes. Armor lines are strict, armor headers are refused, and the CRC-24 is required. The hashed area may hold the creation time and the issuer fingerprint, plus an issuer key ID only when it matches. Every packet and subpacket length is bounded before its integer conversion, and the signature is verified over the raw manifest bytes before the JSON parse.
+- The manifest parser refuses duplicate keys at all three levels it reads.
+- The answer is one line: `pass` and the checksum, or `fail` and the rule. Exit 0 only follows a pass record. The rules are `claude-release-signature-invalid`, `-manifest-invalid`, `-version-mismatch`, `-below-minimum`, `-no-platform`, `-binary-name` and `-binary-mismatch`, and `release-check-request-invalid`, `-descriptor-invalid`, `-key-invalid` and `-arguments` for the program's own inputs.
+- `internal/agent` gains the agent interface, with Claude Code's release key and guest instructions.
+- Fuzz targets: `FuzzDearmor`, `FuzzParseSignature`, `FuzzParseManifest` and `FuzzParseRecord`.
+
+**Choices made, which you can veto:**
+
+- Descriptor 3 is a connected Unix stream socket where the design had a pipe, because `wb-hostd` writes the request on it and the program writes the record back. The architecture, helper programs and install pages now say so (S04-00-architecture, S04-05-helper-programs, S14-01-install).
+- A hand-written subset of OpenPGP rather than a new module, so `go.mod` is unchanged. The cost is strictness: if Anthropic's signing tool adds a hashed notation or drops the CRC line, every build fails with `claude-release-signature-invalid` until the reader changes.
+- One form for Claude Code versions, shared with `wb-download`, with one new rule: no leading zeros, so equal versions are equal bytes. `wb-download` now refuses `2.01.7` (S17-04-restore-and-release).
+- No third-party test oracle: the tests use a test signer in `pgpsigtest` and the real release.
+
+**Reviews.** Code round 1 had one must-fix, the architecture table that still said pipe. The security review approved round 1 with seven folds, all fixed, and found in round 2 that an armored block ending in a bare carriage return was accepted, an input `FuzzDearmor` would fail on. That was fixed before the merge.
+
+**Not covered yet.** `wb-hostd` doesn't start the program yet. The launcher entry, a deadline on `wb-hostd`'s read of the result, close-on-exec on both ends of the socket pair, and checks of descriptors 0 and 1 and of an empty environment are left for the install issue (I677).
+
+### `wb-hostd` runs agent sessions from open to end
+
+*Code, spec, and contract. Security: a new guest report that `wb-hostd` reads across the host-guest boundary, and the audit of every session end and refusal (SEC10-audit, SEC13-bounded-resources). 2,179 lines of Go and proto changed, the new `session.proto` and the `Session` stream in `guest.proto` included, and 1,440 lines of tests. 59 lines of spec and test plan. 1,893 lines of generated code left out.*
+
+**The problem.** `wb claude` needs `wb-hostd` to open, run and end a session, and the session design names states, refusals and deadlines that no code had (I699, S06-09-session-lifecycle).
+
+**What was built.**
+
+- `SessionService.Session` checks the request's shape and bounds, refuses flags this build doesn't have yet, and admits the session in a fixed order. The record in the state database's new `sessions` table moves from starting to running to ending to ended, and a session starts only once its open record is written.
+- The relay passes the terminal's bytes and checks the guest's final report before it believes it, with `FuzzGuestSessionReport` on the parser. The ack follows the record and waits at most 10 s. The ending path waits at most 7 minutes for the report.
+- A closed `wb` makes the guest hang up the session instead of cancelling it, even when the guest has stopped reading.
+- Until the push ledger exists, a claimed push ends as failed, with `session-push-unconfirmed` and exit status 255.
+- Sessions and debug shells share one registry and its limit of 64 per VM, and the shell path now goes through the same admission code.
+- New refusals: `session-open-form`, `session-flag-unavailable`, and `project-place-has-session` for `wb project place` while the project has a live session.
+
+**Choices made, which you can veto:**
+
+- The record moves to running when the start is sent, because the guest doesn't send a "started" message.
+- A refusal before the record exists is audited without a row. After it, the row ends as a failed start.
+- The guest stream's send limit is raised to 1 MiB + 64 KiB for the session start only, and the session's limits are in the row for `wb-guestd`'s calls on the bounds page (S04-08-records-and-bounds).
+- `agent_env` is sent empty until the issue that fills it (I709), and its bounds of 8 names and 256-byte values are constants until then.
+- `wb project place` is refused while a session is live, even when the placement wouldn't change.
+
+**Reviews.** Both first rounds asked for changes, with two must-fix findings each. A guest that stopped reading held `wb-hostd` in a send, so a closed `wb` never hung the session up. The ack had no bound. Round 2 of both confirmed the fixes. The security review then found that the hangup frame from a `wb` that still waits has the same problem ("What needs you", I859).
+
+**Not covered yet.** The guest side of the session (I713), rows left in starting or running after a `wb-hostd` restart (I700), session rows on `wb project rm` (I427), and the push ledger (I693). The report's cleanup result is only logged.
+
+### `wb-proxyd` serves HTTP/1.1 on an inspected stream
+
+*Code and spec. Security: guest requests and server responses on a stream `wb-proxyd` inspects, a parser of guest bytes and of internet bytes (SEC05-default-deny, SEC13-bounded-resources, SEC04-no-guest-secrets, SEC10-audit). 1,422 lines of Go changed and 1,780 of tests. 200 lines of spec and test plan.*
+
+**The problem.** Inspected streams had a TLS terminator and a strict head reader, but nothing that read requests one after another, applied the steps and relayed answers (I498, S07-15-non-http-streams).
+
+**What was built.**
+
+- Each request is read by the strict head reader and passed through the request steps. Only then does `wb-proxyd` send upstream a request it builds itself: HTTP/1.1, the canonical path, `Host` from the stream's name, header fields in sorted order, and no hop-by-hop fields.
+- The upstream connection opens at the first request that passes and is kept for the next, so a stream whose requests are all refused never reaches the server.
+- A refusal answers with a short text that names the rule and the host, and the stream ends. Each refusal is logged with its rule and given to the audit hook.
+- Each policy change rechecks the request in flight on every stream, a WebSocket or a long streaming response included, and resets the stream with `policy-recomputed` when the new policy no longer allows it. A later request on a kept stream is checked once more after its steps.
+- A protocol switch other than an allowed WebSocket resets the stream.
+- `FuzzHTTP1Conn` checks what goes upstream, including on a stream where the policy refuses every request.
+
+The bounds, in the non-HTTP streams spec:
+
+| Wait or size | Bound |
+|---|---|
+| A request head, from its first byte | 10 s |
+| Idle between requests | 2 min |
+| A pause in a request body | 30 s |
+| A write upstream | 30 s |
+| A response head | 10 min |
+| A pause in a response body | 5 min |
+| The size of a response head | 1 MiB |
+| Interim responses before the final one | 16 |
+| Writing a refusal, in code only | 5 s |
+
+**Choices made, which you can veto:**
+
+- **The additions beyond the issue** ("What needs you").
+- No total cap on a request body, which streams with constant memory, because a cap would break large uploads.
+- A 502 for a failed upstream connection names the rule only, never the error text, which can hold certificate names. The log records keep the text for diagnosis.
+- `Expect: 100-continue` is answered by `wb-proxyd` once the steps pass and the upstream is open, and no `Expect` goes upstream.
+- An HTTP/1.0 guest gets a body of unknown length unframed, with `Connection: close`.
+- A policy step without a recompute check lets no request go upstream (`http-step-missing`), and a missing check resets the stream with `http-open-check-missing` as its check.
+- The new bounds went into the non-HTTP streams spec, because the requests spec is at its page limit.
+
+**Reviews.** Round 1 ran in campaign 792, rounds 2 to 4 in this one, and a fifth fix round was re-checked. Round 2 found a race: a policy change that landed between a later request's steps and its recheck let a newly forbidden request go upstream. Round 3's red CI was a real race in product code: a stream's end during the upstream handshake was logged and audited as `upstream-tls-failed`, blaming the server. The fix reads the end's flag, `stream.Ended`. Round 4 found that the spec claimed stale bytes from the server could never become an answer, which held only for bytes read along with the last response. The text was narrowed, and the idle watch below closes most of the gap.
+
+**Not covered yet.** Wiring the handler into `cmd/wb-proxyd` and the real policy and credential steps (I512). The injection step must also fail the recompute check when a request's binding is gone or changed, and must add its hook to the recheck (I710).
+
+### `wb-netd` gets a build mode with no egress
+
+*Code, spec, and contract. Security: guest frames into the build VM's network stack, and the one connection from the host into a guest (SEC05-default-deny, SEC08-proj-isolation). 918 lines of Go and proto changed and 1,494 of tests. 111 lines of spec and test plan. 615 lines of generated code left out.*
+
+**The problem.** An image build provisions its guest over SSH, and the build network design gives the build VM no egress and the host one way in (I659, S07-18-build-network).
+
+**What was built.**
+
+- In build mode the guest gets an address and nothing else. `wb-netd` resets every TCP connection the guest opens. After the address lease it drops every UDP packet, DNS included. Each reset and drop is logged with its rule. ICMP echo to the gateway answers.
+- On `wb-hostd`'s `BuildConnect`, `wb-netd` opens one TCP connection to the guest's port 22. It retries until the guest's SSH server answers, each try bounded at 5 s and the whole at 3 minutes, and hands `wb-hostd` one socket in `BuildSocket`, or `BuildConnectFailed` with `build-connect-timeout`.
+- A session VM's `wb-netd` refuses `BuildConnect`, and `wb-hostd` refuses a `BuildSocket` from a session VM's `wb-netd` with `build-not-asked` and ends that `wb-netd`. So a session guest still has no path in from the host.
+- The contract between `wb-hostd` and `wb-netd` gains `Mode`, `NetdStart.mode`, `BuildConnect`, `BuildSocket` and `BuildConnectFailed`, fuzzed in `FuzzControlMessage` and again through the channel in `FuzzNetdControl`. `FuzzLinkEndpointBuild` runs the build stack with a dial in flight.
+
+**Choices made, which you can veto:**
+
+- In build mode a hand-off, policy change or period start that names a VM slot is refused with `build-mode-refused`, and the channel goes on. One that names `build` is refused at decode with `vm-slot`, which ends the channel.
+- `wb-hostd` sends one `BuildConnect` at a time, so `build-connect-refused` means a confused request, and the build fails.
+- `build-connect` is recorded before the socket is sent, so a failed send still leaves the record.
+- A dial that fails before its handshake completes aborts its endpoint before closing it, so no half-open connection lingers.
+- The build VM's events are logged but not audited ("What needs you", I866). The spec states this as an open gap against SEC10-audit.
+- The contract change rode the train without you, as the train rules allow.
+
+**Reviews.** The code review's one must-fix was that the contract's comments and the spec disagreed with what the decoder does. The security review's two rounds folded seven low findings and three fuzz harness fixes, among them a harness that rewrote the fuzzer's own inputs.
+
+**Not covered yet.** The `wb-hostd` side that asks for the connection and uses the socket (I660, I661).
+
+### A minimal base and named images built from recipes
+
+*Spec, brief, and figure. Security: sealing, the build policy, a new VM process with a network device, and a third download entry (SEC04-no-guest-secrets, SEC05-default-deny, SEC09-host-policy, SEC10-audit, SEC12-least-privilege, SEC13-bounded-resources). 872 lines of spec and test plan, with two new pages, S06-16-base-layer and S06-17-named-images, and S17-06-command-line-tools, and a 68-line figure. A 179-line brief. One comment line in Go.*
+
+**The question.** Homebrew and every tool went into the base, built with a network. I150 asked for a base built without a guest network, and for the tools to come from images a user can name.
+
+**What the spec now says.**
+
+- **The base** is macOS, `wb-guestd`, Apple's Command Line Tools, and an empty tool prefix, with no network in its build. The host fetches the tools from Apple's update catalog through a third `wb-download` entry and checks each package's size, the SHA-1 of its table of contents, and its SHA-256. `wb-hostd` then streams the bytes it checked from that descriptor, and a change fails with `clt-bytes-changed`. `wb-guestd` installs a package only with the `signed Apple Software` status, the three-certificate chain and a compiled-in root fingerprint.
+- **Named images** are built from recipes in the user's settings, never from `.wraithbox/`. A recipe has `include`, `formulae` and `xcode` only, with closed keys. It has no command step. A new VM process, `wb-vmd-recipe`, runs it in a `recipe` slot with its own `wb-netd` and `wb-proxyd` and a compiled-in build policy. The recipe VM gets a build CA at first contact, and `remove-trust` deletes it before the seal (`trust-remove-refused`).
+- **Sealing** writes a manifest of every entry outside `/Users`, the base's seal included, and `wb-hostd` keeps its hash. The comparison with the parent's fails with `seal-changed-outside-toolchain`, except for the toolchain user's temporary folders and two lists in code: paths macOS writes on boot, and paths the build's named privileged operations write.
+- **Layers** are base, named image, Claude Code, and project. The org layer is gone. The spec starts every build with a catalog run, and a newer Command Line Tools version rebuilds every layer.
+- A new VM runs the `homebrew` image, `wb image use <vm> <name>` picks a VM's image, and a project can name the image it needs. The work VM refuses a session for a project whose image it doesn't run.
+
+**Choices made, which you can veto:**
+
+- **The open decisions** ("What needs you"). The spec is written as recommended and marks each pending.
+- Homebrew's bottles aren't checked by the dependency gate, a threat the design already accepts (T08-homebrew-ungated). The brief's case for inspecting the recipe build's TLS rests on the `ghcr.io` path rule, the `registry-token` refusal, method limits, and per-request audit instead.
+- `wb gate reset go-clock` moved from the management commands page into the Go lookups page's "Recovery", and "macOS's ncurses" moved into the terminal page, unchanged, to keep two pages under their 300-line limit.
+- The native tools and toolchain manifest requirements keep their wording, which the issue asked to change, because it already scopes Homebrew to macOS guests (FR06-native-tools, FR07-toolchain-manifest).
+
+**Reviews.** Code review only. Round 1 had three must-fix findings. The CA's removal left `/etc/wraithbox/` behind, so every recipe build would fail its seal. The brief justified TLS inspection with the dependency gate, which doesn't apply to bottles. And the pages that enforce default deny and least privilege still had no `recipe` VM. Round 2 confirmed the fixes. 63 Vale warnings on the changed lines were left.
+
+**Not covered yet.** The paths macOS writes on the boot of a recipe VM (I861, `needs-vm`), whether `installer` refuses a package whose files changed under a kept signature (I868, `needs-vm`), and the recipe VM's egress contract (I862). `wb image shell` is I863.
+
+### `wb-proxyd` reads a kept upstream connection between requests
+
+*Code and spec. Security: server bytes on a kept connection, inside one stream, and the audit record of a refusal (no `SEC*` control changes, SEC10-audit held). 212 lines of Go changed and 471 of tests. 57 lines of spec and test plan.*
+
+**The problem.** After the HTTP/1.1 loop, a response the server sent later, unasked, could become the answer to the guest's next request, and the spec said so (I869).
+
+**What was built.** After a response goes out whole and the stream is still open, a goroutine reads the kept upstream connection (`http1/idle.go`). Bytes that arrive are kept, and the next request gets `502 upstream-request-failed` without going upstream. The server's close while idle closes the guest's stream with no answer, logged as `upstream-idle-close`. Before each later request, `send` stops the watch with a deadline of now. When the watch ended on that deadline, `send` reads once more for at most 1 ms (`IdleProbe`), because a Go read under a passed deadline returns before it reads. An atomic state decides who ends the stream: from the next request's first byte, the server's close no longer ends it at once, and a refusal keeps its answer and its audit record.
+
+**Choices made, which you can veto:**
+
+- **The 1 ms on every later request, and the gap it leaves** ("What needs you").
+- Bytes while idle keep the stream open until the next request, which gets the 502, as the issue's test asks.
+- A compare-and-swap at the request's first byte decides who ends the stream, with no lock over the steps.
+
+**Reviews.** Built and reviewed from the manager's session, two rounds and a re-check. Both first reviews found that a pipelined request skipped the watch, and the probes of the security review still saw stale bytes reach the guest in 200 of 200 plain and 183 of 200 TLS streams. The security review also found a regression. A server that closed as a request was refused could take the refusal's audit record, in 13 of 300 streams. After the fixes the probes showed 0 leaks and 0 lost records. The upstream of the fuzz target was rewritten so it reaches a kept connection's second request again.
+
+### `wb-guestd` takes a session start at the host's size
+
+*Code and spec. Security: the per-message bound on the host-to-guest link (SEC13-bounded-resources). 182 lines of Go changed and 339 of tests. 6 lines of spec.*
+
+The guest refused a session whose arguments passed `wb-hostd`'s checks above about 64 KiB. With a server codec that caps each message by type, a session request that holds a start may now be up to 1 MiB + 64 KiB. Every other message on every call stays at 64 KiB, checked before decoding. Each refusal is logged with `guestd-recv-size`, through a stream interceptor, because a handler such as the shell's may end its call quietly after a failed receive. A test pins the guest's constant to the host's. **You can veto** the codec, which the builder chose over a second gRPC server. The guest agent page also got a one-sentence edit outside its scope, because the bounds page and it are both at the 300-line limit. Left for the guest's session handler: `MaxConcurrentStreams`, a count check of `args` and `agent_env` before decoding, and refusing a second start on one stream. (PR873, I857, I713)
+
+### Project resolution refuses git alternates and config includes
+
+*Code and spec. Security: cross-project reads through git (SEC08-proj-isolation). 209 lines of Go changed and 270 of tests. 23 lines of spec and test plan.*
+
+A downloaded archive could ship `objects/info/alternates` or an `[include]` section that points git at another project's objects or config. Resolution now refuses both, with `project-git-alternates` and `project-git-config-include`, and the refusal says how to undo them. The include check is a byte scan for `[include` or `[includeif` in any case anywhere in the file, with `FuzzFindInclude` against a regular expression, so a comment that spells one out is refused too. **You can veto** that scan, which can't drift from git's parser but refuses such text in a comment. A config over 4 MiB is refused as unreadable. Submodules' git directories aren't checked, because no current path reads them. It had a code review only, as the review rules allow for `comp:wb`. (PR852, I616, S05-04-naming)
+
+### `wb-proxyd` refuses method-override headers
+
+*Code and spec. Security: a request whose method could be rewritten past the method rules (SEC05-default-deny). 82 lines of Go changed and 101 of tests. 48 lines of spec and test plan.*
+
+Some servers take the method from `X-HTTP-Method-Override`, `X-HTTP-Method` or `X-Method-Override`, so an allowed `POST` could act as a `DELETE`. The head reader now refuses any of them with a 403 and the new rule `http-method-override`, whatever the value or the case. Names are compared after every byte that isn't a letter or a digit is folded to `-`, so `X.HTTP.Method.Override` matches. The must-fix of the security review found that spelling passing in round 1. `Steps.Run` checks again, so a later HTTP/2 reader can't skip it, and no mode relaxes it. **You can veto** the strict option: a field that a `Connection` header names is refused, though it would be dropped anyway. The query and body forms wait on your decision (I876). (PR872, I858, S07-16-tls-and-tunnels)
+
+### `wb-guestd` falls back to `xterm-256color` for an unknown terminal
+
+*Code and spec. Security: the guest agent, as root, reads the terminal database by a name the host sends (no `SEC*` control changes). 153 lines of Go changed and 206 of tests. 55 lines of spec and test plan.*
+
+`wb-guestd` checks `TERM` against the guest's terminal descriptions before it starts a project session. Unknown gives `shell-term-unknown`, malformed gives `shell-term-malformed`, and both start the session with `xterm-256color` and log the swap. A name is 1 to 128 bytes of letters, digits and `._+-`. It must match a regular file of that exact name in either directory layout, and no symbolic link is followed. The fuzzer found that the guest's case-insensitive volume let `xterm-256Color` pass a plain `stat`. **You can veto** the fallback in the guest instead of a map on the host, as your decision narrowed it, and the admin root shell keeping the host's `TERM`. Terminal descriptions in the image are I669. (PR851, I474, S16-03-around-the-stream)
+
+### `wb-netd` logs the end of a stream hold before it acts
+
+*Code. Security: the order of a decision and its log line (no control changes). 30 lines of Go changed and 61 of tests.*
+
+At the hold deadline, `wb-netd` closed its copy of the proxy's socket first and logged `stream-hold-expired` second, so the stream could end before its decision was logged. A flaky test showed it (I856). It now logs first, and `TestStreamHoldNoteFirst` blocks the log handler to prove no end reaches the guest before the note. (PR871)
+
+### A build's admin password goes when its build ends
+
+*Spec only. Security: least privilege for a generated secret (SEC12-least-privilege). 33 lines of spec and test plan.*
+
+The access rules now have `wb-hostd` start `wb-guestadmin-cleanup` when each build ends, passed or failed, besides its runs at start and on a disk replacement. A failed run logs `cleanup-failed`, and the next run removes the item. No program gets new access. The test comes with the end of a build in `wb-hostd`. (PR860, I539, S15-03-access-rules)
+
+### Flaky tests of a DNS refusal and of a stop check the cause instead of the clock
+
+*Tests only. 68 and 23 lines of tests, and 9 lines of test plan.*
+
+`TestAnswerBlocked` now ties its refusal to the send deadline by the error it logs, and keeps its 1 s bound on the fastest of three attempts (PR854, I797). `TestStopReadsPastAFullQueue` no longer bounds the stop at 2 s, which macOS's half-second peer checks used up on a loaded machine. It checks that the stand-in `wb-netd` exits with status 0 and hands over its open run, and that every record is written (PR875, I853). Its security review notes the test no longer catches a stop that turns slow but finishes within 3 s.
+
+## Review findings not resolved
+
+Security, most serious first. The security findings of wave 1 have no severity in the wave file, and their rating here comes from the reviews.
+
+- **Medium, the build VM's events miss the audit log.** A refused connection from the build guest isn't audited. Only a line on `wb-netd`'s standard error records it. (PR867, security F1, I866)
+- **Medium, a hung-up session behind a stuck guest.** A guest that stops reading keeps its session `running` with no deadline for as long as `wb` waits after `SIGHUP`. Not reachable until `wb claude` exists. (PR855, security F7, I859)
+- **Medium, `_method` parameters.** A server that reads the method from a `_method` query or body parameter can still turn an allowed `POST` into another method. (PR872, security F3, I876)
+- **Medium, path-override headers.** A server that honors `X-Original-URL` or a similar header can serve a path the policy didn't allow. (PR872, security F4, I877)
+- **Medium, other separators in field names.** A server that reads another separator as `-` in any field, beyond the override headers, can see a field the steps never matched. (PR872, security F2, I878)
+- **Low, the release check's host side.** Without a deadline on `wb-hostd`'s read, a stuck child holds the build. Descriptors 0 and 1 and the environment aren't checked yet. (PR865, security F2 and F3, I677)
+- **Low, `wb-guestd`'s memory per stream.** With no `MaxConcurrentStreams`, 400 session streams holding a start at the cap took `wb-guestd`'s heap from 1.7 MiB to 997 MiB in a probe, and a later start on one stream takes the large allowance too. (PR873, security F1 and F2, I713)
+- **Low, the idle probe isn't strict.** A stall of over 1 ms, or a TLS record split around the request, can let stale bytes become an answer. No issue is filed. (PR879, security F7)
+- **Low, left as drops with no issue.** A `GET` with a body goes upstream with it (PR812, F9). No total bound on a request body, as the spec states (PR812, F10). A `101` relays without checking `Sec-WebSocket-Accept` (PR812, F14). A failed session open's error text, up to 16 KiB of guest-chosen bytes, goes into one log line uncut (PR855, F8). A zero signature would panic the release check's verify, which the parser never builds (PR865, F8). The release check's pass line lacks the checksum (PR865, F9). A build relay's failed read is logged under a `wb-proxyd` rule (PR867, F8). An override field in a chunked trailer is dropped without a log line, and two override fields give a detail that varies by run (PR872, F6 and F7). A stalled log pipe holds the hold's copy open (PR871, F2). A slow stop within 3 s passes the new stop test (PR875, F1). The test's rule and cause can match two records (PR854, F2). An unreadable terminal database is logged as an unknown name (PR851, F3).
+
+Code and docs, left as optional:
+
+| Change | What can go wrong | Tracked |
+|---|---|---|
+| HTTP/1.1 | Policy has no adapter that gives the recompute check yet | I512 |
+| HTTP/1.1 | The injection step has no hook in the recheck | I710 |
+| HTTP/1.1 | A host response step that sets a framing field adds a second one, and a body step that returns nothing forever loops | drop |
+| HTTP/1.1 | `Upgrade: websocket` without `Connection: upgrade` still counts as a WebSocket for the policy | drop |
+| HTTP/1.1 | `stream.Ended` needs each `Control` to set its flag before closing, which only its own comment says | drop |
+| Idle watch | A TLS record error on the kept connection is logged as `upstream-idle-close`, and a test assumes 20 ms is enough to block a read | drop |
+| Sessions | `wb project place` can be refused naming a session that a restart left behind | I700 |
+| Sessions | `wb project rm` ignores live sessions and leaves their rows | I427 |
+| Sessions | The `agent_env` bounds are declared and unchecked | I709 |
+| Release check | A missing request is recorded as `release-check-request-invalid`, and descriptors 4 and 5 remain open for a moment after a refusal | drop |
+| Build mode | A clean stop during a socket send logs `control-message-refused`, a second start naming build mode logs `vm-slot`, and `FuzzLinkEndpointBuild` runs about 1,000 inputs a second | drop |
+| Image spec | The path a seal failure names isn't stated as bounded, and 63 Vale warnings remain on its lines | drop |
+| Project resolution | Submodules' git directories aren't checked, and a local process could swap a FIFO between two opens | next issue of the component |
+| Small changes | Wording, wrapping and test-match nits in PR851, PR854, PR860, PR865, PR871, PR872, and PR873 | drop |
+
+## Friction
+
+- **The train's CI failed after wave 2.** On d768caf7 the first fuzz smoke shard failed when `mise` got a 403 from GitHub downloading `bun`, and `TestBuildConnectRefused/a_connect_runs`, from PR867, failed on the macOS leg. No `flaky` issue matched, and the campaign rule ends the campaign there. You filed I870 and had one rerun instead, which passed. The same test failed again on PR871's first head in wave 3.
+- **Flaky tests.** `TestBuildConnectRefused` failed twice (I870). `TestPlaceRefusedWithSession` failed once on PR865 and was rerun with no issue. `TestStopReadsPastAFullQueue` failed locally (I853, fixed), and so did `TestStreamHold` (I856, fixed, a real bug) and `TestAnswerBlocked` (I797, fixed). `TestStopBoundsASenderThatIgnoresIt` hung twice locally (I874). `TestC02UpstreamEndBeforeHandshake` hung once in a parallel `-race` run, with no issue. The builders of PR871 and PR872 each saw one `go:test` failure under load in a local `mise run ci` and couldn't name the test.
+- **CI reruns.** The waves recorded the train's rerun after wave 2 and PR865's rerun in wave 2. No unrecorded rerun turned up on the campaign's branches.
+- **PR812 took five review rounds across two campaigns.** Round 1 was in campaign 792. Round 2, in wave 1, left it out of rounds with a must-fix race. Rounds 3 and 4 and a fix round ran from the manager's session. Round 3's red CI was a real race in product code. Round 4 led to I869, which became PR879, built and reviewed in two more rounds from the same session.
+- **PR872 used its last revision round** on the must-fix of the security review.
+- **One rebase conflict.** PR865 was approved and green in wave 2, then conflicted with the train once PR864 merged, in the architecture table, the helper programs page and `cspell-words.txt`. Wave 3 rebased it, keeping both table rows, and re-checked it from the range diff without a new round.
+- **Security reviews were held to different labels.** In wave 3, PR875 failed the train's merge check for want of a security review, because its issue has `comp:wb-hostd`, though it changes only a test. The manager's session ran the review, which approved, and merged it. PR864, whose issue has `comp:wb-guestd`, merged in wave 2 with a code review only.
+- **Scope switch.** At your request wave 3 left V1-M7-image-build for V1-M3-network-floor. The manager triaged I853, I856, I857 and I869 into V1-M3 and you decided I858, so wave 3 took issues numbered above the campaign's own issue.
+- **Hand work.** PR812's rounds 3 and 4, every round of PR879, and PR875's security review ran from the manager's session. In PR812 round 3 the code review skill returned after the review was posted, and its two findings went in as an addendum.
+- **Reviewers' probes refused.** The worktree guard refused security reviewers' scratch test files written by heredoc in wave 1, and those cases were covered by reading the code.
+- **I414 used a VM run and built nothing.** The run on the dedicated Mac showed the stop request is read as sleep at the login window, and the fix needs your decision.
+
+## The run
+
+<details>
+<summary>Budget, pull requests, and waves</summary>
+
+Campaign I849, started 2026-11-29 15:05 UTC. Rendered by `scripts/campaign.mjs` (docs/agents/campaigns.md), with the body above from the `train-reporter` agent.
+
+| Limit | Spent | Of |
+|---|---|---|
+| Hours | 7.9 | 6 |
+| Dollars | $183.07 | $300.00 |
+| Issues | 14 | 40 |
+| Pull requests | 14 | 40 |
+
+| Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
+|---|---|---|---|---|---|---|
+| PR812 | I498 | feat(proxyd): HTTP/1.1 on inspected streams | on the train | 4 | S04-08, S07-08, S07-15, S07-16 | 26 |
+| PR851 | I474 | fix(guestd): replace a TERM the guest has no terminfo entry for | on the train | 1 | S06-02, S16-03 | 11 |
+| PR852 | I616 | feat(wb): refuse alternates and config includes in project resolution | on the train | 1 | S05-04 | 9 |
+| PR854 | I797 | test(netd): tie TestAnswerBlocked's refusal to SendTimeout by its cause | on the train | 1 | none | 1 |
+| PR855 | I699 | feat(hostd): agent sessions from open to end with a fake guest | on the train | 2 | S04-08, S06-09, `guest.proto`, `session.proto` | 35 |
+| PR860 | I539 | docs(spec): run wb-guestadmin-cleanup when each build ends | on the train | 1 | S04-05, S15-03 | 3 |
+| PR864 | I150 | docs(spec): a minimal base layer and named images from recipes | on the train | 2 | S00, S04, S04-04, S04-05, S05-03, S06, S06-01, S06-02, S06-06, S06-07, S06-14, S06-16, S06-17, S07-01, S07-05, S07-14, S09-03, S09-08, S16-03, S17, S17-03, S17-06 | 29 |
+| PR865 | I676 | feat(go): add wb-release-check and the agent interface | on the train | 2 | S04, S04-05, S10-01, S14-01, S17-04 | 44 |
+| PR867 | I659 | feat(netd): build mode, no egress, and the one connection to the build guest's port 22 | on the train | 2 | S07-18, `control.proto` | 32 |
+| PR871 | I856 | fix(netd): log stream-hold-expired before closing the held copy | on the train | 1 | none | 3 |
+| PR872 | I858 | feat(proxyd): refuse method-override header fields with http-method-override | on the train | 2 | S07-08, S07-16 | 10 |
+| PR873 | I857 | fix(guestd): take a SessionStart up to wb-hostd's 1 MiB + 64 KiB send cap | on the train | 1 | S04-08, S06-12 | 8 |
+| PR875 | I853 | fix(netdproc): check what the stop leaves, not its wall-clock time | on the train | 1 | none | 2 |
+| PR879 | I869 | feat(proxyd): watch a kept upstream connection while an inspected stream is idle | on the train | 2 | S04-08, S07-15 | 13 |
+
+- First code review approved: 8 of 14 pull requests.
+- Code review rounds per reviewed pull request: 1.6.
+- Follow-ups filed: 16.
+- Flaky tests filed: I853, I856.
+- The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
+
+| Wave | Length | Cost | Issues | Pull requests | Session ended |
+|---|---|---|---|---|---|
+| 1 | 86 min | $67.94 | 6 | 5 | success |
+| 2 | 106 min | $77.44 | 4 | 4 | success |
+| 3 | 91 min | $37.69 | 5 | 5 | success |
+
+</details>

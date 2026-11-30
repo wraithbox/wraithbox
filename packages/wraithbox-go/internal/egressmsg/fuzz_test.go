@@ -151,6 +151,14 @@ func FuzzControlMessage(f *testing.F) {
 	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: NewNetdStart("isolated", 2, testLink())}}, true)
 	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_PolicyChange{PolicyChange: &egressv1.PolicyChange{Vm: "work", Sequence: 3}}}, true)
 	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_ActivePeriodStart{ActivePeriodStart: &egressv1.ActivePeriodStart{Vm: "work"}}}, false)
+	buildStart := NewNetdStart(BuildVM, 1, testLink())
+	buildStart.Mode = egressv1.Mode_MODE_BUILD
+	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: buildStart}}, true)
+	add(dirHostdToNetd, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_BuildConnect{BuildConnect: &egressv1.BuildConnect{Vm: BuildVM, Generation: 1}}}, false)
+	add(dirNetdToHostd, &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_BuildSocket{BuildSocket: &egressv1.BuildSocket{Vm: BuildVM, Generation: 1}}}, true)
+	add(dirNetdToHostd, &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_BuildConnectFailed{BuildConnectFailed: &egressv1.BuildConnectFailed{
+		Vm: BuildVM, Generation: 1, Rule: RuleBuildConnectTimeout,
+	}}}, false)
 	add(dirProxydToHostd, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_HandoffSocketClosed{HandoffSocketClosed: &egressv1.HandoffSocketClosed{
 		Vm: "work", Generation: 1, Rule: RuleNameReportMalformed, Check: "name-form", Number: 1,
 	}}}, false)
@@ -227,7 +235,7 @@ func requireControl(t *testing.T, m proto.Message, hasFD bool) {
 		}
 		vm, num = proxydReply(t, k)
 	case *egressv1.NetdToHostd:
-		vm, num = netdReply(t, k)
+		wantFD, vm, num = netdReply(t, k)
 	}
 	if hasFD != wantFD {
 		t.Fatalf("accepted %T with descriptor %v", m, hasFD)
@@ -259,15 +267,37 @@ func proxydReply(t *testing.T, k *egressv1.ProxydToHostd) (string, uint64) {
 	return vm, num
 }
 
-// netdReply checks an accepted message from a wb-netd, and returns its
-// VM ("work" for HandoffSocketHeld, whose VM is the channel's) and the
-// least of its numbers.
-func netdReply(t *testing.T, k *egressv1.NetdToHostd) (string, uint64) {
+// netdReply checks an accepted message from a wb-netd, and returns
+// whether it holds a descriptor, its VM ("work" for HandoffSocketHeld,
+// whose VM is the channel's, and for the build VM) and the least of its
+// numbers.
+func netdReply(t *testing.T, k *egressv1.NetdToHostd) (wantFD bool, vm string, num uint64) {
 	t.Helper()
 	if h := k.GetHandoffSocketHeld(); h != nil {
-		return "work", min(h.GetGeneration(), h.GetNumber())
+		return false, "work", min(h.GetGeneration(), h.GetNumber())
 	}
-	return k.GetPolicyAck().GetVm(), k.GetPolicyAck().GetSequence()
+	if b := k.GetBuildSocket(); b != nil {
+		if b.GetVm() != BuildVM {
+			t.Fatalf("accepted a BuildSocket for VM %q", b.GetVm())
+		}
+		return true, "work", b.GetGeneration()
+	}
+	if f := k.GetBuildConnectFailed(); f != nil {
+		if f.GetRule() != RuleBuildConnectTimeout && f.GetRule() != RuleBuildConnectRefused {
+			t.Fatalf("accepted a BuildConnectFailed with rule %q", f.GetRule())
+		}
+		return false, slotOrBuild(f.GetVm()), f.GetGeneration()
+	}
+	return false, k.GetPolicyAck().GetVm(), k.GetPolicyAck().GetSequence()
+}
+
+// slotOrBuild returns "work" for the build VM, which only the build
+// messages take, and vm otherwise, for requireVM to check.
+func slotOrBuild(vm string) string {
+	if vm == BuildVM {
+		return "work"
+	}
+	return vm
 }
 
 // netdControl returns whether an accepted message from wb-hostd to a
@@ -278,11 +308,19 @@ func netdControl(t *testing.T, k *egressv1.HostdToNetd) (wantFD bool, vm string,
 	if p := k.GetActivePeriodStart(); p != nil {
 		return false, p.GetVm(), 1
 	}
+	if c := k.GetBuildConnect(); c != nil {
+		return false, slotOrBuild(c.GetVm()), c.GetGeneration()
+	}
+	if s := k.GetNetdStart(); s != nil {
+		if (s.GetVm() == BuildVM) != (s.GetMode() == egressv1.Mode_MODE_BUILD) {
+			t.Fatalf("accepted a NetdStart for VM %q in mode %v", s.GetVm(), s.GetMode())
+		}
+		return true, slotOrBuild(s.GetVm()), s.GetGeneration()
+	}
 	if s := k.GetHandoffSocket(); s != nil && (s.GetFresh() || s.GetNumber() == 0) {
 		t.Fatalf("wb-netd accepted HandoffSocket fresh %v number %d", s.GetFresh(), s.GetNumber())
 	}
 	vm, num = vmNum(
-		vmNumber{k.GetNetdStart().GetVm(), k.GetNetdStart().GetGeneration()},
 		vmNumber{k.GetHandoffSocket().GetVm(), k.GetHandoffSocket().GetGeneration()},
 		vmNumber{k.GetPolicyChange().GetVm(), k.GetPolicyChange().GetSequence()})
 	return true, vm, num

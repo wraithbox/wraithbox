@@ -126,6 +126,9 @@ message HostdToNetd {
     // No descriptor. A wb-netd refuses one for another VM than its
     // own, with the check `vm`.
     ActivePeriodStart active_period_start = 4;
+    // No descriptor. Only the build VM's wb-netd serves it
+    // (S07-18-build-network, "The connection").
+    BuildConnect build_connect = 5;
   }
 }
 
@@ -136,6 +139,11 @@ message NetdToHostd {
     PolicyAck policy_ack = 1;
     // No descriptor.
     HandoffSocketHeld handoff_socket_held = 2;
+    // One descriptor: wb-hostd's end of the build connection's stream
+    // socket.
+    BuildSocket build_socket = 3;
+    // No descriptor.
+    BuildConnectFailed build_connect_failed = 4;
   }
 }
 
@@ -162,12 +170,30 @@ message WildcardNames {
   repeated string names = 2;
 }
 
+// Mode is what a wb-netd serves (S07-18-build-network, "Build mode").
+// A value this build doesn't know is read as MODE_UNSPECIFIED.
+enum Mode {
+  // A session VM's wb-netd: the packet path of S07-02-packet-path.
+  MODE_UNSPECIFIED = 0;
+  // The build VM's wb-netd: DHCP, ARP and ICMP echo to the gateway,
+  // no egress, and the one connection to the guest's port 22. A
+  // HandoffSocket, PolicyChange or ActivePeriodStart that names the VM
+  // `build` is refused at decode with the check `vm-slot`, which ends
+  // the channel. One that names a VM slot is refused with the rule
+  // `build-mode-refused`, its descriptor closed, and the channel goes
+  // on.
+  MODE_BUILD = 1;
+}
+
 // NetdStart gives a new wb-netd what wb-hostd kept for its VM
 // (S04-07-supervision, "A new `wb-netd`", "What a restart keeps", "The
 // kept name mapping"). Its descriptor is a payload pipe that holds a
-// NetdStartPayload. The effective policy follows as a PolicyChange.
+// NetdStartPayload. For a session VM, the effective policy follows as a
+// PolicyChange. No PolicyChange follows a build start.
 message NetdStart {
-  // The VM slot the wb-netd serves, `work` or `isolated`.
+  // The VM slot the wb-netd serves, `work` or `isolated`, or `build`
+  // with mode MODE_BUILD. `build` with another mode, and MODE_BUILD
+  // with another VM, are refused with the check `vm-slot`.
   string vm = 1;
   // The VM generation, at least 1. A HandoffSocket for another VM or
   // generation is refused, and so is one whose number isn't above the
@@ -187,6 +213,9 @@ message NetdStart {
   uint32 prefix_len = 6;
   fixed32 gateway = 7;
   fixed32 leased = 8;
+  // What the wb-netd serves, fixed for the life of the process. Only
+  // NetdStart carries it.
+  Mode mode = 9;
 }
 
 // NetdStartPayload is the kept state of one VM's active period.
@@ -231,6 +260,46 @@ message HandoffSocket {
   // "Identity"). wb-hostd raises it with each socket of the VM and
   // doesn't reuse it while it runs, also across generations.
   uint64 number = 4;
+}
+
+// BuildConnect asks the build VM's wb-netd for the one TCP connection
+// from its gateway address to the guest's leased address, port 22
+// (S07-18-build-network, "The connection"). wb-netd answers with a
+// BuildSocket once the connection is established, or a
+// BuildConnectFailed. It refuses a BuildConnect with the rule
+// `build-connect-refused` and the check that failed: `mode` when it
+// isn't the build VM's wb-netd, `vm` or `generation` when they aren't
+// its own, `running` while a connect runs, and `handed` once it has
+// sent a BuildSocket.
+message BuildConnect {
+  // The VM slot, `work`, `isolated` or `build`.
+  string vm = 1;
+  // The VM generation, at least 1.
+  uint64 generation = 2;
+}
+
+// BuildSocket hands wb-hostd the build connection. Its descriptor is
+// wb-hostd's end of an AF_UNIX SOCK_STREAM socketpair that wb-netd
+// relays to the guest's port 22, as for a stream
+// (S07-05-stream-hand-off). A wb-netd sends at most one.
+message BuildSocket {
+  // `build`. Another value is refused with the check `vm-slot`.
+  string vm = 1;
+  // As in the BuildConnect, at least 1.
+  uint64 generation = 2;
+}
+
+// BuildConnectFailed says wb-netd hands no socket for a BuildConnect.
+message BuildConnectFailed {
+  // As in the BuildConnect: `work`, `isolated` or `build`.
+  string vm = 1;
+  // As in the BuildConnect, at least 1.
+  uint64 generation = 2;
+  // `build-connect-timeout`: the connect deadline passed before the
+  // connection was established. `build-connect-refused`: wb-netd
+  // refused the BuildConnect. Another value is refused with the check
+  // `message-form`.
+  string rule = 3;
 }
 
 // ActivePeriodStart says a VM's new active period began

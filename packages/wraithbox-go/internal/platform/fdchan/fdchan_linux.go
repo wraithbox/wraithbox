@@ -31,6 +31,9 @@ func New(f *os.File, _ int) (*Channel, error) {
 // StreamPair isn't built on linux.
 func StreamPair() (a, b *os.File, err error) { return nil, nil, errUnsupported }
 
+// Connected isn't built on linux.
+func Connected(syscall.Conn) error { return errUnsupported }
+
 // SocketType isn't built on linux.
 func SocketType(syscall.Conn) (family, sockType int, err error) { return 0, 0, errUnsupported }
 

@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 790" role="img" aria-label="The components the train touches. On the host, wb changed in code to refuse git alternates and config includes. wb-hostd runs agent sessions from open to end against a fake guest and checks the guest's report. A new program, wb-release-check, checks a Claude Code release's signature and manifest. wb-netd gets a build mode with no egress and opens the one connection to the build guest's SSH port. wb-proxyd serves HTTP/1.1 on inspected streams, watches a kept upstream connection, and refuses method-override headers. The spec changed for wb-download, which gets a third entry for Apple's Command Line Tools, and for wb-guestadmin-cleanup, which also runs when each build ends. A new recipe VM process, wb-vmd-recipe, is designed. The debug shell relay likely has a defect, not reproduced. In the guest, wb-guestd changed in code, and the base and named images changed in the spec. Homebrew's bottles reach named images outside the dependency gate.">
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; }
+.box { fill: #ffffff; stroke: #77767b; stroke-width: 1.5; }
+.change-code { fill: #fde7c4; stroke: #c64600; stroke-width: 2.5; }
+.change-spec { fill: #e8eef8; stroke: #1c71d8; stroke-width: 2; }
+.change-new { fill: #e6f4ea; stroke: #26a269; stroke-width: 2; stroke-dasharray: 7 4; }
+.change-bug { fill: #fbe3e4; stroke: #c01c28; stroke-width: 2.5; }
+.region { fill: none; stroke: #9a9996; stroke-width: 1.5; }
+.boundary { fill: none; stroke: #c01c28; stroke-width: 2; stroke-dasharray: 6 4; }
+.edge { fill: none; stroke: #5e5c64; stroke-width: 1.5; }
+.edge-outside { fill: none; stroke: #c01c28; stroke-width: 2; }
+.arrow { fill: #5e5c64; }
+.arrow-outside { fill: #c01c28; }
+.label { fill: #242428; font-weight: 600; }
+.note { fill: #3d3846; font-size: 12.5px; }
+.region-label { fill: #5e5c64; font-size: 13px; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+.box { fill: #343437; stroke: #9a9996; }
+.change-code { fill: #4a3214; stroke: #ffa348; }
+.change-spec { fill: #1f2d42; stroke: #62a0ea; }
+.change-new { fill: #1d3a28; stroke: #57e389; }
+.change-bug { fill: #4a1e22; stroke: #ff7b7b; }
+.region { stroke: #77767b; }
+.boundary { stroke: #ff7b7b; }
+.edge { stroke: #c0bfbc; }
+.edge-outside { stroke: #ff7b7b; }
+.arrow { fill: #c0bfbc; }
+.arrow-outside { fill: #ff7b7b; }
+.label { fill: #ffffff; }
+.note { fill: #deddda; }
+.region-label { fill: #c0bfbc; }
+}
+</style>
+<defs>
+<marker id="w849-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z" /></marker>
+<marker id="w849-arrow-outside" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-outside" d="M0,0 L10,5 L0,10 z" /></marker>
+</defs>
+<rect class="region" x="15" y="30" width="725" height="530" rx="10" />
+<text class="region-label" x="30" y="52">host, runs as the user</text>
+<rect class="region" x="760" y="30" width="225" height="685" rx="10" />
+<text class="region-label" x="775" y="52">internet</text>
+<rect class="boundary" x="15" y="575" width="725" height="140" rx="10" />
+<text class="region-label" x="30" y="596">macOS guest VMs</text>
+<rect class="change-code" x="30" y="66" width="210" height="112" rx="6" />
+<text class="label" x="45" y="90">wb</text>
+<text class="note" x="45" y="110">code: project resolution</text>
+<text class="note" x="45" y="126">refuses git alternates</text>
+<text class="note" x="45" y="142">and config includes,</text>
+<text class="note" x="45" y="158">479 lines with tests</text>
+<rect class="change-code" x="260" y="66" width="250" height="112" rx="6" />
+<text class="label" x="275" y="90">wb-hostd</text>
+<text class="note" x="275" y="110">code: agent sessions from open</text>
+<text class="note" x="275" y="126">to end with a fake guest, the</text>
+<text class="note" x="275" y="142">guest's report checked,</text>
+<text class="note" x="275" y="158">3,619 lines with tests</text>
+<rect class="change-code" x="530" y="66" width="195" height="112" rx="6" />
+<text class="label" x="545" y="90">wb-release-check</text>
+<text class="note" x="545" y="110">new program: checks a</text>
+<text class="note" x="545" y="126">Claude Code release's</text>
+<text class="note" x="545" y="142">signature and manifest,</text>
+<text class="note" x="545" y="158">3,711 lines with tests</text>
+<rect class="change-new" x="30" y="250" width="210" height="104" rx="6" />
+<text class="label" x="45" y="274">wb-vmd-recipe</text>
+<text class="note" x="45" y="294">designed: runs recipe</text>
+<text class="note" x="45" y="310">builds in a VM with a</text>
+<text class="note" x="45" y="326">network of its own,</text>
+<text class="note" x="45" y="342">pending B150</text>
+<rect class="change-code" x="272" y="250" width="210" height="104" rx="6" />
+<text class="label" x="287" y="274">wb-netd</text>
+<text class="note" x="287" y="294">code: build mode with no</text>
+<text class="note" x="287" y="310">egress, one connection to</text>
+<text class="note" x="287" y="326">the build guest's SSH,</text>
+<text class="note" x="287" y="342">2,571 lines with tests</text>
+<rect class="change-code" x="515" y="250" width="210" height="104" rx="6" />
+<text class="label" x="530" y="274">wb-proxyd</text>
+<text class="note" x="530" y="294">code: HTTP/1.1 requests,</text>
+<text class="note" x="530" y="310">idle upstream watch,</text>
+<text class="note" x="530" y="326">method overrides refused,</text>
+<text class="note" x="530" y="342">4,068 lines with tests</text>
+<rect class="change-bug" x="30" y="420" width="210" height="104" rx="6" />
+<text class="label" x="45" y="444">debug shell relay</text>
+<text class="note" x="45" y="464">found, not reproduced:</text>
+<text class="note" x="45" y="480">a guest that stops</text>
+<text class="note" x="45" y="496">reading may hold it,</text>
+<text class="note" x="45" y="512">older than the train</text>
+<rect class="change-spec" x="272" y="420" width="210" height="104" rx="6" />
+<text class="label" x="287" y="444">admin cleanup</text>
+<text class="note" x="287" y="464">spec: the cleanup helper</text>
+<text class="note" x="287" y="480">also runs when each build</text>
+<text class="note" x="287" y="496">ends, and the build's admin</text>
+<text class="note" x="287" y="512">password goes with it</text>
+<rect class="change-spec" x="515" y="420" width="210" height="104" rx="6" />
+<text class="label" x="530" y="444">wb-download</text>
+<text class="note" x="530" y="464">spec: a third entry</text>
+<text class="note" x="530" y="480">fetches Apple's Command</text>
+<text class="note" x="530" y="496">Line Tools, which the</text>
+<text class="note" x="530" y="512">host checks</text>
+<rect class="change-code" x="30" y="605" width="240" height="100" rx="6" />
+<text class="label" x="45" y="629">wb-guestd</text>
+<text class="note" x="45" y="649">code: TERM fallback, and</text>
+<text class="note" x="45" y="665">a session start up to</text>
+<text class="note" x="45" y="681">1 MiB + 64 KiB,</text>
+<text class="note" x="45" y="697">880 lines with tests</text>
+<rect class="change-spec" x="290" y="605" width="200" height="100" rx="6" />
+<text class="label" x="305" y="629">base and images</text>
+<text class="note" x="305" y="649">spec: a minimal base,</text>
+<text class="note" x="305" y="665">Homebrew moves into</text>
+<text class="note" x="305" y="681">named images built</text>
+<text class="note" x="305" y="697">from recipes (B150)</text>
+<rect class="box" x="515" y="605" width="210" height="100" rx="6" />
+<text class="label" x="530" y="629">build guest's SSH</text>
+<text class="note" x="530" y="649">unchanged: port 22, the</text>
+<text class="note" x="530" y="665">one path into the guest</text>
+<text class="note" x="530" y="681">during an image build</text>
+<rect class="box" x="775" y="250" width="195" height="104" rx="6" />
+<text class="label" x="790" y="274">upstream hosts</text>
+<text class="note" x="790" y="294">unchanged: bytes sent</text>
+<text class="note" x="790" y="310">unasked now get the</text>
+<text class="note" x="790" y="326">next request a 502</text>
+<rect class="box" x="775" y="420" width="195" height="104" rx="6" />
+<text class="label" x="790" y="444">Apple's catalog</text>
+<text class="note" x="790" y="464">Command Line Tools</text>
+<text class="note" x="790" y="480">packages, the newest</text>
+<text class="note" x="790" y="496">above a floor</text>
+<rect class="box" x="775" y="605" width="195" height="100" rx="6" />
+<text class="label" x="790" y="629">Homebrew's hosts</text>
+<text class="note" x="790" y="649">bottles for named</text>
+<text class="note" x="790" y="665">images, which the</text>
+<text class="note" x="790" y="681">dependency gate</text>
+<text class="note" x="790" y="697">doesn't check</text>
+<path class="edge" d="M380,180 L380,248" marker-end="url(#w849-arrow)" />
+<text class="note" x="390" y="210">build connect,</text>
+<text class="note" x="390" y="226">one socket back</text>
+<path class="edge" d="M256,603 L256,200 L300,200 L300,180" marker-start="url(#w849-arrow)" marker-end="url(#w849-arrow)" />
+<text class="note" x="266" y="538">agent sessions,</text>
+<text class="note" x="266" y="554">the report checked</text>
+<path class="edge" d="M470,356 L470,388 L498,388 L498,650 L513,650" marker-end="url(#w849-arrow)" />
+<text class="note" x="290" y="378">one connection,</text>
+<text class="note" x="290" y="394">build mode only</text>
+<path class="edge" d="M482,300 L513,300" marker-end="url(#w849-arrow)" />
+<path class="edge" d="M725,300 L773,300" marker-end="url(#w849-arrow)" />
+<path class="edge" d="M725,470 L773,470" marker-start="url(#w849-arrow)" />
+<path class="edge-outside" d="M773,655 L750,655 L750,330 L727,330" marker-end="url(#w849-arrow-outside)" />
+<rect class="change-code" x="20" y="735" width="22" height="16" rx="3" />
+<text class="note" x="50" y="748">code changed on the train</text>
+<rect class="change-spec" x="250" y="735" width="22" height="16" rx="3" />
+<text class="note" x="280" y="748">spec changed, no code</text>
+<rect class="change-new" x="480" y="735" width="22" height="16" rx="3" />
+<text class="note" x="510" y="748">new component designed</text>
+<rect class="change-bug" x="730" y="735" width="22" height="16" rx="3" />
+<text class="note" x="760" y="748">defect found, unconfirmed</text>
+<rect class="box" x="20" y="763" width="22" height="16" rx="3" />
+<text class="note" x="50" y="776">unchanged, for context</text>
+<path class="edge" d="M250,771 L272,771" marker-end="url(#w849-arrow)" />
+<text class="note" x="280" y="776">a flow the changes touch</text>
+<path class="edge-outside" d="M480,771 L502,771" marker-end="url(#w849-arrow-outside)" />
+<text class="note" x="510" y="776">a flow outside Wraith Box's controls</text>
+</svg>

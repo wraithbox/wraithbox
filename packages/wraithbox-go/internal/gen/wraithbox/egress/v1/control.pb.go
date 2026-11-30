@@ -85,6 +85,62 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Mode is what a wb-netd serves (S07-18-build-network, "Build mode").
+// A value this build doesn't know is read as MODE_UNSPECIFIED.
+type Mode int32
+
+const (
+	// A session VM's wb-netd: the packet path of S07-02-packet-path.
+	Mode_MODE_UNSPECIFIED Mode = 0
+	// The build VM's wb-netd: DHCP, ARP and ICMP echo to the gateway,
+	// no egress, and the one connection to the guest's port 22. A
+	// HandoffSocket, PolicyChange or ActivePeriodStart that names the VM
+	// `build` is refused at decode with the check `vm-slot`, which ends
+	// the channel. One that names a VM slot is refused with the rule
+	// `build-mode-refused`, its descriptor closed, and the channel goes
+	// on.
+	Mode_MODE_BUILD Mode = 1
+)
+
+// Enum value maps for Mode.
+var (
+	Mode_name = map[int32]string{
+		0: "MODE_UNSPECIFIED",
+		1: "MODE_BUILD",
+	}
+	Mode_value = map[string]int32{
+		"MODE_UNSPECIFIED": 0,
+		"MODE_BUILD":       1,
+	}
+)
+
+func (x Mode) Enum() *Mode {
+	p := new(Mode)
+	*p = x
+	return p
+}
+
+func (x Mode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Mode) Descriptor() protoreflect.EnumDescriptor {
+	return file_wraithbox_egress_v1_control_proto_enumTypes[0].Descriptor()
+}
+
+func (Mode) Type() protoreflect.EnumType {
+	return &file_wraithbox_egress_v1_control_proto_enumTypes[0]
+}
+
+func (x Mode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Mode.Descriptor instead.
+func (Mode) EnumDescriptor() ([]byte, []int) {
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{0}
+}
+
 // HostdToProxyd is what wb-hostd sends wb-proxyd.
 type HostdToProxyd struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -485,6 +541,7 @@ type HostdToNetd struct {
 	//	*HostdToNetd_HandoffSocket
 	//	*HostdToNetd_PolicyChange
 	//	*HostdToNetd_ActivePeriodStart
+	//	*HostdToNetd_BuildConnect
 	Kind          isHostdToNetd_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -563,6 +620,15 @@ func (x *HostdToNetd) GetActivePeriodStart() *ActivePeriodStart {
 	return nil
 }
 
+func (x *HostdToNetd) GetBuildConnect() *BuildConnect {
+	if x != nil {
+		if x, ok := x.Kind.(*HostdToNetd_BuildConnect); ok {
+			return x.BuildConnect
+		}
+	}
+	return nil
+}
+
 type isHostdToNetd_Kind interface {
 	isHostdToNetd_Kind()
 }
@@ -589,6 +655,12 @@ type HostdToNetd_ActivePeriodStart struct {
 	ActivePeriodStart *ActivePeriodStart `protobuf:"bytes,4,opt,name=active_period_start,json=activePeriodStart,proto3,oneof"`
 }
 
+type HostdToNetd_BuildConnect struct {
+	// No descriptor. Only the build VM's wb-netd serves it
+	// (S07-18-build-network, "The connection").
+	BuildConnect *BuildConnect `protobuf:"bytes,5,opt,name=build_connect,json=buildConnect,proto3,oneof"`
+}
+
 func (*HostdToNetd_NetdStart) isHostdToNetd_Kind() {}
 
 func (*HostdToNetd_HandoffSocket) isHostdToNetd_Kind() {}
@@ -597,6 +669,8 @@ func (*HostdToNetd_PolicyChange) isHostdToNetd_Kind() {}
 
 func (*HostdToNetd_ActivePeriodStart) isHostdToNetd_Kind() {}
 
+func (*HostdToNetd_BuildConnect) isHostdToNetd_Kind() {}
+
 // NetdToHostd is what a wb-netd sends wb-hostd.
 type NetdToHostd struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -604,6 +678,8 @@ type NetdToHostd struct {
 	//
 	//	*NetdToHostd_PolicyAck
 	//	*NetdToHostd_HandoffSocketHeld
+	//	*NetdToHostd_BuildSocket
+	//	*NetdToHostd_BuildConnectFailed
 	Kind          isNetdToHostd_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -664,6 +740,24 @@ func (x *NetdToHostd) GetHandoffSocketHeld() *HandoffSocketHeld {
 	return nil
 }
 
+func (x *NetdToHostd) GetBuildSocket() *BuildSocket {
+	if x != nil {
+		if x, ok := x.Kind.(*NetdToHostd_BuildSocket); ok {
+			return x.BuildSocket
+		}
+	}
+	return nil
+}
+
+func (x *NetdToHostd) GetBuildConnectFailed() *BuildConnectFailed {
+	if x != nil {
+		if x, ok := x.Kind.(*NetdToHostd_BuildConnectFailed); ok {
+			return x.BuildConnectFailed
+		}
+	}
+	return nil
+}
+
 type isNetdToHostd_Kind interface {
 	isNetdToHostd_Kind()
 }
@@ -678,9 +772,24 @@ type NetdToHostd_HandoffSocketHeld struct {
 	HandoffSocketHeld *HandoffSocketHeld `protobuf:"bytes,2,opt,name=handoff_socket_held,json=handoffSocketHeld,proto3,oneof"`
 }
 
+type NetdToHostd_BuildSocket struct {
+	// One descriptor: wb-hostd's end of the build connection's stream
+	// socket.
+	BuildSocket *BuildSocket `protobuf:"bytes,3,opt,name=build_socket,json=buildSocket,proto3,oneof"`
+}
+
+type NetdToHostd_BuildConnectFailed struct {
+	// No descriptor.
+	BuildConnectFailed *BuildConnectFailed `protobuf:"bytes,4,opt,name=build_connect_failed,json=buildConnectFailed,proto3,oneof"`
+}
+
 func (*NetdToHostd_PolicyAck) isNetdToHostd_Kind() {}
 
 func (*NetdToHostd_HandoffSocketHeld) isNetdToHostd_Kind() {}
+
+func (*NetdToHostd_BuildSocket) isNetdToHostd_Kind() {}
+
+func (*NetdToHostd_BuildConnectFailed) isNetdToHostd_Kind() {}
 
 // ProxydStart gives a new wb-proxyd what wb-hostd kept for it
 // (S04-07-supervision, "A new `wb-proxyd`"). Its descriptor is a
@@ -829,10 +938,13 @@ func (x *WildcardNames) GetNames() []string {
 // NetdStart gives a new wb-netd what wb-hostd kept for its VM
 // (S04-07-supervision, "A new `wb-netd`", "What a restart keeps", "The
 // kept name mapping"). Its descriptor is a payload pipe that holds a
-// NetdStartPayload. The effective policy follows as a PolicyChange.
+// NetdStartPayload. For a session VM, the effective policy follows as a
+// PolicyChange. No PolicyChange follows a build start.
 type NetdStart struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The VM slot the wb-netd serves, `work` or `isolated`.
+	// The VM slot the wb-netd serves, `work` or `isolated`, or `build`
+	// with mode MODE_BUILD. `build` with another mode, and MODE_BUILD
+	// with another VM, are refused with the check `vm-slot`.
 	Vm string `protobuf:"bytes,1,opt,name=vm,proto3" json:"vm,omitempty"`
 	// The VM generation, at least 1. A HandoffSocket for another VM or
 	// generation is refused, and so is one whose number isn't above the
@@ -846,12 +958,15 @@ type NetdStart struct {
 	// of the form of MappingEntry.address. wb-netd refuses a start
 	// message whose addressing doesn't describe one link with the check
 	// `addressing`.
-	GuestMac      []byte `protobuf:"bytes,3,opt,name=guest_mac,json=guestMac,proto3" json:"guest_mac,omitempty"`
-	GatewayMac    []byte `protobuf:"bytes,4,opt,name=gateway_mac,json=gatewayMac,proto3" json:"gateway_mac,omitempty"`
-	Subnet        uint32 `protobuf:"fixed32,5,opt,name=subnet,proto3" json:"subnet,omitempty"`
-	PrefixLen     uint32 `protobuf:"varint,6,opt,name=prefix_len,json=prefixLen,proto3" json:"prefix_len,omitempty"`
-	Gateway       uint32 `protobuf:"fixed32,7,opt,name=gateway,proto3" json:"gateway,omitempty"`
-	Leased        uint32 `protobuf:"fixed32,8,opt,name=leased,proto3" json:"leased,omitempty"`
+	GuestMac   []byte `protobuf:"bytes,3,opt,name=guest_mac,json=guestMac,proto3" json:"guest_mac,omitempty"`
+	GatewayMac []byte `protobuf:"bytes,4,opt,name=gateway_mac,json=gatewayMac,proto3" json:"gateway_mac,omitempty"`
+	Subnet     uint32 `protobuf:"fixed32,5,opt,name=subnet,proto3" json:"subnet,omitempty"`
+	PrefixLen  uint32 `protobuf:"varint,6,opt,name=prefix_len,json=prefixLen,proto3" json:"prefix_len,omitempty"`
+	Gateway    uint32 `protobuf:"fixed32,7,opt,name=gateway,proto3" json:"gateway,omitempty"`
+	Leased     uint32 `protobuf:"fixed32,8,opt,name=leased,proto3" json:"leased,omitempty"`
+	// What the wb-netd serves, fixed for the life of the process. Only
+	// NetdStart carries it.
+	Mode          Mode `protobuf:"varint,9,opt,name=mode,proto3,enum=wraithbox.egress.v1.Mode" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -940,6 +1055,13 @@ func (x *NetdStart) GetLeased() uint32 {
 		return x.Leased
 	}
 	return 0
+}
+
+func (x *NetdStart) GetMode() Mode {
+	if x != nil {
+		return x.Mode
+	}
+	return Mode_MODE_UNSPECIFIED
 }
 
 // NetdStartPayload is the kept state of one VM's active period.
@@ -1101,6 +1223,194 @@ func (x *HandoffSocket) GetNumber() uint64 {
 	return 0
 }
 
+// BuildConnect asks the build VM's wb-netd for the one TCP connection
+// from its gateway address to the guest's leased address, port 22
+// (S07-18-build-network, "The connection"). wb-netd answers with a
+// BuildSocket once the connection is established, or a
+// BuildConnectFailed. It refuses a BuildConnect with the rule
+// `build-connect-refused` and the check that failed: `mode` when it
+// isn't the build VM's wb-netd, `vm` or `generation` when they aren't
+// its own, `running` while a connect runs, and `handed` once it has
+// sent a BuildSocket.
+type BuildConnect struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The VM slot, `work`, `isolated` or `build`.
+	Vm string `protobuf:"bytes,1,opt,name=vm,proto3" json:"vm,omitempty"`
+	// The VM generation, at least 1.
+	Generation    uint64 `protobuf:"varint,2,opt,name=generation,proto3" json:"generation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildConnect) Reset() {
+	*x = BuildConnect{}
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildConnect) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildConnect) ProtoMessage() {}
+
+func (x *BuildConnect) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildConnect.ProtoReflect.Descriptor instead.
+func (*BuildConnect) Descriptor() ([]byte, []int) {
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *BuildConnect) GetVm() string {
+	if x != nil {
+		return x.Vm
+	}
+	return ""
+}
+
+func (x *BuildConnect) GetGeneration() uint64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+// BuildSocket hands wb-hostd the build connection. Its descriptor is
+// wb-hostd's end of an AF_UNIX SOCK_STREAM socketpair that wb-netd
+// relays to the guest's port 22, as for a stream
+// (S07-05-stream-hand-off). A wb-netd sends at most one.
+type BuildSocket struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// `build`. Another value is refused with the check `vm-slot`.
+	Vm string `protobuf:"bytes,1,opt,name=vm,proto3" json:"vm,omitempty"`
+	// As in the BuildConnect, at least 1.
+	Generation    uint64 `protobuf:"varint,2,opt,name=generation,proto3" json:"generation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildSocket) Reset() {
+	*x = BuildSocket{}
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildSocket) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildSocket) ProtoMessage() {}
+
+func (x *BuildSocket) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildSocket.ProtoReflect.Descriptor instead.
+func (*BuildSocket) Descriptor() ([]byte, []int) {
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *BuildSocket) GetVm() string {
+	if x != nil {
+		return x.Vm
+	}
+	return ""
+}
+
+func (x *BuildSocket) GetGeneration() uint64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+// BuildConnectFailed says wb-netd hands no socket for a BuildConnect.
+type BuildConnectFailed struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As in the BuildConnect: `work`, `isolated` or `build`.
+	Vm string `protobuf:"bytes,1,opt,name=vm,proto3" json:"vm,omitempty"`
+	// As in the BuildConnect, at least 1.
+	Generation uint64 `protobuf:"varint,2,opt,name=generation,proto3" json:"generation,omitempty"`
+	// `build-connect-timeout`: the connect deadline passed before the
+	// connection was established. `build-connect-refused`: wb-netd
+	// refused the BuildConnect. Another value is refused with the check
+	// `message-form`.
+	Rule          string `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildConnectFailed) Reset() {
+	*x = BuildConnectFailed{}
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildConnectFailed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildConnectFailed) ProtoMessage() {}
+
+func (x *BuildConnectFailed) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildConnectFailed.ProtoReflect.Descriptor instead.
+func (*BuildConnectFailed) Descriptor() ([]byte, []int) {
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *BuildConnectFailed) GetVm() string {
+	if x != nil {
+		return x.Vm
+	}
+	return ""
+}
+
+func (x *BuildConnectFailed) GetGeneration() uint64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *BuildConnectFailed) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
 // ActivePeriodStart says a VM's new active period began
 // (S07-01-per-vm-policy, "Active period"). wb-proxyd clears the VM's
 // wildcard names, the second count of S07-06-name-mapping, "Wildcard
@@ -1124,7 +1434,7 @@ type ActivePeriodStart struct {
 
 func (x *ActivePeriodStart) Reset() {
 	*x = ActivePeriodStart{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[10]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1136,7 +1446,7 @@ func (x *ActivePeriodStart) String() string {
 func (*ActivePeriodStart) ProtoMessage() {}
 
 func (x *ActivePeriodStart) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[10]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1149,7 +1459,7 @@ func (x *ActivePeriodStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivePeriodStart.ProtoReflect.Descriptor instead.
 func (*ActivePeriodStart) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{10}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ActivePeriodStart) GetVm() string {
@@ -1179,7 +1489,7 @@ type HandoffSocketAck struct {
 
 func (x *HandoffSocketAck) Reset() {
 	*x = HandoffSocketAck{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[11]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1191,7 +1501,7 @@ func (x *HandoffSocketAck) String() string {
 func (*HandoffSocketAck) ProtoMessage() {}
 
 func (x *HandoffSocketAck) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[11]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1204,7 +1514,7 @@ func (x *HandoffSocketAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandoffSocketAck.ProtoReflect.Descriptor instead.
 func (*HandoffSocketAck) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{11}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *HandoffSocketAck) GetVm() string {
@@ -1244,7 +1554,7 @@ type HandoffSocketHeld struct {
 
 func (x *HandoffSocketHeld) Reset() {
 	*x = HandoffSocketHeld{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[12]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1256,7 +1566,7 @@ func (x *HandoffSocketHeld) String() string {
 func (*HandoffSocketHeld) ProtoMessage() {}
 
 func (x *HandoffSocketHeld) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[12]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1269,7 +1579,7 @@ func (x *HandoffSocketHeld) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandoffSocketHeld.ProtoReflect.Descriptor instead.
 func (*HandoffSocketHeld) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{12}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *HandoffSocketHeld) GetGeneration() uint64 {
@@ -1317,7 +1627,7 @@ type HandoffSocketClosed struct {
 
 func (x *HandoffSocketClosed) Reset() {
 	*x = HandoffSocketClosed{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[13]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1329,7 +1639,7 @@ func (x *HandoffSocketClosed) String() string {
 func (*HandoffSocketClosed) ProtoMessage() {}
 
 func (x *HandoffSocketClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[13]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,7 +1652,7 @@ func (x *HandoffSocketClosed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandoffSocketClosed.ProtoReflect.Descriptor instead.
 func (*HandoffSocketClosed) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{13}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *HandoffSocketClosed) GetVm() string {
@@ -1402,7 +1712,7 @@ type HandoffSocketEnd struct {
 
 func (x *HandoffSocketEnd) Reset() {
 	*x = HandoffSocketEnd{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[14]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1414,7 +1724,7 @@ func (x *HandoffSocketEnd) String() string {
 func (*HandoffSocketEnd) ProtoMessage() {}
 
 func (x *HandoffSocketEnd) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[14]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1427,7 +1737,7 @@ func (x *HandoffSocketEnd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandoffSocketEnd.ProtoReflect.Descriptor instead.
 func (*HandoffSocketEnd) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{14}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *HandoffSocketEnd) GetVm() string {
@@ -1481,7 +1791,7 @@ type HandoffSocketEnded struct {
 
 func (x *HandoffSocketEnded) Reset() {
 	*x = HandoffSocketEnded{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[15]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1493,7 +1803,7 @@ func (x *HandoffSocketEnded) String() string {
 func (*HandoffSocketEnded) ProtoMessage() {}
 
 func (x *HandoffSocketEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[15]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1506,7 +1816,7 @@ func (x *HandoffSocketEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandoffSocketEnded.ProtoReflect.Descriptor instead.
 func (*HandoffSocketEnded) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{15}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *HandoffSocketEnded) GetVm() string {
@@ -1563,7 +1873,7 @@ type PolicyChange struct {
 
 func (x *PolicyChange) Reset() {
 	*x = PolicyChange{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[16]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1575,7 +1885,7 @@ func (x *PolicyChange) String() string {
 func (*PolicyChange) ProtoMessage() {}
 
 func (x *PolicyChange) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[16]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1588,7 +1898,7 @@ func (x *PolicyChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyChange.ProtoReflect.Descriptor instead.
 func (*PolicyChange) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{16}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PolicyChange) GetVm() string {
@@ -1619,7 +1929,7 @@ type PolicyAck struct {
 
 func (x *PolicyAck) Reset() {
 	*x = PolicyAck{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[17]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1631,7 +1941,7 @@ func (x *PolicyAck) String() string {
 func (*PolicyAck) ProtoMessage() {}
 
 func (x *PolicyAck) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[17]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1644,7 +1954,7 @@ func (x *PolicyAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyAck.ProtoReflect.Descriptor instead.
 func (*PolicyAck) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{17}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PolicyAck) GetVm() string {
@@ -1678,7 +1988,7 @@ type CaIssue struct {
 
 func (x *CaIssue) Reset() {
 	*x = CaIssue{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[18]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1690,7 +2000,7 @@ func (x *CaIssue) String() string {
 func (*CaIssue) ProtoMessage() {}
 
 func (x *CaIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[18]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1703,7 +2013,7 @@ func (x *CaIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaIssue.ProtoReflect.Descriptor instead.
 func (*CaIssue) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{18}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CaIssue) GetVm() string {
@@ -1738,7 +2048,7 @@ type CaIssued struct {
 
 func (x *CaIssued) Reset() {
 	*x = CaIssued{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[19]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1750,7 +2060,7 @@ func (x *CaIssued) String() string {
 func (*CaIssued) ProtoMessage() {}
 
 func (x *CaIssued) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[19]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1763,7 +2073,7 @@ func (x *CaIssued) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaIssued.ProtoReflect.Descriptor instead.
 func (*CaIssued) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{19}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CaIssued) GetVm() string {
@@ -1822,7 +2132,7 @@ type CaSet struct {
 
 func (x *CaSet) Reset() {
 	*x = CaSet{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[20]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1834,7 +2144,7 @@ func (x *CaSet) String() string {
 func (*CaSet) ProtoMessage() {}
 
 func (x *CaSet) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[20]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1847,7 +2157,7 @@ func (x *CaSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaSet.ProtoReflect.Descriptor instead.
 func (*CaSet) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{20}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CaSet) GetVm() string {
@@ -1898,7 +2208,7 @@ type InspectionCa struct {
 
 func (x *InspectionCa) Reset() {
 	*x = InspectionCa{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[21]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1910,7 +2220,7 @@ func (x *InspectionCa) String() string {
 func (*InspectionCa) ProtoMessage() {}
 
 func (x *InspectionCa) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[21]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1923,7 +2233,7 @@ func (x *InspectionCa) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectionCa.ProtoReflect.Descriptor instead.
 func (*InspectionCa) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{21}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *InspectionCa) GetCaId() string {
@@ -1954,7 +2264,7 @@ type CaLoaded struct {
 
 func (x *CaLoaded) Reset() {
 	*x = CaLoaded{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[22]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1966,7 +2276,7 @@ func (x *CaLoaded) String() string {
 func (*CaLoaded) ProtoMessage() {}
 
 func (x *CaLoaded) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[22]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1979,7 +2289,7 @@ func (x *CaLoaded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaLoaded.ProtoReflect.Descriptor instead.
 func (*CaLoaded) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{22}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CaLoaded) GetVm() string {
@@ -2014,7 +2324,7 @@ type CaRestoreFailed struct {
 
 func (x *CaRestoreFailed) Reset() {
 	*x = CaRestoreFailed{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[23]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2026,7 +2336,7 @@ func (x *CaRestoreFailed) String() string {
 func (*CaRestoreFailed) ProtoMessage() {}
 
 func (x *CaRestoreFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[23]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2039,7 +2349,7 @@ func (x *CaRestoreFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaRestoreFailed.ProtoReflect.Descriptor instead.
 func (*CaRestoreFailed) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{23}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CaRestoreFailed) GetVm() string {
@@ -2086,7 +2396,7 @@ type CaAccept struct {
 
 func (x *CaAccept) Reset() {
 	*x = CaAccept{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[24]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2098,7 +2408,7 @@ func (x *CaAccept) String() string {
 func (*CaAccept) ProtoMessage() {}
 
 func (x *CaAccept) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[24]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2111,7 +2421,7 @@ func (x *CaAccept) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaAccept.ProtoReflect.Descriptor instead.
 func (*CaAccept) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{24}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CaAccept) GetVm() string {
@@ -2141,7 +2451,7 @@ type CaRemove struct {
 
 func (x *CaRemove) Reset() {
 	*x = CaRemove{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[25]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2153,7 +2463,7 @@ func (x *CaRemove) String() string {
 func (*CaRemove) ProtoMessage() {}
 
 func (x *CaRemove) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[25]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2166,7 +2476,7 @@ func (x *CaRemove) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaRemove.ProtoReflect.Descriptor instead.
 func (*CaRemove) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{25}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CaRemove) GetItems() []string {
@@ -2194,7 +2504,7 @@ type CaRemoved struct {
 
 func (x *CaRemoved) Reset() {
 	*x = CaRemoved{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[26]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2206,7 +2516,7 @@ func (x *CaRemoved) String() string {
 func (*CaRemoved) ProtoMessage() {}
 
 func (x *CaRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[26]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2219,7 +2529,7 @@ func (x *CaRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaRemoved.ProtoReflect.Descriptor instead.
 func (*CaRemoved) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{26}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CaRemoved) GetDeleted() []string {
@@ -2258,7 +2568,7 @@ type CaRemovalRefusal struct {
 
 func (x *CaRemovalRefusal) Reset() {
 	*x = CaRemovalRefusal{}
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[27]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2270,7 +2580,7 @@ func (x *CaRemovalRefusal) String() string {
 func (*CaRemovalRefusal) ProtoMessage() {}
 
 func (x *CaRemovalRefusal) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[27]
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2283,7 +2593,7 @@ func (x *CaRemovalRefusal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaRemovalRefusal.ProtoReflect.Descriptor instead.
 func (*CaRemovalRefusal) Descriptor() ([]byte, []int) {
-	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{27}
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CaRemovalRefusal) GetIndex() uint32 {
@@ -2327,25 +2637,28 @@ const file_wraithbox_egress_v1_control_proto_rawDesc = "" +
 	"\n" +
 	"ca_removed\x18\a \x01(\v2\x1e.wraithbox.egress.v1.CaRemovedH\x00R\tcaRemoved\x12[\n" +
 	"\x14handoff_socket_ended\x18\b \x01(\v2'.wraithbox.egress.v1.HandoffSocketEndedH\x00R\x12handoffSocketEndedB\x06\n" +
-	"\x04kind\"\xc7\x02\n" +
+	"\x04kind\"\x91\x03\n" +
 	"\vHostdToNetd\x12?\n" +
 	"\n" +
 	"netd_start\x18\x01 \x01(\v2\x1e.wraithbox.egress.v1.NetdStartH\x00R\tnetdStart\x12K\n" +
 	"\x0ehandoff_socket\x18\x02 \x01(\v2\".wraithbox.egress.v1.HandoffSocketH\x00R\rhandoffSocket\x12H\n" +
 	"\rpolicy_change\x18\x03 \x01(\v2!.wraithbox.egress.v1.PolicyChangeH\x00R\fpolicyChange\x12X\n" +
-	"\x13active_period_start\x18\x04 \x01(\v2&.wraithbox.egress.v1.ActivePeriodStartH\x00R\x11activePeriodStartB\x06\n" +
-	"\x04kind\"\xb0\x01\n" +
+	"\x13active_period_start\x18\x04 \x01(\v2&.wraithbox.egress.v1.ActivePeriodStartH\x00R\x11activePeriodStart\x12H\n" +
+	"\rbuild_connect\x18\x05 \x01(\v2!.wraithbox.egress.v1.BuildConnectH\x00R\fbuildConnectB\x06\n" +
+	"\x04kind\"\xd4\x02\n" +
 	"\vNetdToHostd\x12?\n" +
 	"\n" +
 	"policy_ack\x18\x01 \x01(\v2\x1e.wraithbox.egress.v1.PolicyAckH\x00R\tpolicyAck\x12X\n" +
-	"\x13handoff_socket_held\x18\x02 \x01(\v2&.wraithbox.egress.v1.HandoffSocketHeldH\x00R\x11handoffSocketHeldB\x06\n" +
+	"\x13handoff_socket_held\x18\x02 \x01(\v2&.wraithbox.egress.v1.HandoffSocketHeldH\x00R\x11handoffSocketHeld\x12E\n" +
+	"\fbuild_socket\x18\x03 \x01(\v2 .wraithbox.egress.v1.BuildSocketH\x00R\vbuildSocket\x12[\n" +
+	"\x14build_connect_failed\x18\x04 \x01(\v2'.wraithbox.egress.v1.BuildConnectFailedH\x00R\x12buildConnectFailedB\x06\n" +
 	"\x04kind\"\r\n" +
 	"\vProxydStart\"_\n" +
 	"\x12ProxydStartPayload\x12I\n" +
 	"\x0ewildcard_names\x18\x01 \x03(\v2\".wraithbox.egress.v1.WildcardNamesR\rwildcardNames\"5\n" +
 	"\rWildcardNames\x12\x0e\n" +
 	"\x02vm\x18\x01 \x01(\tR\x02vm\x12\x14\n" +
-	"\x05names\x18\x02 \x03(\tR\x05names\"\xe2\x01\n" +
+	"\x05names\x18\x02 \x03(\tR\x05names\"\x91\x02\n" +
 	"\tNetdStart\x12\x0e\n" +
 	"\x02vm\x18\x01 \x01(\tR\x02vm\x12\x1e\n" +
 	"\n" +
@@ -2358,7 +2671,8 @@ const file_wraithbox_egress_v1_control_proto_rawDesc = "" +
 	"\n" +
 	"prefix_len\x18\x06 \x01(\rR\tprefixLen\x12\x18\n" +
 	"\agateway\x18\a \x01(\aR\agateway\x12\x16\n" +
-	"\x06leased\x18\b \x01(\aR\x06leased\"\x8a\x01\n" +
+	"\x06leased\x18\b \x01(\aR\x06leased\x12-\n" +
+	"\x04mode\x18\t \x01(\x0e2\x19.wraithbox.egress.v1.ModeR\x04mode\"\x8a\x01\n" +
 	"\x10NetdStartPayload\x12;\n" +
 	"\aentries\x18\x01 \x03(\v2!.wraithbox.egress.v1.MappingEntryR\aentries\x12\x18\n" +
 	"\adebited\x18\x02 \x03(\tR\adebited\x12\x1f\n" +
@@ -2370,7 +2684,23 @@ const file_wraithbox_egress_v1_control_proto_rawDesc = "" +
 	"generation\x18\x02 \x01(\x04R\n" +
 	"generation\x12\x14\n" +
 	"\x05fresh\x18\x03 \x01(\bR\x05fresh\x12\x16\n" +
-	"\x06number\x18\x04 \x01(\x04R\x06number\"#\n" +
+	"\x06number\x18\x04 \x01(\x04R\x06number\">\n" +
+	"\fBuildConnect\x12\x0e\n" +
+	"\x02vm\x18\x01 \x01(\tR\x02vm\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x02 \x01(\x04R\n" +
+	"generation\"=\n" +
+	"\vBuildSocket\x12\x0e\n" +
+	"\x02vm\x18\x01 \x01(\tR\x02vm\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x02 \x01(\x04R\n" +
+	"generation\"X\n" +
+	"\x12BuildConnectFailed\x12\x0e\n" +
+	"\x02vm\x18\x01 \x01(\tR\x02vm\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x02 \x01(\x04R\n" +
+	"generation\x12\x12\n" +
+	"\x04rule\x18\x03 \x01(\tR\x04rule\"#\n" +
 	"\x11ActivePeriodStart\x12\x0e\n" +
 	"\x02vm\x18\x01 \x01(\tR\x02vm\"Z\n" +
 	"\x10HandoffSocketAck\x12\x0e\n" +
@@ -2457,7 +2787,11 @@ const file_wraithbox_egress_v1_control_proto_rawDesc = "" +
 	"\arefused\x18\x03 \x03(\v2%.wraithbox.egress.v1.CaRemovalRefusalR\arefused\">\n" +
 	"\x10CaRemovalRefusal\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x14\n" +
-	"\x05check\x18\x02 \x01(\tR\x05checkB\xf5\x01\n" +
+	"\x05check\x18\x02 \x01(\tR\x05check*,\n" +
+	"\x04Mode\x12\x14\n" +
+	"\x10MODE_UNSPECIFIED\x10\x00\x12\x0e\n" +
+	"\n" +
+	"MODE_BUILD\x10\x01B\xf5\x01\n" +
 	"\x17com.wraithbox.egress.v1B\fControlProtoP\x01Z^github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1;egressv1\xa2\x02\x03WEX\xaa\x02\x13Wraithbox.Egress.V1\xca\x02\x13Wraithbox\\Egress\\V1\xe2\x02\x1fWraithbox\\Egress\\V1\\GPBMetadata\xea\x02\x15Wraithbox::Egress::V1b\x06proto3"
 
 var (
@@ -2472,71 +2806,80 @@ func file_wraithbox_egress_v1_control_proto_rawDescGZIP() []byte {
 	return file_wraithbox_egress_v1_control_proto_rawDescData
 }
 
-var file_wraithbox_egress_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_wraithbox_egress_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_wraithbox_egress_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_wraithbox_egress_v1_control_proto_goTypes = []any{
-	(*HostdToProxyd)(nil),       // 0: wraithbox.egress.v1.HostdToProxyd
-	(*ProxydToHostd)(nil),       // 1: wraithbox.egress.v1.ProxydToHostd
-	(*HostdToNetd)(nil),         // 2: wraithbox.egress.v1.HostdToNetd
-	(*NetdToHostd)(nil),         // 3: wraithbox.egress.v1.NetdToHostd
-	(*ProxydStart)(nil),         // 4: wraithbox.egress.v1.ProxydStart
-	(*ProxydStartPayload)(nil),  // 5: wraithbox.egress.v1.ProxydStartPayload
-	(*WildcardNames)(nil),       // 6: wraithbox.egress.v1.WildcardNames
-	(*NetdStart)(nil),           // 7: wraithbox.egress.v1.NetdStart
-	(*NetdStartPayload)(nil),    // 8: wraithbox.egress.v1.NetdStartPayload
-	(*HandoffSocket)(nil),       // 9: wraithbox.egress.v1.HandoffSocket
-	(*ActivePeriodStart)(nil),   // 10: wraithbox.egress.v1.ActivePeriodStart
-	(*HandoffSocketAck)(nil),    // 11: wraithbox.egress.v1.HandoffSocketAck
-	(*HandoffSocketHeld)(nil),   // 12: wraithbox.egress.v1.HandoffSocketHeld
-	(*HandoffSocketClosed)(nil), // 13: wraithbox.egress.v1.HandoffSocketClosed
-	(*HandoffSocketEnd)(nil),    // 14: wraithbox.egress.v1.HandoffSocketEnd
-	(*HandoffSocketEnded)(nil),  // 15: wraithbox.egress.v1.HandoffSocketEnded
-	(*PolicyChange)(nil),        // 16: wraithbox.egress.v1.PolicyChange
-	(*PolicyAck)(nil),           // 17: wraithbox.egress.v1.PolicyAck
-	(*CaIssue)(nil),             // 18: wraithbox.egress.v1.CaIssue
-	(*CaIssued)(nil),            // 19: wraithbox.egress.v1.CaIssued
-	(*CaSet)(nil),               // 20: wraithbox.egress.v1.CaSet
-	(*InspectionCa)(nil),        // 21: wraithbox.egress.v1.InspectionCa
-	(*CaLoaded)(nil),            // 22: wraithbox.egress.v1.CaLoaded
-	(*CaRestoreFailed)(nil),     // 23: wraithbox.egress.v1.CaRestoreFailed
-	(*CaAccept)(nil),            // 24: wraithbox.egress.v1.CaAccept
-	(*CaRemove)(nil),            // 25: wraithbox.egress.v1.CaRemove
-	(*CaRemoved)(nil),           // 26: wraithbox.egress.v1.CaRemoved
-	(*CaRemovalRefusal)(nil),    // 27: wraithbox.egress.v1.CaRemovalRefusal
-	(*MappingEntry)(nil),        // 28: wraithbox.egress.v1.MappingEntry
+	(Mode)(0),                   // 0: wraithbox.egress.v1.Mode
+	(*HostdToProxyd)(nil),       // 1: wraithbox.egress.v1.HostdToProxyd
+	(*ProxydToHostd)(nil),       // 2: wraithbox.egress.v1.ProxydToHostd
+	(*HostdToNetd)(nil),         // 3: wraithbox.egress.v1.HostdToNetd
+	(*NetdToHostd)(nil),         // 4: wraithbox.egress.v1.NetdToHostd
+	(*ProxydStart)(nil),         // 5: wraithbox.egress.v1.ProxydStart
+	(*ProxydStartPayload)(nil),  // 6: wraithbox.egress.v1.ProxydStartPayload
+	(*WildcardNames)(nil),       // 7: wraithbox.egress.v1.WildcardNames
+	(*NetdStart)(nil),           // 8: wraithbox.egress.v1.NetdStart
+	(*NetdStartPayload)(nil),    // 9: wraithbox.egress.v1.NetdStartPayload
+	(*HandoffSocket)(nil),       // 10: wraithbox.egress.v1.HandoffSocket
+	(*BuildConnect)(nil),        // 11: wraithbox.egress.v1.BuildConnect
+	(*BuildSocket)(nil),         // 12: wraithbox.egress.v1.BuildSocket
+	(*BuildConnectFailed)(nil),  // 13: wraithbox.egress.v1.BuildConnectFailed
+	(*ActivePeriodStart)(nil),   // 14: wraithbox.egress.v1.ActivePeriodStart
+	(*HandoffSocketAck)(nil),    // 15: wraithbox.egress.v1.HandoffSocketAck
+	(*HandoffSocketHeld)(nil),   // 16: wraithbox.egress.v1.HandoffSocketHeld
+	(*HandoffSocketClosed)(nil), // 17: wraithbox.egress.v1.HandoffSocketClosed
+	(*HandoffSocketEnd)(nil),    // 18: wraithbox.egress.v1.HandoffSocketEnd
+	(*HandoffSocketEnded)(nil),  // 19: wraithbox.egress.v1.HandoffSocketEnded
+	(*PolicyChange)(nil),        // 20: wraithbox.egress.v1.PolicyChange
+	(*PolicyAck)(nil),           // 21: wraithbox.egress.v1.PolicyAck
+	(*CaIssue)(nil),             // 22: wraithbox.egress.v1.CaIssue
+	(*CaIssued)(nil),            // 23: wraithbox.egress.v1.CaIssued
+	(*CaSet)(nil),               // 24: wraithbox.egress.v1.CaSet
+	(*InspectionCa)(nil),        // 25: wraithbox.egress.v1.InspectionCa
+	(*CaLoaded)(nil),            // 26: wraithbox.egress.v1.CaLoaded
+	(*CaRestoreFailed)(nil),     // 27: wraithbox.egress.v1.CaRestoreFailed
+	(*CaAccept)(nil),            // 28: wraithbox.egress.v1.CaAccept
+	(*CaRemove)(nil),            // 29: wraithbox.egress.v1.CaRemove
+	(*CaRemoved)(nil),           // 30: wraithbox.egress.v1.CaRemoved
+	(*CaRemovalRefusal)(nil),    // 31: wraithbox.egress.v1.CaRemovalRefusal
+	(*MappingEntry)(nil),        // 32: wraithbox.egress.v1.MappingEntry
 }
 var file_wraithbox_egress_v1_control_proto_depIdxs = []int32{
-	4,  // 0: wraithbox.egress.v1.HostdToProxyd.proxyd_start:type_name -> wraithbox.egress.v1.ProxydStart
-	9,  // 1: wraithbox.egress.v1.HostdToProxyd.handoff_socket:type_name -> wraithbox.egress.v1.HandoffSocket
-	16, // 2: wraithbox.egress.v1.HostdToProxyd.policy_change:type_name -> wraithbox.egress.v1.PolicyChange
-	18, // 3: wraithbox.egress.v1.HostdToProxyd.ca_issue:type_name -> wraithbox.egress.v1.CaIssue
-	20, // 4: wraithbox.egress.v1.HostdToProxyd.ca_set:type_name -> wraithbox.egress.v1.CaSet
-	24, // 5: wraithbox.egress.v1.HostdToProxyd.ca_accept:type_name -> wraithbox.egress.v1.CaAccept
-	25, // 6: wraithbox.egress.v1.HostdToProxyd.ca_remove:type_name -> wraithbox.egress.v1.CaRemove
-	10, // 7: wraithbox.egress.v1.HostdToProxyd.active_period_start:type_name -> wraithbox.egress.v1.ActivePeriodStart
-	14, // 8: wraithbox.egress.v1.HostdToProxyd.handoff_socket_end:type_name -> wraithbox.egress.v1.HandoffSocketEnd
-	11, // 9: wraithbox.egress.v1.ProxydToHostd.handoff_socket_ack:type_name -> wraithbox.egress.v1.HandoffSocketAck
-	17, // 10: wraithbox.egress.v1.ProxydToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
-	13, // 11: wraithbox.egress.v1.ProxydToHostd.handoff_socket_closed:type_name -> wraithbox.egress.v1.HandoffSocketClosed
-	19, // 12: wraithbox.egress.v1.ProxydToHostd.ca_issued:type_name -> wraithbox.egress.v1.CaIssued
-	22, // 13: wraithbox.egress.v1.ProxydToHostd.ca_loaded:type_name -> wraithbox.egress.v1.CaLoaded
-	23, // 14: wraithbox.egress.v1.ProxydToHostd.ca_restore_failed:type_name -> wraithbox.egress.v1.CaRestoreFailed
-	26, // 15: wraithbox.egress.v1.ProxydToHostd.ca_removed:type_name -> wraithbox.egress.v1.CaRemoved
-	15, // 16: wraithbox.egress.v1.ProxydToHostd.handoff_socket_ended:type_name -> wraithbox.egress.v1.HandoffSocketEnded
-	7,  // 17: wraithbox.egress.v1.HostdToNetd.netd_start:type_name -> wraithbox.egress.v1.NetdStart
-	9,  // 18: wraithbox.egress.v1.HostdToNetd.handoff_socket:type_name -> wraithbox.egress.v1.HandoffSocket
-	16, // 19: wraithbox.egress.v1.HostdToNetd.policy_change:type_name -> wraithbox.egress.v1.PolicyChange
-	10, // 20: wraithbox.egress.v1.HostdToNetd.active_period_start:type_name -> wraithbox.egress.v1.ActivePeriodStart
-	17, // 21: wraithbox.egress.v1.NetdToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
-	12, // 22: wraithbox.egress.v1.NetdToHostd.handoff_socket_held:type_name -> wraithbox.egress.v1.HandoffSocketHeld
-	6,  // 23: wraithbox.egress.v1.ProxydStartPayload.wildcard_names:type_name -> wraithbox.egress.v1.WildcardNames
-	28, // 24: wraithbox.egress.v1.NetdStartPayload.entries:type_name -> wraithbox.egress.v1.MappingEntry
-	21, // 25: wraithbox.egress.v1.CaSet.cas:type_name -> wraithbox.egress.v1.InspectionCa
-	27, // 26: wraithbox.egress.v1.CaRemoved.refused:type_name -> wraithbox.egress.v1.CaRemovalRefusal
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	5,  // 0: wraithbox.egress.v1.HostdToProxyd.proxyd_start:type_name -> wraithbox.egress.v1.ProxydStart
+	10, // 1: wraithbox.egress.v1.HostdToProxyd.handoff_socket:type_name -> wraithbox.egress.v1.HandoffSocket
+	20, // 2: wraithbox.egress.v1.HostdToProxyd.policy_change:type_name -> wraithbox.egress.v1.PolicyChange
+	22, // 3: wraithbox.egress.v1.HostdToProxyd.ca_issue:type_name -> wraithbox.egress.v1.CaIssue
+	24, // 4: wraithbox.egress.v1.HostdToProxyd.ca_set:type_name -> wraithbox.egress.v1.CaSet
+	28, // 5: wraithbox.egress.v1.HostdToProxyd.ca_accept:type_name -> wraithbox.egress.v1.CaAccept
+	29, // 6: wraithbox.egress.v1.HostdToProxyd.ca_remove:type_name -> wraithbox.egress.v1.CaRemove
+	14, // 7: wraithbox.egress.v1.HostdToProxyd.active_period_start:type_name -> wraithbox.egress.v1.ActivePeriodStart
+	18, // 8: wraithbox.egress.v1.HostdToProxyd.handoff_socket_end:type_name -> wraithbox.egress.v1.HandoffSocketEnd
+	15, // 9: wraithbox.egress.v1.ProxydToHostd.handoff_socket_ack:type_name -> wraithbox.egress.v1.HandoffSocketAck
+	21, // 10: wraithbox.egress.v1.ProxydToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
+	17, // 11: wraithbox.egress.v1.ProxydToHostd.handoff_socket_closed:type_name -> wraithbox.egress.v1.HandoffSocketClosed
+	23, // 12: wraithbox.egress.v1.ProxydToHostd.ca_issued:type_name -> wraithbox.egress.v1.CaIssued
+	26, // 13: wraithbox.egress.v1.ProxydToHostd.ca_loaded:type_name -> wraithbox.egress.v1.CaLoaded
+	27, // 14: wraithbox.egress.v1.ProxydToHostd.ca_restore_failed:type_name -> wraithbox.egress.v1.CaRestoreFailed
+	30, // 15: wraithbox.egress.v1.ProxydToHostd.ca_removed:type_name -> wraithbox.egress.v1.CaRemoved
+	19, // 16: wraithbox.egress.v1.ProxydToHostd.handoff_socket_ended:type_name -> wraithbox.egress.v1.HandoffSocketEnded
+	8,  // 17: wraithbox.egress.v1.HostdToNetd.netd_start:type_name -> wraithbox.egress.v1.NetdStart
+	10, // 18: wraithbox.egress.v1.HostdToNetd.handoff_socket:type_name -> wraithbox.egress.v1.HandoffSocket
+	20, // 19: wraithbox.egress.v1.HostdToNetd.policy_change:type_name -> wraithbox.egress.v1.PolicyChange
+	14, // 20: wraithbox.egress.v1.HostdToNetd.active_period_start:type_name -> wraithbox.egress.v1.ActivePeriodStart
+	11, // 21: wraithbox.egress.v1.HostdToNetd.build_connect:type_name -> wraithbox.egress.v1.BuildConnect
+	21, // 22: wraithbox.egress.v1.NetdToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
+	16, // 23: wraithbox.egress.v1.NetdToHostd.handoff_socket_held:type_name -> wraithbox.egress.v1.HandoffSocketHeld
+	12, // 24: wraithbox.egress.v1.NetdToHostd.build_socket:type_name -> wraithbox.egress.v1.BuildSocket
+	13, // 25: wraithbox.egress.v1.NetdToHostd.build_connect_failed:type_name -> wraithbox.egress.v1.BuildConnectFailed
+	7,  // 26: wraithbox.egress.v1.ProxydStartPayload.wildcard_names:type_name -> wraithbox.egress.v1.WildcardNames
+	0,  // 27: wraithbox.egress.v1.NetdStart.mode:type_name -> wraithbox.egress.v1.Mode
+	32, // 28: wraithbox.egress.v1.NetdStartPayload.entries:type_name -> wraithbox.egress.v1.MappingEntry
+	25, // 29: wraithbox.egress.v1.CaSet.cas:type_name -> wraithbox.egress.v1.InspectionCa
+	31, // 30: wraithbox.egress.v1.CaRemoved.refused:type_name -> wraithbox.egress.v1.CaRemovalRefusal
+	31, // [31:31] is the sub-list for method output_type
+	31, // [31:31] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_wraithbox_egress_v1_control_proto_init() }
@@ -2571,23 +2914,27 @@ func file_wraithbox_egress_v1_control_proto_init() {
 		(*HostdToNetd_HandoffSocket)(nil),
 		(*HostdToNetd_PolicyChange)(nil),
 		(*HostdToNetd_ActivePeriodStart)(nil),
+		(*HostdToNetd_BuildConnect)(nil),
 	}
 	file_wraithbox_egress_v1_control_proto_msgTypes[3].OneofWrappers = []any{
 		(*NetdToHostd_PolicyAck)(nil),
 		(*NetdToHostd_HandoffSocketHeld)(nil),
+		(*NetdToHostd_BuildSocket)(nil),
+		(*NetdToHostd_BuildConnectFailed)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wraithbox_egress_v1_control_proto_rawDesc), len(file_wraithbox_egress_v1_control_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   28,
+			NumEnums:      1,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_wraithbox_egress_v1_control_proto_goTypes,
 		DependencyIndexes: file_wraithbox_egress_v1_control_proto_depIdxs,
+		EnumInfos:         file_wraithbox_egress_v1_control_proto_enumTypes,
 		MessageInfos:      file_wraithbox_egress_v1_control_proto_msgTypes,
 	}.Build()
 	File_wraithbox_egress_v1_control_proto = out.File

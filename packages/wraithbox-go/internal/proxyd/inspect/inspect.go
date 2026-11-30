@@ -30,6 +30,7 @@
 package inspect
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -91,15 +92,15 @@ type Leaves interface {
 
 var _ Leaves = (*ca.Authority)(nil)
 
-// HTTPHandler takes each stream whose first request line arrived: M3.6b
-// serves HTTP/1.1 on it. It owns the stream, and ends it through
+// HTTPHandler takes each stream whose first request line arrived:
+// internal/proxyd/http1 serves HTTP/1.1 on it. It owns the stream, and ends it through
 // s.Inspected.Control. Its contract:
 //
 //   - It applies http-header-timeout to the first request's headers too:
 //     the first-byte deadline is cleared once the request line arrived,
 //     by Inspect on TLS and by the stream package on plain HTTP
 //     (S07-15-non-http-streams, "Inside TLS on an inspected host").
-//   - It calls Terminator.Upstream only after a request passed its
+//   - It calls s.Upstream only after a request passed its
 //     checks, so no byte of a refused request leaves the host.
 type HTTPHandler interface {
 	Serve(s *Stream)
@@ -116,6 +117,17 @@ type Stream struct {
 	// TLS reports whether the guest's stream was TLS, so Upstream opens
 	// TLS upstream.
 	TLS bool
+	// Upstream opens the stream's upstream connection: Terminator.Upstream
+	// for this stream. The HTTP handler calls it once, at the first
+	// request that passed its checks.
+	Upstream func(ctx context.Context) (net.Conn, error)
+}
+
+// newStream is s as the HTTP handler gets it, with Upstream bound to t.
+func (t *Terminator) newStream(s *stream.Inspected, conn net.Conn, isTLS bool) *Stream {
+	hs := &Stream{Inspected: s, Conn: conn, TLS: isTLS}
+	hs.Upstream = func(ctx context.Context) (net.Conn, error) { return t.Upstream(ctx, hs) }
+	return hs
 }
 
 // Config is what New needs.
@@ -154,6 +166,8 @@ type Terminator struct {
 	// tests shorten them.
 	firstBytesTimeout time.Duration
 	firstBytesCap     int
+	// firstSendTimeout bounds the first write upstream; tests shorten it.
+	firstSendTimeout time.Duration
 }
 
 var _ stream.Inspector = (*Terminator)(nil)
@@ -181,6 +195,7 @@ func New(cfg Config) (*Terminator, error) {
 		refusals:          ratelog.NewAt(log, window, time.Now),
 		firstBytesTimeout: stream.FirstBytesTimeout,
 		firstBytesCap:     stream.FirstBytesCap,
+		firstSendTimeout:  stream.FirstSendTimeout,
 	}, nil
 }
 
@@ -190,7 +205,7 @@ func New(cfg Config) (*Terminator, error) {
 // refusal on the way resets it with its rule.
 func (t *Terminator) Inspect(s *stream.Inspected) {
 	if s.Protocol != policy.StreamTLS {
-		t.http.Serve(&Stream{Inspected: s, Conn: s.Conn})
+		t.http.Serve(t.newStream(s, s.Conn, false))
 		return
 	}
 	leaf, ref := t.leaves.For(ca.LeafRequest{
@@ -218,7 +233,7 @@ func (t *Terminator) Inspect(s *stream.Inspected) {
 		return
 	}
 	_ = conn.SetDeadline(time.Time{})
-	t.http.Serve(&Stream{Inspected: s, Conn: stream.Replay(conn, buf), TLS: true})
+	t.http.Serve(t.newStream(s, stream.Replay(conn, buf), true))
 }
 
 // serverConfig is the guest handshake's configuration

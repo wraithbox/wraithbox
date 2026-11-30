@@ -9,7 +9,7 @@ projects and sessions map onto guests, and what `wb-guestd` does.
 
 Briefs: B16-warm-start, B20-guest-xcode, B42-trust-placement,
 B43-vm-slot-admission, B45-claude-in-guest, B46-session-lifecycle,
-B60-model-credential, B194-xcode-image
+B60-model-credential, B194-xcode-image, B150-named-images
 
 ## Design
 
@@ -38,6 +38,8 @@ in S12-platforms.
 | S06-13-data-disk-format | How the host formats a new data disk, and the checks before a VM starts with it |
 | S06-14-xcode-image | Full Xcode and the simulator runtimes from the host, on a read-only disk the host builds, and who runs Xcode's first launch |
 | S06-15-xcode-disk | How the host builds the read-only Xcode disk under the `wb-diskfmt` shim, and what the build records |
+| S06-16-base-layer | The minimal base: Apple's Command Line Tools from the host, and the toolchain user |
+| S06-17-named-images | Named images built from recipes: the recipe VM, its network, sealing and provenance |
 
 ## Out of scope
 

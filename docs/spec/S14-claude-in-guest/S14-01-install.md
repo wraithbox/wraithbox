@@ -34,9 +34,10 @@ it, and Apple notarizes it.
 starts this per-run program through `wb-launcher`.
 
 - It reads the files on inherited descriptors.
-- It writes a fixed-format record to a pipe. The record is `pass` with
-  the manifest's signed SHA-256 checksum for the guest's platform, or
-  the rule of the failed check.
+- It writes a fixed-format record to its result channel, a socket
+  (S04-05-helper-programs). The record is `pass` with the manifest's
+  signed SHA-256 checksum for the guest's platform, or the rule of the
+  failed check.
 
 `wb-hostd` doesn't parse the signature or the manifest. They are bytes
 from the network, and the process that faces the guest doesn't run a
@@ -52,7 +53,8 @@ The check follows Anthropic's "Binary integrity and code signing"
    - Its fingerprint is
      `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE`.
 2. The manifest's `version` equals the version the build asked for. An
-   older signed release served under a newer path then fails.
+   older signed release served under a newer path then fails. Both are
+   in the one form of S17-04-restore-and-release, "The version".
 3. The version is at least the minimum compiled into Wraith Box,
    2.1.289.
    - That is the Claude Code version that X01-model-credential measured

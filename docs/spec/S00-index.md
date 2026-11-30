@@ -48,6 +48,8 @@ Wraith Box works and why.
 | S06-13-data-disk-format | Data Disk Format | Draft |
 | S06-14-xcode-image | The Xcode Image | Draft |
 | S06-15-xcode-disk | The Xcode Disk | Draft |
+| S06-16-base-layer | The Base Layer | Draft |
+| S06-17-named-images | Named Images and Recipes | Draft |
 | S07-egress-gateway | Egress Gateway | Draft |
 | S07-01-per-vm-policy | Enforced per VM | Draft |
 | S07-02-packet-path | Packet Path | Draft |
@@ -132,6 +134,7 @@ Wraith Box works and why.
 | S17-03-downloads | Downloads | Draft |
 | S17-04-restore-and-release | Restore Image and Release | Draft |
 | S17-05-upgrades-and-migrations | Upgrades and Migrations | Draft |
+| S17-06-command-line-tools | Command Line Tools | Draft |
 
 The other indexes: FR00-index, NFR00-index, SEC00-index, T00-index,
 C00-index, X00-index, R00-index and V00-index.

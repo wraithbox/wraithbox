@@ -17,6 +17,11 @@ a request it builds itself:
 - in origin form: the path and query, with any userinfo of an
   absolute-form target dropped;
 - with no trailers;
+- with no hop-by-hop field (`Connection`, `Keep-Alive`, `TE`,
+  `Upgrade` and the others of RFC 9110, section 7.6.1) and no field a
+  `Connection` names, and with the framing the body goes upstream in;
+- with no `Expect`: `wb-proxyd` answers `Expect: 100-continue` itself
+  once the request passed its steps;
 - with a `Host` or `:authority` that must equal the stream's hostname,
   or the request is refused.
 
@@ -25,7 +30,10 @@ stream's hostname compared without ASCII case. The only port either
 may name is the stream's own, so `Host: example.com:443` passes on
 port 443. A request is refused with a `400` and the rule
 `http-request-form` when its head isn't in the form of RFC 9112, or its
-`Host` or target host differs from the stream's. The head parser is
+`Host` or target host differs from the stream's. A field name with an
+`_` is refused the same way, since some servers read it as a `-` and
+a credential header could get past the removal step that way
+(SEC04-no-guest-secrets). The head parser is
 strict: each form it refuses is listed in code, and none reaches a
 library that would normalize the request first.
 
@@ -121,6 +129,10 @@ isn't in place, every request is refused with a `500` and the rule
 `http-step-missing`, so no wiring mistake sends a request upstream
 with the guest's credentials or without HTTP policy. The other steps
 only add checks or credentials.
+
+Before step 1, the method-override check of S07-16-tls-and-tunnels,
+"Method overrides", runs again, so a request from any reader of the
+head is refused with `http-method-override`.
 
 ### Credential replacement
 

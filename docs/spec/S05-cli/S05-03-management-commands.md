@@ -26,12 +26,12 @@
 | `wb project rm [--project P]` | Remove a project and everything Wraith Box holds for it (S05-04-naming) |
 | `wb cred set/rm <binding>`, `wb cred list` | Manage the binding credentials in the secret store ("`wb cred`") |
 | `wb audit tail/search` | Read the audit log (SEC10-audit) |
-| `wb gate reset go-clock` | Reset the Go clock after a `go-sumdb-inconsistent` finding ("`wb gate reset go-clock`") |
+| `wb gate reset go-clock` | Reset the Go clock after a `go-sumdb-inconsistent` finding (S07-14-go-lookups, "Recovery") |
 | `wb vm reset-ca <vm>` | Replace a VM's CAs after a `ca-key-restore` refusal ("`wb vm reset-ca`") |
 | `wb vm reset-data <vm>` | Give a stopped VM a new, empty data disk after a data disk refusal ("`wb vm reset-data`") |
 | `wb vm start/stop/suspend/status` | Explicit VM control ("`wb vm`") |
 | `wb vm admin <vm>` | A root shell in a running VM for the person at the terminal, which marks the VM's system disk for replacement (S15-05-admin-path) |
-| `wb image build/list/use` | Base image management ("`wb image`") |
+| `wb image build/list/use/shell` | Image management ("`wb image`") |
 | `wb shell [--project P]` | A debug shell as the project user, labeled as a debug shell ("`wb shell`") |
 | `wb setup` | Check the host, and install and start the per-user services ("`wb setup`") |
 | `wb help`, `wb version` | Help and version |
@@ -102,30 +102,6 @@ fetches them when proxying needs them (S09-policy-credentials-audit).
 - Each command runs `wb-credset` for one operation.
 - `set` passes the value on `wb-credset`'s standard input
   (S15-06-binding-commands, "`wb cred`").
-
-### `wb gate reset go-clock`
-
-This command follows a `go-sumdb-inconsistent` finding.
-
-1. It prints the finding's two tree heads and their receipt times, and
-   asks for confirmation.
-2. Then `wb-hostd`, asked over local IPC:
-   - deletes the finding and the Go clock's stored tree heads;
-   - writes a 5019 event that names the command and the finding;
-   - restarts `wb-proxyd`.
-
-The dependency gate then allows Go downloads again, from a fresh head.
-The restart:
-
-- resets every proxied stream of both VMs, `claude` API streams
-  included;
-- starts a new wait of up to 30 s for the first point;
-- doesn't count toward the restart limit.
-
-The command is refused without a terminal, because a person has to
-confirm. It asks in its own terminal, never in a session's stream
-(SEC14-no-fake-approvals). It is never part of a guest RPC
-(S07-12-dependency-gate).
 
 ### `wb vm reset-ca`
 
@@ -232,14 +208,20 @@ borrowed its slot. The refusal names the build (S06-07-slot-admission).
 
 ### `wb image`
 
-`wb image build/list/use` manages base images (S06-vm-lifecycle).
+`wb image build/list/use/shell` manages the base and the named images
+(S06-vm-lifecycle, S06-17-named-images).
 
-- `list` shows each image's Claude Code version (S14-01-install).
-- `build` takes Claude Code's stable channel or `--claude-version`,
-  and can rebuild only its layer (S14-01-install, S06-01-image-layers).
-- `build` borrows the isolated VM's slot. It is refused while the
-  isolated VM has a session that is starting, running, paused or
-  ending, a debug shell (`wb shell`) included (S06-07-slot-admission).
+- `list` shows each image's Claude Code version (S14-01-install), and
+  a named image's parent and recipe hash.
+- `build [<name>]` takes Claude Code's stable channel or
+  `--claude-version`, and can rebuild only its layer (S14-01-install,
+  S06-01-image-layers). Without a name it builds every image.
+- `use <vm> <name>` sets the image of the work or the isolated VM.
+- `shell [<name>]` opens a shell that is never sealed, for working out
+  a recipe.
+- `build` and `shell` borrow the isolated VM's slot. They're refused
+  while the isolated VM has a session that is starting, running, paused
+  or ending, a debug shell (`wb shell`) included (S06-07-slot-admission).
 
 ### `wb shell`
 

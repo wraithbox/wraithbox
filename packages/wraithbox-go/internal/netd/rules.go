@@ -170,6 +170,34 @@ const (
 	RuleActivePeriodStart Rule = "active-period-start"
 )
 
+// The rules of build mode, the build VM's network, after
+// S07-18-build-network.
+const (
+	// RuleBuildEgressRefused: in build mode, a TCP connection the guest
+	// opened, reset, or a UDP datagram other than DHCP, dropped. DNS is
+	// dropped too ("What the build VM's wb-netd serves").
+	RuleBuildEgressRefused Rule = "build-egress-refused"
+	// RuleBuildModeRefused: a control message that tried to change the
+	// mode, which is fixed for the life of the process: a second start
+	// that names a mode, or, in build mode, a hand-off socket, a policy
+	// change or an active period start. In build mode the message's
+	// descriptor is closed, and the channel goes on. The second start
+	// ends the channel, as any second start does ("Build mode").
+	RuleBuildModeRefused Rule = "build-mode-refused"
+	// RuleBuildConnectRefused: a BuildConnect refused, with the check
+	// that failed: mode, vm, generation, running or handed ("The
+	// connection"). wb-hostd gets a BuildConnectFailed.
+	RuleBuildConnectRefused Rule = "build-connect-refused"
+	// RuleBuildConnect: the connection to the guest's port 22 is
+	// established. It is recorded before its socket is sent to wb-hostd,
+	// and a failed send follows it with control-message-refused. It
+	// isn't a drop.
+	RuleBuildConnect Rule = "build-connect"
+	// RuleBuildConnectTimeout: the connect deadline passed before a
+	// connection was established. wb-hostd gets a BuildConnectFailed.
+	RuleBuildConnectTimeout Rule = "build-connect-timeout"
+)
+
 // The rules of the DNS server, after S07-03-dns and S07-04-dns-refusals.
 // Every refusal of a name is held and gets the same bytes, whatever its
 // rule. The rule is only logged and counted.

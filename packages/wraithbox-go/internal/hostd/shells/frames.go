@@ -135,7 +135,7 @@ func (c *Checker) check(f *terminalv1.ServerFrame) (*terminalv1.ServerFrame, *Fa
 	case *terminalv1.ServerFrame_Stopped:
 		return c.stop()
 	case *terminalv1.ServerFrame_Exit:
-		return checkExit(frame.Exit)
+		return CheckExit(frame.Exit)
 	case *terminalv1.ServerFrame_Failure:
 		return nil, guestFailure(frame.Failure)
 	}
@@ -174,9 +174,10 @@ func (c *Checker) stop() (*terminalv1.ServerFrame, *Failure) {
 	return &terminalv1.ServerFrame{Frame: &terminalv1.ServerFrame_Stopped{Stopped: &terminalv1.Stopped{}}}, nil
 }
 
-// checkExit accepts an exit code of 0 to 255 or a signal of 1 to 64
-// (S06-09-session-lifecycle, "Ending").
-func checkExit(e *terminalv1.Exit) (*terminalv1.ServerFrame, *Failure) {
+// CheckExit accepts an exit code of 0 to 255 or a signal of 1 to 64
+// (S06-09-session-lifecycle, "Ending"), and builds the exit wb gets. An
+// agent session's report goes through it too.
+func CheckExit(e *terminalv1.Exit) (*terminalv1.ServerFrame, *Failure) {
 	out := &terminalv1.Exit{}
 	switch s := e.GetStatus().(type) {
 	case *terminalv1.Exit_Code:

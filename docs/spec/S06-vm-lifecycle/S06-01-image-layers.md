@@ -10,10 +10,12 @@ project layers install into.
 A guest image has four layers:
 
 1. *Base*: macOS installed from an Apple restore image, plus
-   `wb-guestd`, Homebrew and the Xcode command line tools. Full Xcode
-   isn't in the base. A named image gets it from the host's Xcode
+   `wb-guestd`, Apple's Command Line Tools and the empty toolchain
+   prefix, and nothing from a third party (S06-16-base-layer).
+2. *Named image*, optional: a recipe run on a clone of the base, such as the
+   built-in `homebrew` recipe that adds Homebrew (S06-17-named-images).
+   Full Xcode is only in a named image, from the host's Xcode
    (S06-14-xcode-image).
-2. *Org layer*, optional: a shared Brewfile and settings.
 3. *Claude Code layer*: Claude Code (S14-01-install), the top layer
    of the sealed image ("The Claude Code layer" below).
 4. *Project layer*: the formulae the project declares
@@ -60,8 +62,9 @@ install macOS, or run a provisioning boot.
 - the restore image entry's macOS version and build
   (S17-04-restore-and-release, "The entry");
 - the Wraith Box build version of the bundle that built it;
-- the hash of the org layer's inputs;
-- for a named image, the hash of its recipe (I150);
+- the version of the Command Line Tools (S17-06-command-line-tools);
+- for a named image, the hash of its recipe (S06-17-named-images,
+  "Provenance");
 - for an image with Xcode, Xcode's version and build and the SHA-256
   of each simulator runtime's disk image (S06-15-xcode-disk, "What the
   build records").
@@ -72,6 +75,13 @@ Wraith Box upgrade rebuilds the parent, and a fix to the base layer is
 never sealed out. The parent's `wb-guestd` is then the host's own
 build, which first contact requires (S04-08-records-and-bounds, "With
 `wb-guestd`").
+
+The current version of the Command Line Tools comes from a catalog
+run of S17-06-command-line-tools, which every build does first. It
+fetches the catalog and a few distribution files, and no package. When
+it fails, the build fails. When it reports a newer version, the build
+makes every layer again. That downloads the restore image again,
+because a seal deletes it (S06-02-image-build).
 
 A layer build never changes its parent, and never changes an image
 built earlier. It makes a new image. A VM gets it by an update
@@ -92,7 +102,8 @@ with the last one. Its `wbadmin` item goes with it (S15-03-access-rules,
 
 ##### Derivation
 
-A named image derives from the base, and images don't chain (I150).
+A named image derives from the base, and images don't chain
+(S06-17-named-images).
 The Claude Code layer is the only exception. It goes on top of the
 base, and on top of each named image. A new restore image
 rebuilds the base, every image above it, and their Claude Code layers.
@@ -101,8 +112,8 @@ A named image with Xcode is built in two sealed steps. Its Xcode step
 clones the sealed base and installs Xcode. After its `wb-vmd-layer`
 exits, `wb-hostd` takes the sealed result into a new, empty build
 bundle as in S06-02-image-build, "Taking the sealed image". The
-recipe's own steps then start from it, in a VM started without the
-Xcode flag, and the image they seal is the parent the Claude Code
+recipe's own steps then start from it, in `wb-vmd-recipe`, which has
+no Xcode flag, and the image they seal is the parent the Claude Code
 layer clones (S06-14-xcode-image, "Where Xcode comes from"). The Xcode
 step's result is never listed as an image. It is part of the named
 image, not an image of its own, so images still don't chain.
@@ -110,7 +121,8 @@ image, not an image of its own, so images still don't chain.
 ### Toolchain prefix
 
 A guest has one tool prefix, `/opt/homebrew` on macOS
-(X20-shared-homebrew). The toolchain user owns it (I144).
+(X20-shared-homebrew). The toolchain user, `_wbtool`, owns it (I144,
+S06-16-base-layer, "The toolchain user").
 
 That user:
 
@@ -218,8 +230,8 @@ makes sure it is.
 The formula data keeps dependencies, such as `openssl@3`, from moving
 under a running session:
 
-- The image build writes a snapshot of Homebrew's formula API into the
-  toolchain user's cache.
+- The built-in `homebrew` recipe writes a snapshot of Homebrew's
+  formula API into the toolchain user's cache (S06-17-named-images).
 - `HOMEBREW_NO_AUTO_UPDATE` keeps that snapshot.
 
 Then nothing installed is outdated, and a reconcile only adds kegs.
@@ -230,7 +242,7 @@ Which version a name like `python3` runs in
 the prefix's shared `bin` depends on every project's formulae.
 
 The session's `PATH` has `opt/<formula>/bin`, and Python's
-`libexec/bin`, for each formula of the image's recipe (I150) and of the
+`libexec/bin`, for each formula of the image's recipe (S06-17-named-images) and of the
 project's manifest. It doesn't have the shared `bin`. A project can add
 the shared `bin` back, so this is for reproducible sessions only.
 

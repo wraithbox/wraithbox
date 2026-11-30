@@ -7,7 +7,8 @@ rotation, and keys.
 
 **Verifies:** S07-05-stream-hand-off, S07-07-hosts-and-modes
 ("Upstream address"), S07-15-non-http-streams,
-S07-08-requests-and-credentials ("Request form"), S09-06-ca-keys ("Valid CA"),
+S07-08-requests-and-credentials ("Request form"),
+S07-16-tls-and-tunnels ("Method overrides"), S09-06-ca-keys ("Valid CA"),
 S09-07-ca-certificates ("Lifetimes"), S09-08-guest-trust
 
 ## Unit tests
@@ -271,6 +272,10 @@ stream's control and the HTTP handler. Each refusal is checked in
   `handshake_failure`, `bad_certificate` and `certificate_required`
   count as a refused certificate on the first read
   (`TestUpstreamRule`).
+- A stream that ends while the upstream handshake waits on the server
+  gives `handoff.ErrEnded`, and no `upstream-tls-failed` is logged,
+  though the end closed the connection before `Done` closed
+  (`TestC02UpstreamEndDuringHandshake`).
 - `New` refuses a configuration without leaves, a dialer or an HTTP
   handler (`TestNew`), and a leaf interface that returns neither a
   leaf nor a refusal resets the stream with `ca-leaf-refused`
@@ -612,7 +617,8 @@ Runs: none yet.
   never classifies as `tls-ech-refused` or `tls-client-rejected-leaf`
   for anything but a received alert, and gives one of them for every received alert.
 - HTTP/1.1 and HTTP/2 request handling, and request path
-  canonicalization.
+  canonicalization. `FuzzHTTP1RequestHead`, `FuzzCanonicalPath` and
+  `FuzzHTTP1Conn` cover HTTP/1.1.
 - The name reports, releases and stream messages `wb-proxyd` reads from
   `wb-netd`, and the hand-off messages it reads from `wb-hostd`
   (S07-05-stream-hand-off). `FuzzNetdMessage` checks that an accepted
@@ -697,6 +703,11 @@ Spec: S07-08-requests-and-credentials, "Request form".
 - Send a request head over 64 KiB over HTTP/1.1, and a header list over
   the announced `SETTINGS_MAX_HEADER_LIST_SIZE` over HTTP/2, and see a
   `431` with `http-header-size` and nothing sent upstream.
+- To a path whose policy allows `POST` and not `DELETE`, send a `POST`
+  with `X-HTTP-Method-Override: DELETE`, then with `X-HTTP-Method` and
+  `X-Method-Override`, and see each get a `403` with
+  `http-method-override` and nothing sent upstream
+  (S07-16-tls-and-tunnels, "Method overrides").
 
 Unit tests in `internal/proxyd/httpreq`, below the HTTP/1.1 connection
 loop:
@@ -715,10 +726,109 @@ loop:
   framing that fails to decode ends the body with the same rule
   (`TestC02ChunkedFraming`).
 - `CONNECT` and `Upgrade: h2c` get a `403` with `http-tunnel` before
-  any step (`TestC02Tunnels`). Without the credential removal step or
+  any step (`TestC02Tunnels`). `TRACE` and `TRACK` get a `403` with
+  `http-trace`, and `trace` reaches the policy step's own check
+  (`TestC02Trace`). Without the credential removal step or
   the HTTP policy step, a request gets `http-step-missing`
   (`TestC02StepMissing`).
+- Each method-override field, in any case, with any other separator
+  such as `X.HTTP.Method.Override`, empty, repeated, and named in
+  `Connection`, gets a `403` with `http-method-override` before any
+  step, and a field whose name only resembles one passes
+  (`TestC02MethodOverride`). The request steps refuse it again when the
+  reader didn't check it (`TestC02MethodOverrideInSteps`).
 - `FuzzHTTP1RequestHead` and `FuzzCanonicalPath` fuzz the head parser
-  and the canonicalize step.
+  and the canonicalize step. A head the parser accepts has no
+  method-override field that net/http reads.
+
+Unit tests in `internal/proxyd/http1`, the HTTP/1.1 connection loop.
+Tests check each refusal in `inspect` mode and in `audit` mode. Its
+answer is `text/plain` with `Connection: close` and names the rule and
+the host, and its log record names the rule:
+
+- The transfer codings above get a `400` with `http-transfer-coding`,
+  and no upstream connection opens (`TestC02HTTP1TransferCoding`). A
+  chunked body with a bad chunk size gets the same, and the upstream
+  gets an incomplete request (`TestC02HTTP1ChunkedAbort`). A head over
+  64 KiB gets a `431` with `http-header-size`
+  (`TestC02HTTP1HeadOverCap`).
+- A method that isn't a token, a `Host` other than the stream's name
+  (the name its SNI gave), a field name with an `_`, `%2e%2e`,
+  `TRACE`, `TRACK`, `CONNECT`, `Upgrade: h2c` and each method-override
+  field, in lower and upper case, with other separators, repeated and
+  named in `Connection`,
+  are refused with their rules before the HTTP policy step. No upstream connection opens for them
+  (`TestC02HTTP1Refusals`).
+- The request upstream is in origin form with the canonical path,
+  userinfo dropped and `Host` from the binding
+  (`TestC02HTTP1RequestForm`), with no hop-by-hop field
+  (`TestC02HTTP1HopByHop`). Bodies with a length and chunked go whole,
+  `Expect: 100-continue` is answered by `wb-proxyd`, and the response
+  step removes `Set-Cookie` (`TestC02HTTP1Bodies`).
+- The upstream gets the stream's requests on one connection, which
+  opens once (`TestC02HTTP1KeepAlive`). A refused first request opens none
+  (`TestC02HTTP1RefusedOpensNothing`). A missing step, or a policy
+  step with no recompute check, gets a `500` with `http-step-missing`
+  (`TestC02HTTP1StepMissing`). A request after a policy change that
+  refuses it never reaches the upstream, and its refusal is logged
+  with the current mode (`TestC02HTTP1PolicyChange`).
+- A head past its deadline resets with `http-header-timeout`, on the
+  first request and on a later one (`TestC02HTTP1HeaderTimeout`).
+- A refused upstream connection gets a `502` that names its rule, and
+  the answer leaves out the certificate names in the error
+  (`TestC02HTTP1UpstreamRefused`). A refusal on the response's first
+  read gets the refusal's own rule (`TestC02HTTP1UpstreamReadRefusal`). When the upstream closes without a
+  response, the guest gets a `502` with `upstream-request-failed`
+  (`TestC02HTTP1UpstreamBroken`). A kept upstream connection that the
+  server closed between requests closes the guest's stream with no
+  answer and `upstream-idle-close`, before the guest's next request
+  (`TestC02HTTP1UpstreamIdleClose`), and so does one the server closes
+  after it read the next request (`TestC02HTTP1UpstreamCloseAfterRequest`).
+  A close while the steps decide the next request leaves a refusal its
+  answer and its record, and sends a request that passed nowhere
+  (`TestC02HTTP1StepAtIdleClose`,
+  `TestC02HTTP1PipelinedRefusalAtIdleClose`). Bytes the server sent
+  after a response, in the socket before the next request goes, get
+  that request a `502` with `upstream-request-failed` and never reach
+  the guest. The tests send junk before a close, a whole response, bytes
+  a while after the response, and a response in TLS records of its own
+  behind the answer to a pipelined guest
+  (`TestC02HTTP1UpstreamJunkAfterResponse`,
+  `TestC02HTTP1UnsolicitedResponse`,
+  `TestC02HTTP1LateUnsolicitedResponse`,
+  `TestC02HTTP1PipelinedLateBytes`). A response head past its
+  bound gets a `502`, and a response body that pauses past its bound
+  resets (`TestC02HTTP1ResponseTimeouts`). A stream reset while it
+  waits for a response head ends with the reset alone, with no `502`
+  (`TestC02HTTP1ResetWaitingForHead`).
+- An HTTP/1.0 guest that asked to keep the stream gets a body of
+  unknown length unframed, and the stream closes after it
+  (`TestC02HTTP1HTTP10Unframed`). A body that the body step made
+  longer than its length resets with `http-transfer-coding` before the
+  upstream has a whole request (`TestC02HTTP1BodyLength`). A body
+  step's read that returns bytes with a refusal sends none of them
+  (`TestC02HTTP1BodyRefusalSendsNothing`).
+- Each stream registers one recompute check. A recompute that no
+  longer allows the request in flight resets the stream inside its
+  response, and one between requests doesn't (`TestC02HTTP1Recompute`).
+  A check that fails at its registration resets with nothing sent
+  upstream (`TestC02HTTP1OpenCheckRefuses`). That covers a recompute
+  between the steps and the registration on a first request
+  (`TestC02HTTP1RecomputeBeforeAddCheck`) and a nil check from the
+  policy step (`TestC02HTTP1NilOpenCheck`).
+- A recompute that lands between the steps of a later request and
+  its going in flight resets the stream with the failed check in its log
+  record. The origin gets the earlier request only
+  (`TestC02HTTP1RecomputeBeforeWatch`).
+- An allowed WebSocket upgrade relays (`TestC02HTTP1WebSocket`). An
+  upstream `101` to another request, or one answered with another
+  `Upgrade`, resets with `http-tunnel` (`TestC02HTTP1Unexpected101`).
+- `FuzzHTTP1Conn` feeds the loop any guest bytes and any upstream
+  bytes under a policy step that passes or refuses every request. It
+  checks that the loop returns with the stream ended. The upstream
+  connection may open only after a request passed the steps, and no
+  more requests may go upstream than passed. Each of them has the
+  binding's `Host`. A byte after them is a fault unless it belongs to
+  a WebSocket.
 
 **Status:** Draft

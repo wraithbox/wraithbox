@@ -18,9 +18,9 @@ package wraithbox.guest.v1;
 
 import "wraithbox/terminal/v1/terminal.proto";
 
-// GuestService is what wb-guestd serves. The session messages of
-// S06-11-reconnect-and-recovery and S06-09-session-lifecycle join it
-// later as RPCs of their own, each with its own caps and checks.
+// GuestService is what wb-guestd serves. The reconnect messages of
+// S06-11-reconnect-and-recovery join it later as RPCs of their own,
+// each with its own caps and checks.
 service GuestService {
   // Hello is the first call on every connection the host opens
   // (S04-08-records-and-bounds, "With `wb-guestd`"). wb-hostd refuses a
@@ -36,6 +36,18 @@ service GuestService {
   // bounds of wraithbox.terminal.v1 and builds a new one for wb, so a
   // guest frame never reaches wb as it is (SEC11-root-gains-nothing).
   rpc Shell(stream ShellRequest) returns (stream ShellResponse);
+
+  // Session runs an agent session as a project user on the terminal
+  // stream of wraithbox.terminal.v1 (S06-09-session-lifecycle). The
+  // first request holds a SessionStart, every later one a client frame,
+  // and the last one the ack of the report. The responses are output
+  // and stopped frames, and a last SessionReport once the agent ended
+  // and wb-guestd committed and pushed WIP. wb-hostd checks every frame
+  // against the bounds of wraithbox.terminal.v1 and builds a new one for
+  // wb, and checks the report against the bounds of SessionReport
+  // (SEC11-root-gains-nothing). An exit or a failure frame on this
+  // stream is out of bounds: the exit status comes in the report.
+  rpc Session(stream SessionRequest) returns (stream SessionResponse);
 
   // SetTime sets the guest's clock to the host's time
   // (S06-06-devices-and-warm-start, "Time and sleep"). The guest has no
@@ -166,6 +178,108 @@ message ShellStart {
 // against the bounds of wraithbox.terminal.v1.
 message ShellResponse {
   wraithbox.terminal.v1.ServerFrame frame = 1;
+}
+
+message SessionRequest {
+  oneof msg {
+    // The first request, and only the first.
+    SessionStart start = 1;
+    // A later request: a frame from wb.
+    wraithbox.terminal.v1.ClientFrame frame = 2;
+    // The last request: wb-hostd recorded the report, and wb-guestd
+    // deletes its copy (S06-09-session-lifecycle, "Reports kept in the
+    // guest").
+    SessionAck ack = 3;
+  }
+}
+
+// SessionStart names the session, its user and its agent, and holds the
+// agent's arguments, the terminal setup and the environment the host
+// adds.
+message SessionStart {
+  // The session id of S05-04-naming ("Session id and branch"), 1 to
+  // 128 bytes. wb-hostd chooses it.
+  string session_id = 1;
+  // The project user the session runs as, 1 to 64 bytes. wb-guestd
+  // refuses root and any user that isn't a project user of this VM.
+  string user = 2;
+  // The agent command name, such as `claude` (S05-01-agent-commands).
+  string agent = 3;
+  // The agent's arguments as wb gave them: at most 4096, 1 MiB in all,
+  // no NUL byte. wb-hostd checked them before the start.
+  repeated bytes args = 4;
+  wraithbox.terminal.v1.Setup setup = 5;
+  // The variables the host adds to the session's environment: at most 8,
+  // each a name the agent interface lists, at most once, with a value of
+  // 1 to 256 bytes of printable ASCII (S14-claude-in-guest, "Agent
+  // interface").
+  repeated AgentEnv agent_env = 6;
+}
+
+// AgentEnv is one variable of SessionStart.agent_env.
+message AgentEnv {
+  string name = 1;
+  string value = 2;
+}
+
+// SessionAck acknowledges the report of the session it names.
+message SessionAck {
+  string session_id = 1;
+}
+
+// SessionResponse is guest input. wb-hostd decodes at most 64 KiB
+// of one.
+message SessionResponse {
+  oneof msg {
+    // An output or a stopped frame, checked against the bounds of
+    // wraithbox.terminal.v1.
+    wraithbox.terminal.v1.ServerFrame frame = 1;
+    // The last response.
+    SessionReport report = 2;
+  }
+}
+
+// WipResult is what became of the session's uncommitted changes
+// (S08-03-pushes, "Session end").
+enum WipResult {
+  // Never sent. wb-hostd refuses a report that holds it, or a value it
+  // doesn't know.
+  WIP_RESULT_UNSPECIFIED = 0;
+  // The worktree had nothing to commit.
+  WIP_RESULT_NONE = 1;
+  // wb-guestd committed WIP and pushed it. wb-hostd takes this only when
+  // its own receive-pack accepted a push to the session's branch
+  // (S06-09-session-lifecycle, "Returned work comes from the host").
+  WIP_RESULT_PUSHED = 2;
+  // The WIP commit failed, and the worktree keeps the changes.
+  WIP_RESULT_COMMIT_FAILED = 3;
+  // The push failed, and the worktree keeps the changes.
+  WIP_RESULT_PUSH_FAILED = 4;
+}
+
+// SessionReport is how a session ended in the guest
+// (S06-09-session-lifecycle, "Ending" and "Reports kept in the guest").
+// Guest input: wb-hostd ends the session as a failure, with the rule
+// `guest-session-report`, when the id isn't the session's or a field is
+// out of its bounds, and with `guest-exit-status` for an exit status out
+// of range.
+message SessionReport {
+  // The session's id, as in SessionStart.
+  string session_id = 1;
+  // The agent's exit status: a code of 0 to 255, or a signal of 1 to 64.
+  wraithbox.terminal.v1.Exit exit = 2;
+  WipResult wip = 3;
+  // The result of the kill loop that followed the session, when no
+  // other session of the project user was left. Unset otherwise.
+  SessionCleanup cleanup = 4;
+}
+
+// SessionCleanup is a kill loop's result (S06-10-leftover-processes).
+message SessionCleanup {
+  // CLEAN or PROCESSES_LEFT.
+  KillResult result = 1;
+  // With PROCESSES_LEFT, 1 to 1001. 0 with CLEAN.
+  uint32 processes_left = 2;
 }
 
 // TimeReason says why the host sends its time

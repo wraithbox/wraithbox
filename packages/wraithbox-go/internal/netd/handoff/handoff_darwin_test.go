@@ -34,13 +34,16 @@ var (
 	}
 )
 
-// setupWith returns a Sender of cfg, whose Own and Log it sets, with a
-// hand-off socket of generation, and the fake wb-proxyd at its far end,
-// which hasn't read or sent anything.
+// setupWith returns a Sender of cfg, whose Own it sets and whose Log
+// it sets when nil, with a hand-off socket of generation, and the fake
+// wb-proxyd at its far end, which hasn't read or sent anything.
 func setupWith(t *testing.T, cfg handoff.Config) (*handoff.Sender, *nt.Peer) {
 	t.Helper()
 	ours, theirs := nt.ChanPair(t)
-	cfg.Own, cfg.Log = nt.Own, quiet
+	cfg.Own = nt.Own
+	if cfg.Log == nil {
+		cfg.Log = quiet
+	}
 	s := handoff.New(cfg)
 	s.Replace(ours, generation, 1)
 	t.Cleanup(s.Close)
@@ -259,6 +262,56 @@ func TestStreamHold(t *testing.T) {
 			wantLogOnly(t, s, ev, netd.RuleStreamHoldExpired, tc.expired)
 		})
 	}
+}
+
+// holdGate is a slog.Handler that blocks each stream-hold-expired
+// record until release is closed, and says on entered that one came.
+type holdGate struct {
+	entered, release chan struct{}
+}
+
+func (g *holdGate) Enabled(context.Context, slog.Level) bool { return true }
+func (g *holdGate) WithAttrs([]slog.Attr) slog.Handler       { return g }
+func (g *holdGate) WithGroup(string) slog.Handler            { return g }
+
+func (g *holdGate) Handle(_ context.Context, r slog.Record) error {
+	if r.Message == "netd "+string(netd.RuleStreamHoldExpired) {
+		close(g.entered)
+		<-g.release
+	}
+	return nil
+}
+
+// TestStreamHoldNoteFirst checks that the hold deadline logs
+// stream-hold-expired before it releases the copy: while the log
+// handler holds the record, the guest gets no FIN, and once the handler
+// returns it does (S07-20-handoff-sockets, "Audit").
+func TestStreamHoldNoteFirst(t *testing.T) {
+	g := &holdGate{entered: make(chan struct{}), release: make(chan struct{})}
+	s, proxyd := setupWith(t, handoff.Config{StreamHold: 100 * time.Millisecond, Log: slog.New(g)})
+	proxyd.Hello()
+	ours, guest := nt.TCPPair(t)
+	done := handOff(s, ours)
+	_, conn := takeStream(t, proxyd)
+	_ = conn.Close()
+	select {
+	case <-g.entered:
+	case <-time.After(2 * time.Second):
+		close(g.release)
+		t.Fatal("no stream-hold-expired record")
+	}
+	_ = guest.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+	var one [1]byte
+	_, err := guest.Read(one[:])
+	close(g.release)
+	if !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("while the note was logged, the guest's read got %v, want its deadline", err)
+	}
+	if err := guestEnd(t, guest); !errors.Is(err, io.EOF) {
+		t.Fatalf("the guest's end is %v, want %v", err, io.EOF)
+	}
+	_ = guest.CloseWrite()
+	wait(t, done)
 }
 
 // failWrite is a guest connection whose every write fails with err.

@@ -97,7 +97,8 @@ the rule and the decision.
 `wb-guestd` sets the variables in the environment of:
 
 - every project user's processes;
-- the toolchain user, for a toolchain reconcile (S06-01-image-layers, "The environment"). On a macOS guest, Homebrew's downloads from
+- the toolchain user, for a toolchain reconcile (S06-01-image-layers,
+  "The environment") and for a recipe step (S06-17-named-images). On a macOS guest, Homebrew's downloads from
   inspected hosts such as `ghcr.io` have no other way to trust the CA.
 
 Each value is built from constants. The value of `JAVA_TOOL_OPTIONS` is

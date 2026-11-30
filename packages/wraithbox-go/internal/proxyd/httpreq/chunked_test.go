@@ -40,6 +40,7 @@ func TestC02ChunkedFraming(t *testing.T) {
 		{"ends before the last chunk", "3\r\nabc\r\n"},
 		{"control byte in an extension", "3;a\x01\r\nabc\r\n0\r\n\r\n"},
 		{"bad trailer", "0\r\nX T: v\r\n\r\n"},
+		{"underscore in a trailer name", "0\r\nX_Api_Key: k\r\n\r\n"},
 		{"trailers over the cap", "0\r\nX-T: " + strings.Repeat("a", maxTrailers) + "\r\n\r\n"},
 	}
 	for _, tc := range cases {

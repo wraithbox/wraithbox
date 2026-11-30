@@ -16,6 +16,10 @@ S04-02-vm-provider ("The device set is fixed and checked")
   stack must send frames only to the guest's MAC or broadcast, answer
   ARP only for the gateway, and send no SYN-ACK. A DHCP reply goes to
   the guest's MAC, with the leased address or zero as `yiaddr`.
+  `FuzzLinkEndpointBuild` feeds frames to the build VM's stack while
+  its connection to the guest's port 22 is opening, with frames to
+  port 0 sent to the connection's port. It must send a SYN-ACK only on
+  that connection's addresses and ports.
 - The DHCP server. `FuzzDHCP` (`internal/netd/dhcp`) feeds messages
   through the parser, the reply and the server loop, with seeds from
   the macOS client's DISCOVER and REQUEST. The parser must fail only
@@ -189,5 +193,42 @@ query to another server is dropped with `udp-not-dns`.
   a synthetic address, and send a DNS query. See each reset or
   dropped and logged with `build-egress-refused`, and no stream handed
   to `wb-proxyd`.
+
+These run as Go tests:
+
+- `TestDecodeBuildMode` (`internal/egressmsg`): a start whose mode is
+  missing or unknown makes a session VM's `wb-netd`, and a build start
+  must name the VM `build`. `FuzzControlMessage` covers the new
+  messages.
+- `TestBuildConnectRefused` (`internal/netd/hostlink`): a session VM's
+  `wb-netd`, another VM, an older and a newer generation, and a second
+  connect while one runs are each refused with `build-connect-refused`,
+  and none of them tries to connect. `TestBuildConnect` ends with the refusal after a
+  socket was handed.
+- `TestBuildModeRefuses` and `TestSecondStartMode`: a hand-off socket,
+  policy change, active period start or second start in build mode is
+  refused with `build-mode-refused`. `FuzzNetdControl` checks that a
+  session VM's `wb-netd` never tries the connection.
+- `TestBuildConnect` and `TestBuildConnectTimeout`: tries until the
+  guest answers, then `build-connect` and one socket, or
+  `build-connect-timeout` and no socket at the deadline.
+- `TestDialGuest`, `TestDialGuestRefusedByGuest`,
+  `TestDialGuestNoAnswer` and `TestDialGuestSessionRefused`
+  (`internal/netd/stack`): the connection to the guest's port 22.
+  `TestBuildRelay` (`internal/netd/handoff`) relays it over the
+  socketpair.
+- `TestBuildEgressRefused` (`internal/netd/stack`) and
+  `TestFilterBuild` (`internal/netd/link`): TCP from the build guest
+  is reset and UDP from it dropped, DNS included, with
+  `build-egress-refused`.
+- `TestChildSessionRefusesBuild` (`cmd/wb-netd`) runs the confined
+  process with no mode and with an unknown one. Its refusal of the
+  connection, with `build-connect-refused`, reaches the event channel,
+  and `wb-netd` doesn't send the guest a SYN.
+- `TestStrayBuildSocketRefused` (`internal/hostd/netdproc`):
+  `wb-hostd` refuses a `BuildSocket` from a session VM's `wb-netd` and
+  closes its descriptor.
+- `TestChildBuild` (`cmd/wb-netd`) runs the confined process in build
+  mode through a refused connect, a reset, and a SYN to port 22.
 
 **Status:** Draft

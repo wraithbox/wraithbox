@@ -110,7 +110,8 @@ func build(pkg, name string, set ...string) (string, error) {
 // buildNetd builds wb-netd, buildFlood testdata/flood-netd,
 // buildIgnoreStop flood-netd in the mode that ignores the stop,
 // buildStrayHeld flood-netd in the mode that sends a stray
-// HandoffSocketHeld, and buildCloseControl flood-netd in the mode that
+// HandoffSocketHeld, buildStrayBuild in the mode that sends a stray
+// BuildConnectFailed, and buildCloseControl flood-netd in the mode that
 // closes its control channel, once per test binary.
 var (
 	buildNetd       = sync.OnceValues(func() (string, error) { return build("../../../cmd/wb-netd", "wb-netd") })
@@ -120,6 +121,9 @@ var (
 	})
 	buildStrayHeld = sync.OnceValues(func() (string, error) {
 		return build("./testdata/flood-netd", "flood-netd-stray-held", "main.mode=stray-held")
+	})
+	buildStrayBuild = sync.OnceValues(func() (string, error) {
+		return build("./testdata/flood-netd", "flood-netd-stray-build", "main.mode=stray-build")
 	})
 	buildCloseControl = sync.OnceValues(func() (string, error) {
 		return build("./testdata/flood-netd", "flood-netd-close-control", "main.mode=close-control")
@@ -291,6 +295,36 @@ func TestStrayHeldEndsNetd(t *testing.T) {
 	}
 }
 
+// TestStrayBuildAnswerEndsNetd: a BuildConnectFailed from a session
+// VM's wb-netd, which wb-hostd sent no BuildConnect, is refused, logged
+// with its rule, decision and check, and ends that wb-netd
+// (S07-18-build-network).
+func TestStrayBuildAnswerEndsNetd(t *testing.T) {
+	program, err := buildStrayBuild()
+	if err != nil {
+		t.Fatalf("build flood-netd: %v", err)
+	}
+	s := newSetup(t, program)
+	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
+	if err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
+	}
+	select {
+	case <-run.Exited():
+	case <-time.After(10 * time.Second):
+		t.Fatalf("wb-netd didn't exit\n%s", s.log)
+	}
+	_ = run.Stop()
+	for _, want := range []string{
+		`"msg":"wb-netd build answer refused","rule":"control-message-refused","decision":"end-sender","check":"build-not-asked"`,
+		`"rule":"netd-ended","decision":"end-netd"`,
+	} {
+		if !strings.Contains(s.log.String(), want) {
+			t.Errorf("no log line with %s\n%s", want, s.log)
+		}
+	}
+}
+
 // Each start refused before or after the spawn fails closed with
 // netd-start-failed: no NetworkRun is returned.
 func TestStartRefused(t *testing.T) {
@@ -402,26 +436,37 @@ func (fullLog) Room() <-chan struct{} { return make(chan struct{}) }
 // the guest can cause": a wb-netd whose event channel is full while the
 // audit writer holds its cap still hands its open runs to the stop. The
 // stop lets the receiver read past its hold, so wb-netd's close drops no
-// record, and the stop doesn't wait for StopTimeout.
+// record, and wb-netd exits on its own, with status 0, before the stop
+// would kill it at StopTimeout.
+//
+// The test checks what the stop leaves, not how long it takes. Without
+// the read past the hold, flood-netd's close waits out its own
+// closeTimeout, drops what it queued with the open run among it, logs
+// the drop, and exits with status 1, so the checks below fail. The
+// stop's wall-clock time is left unchecked (#853): on darwin each end
+// of a channel sees the other's close only at fdchan's next peer check,
+// up to 500 ms later, and a stop waits for two of them in a row,
+// flood-netd's read of the control channel and wb-hostd's of the
+// accounting channel. With the race detector on a loaded machine, that
+// took a stop past the 2 s StopTimeout this test once set, and the kill
+// lost the open run. The test now runs with DefaultStopTimeout, which
+// outlasts flood-netd's closeTimeout as it does wb-netd's.
 func TestStopReadsPastAFullQueue(t *testing.T) {
-	const stopTimeout = 2 * time.Second
 	flood, err := buildFlood()
 	if err != nil {
 		t.Fatalf("build flood-netd: %v", err)
 	}
 	s := newSetup(t, flood, func(c *netdproc.Config) {
 		c.Events = events.NewHub(fullLog{&audittest.Recorder{}}, c.Log)
-		c.StopTimeout = stopTimeout
 	})
 	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
 	if err != nil {
 		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
 	}
 	waitFor(t, s.netdLog, "flood-netd blocked")
-	began := time.Now()
 	runs := run.Stop()
-	if took := time.Since(began); took >= stopTimeout || strings.Contains(s.log.String(), "netd-stop-timeout") {
-		t.Errorf("the stop took %s\n%s", took, s.log)
+	if log := s.log.String(); strings.Contains(log, "netd-stop-timeout") || !strings.Contains(log, `"state":"exit status 0"`) {
+		t.Errorf("flood-netd didn't exit on its own with status 0\n%s", log)
 	}
 	if !slices.ContainsFunc(runs, func(r audit.OpenRun) bool { return r.Rule == "frame-ethertype" }) {
 		t.Errorf("open runs %+v, want frame-ethertype", runs)

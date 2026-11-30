@@ -22,6 +22,7 @@ wbadmin
 guestadmin
 wbprov
 wbtest
+wbtool
 vmdv
 guestv
 contracttest
@@ -494,6 +495,7 @@ stdlib
 startswith
 tonumber
 subpackages
+subpacket
 lockfiles
 worktrees
 unscanned

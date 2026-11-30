@@ -49,3 +49,16 @@ func activePeriodStart(vmName string) *egressv1.HostdToNetd {
 func validPolicy() *policyv1.EffectivePolicy {
 	return &policyv1.EffectivePolicy{Generation: 1, WildcardBudget: 100}
 }
+
+// buildStart is a NetdStart of the build VM.
+func buildStart() *egressv1.HostdToNetd {
+	m := egressmsg.NewNetdStart(egressmsg.BuildVM, gen, link)
+	m.Mode = egressv1.Mode_MODE_BUILD
+	return &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: m}}
+}
+
+func buildConnect(vmName string, generation uint64) *egressv1.HostdToNetd {
+	return &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_BuildConnect{
+		BuildConnect: &egressv1.BuildConnect{Vm: vmName, Generation: generation},
+	}}
+}

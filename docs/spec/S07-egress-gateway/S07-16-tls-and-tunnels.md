@@ -128,6 +128,33 @@ A proxy that runs inside the guest doesn't need an exception. The
 connections it opens are ordinary streams to synthetic addresses,
 checked as above. No tool needs proxy settings (FR08-no-proxy-config).
 
+### `TRACE` and `TRACK`
+
+A request with the method `TRACE` or `TRACK` is refused with a `403`
+and the rule `http-trace`, whatever policy allows. A server that
+answers it echoes the request it got, with the credential the
+injection step added (SEC04-no-guest-secrets). Any other spelling of
+them fails the policy step's `http-method-form`
+(S07-19-request-decisions).
+
+### Method overrides
+
+HTTP policy matches the method of the request line. Some servers and
+frameworks take the method from a header field instead, so an allowed
+`POST` could reach them as a `DELETE` on the same path. A request with
+an `X-HTTP-Method-Override`, `X-HTTP-Method` or
+`X-Method-Override` field is refused with a `403` and the rule
+`http-method-override`, whatever policy allows. The check runs before
+HTTP policy and before anything goes upstream.
+
+The check matches the field name without case, and with any byte other
+than a letter or a digit read as `-`, since some servers map each such
+byte to `_` before the application sees the field. So
+`X.HTTP.Method.Override` matches too. Any value is refused, an empty
+one included. A field that a `Connection` names is refused too, though
+it would never go upstream. A `_method` parameter in the query or the
+body isn't checked (I876).
+
 ### Not relaxed by audit mode or approvals
 
 A host and port in `audit` relaxes exactly two refusals:
@@ -154,11 +181,13 @@ the rule `audit-allowed` and the rule it broke
 - `anonymous-binding-read-only`;
 - the dependency gate's refusals (S07-12-dependency-gate);
 - `port-not-allowed`;
-- the `http-tunnel` refusal;
+- the `http-tunnel`, `http-trace` and `http-method-override`
+  refusals;
 - the `tls-*` refusals;
 - the `stream-*` resets;
-- `http-header-timeout`, `http-header-size` and
-  `http-transfer-coding`;
+- `http-header-timeout`, `http-header-size`, `http-transfer-coding`,
+  `http-body-timeout` and `http-idle-timeout`;
+- `upstream-request-failed`;
 - `upstream-address-refused`, `upstream-tls-verify` and
   `upstream-tls-failed`.
 

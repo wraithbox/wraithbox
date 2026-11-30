@@ -3,7 +3,8 @@
 // the command does, and the command goes on only when the person types
 // the answer word. It is refused without a terminal, and no flag skips
 // the question. `wb vm reset-data` uses it, and `wb vm reset-ca` and `wb
-// gate reset go-clock` are to (S05-03-management-commands).
+// gate reset go-clock` are to (S05-03-management-commands,
+// S07-14-go-lookups).
 //
 // The terminal comes from an opener, internal/platform/tty.Open in wb,
 // never from standard input or output: a script that pipes an answer

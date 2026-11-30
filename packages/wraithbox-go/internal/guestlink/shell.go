@@ -28,6 +28,12 @@ const (
 	// spare. Set on the call, so gRPC never decodes more before the
 	// frame checks of internal/hostd/shells (SEC13-bounded-resources).
 	ShellMaxRecvMsgSize = 64 << 10
+	// SessionMaxSendMsgSize is the send cap of a Session stream: a
+	// SessionStart with the 1 MiB of arguments wb-hostd takes
+	// (S04-08-records-and-bounds), and 64 KiB for its other fields.
+	// wb-guestd takes a start of the same size
+	// (guestd.SessionStartMaxRecvMsgSize), and nothing else over 64 KiB.
+	SessionMaxSendMsgSize = 1<<20 + 64<<10
 )
 
 // UnlockUser asks wb-guestd to unlock project user uid for a session
@@ -49,4 +55,12 @@ func (l *Link) UnlockUser(ctx context.Context, uid uint32, log *slog.Logger) err
 // on the call. The stream ends with ctx.
 func (l *Link) Shell(ctx context.Context) (guestv1.GuestService_ShellClient, error) {
 	return l.Client().Shell(ctx, grpc.MaxCallRecvMsgSize(ShellMaxRecvMsgSize))
+}
+
+// Session opens a GuestService.Session stream, with ShellMaxRecvMsgSize
+// and SessionMaxSendMsgSize set on the call: an agent session's frames
+// have a shell's bounds, and its report is far smaller. The stream ends
+// with ctx.
+func (l *Link) Session(ctx context.Context) (guestv1.GuestService_SessionClient, error) {
+	return l.Client().Session(ctx, grpc.MaxCallRecvMsgSize(ShellMaxRecvMsgSize), grpc.MaxCallSendMsgSize(SessionMaxSendMsgSize))
 }

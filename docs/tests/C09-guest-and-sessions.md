@@ -38,6 +38,11 @@ S13-guest-confinement, S15-04-guest-admin, S15-05-admin-path
   other than 0, a project ID of its form and a count of at most 1001,
   and formats back to the same bytes (S06-10-leftover-processes, "Kill
   IDs and records").
+- The checks of a session report in `wb-hostd`,
+  `FuzzGuestSessionReport` in `internal/hostd/sessions`: a report of
+  any bytes is accepted only for its session, with an exit code from 0
+  to 255 or a signal from 1 to 64. A refusal's message has no guest
+  text (S06-09-session-lifecycle, "Ending").
 
 ## Conformance
 
@@ -448,11 +453,18 @@ place of `zsh`:
   refused with its rule and nothing started.
 - See the program's exact environment, and the replica owned by the
   user with mode 0600.
+- Send a host `TERM` the guest's terminfo database has, one it lacks,
+  and malformed ones such as `../x`, and see the first kept and the
+  others replaced by `xterm-256color`, logged with `shell-term-unknown`
+  or `shell-term-malformed` (`TestGuestTerm`,
+  `TestEnvironmentTermFallback`).
 - End the stream on a live connection and see a hangup. End it with the
   link and see the shell left to the stop loop.
 - `FuzzHelperReport`: arbitrary report bytes never give an exit code
   outside 0 to 255, a signal outside 1 to 64, or a report after the
   exit.
+- `FuzzGuestTerm`: an arbitrary `TERM` is kept only as a well-formed
+  name with an entry, and becomes `xterm-256color` otherwise.
 
 Debug shells in V1-M2 (S06-08-projects-and-sessions, "Debug shells in
 V1-M2"), unit tests of `wb-hostd` in `internal/hostd/shells`,
@@ -538,12 +550,12 @@ it adds. It checks:
 - `wb vm stop` is refused, naming the shell, while a shell is open.
 
 The checks that need a terminal are attended, run by hand with
-`wb shell --project P` in the work VM. When the host's `TERM` has no
-terminfo entry in the guest, such as Ghostty's `xterm-ghostty`, run
-`export TERM=xterm-256color` in the guest shell first (I474). They
-check:
+`wb shell --project P` in the work VM. They check:
 
 - the terminal's title and the label line;
+- in a terminal whose `TERM` the guest has no entry for, such as
+  Ghostty's `xterm-ghostty`, `echo $TERM` shows `xterm-256color` and
+  `clear` clears the screen (I474);
 - `tty` names a PTY, and `ps -o sess,pgid,uid -p $$` shows the shell
   as its session's leader, as the project user;
 - after a window resize, `stty size` shows the new size;
@@ -561,6 +573,45 @@ check:
   The `nohup` check waits on I475, because macOS `nohup` fails in
   the session helper's session;
 - the second conformance case of C10, in a real terminal.
+
+Agent sessions in `wb-hostd`, unit tests in `internal/hostd/sessions`
+and `internal/hostd/hostservice` (`session_unix_test.go`), with a fake
+guest. Each checks the session's record in `state.db` and the audit
+entry with its rule:
+
+- `TestSessionOpenToEnded`: open a session while the data mount is
+  pending, and see a waiting message and the record starting. Then see
+  it opened, the record running, the agent's output, and the record
+  ended with exit code 0 once the report is in. See the report
+  acknowledged after that, and the project user killed.
+- `TestSessionRefused` and `TestSessionFlagNamesArrival`: send an open
+  out of form, past each bound, for an unknown project, and with
+  `--learn`, `--ephemeral` and `--isolated` of a project in the work VM.
+  See each refused with its rule, nothing registered or unlocked, and
+  each flag's refusal name when it comes.
+- `TestSessionAdmissionRefused`: see a session refused past 64
+  sessions and shells of a VM, in an isolated VM another project has,
+  and in a VM run with processes left. See a refusal after the record
+  exists end the session as a failed start.
+- `TestSessionParallel`: run two sessions of one project, and see the
+  project user killed once, after the second ends.
+- `TestSessionClientClose`: send a hangup frame, and close the stream.
+  See the guest get the hangup, the record go to ending, and to ended
+  by the report.
+- `TestSessionReportFailures`: report an exit code of 256, signals 0
+  and 65, a push that `receive-pack` didn't confirm, and a failed push.
+  See each end as a failure with its rule, so `wb` exits with 255.
+- `TestSessionRelayGuestStopsReading` and `TestSessionRelayAckBounded`:
+  have the guest stop reading. See wb's closed stream still hang up the
+  session, and the stream cancelled at the ending deadline. See the ack
+  give up after 10 seconds and cancel the stream.
+- `TestVMStopNamesSessions`: run `wb vm stop` with a session running,
+  and see it refused with `vm-live-sessions`. The refusal gives the
+  session's ID, its state, and the way it ends.
+- `TestPlaceRefusedWithSession`: run `wb project place` with a session
+  running, and see it refused with `project-place-has-session`, naming
+  the session.
+- `FuzzGuestSessionReport`, as in "Fuzzing".
 
 Exit codes and lost sessions:
 

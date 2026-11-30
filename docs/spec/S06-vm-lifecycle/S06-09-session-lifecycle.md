@@ -37,6 +37,19 @@ one (SEC10-audit):
 - every transition to paused, lost and ended;
 - each answer it gives `wb-guestd` (S06-11-reconnect-and-recovery).
 
+### Opening a session
+
+`wb-hostd` refuses an open out of its form with `session-open-form`:
+an agent other than `claude`, over 4096 arguments or 1 MiB of them, or
+a NUL byte. It refuses a flag not built yet with
+`session-flag-unavailable`, naming when it comes. Admission checks
+processes left (S06-10-leftover-processes) first. The cap of 64
+sessions and shells per VM comes next, then the isolated VM's one
+project. The VM's state, the mount, and the unlock come last. Once the
+record exists, a refusal ends the session as a failed start. `wb
+project place` is refused with `project-place-has-session`, naming the
+live session.
+
 ### As the project user
 
 Every operation under a project user's home runs in a child process as

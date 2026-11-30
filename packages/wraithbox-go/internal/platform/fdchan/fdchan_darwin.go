@@ -152,7 +152,7 @@ func New(f *os.File, maxRecord int) (*Channel, error) {
 		logRefusal(r, slog.String("file", f.Name()))
 		return nil, r
 	}
-	if err := connected(f); err != nil {
+	if err := Connected(f); err != nil {
 		r := &Refusal{Rule: RuleSocketUnconnected, msg: f.Name() + " has no peer", err: err}
 		logRefusal(r, slog.String("file", f.Name()))
 		return nil, r
@@ -208,9 +208,10 @@ func SocketType(c syscall.Conn) (family, sockType int, err error) {
 	return family, sockType, nil
 }
 
-// connected checks that the socket has a peer: a socketpair end does,
-// until the peer closes.
-func connected(c syscall.Conn) error {
+// Connected checks that the socket has a peer, with getpeername: a
+// socketpair end does, until the peer closes. A listening or unconnected
+// socket is an error.
+func Connected(c syscall.Conn) error {
 	rc, err := c.SyscallConn()
 	if err != nil {
 		return err

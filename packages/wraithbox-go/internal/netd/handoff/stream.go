@@ -91,16 +91,14 @@ func (st *stream) resetWith(rule netd.Rule, err error) {
 	})
 }
 
-// release closes our copy of wb-proxyd's end, once wb-proxyd holds it,
-// at the hold deadline, or when the stream ends. It reports whether
-// this call closed it.
-func (st *stream) release() bool {
-	f := st.theirs.Swap(nil)
-	if f == nil {
-		return false
+// release closes our copy of wb-proxyd's end, once wb-proxyd holds it
+// or when the stream ends. The hold deadline in relay takes the copy
+// the same way, with a Swap, so only the path that comes first closes
+// it.
+func (st *stream) release() {
+	if f := st.theirs.Swap(nil); f != nil {
+		_ = f.Close()
 	}
-	_ = f.Close()
-	return true
 }
 
 // HandOffStream hands a guest connection to wb-proxyd
@@ -125,16 +123,31 @@ func (s *Sender) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 		return
 	}
 	defer sock.remove(st.id)
+	st.relay(sock, s.streamHold)
+}
+
+// relay copies bytes both ways until both are done, and closes our end.
+// It keeps the copy of the peer's end until the peer's first byte, or
+// for hold at most (StreamHoldTimeout). sock is the hand-off socket the
+// stream went out on, or nil for the build connection, whose end went to
+// wb-hostd on the control channel.
+func (st *stream) relay(sock *socket, hold time.Duration) {
 	defer func() { _ = st.ours.Close() }()
 	defer st.release()
-	hold := time.AfterFunc(s.streamHold, func() {
-		if st.release() {
-			s.rec.Note(netd.RuleStreamHoldExpired,
-				append(f.LogAttrs(), slog.Uint64("stream_id", st.id), slog.Duration("hold", s.streamHold),
-					slog.String("decision", "release-copy"))...)
+	t := time.AfterFunc(hold, func() {
+		// The note comes before the close: closing the copy can give the
+		// guest its FIN and end the stream at once, and the decision is
+		// logged before it takes effect.
+		f := st.theirs.Swap(nil)
+		if f == nil {
+			return
 		}
+		st.rec.Note(netd.RuleStreamHoldExpired,
+			append(st.flow.LogAttrs(), slog.Uint64("stream_id", st.id), slog.Duration("hold", hold),
+				slog.String("decision", "release-copy"))...)
+		_ = f.Close()
 	})
-	defer hold.Stop()
+	defer t.Stop()
 	up := make(chan struct{})
 	go func() {
 		defer close(up)
@@ -287,13 +300,16 @@ func guestWriteRule(err error) netd.Rule {
 // hand-off socket before a stream's socket so that wb-netd resets it
 // (S07-05-stream-hand-off, "Resets"). Otherwise end of file gives the
 // guest a FIN, and any other error an RST recorded with
-// proxyd-stream-read-failed.
+// proxyd-stream-read-failed. The build connection has no hand-off
+// socket, and sock is nil.
 func (st *stream) end(sock *socket, readErr error) {
-	sock.drain()
+	if sock != nil {
+		sock.drain()
+	}
 	switch {
 	case st.resetByProxyd.Load():
 		st.resetWith(netd.RuleStreamReset, nil)
-	case sock.isEnded():
+	case sock != nil && sock.isEnded():
 		// isEnded returned after the socket's end recorded
 		// handoff-socket-ended, so this reset comes after the record. The
 		// end resets the stream too, and reset runs once.

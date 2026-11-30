@@ -144,12 +144,13 @@ func (l *hostLogs) close() {
 	_ = l.file.Close()
 }
 
-// host is what wb-hostd serves. Only server, projects and shells are set
-// in refusing mode.
+// host is what wb-hostd serves. Only server, projects, shells and
+// sessions are set in refusing mode.
 type host struct {
 	server   *hostservice.Server
 	projects *hostservice.ProjectServer
 	shells   *hostservice.ShellServer
+	sessions *hostservice.SessionServer
 	registry *shells.Registry
 	vms      *vm.Manager
 	provider *vmdprovider.Provider
@@ -185,6 +186,7 @@ func refusingHost(ctx context.Context, log *slog.Logger, r *startup.Refusing) *h
 		server:   &hostservice.Server{Refusing: r, Log: log},
 		projects: &hostservice.ProjectServer{Refusing: r, Log: log},
 		shells:   &hostservice.ShellServer{Refusing: r, Log: log},
+		sessions: &hostservice.SessionServer{Refusing: r, Log: log},
 	}
 }
 
@@ -291,7 +293,10 @@ func newHost(ctx context.Context, o options, bundle string, ready *startup.Host,
 			Store: ready.State, Git: hostservice.CheckGit(ctx, ready.Config.Git, aw), Audit: aw, Log: log,
 			UsersRemoved: links.SendUserRemovals,
 		},
-		shells:   &hostservice.ShellServer{Store: ready.State, VMs: m, Links: links, Shells: registry, Audit: aw, Log: log},
+		shells: &hostservice.ShellServer{Store: ready.State, VMs: m, Links: links, Shells: registry, Audit: aw, Log: log},
+		sessions: &hostservice.SessionServer{
+			Store: ready.State, VMs: m, Links: links, Shells: registry, Kills: tracker, Audit: aw, Log: log,
+		},
 		registry: registry,
 		vms:      m, provider: provider, links: links, audit: aw, closeDB: ready.State.Close,
 	}, nil
@@ -379,8 +384,8 @@ func (h *host) close(ctx context.Context) {
 // (SEC12-least-privilege).
 //
 // The server never pings a connection: a wb stopped with job control
-// can't answer, and keeps its shell. Only a closed connection ends a
-// shell (S06-09-session-lifecycle, "Closing the terminal ends the
+// can't answer, and keeps its shell or session. Only a closed connection
+// ends one (S06-09-session-lifecycle, "Closing the terminal ends the
 // session").
 func serve(ctx context.Context, o options, log *slog.Logger, ln *localipc.Listener, h *host) error {
 	srv := grpc.NewServer(grpc.Creds(grpccreds.New(log, o.Version)),
@@ -389,6 +394,7 @@ func serve(ctx context.Context, o options, log *slog.Logger, ln *localipc.Listen
 	hostdv1.RegisterHostServiceServer(srv, h.server)
 	hostdv1.RegisterProjectServiceServer(srv, h.projects)
 	hostdv1.RegisterShellServiceServer(srv, h.shells)
+	hostdv1.RegisterSessionServiceServer(srv, h.sessions)
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
 	log.LogAttrs(ctx, slog.LevelInfo, "wb-hostd serving", slog.String("endpoint", localipc.HostdEndpoint))

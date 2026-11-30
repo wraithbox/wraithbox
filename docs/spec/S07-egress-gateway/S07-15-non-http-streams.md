@@ -112,13 +112,99 @@ A client with no ALPN list gets HTTP/1.1.
   runs on. Only then does `wb-proxyd` hand the stream to the HTTP
   checks, which resolve and connect upstream at the first request
   that passes them.
-- **Each later request** on the stream has a deadline fixed in code,
-  from its first byte to the end of its headers. A request past it
-  ends the stream with the rule `http-header-timeout`
-  (SEC13-bounded-resources).
+- **Each request** on the stream has a deadline fixed in code, from its
+  first byte to the end of its headers. For the first request it runs
+  from the hand-over to the HTTP checks. A request past it ends the
+  stream with the rule `http-header-timeout`
+  (SEC13-bounded-resources). The other bounds of an HTTP/1.1 stream
+  are in "HTTP/1.1 connections", below.
 - **Protocol switches.** An upstream `101 Switching Protocols` answer
   resets the stream with the rule `http-tunnel`. The exception is a
-  WebSocket upgrade that the host's policy allowed.
+  WebSocket upgrade that the host's policy allowed, answered with
+  `Upgrade: websocket`. It relays both ways unchanged. Each
+  policy recompute checks it again ("HTTP/1.1 connections").
+
+### HTTP/1.1 connections
+
+On an inspected HTTP/1.1 stream `wb-proxyd` opens the upstream connection at the
+first request that passes the steps of S07-08-requests-and-credentials,
+"Order of the steps", and keeps it for the stream's
+later requests. A stream whose requests are all refused opens none.
+These bounds are fixed in code (SEC13-bounded-resources):
+
+| Bound | Value | On expiry |
+| ----- | ----- | --------- |
+| A request's head, from its first byte | 10 s | reset, `http-header-timeout` |
+| From a response's end to the next request | 2 min | close, `http-idle-timeout` |
+| The read of the kept connection before a later request goes upstream | 1 ms | the request goes upstream |
+| Each pause inside a request body | 30 s | reset, `http-body-timeout` |
+| The first write upstream on plain HTTP, the first request head | 5 s | `502`, `upstream-request-failed` |
+| Each later write upstream | 30 s | `502`, `upstream-request-failed` |
+| From a request's end to its response head | 10 min | `502`, `upstream-request-failed` |
+| Each pause inside a response body | 5 min | reset, `upstream-request-failed` |
+
+Each recompute checks the request whose response is in flight, a
+WebSocket relay or a server-sent event stream included, and resets the
+stream when the new policy no longer allows it (S07-01-per-vm-policy,
+"Open streams"). Between requests there is nothing to check, because
+the next request passes the steps under the policy in effect when it
+arrives. Once a later request passed the steps, the check runs on it
+once more under the policy in effect, so a recompute that landed while
+the steps ran still resets the stream.
+
+The policy step gives this check, and without one every request gets
+`http-step-missing` and none goes upstream. A nil check fails as
+`http-open-check-missing`, and the stream is reset with
+`policy-recomputed`. The step that holds a request's binding, the
+injection step, must also fail the check when that binding is gone or
+changed. This page only states that contract.
+
+A body has no total cap: it streams through with constant memory. A
+response head, with the interim answers before it, is capped at 1 MiB,
+and one over the cap gets a `502` with `upstream-request-failed`.
+
+A refusal answers with a short `text/plain` body that names the rule
+and the host, never the guest's bytes, and `Connection: close`. The
+stream ends after it, and the refusal is logged with its rule.
+
+#### Upstream failures
+
+An upstream connection that fails to open gets a `502` that names its
+rule (S07-07-hosts-and-modes). The answer never holds the error's
+text, which can hold names from the server's certificate. When the
+upstream fails before its response began, the guest gets a `502` with the
+rule `upstream-request-failed`. A response body that breaks off resets
+the stream, so the guest can't take it for whole.
+
+A kept connection that the server closed before any byte of the
+response is the exception: `wb-proxyd` closes the stream to the guest
+with no answer, as a server's idle close would, and logs it with
+`upstream-idle-close`. The client retries on a new stream.
+
+`wb-proxyd` reads the kept connection while the stream waits for the
+next request. The server's close then closes the stream at once,
+unless the next request's first byte has arrived. From that byte the
+server's close no longer ends the stream at once: the request's
+handling does, and a refusal keeps its answer and its record.
+
+Before a later request goes upstream, pipelined or not, `wb-proxyd`
+reads the connection once more for at most 1 ms. Each later request
+waits that 1 ms when the server didn't send a byte. Bytes the server
+sent after its last response that are in the socket by then aren't an
+idle close. The next request gets a `502` with `upstream-request-failed`
+and doesn't go upstream. Bytes that reach the socket only as the
+request goes, or the rest of a TLS record that hasn't arrived by then,
+are read as the start of its response: nothing on the connection tells
+them apart.
+
+The response goes to the guest with HTTP/1.1, the reason phrase of its
+status code, the server's fields without the hop-by-hop ones, through
+the response step, and with the framing `wb-proxyd` sends the body
+with. Interim `1xx` answers other than `101` are dropped, at most 16 of
+them. An upstream `Connection: close`, a body that runs to the
+connection's end, or a body the guest can't read the end of, such as an
+unframed body to an HTTP/1.0 client, closes the guest's stream after
+the response.
 
 ### SSH
 

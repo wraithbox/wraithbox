@@ -51,8 +51,8 @@ anything else uses the connection (S04-08-records-and-bounds, "With
   S04-08-records-and-bounds, each with its rule.
 
 A refusal closes the connection and is logged with its rule, and guest
-text in the record is escaped and cut. `wb-guestd`'s own receive cap is
-64 KiB, because the host sends nothing large.
+text in the record is escaped and cut. `wb-guestd` takes at most
+64 KiB per message, and a session start of up to 1 MiB + 64 KiB.
 
 `wb-guestd` logs one JSON object per line on standard error, as
 `wb-vmd` does. On macOS its LaunchDaemon sends that to a file in the

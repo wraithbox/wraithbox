@@ -3,6 +3,7 @@ package httpreq
 import (
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy/match"
@@ -48,6 +49,11 @@ type ResponseStep interface {
 // sends a request upstream with the guest's credentials or without HTTP
 // policy (SEC04-no-guest-secrets, SEC05-default-deny). The other steps
 // only add checks or credentials, and are skipped when nil.
+//
+// One Steps serves a whole stream. So each step's Apply decides by the
+// stream's Control.Policy() at the moment it runs, the host's current
+// mode included, and never by a policy it kept from the hand-off or an
+// earlier request (S07-01-per-vm-policy, "Open streams").
 type Steps struct {
 	RemoveCredentials Step
 	HeadChecks        []Step
@@ -65,6 +71,13 @@ func (s *Steps) Run(req *Request) *Refusal {
 		return refuse(http.StatusInternalServerError, RuleStepMissing,
 			"the credential removal step or the HTTP policy step is not in place")
 	}
+	// The HTTP/1.1 reader refuses these already. Run checks again for a
+	// request from any other reader, such as HTTP/2's (I499), so a
+	// reader that leaves the check out fails closed
+	// (S07-16-tls-and-tunnels, "Method overrides").
+	if ref := checkMethodOverride(req.Header); ref != nil {
+		return ref
+	}
 	if ref := Canonicalize(req); ref != nil {
 		return ref
 	}
@@ -74,15 +87,8 @@ func (s *Steps) Run(req *Request) *Refusal {
 	if ref := TransferCoding(req); ref != nil {
 		return ref
 	}
-	for _, step := range s.HeadChecks {
-		if step == nil {
-			continue
-		}
-		if ref := step.Apply(req); ref != nil {
-			return ref
-		}
-	}
-	for _, step := range []Step{s.Policy, s.DependencyGate, s.Inject} {
+	// The rest of step 3, then steps 4 to 6.
+	for _, step := range slices.Concat(s.HeadChecks, []Step{s.Policy, s.DependencyGate, s.Inject}) {
 		if step == nil {
 			continue
 		}

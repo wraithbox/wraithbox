@@ -54,3 +54,17 @@ func (ls *Links) OpenShell(ctx context.Context, slot vm.Slot, generation uint64)
 	}
 	return stream, l.Down(), nil
 }
+
+// OpenSession opens a GuestService.Session stream for an agent session,
+// as OpenShell opens a shell's.
+func (ls *Links) OpenSession(ctx context.Context, slot vm.Slot, generation uint64) (guestv1.GuestService_SessionClient, <-chan struct{}, error) {
+	_, l := ls.linkOf(slot, generation)
+	if l == nil {
+		return nil, nil, ls.refuseSession(slot, generation, noLink(slot))
+	}
+	stream, err := l.Session(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("guestconn: open a session in the %s VM: %w", slot, err)
+	}
+	return stream, l.Down(), nil
+}

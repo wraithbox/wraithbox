@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/eventchan"
@@ -32,7 +33,13 @@ const (
 	ruleFailed = "netd-failed"
 )
 
-// daemon is one VM's wb-netd once its start message is read.
+// buildPort is the guest port of the build connection: its sshd
+// (S07-18-build-network, "The connection").
+const buildPort = 22
+
+// daemon is one VM's wb-netd once its start message is read. The build
+// VM's has no event channel, pool or DNS server, and a session VM's no
+// build connection.
 type daemon struct {
 	log     *slog.Logger
 	ch      *channels
@@ -46,6 +53,7 @@ type daemon struct {
 	pool    *synth.Pool
 	dns     *dns.Resolver
 	stack   *stack.Stack
+	conn    *handoff.Build
 }
 
 // serve starts the drain, reads the start message, builds the stack and
@@ -79,6 +87,7 @@ func (d *daemon) start(own string, pol *policies) (hostlink.Kept, error) {
 	var err error
 	d.control, err = hostlink.NewControl(hostlink.ControlConfig{
 		Conn: d.ch.control, Own: own, Log: d.log, Handoff: d.sender, Policy: pol, Period: d, Events: d.late,
+		Build: d,
 	})
 	if err != nil {
 		return hostlink.Kept{}, err
@@ -92,13 +101,29 @@ func (d *daemon) start(own string, pol *policies) (hostlink.Kept, error) {
 // made the resolver.
 func (d *daemon) NewActivePeriod() { d.dns.NewActivePeriod() }
 
+// ConnectBuild makes one try at the build connection
+// (hostlink.BuildConnector). Only Serve calls it, after build made the
+// connection's relay, and only in build mode: a session VM's control
+// channel refuses every BuildConnect first (SEC08-proj-isolation).
+func (d *daemon) ConnectBuild(ctx context.Context, send func(theirs *os.File) error) error {
+	if d.conn == nil {
+		return errors.New("wb-netd: not the build VM's")
+	}
+	return d.conn.ConnectBuild(ctx, send)
+}
+
 // build makes the accounting writer, the event channel, the pool, the
-// DNS server and the stack of the VM the start message named.
+// DNS server and the stack of the VM the start message named, or, for
+// the build VM, the accounting writer, the stack and the build
+// connection.
 func (d *daemon) build(own string, kept hostlink.Kept, pol *policies) error {
 	var err error
 	d.acct, err = hostlink.NewAccounting(hostlink.AccountingConfig{Conn: d.ch.accounting, Own: own, Log: d.log})
 	if err != nil {
 		return err
+	}
+	if kept.Build {
+		return d.buildVM(kept)
 	}
 	d.vm = eventchan.VM{Slot: eventchan.SlotOf(kept.VM), Generation: kept.Generation}
 	d.events, err = eventchan.New(eventchan.Config{Conn: d.ch.events, Logger: d.log, Own: &d.vm})
@@ -124,17 +149,41 @@ func (d *daemon) build(own string, kept hostlink.Kept, pol *policies) error {
 	if err != nil {
 		return err
 	}
-	cfg := netd.Config{
-		GuestMAC: kept.Link.GuestMAC, GatewayMAC: kept.Link.GatewayMAC,
-		Gateway: kept.Link.Gateway, Leased: kept.Link.Leased, Subnet: kept.Link.Subnet,
-		Synthetic: netd.DefaultSynthetic, MTU: netd.DefaultMTU, Caps: netd.DefaultCaps(),
-	}
 	// No DNS over TCP (S07-03-dns): a nil hook resets it with
 	// gateway-port-refused.
-	d.stack, err = stack.New(cfg, d.link, netd.Hooks{
+	d.stack, err = stack.New(stackConfig(kept, false), d.link, netd.Hooks{
 		Stream: netd.HostStateStreams{Policy: d.pool, Host: host}, DNSOverUDP: d.dns, Events: d.late, Log: d.log,
 	})
 	return err
+}
+
+// buildVM makes the build VM's stack, in build mode with no hook, so it
+// refuses all egress (S07-18-build-network, SEC05-default-deny), and the
+// relay of its one connection to the guest's port 22. It has no event
+// channel: its events are logged only.
+func (d *daemon) buildVM(kept hostlink.Kept) error {
+	d.late.none()
+	var err error
+	d.stack, err = stack.New(stackConfig(kept, true), d.link, netd.Hooks{Events: d.late, Log: d.log})
+	if err != nil {
+		return err
+	}
+	d.conn, err = handoff.NewBuild(handoff.BuildConfig{
+		Dial: func(ctx context.Context) (netd.StreamConn, netd.Flow, error) {
+			return d.stack.DialGuest(ctx, buildPort)
+		},
+		Log: d.log, Events: d.late,
+	})
+	return err
+}
+
+// stackConfig is the stack's configuration for the link kept names.
+func stackConfig(kept hostlink.Kept, build bool) netd.Config {
+	return netd.Config{
+		GuestMAC: kept.Link.GuestMAC, GatewayMAC: kept.Link.GatewayMAC,
+		Gateway: kept.Link.Gateway, Leased: kept.Link.Leased, Subnet: kept.Link.Subnet,
+		Synthetic: netd.DefaultSynthetic, MTU: netd.DefaultMTU, Caps: netd.DefaultCaps(), Build: build,
+	}
 }
 
 // run opens the link to the stack and serves until wb-hostd closes the
@@ -149,7 +198,9 @@ func (d *daemon) run(ctx context.Context) int {
 	poolDone := make(chan struct{})
 	go func() {
 		defer close(poolDone)
-		d.pool.Run(ctx)
+		if d.pool != nil {
+			d.pool.Run(ctx)
+		}
 	}()
 	go func() { stackDone <- d.stack.Run(ctx) }()
 	go func() { controlDone <- d.control.Serve(ctx) }()

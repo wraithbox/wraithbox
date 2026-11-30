@@ -91,6 +91,12 @@ func parseRequestLine(line string, b Binding) (*Request, *Refusal) {
 	if equalFold(method, http.MethodConnect) {
 		return nil, refuse(http.StatusForbidden, RuleTunnel, "a CONNECT request")
 	}
+	// A server that answers TRACE echoes the request it got, with the
+	// credential the injection step added (SEC04-no-guest-secrets). Other
+	// spellings fail the policy step's http-method-form.
+	if method == "TRACE" || method == "TRACK" {
+		return nil, refuse(http.StatusForbidden, RuleTrace, "a TRACE or TRACK request")
+	}
 	if proto != "HTTP/1.1" && proto != "HTTP/1.0" {
 		return nil, formError("the version is not HTTP/1.1 or HTTP/1.0")
 	}
@@ -133,6 +139,12 @@ func parseField(line string) (string, string, *Refusal) {
 		return "", "", formError("a header field name has whitespace before its colon")
 	case !isToken(name):
 		return "", "", formError("a header field name is not a token")
+	case strings.IndexByte(name, '_') >= 0:
+		// Some servers and frameworks read `_` in a field name as `-`,
+		// so `X_Api_Key` would reach them as a credential header that
+		// the credential removal step, which matches names exactly,
+		// didn't remove (SEC04-no-guest-secrets).
+		return "", "", formError("a header field name has an underscore")
 	}
 	value = strings.Trim(value, " \t")
 	for i := range len(value) {
@@ -147,15 +159,18 @@ func parseField(line string) (string, string, *Refusal) {
 }
 
 // checkFields checks the fields the request form and the framing read:
-// one `Host` bound to the stream, at most one `Content-Length` of
-// digits, the `Upgrade` and the `Expect`. The transfer coding step
-// checks `Transfer-Encoding`, which this records.
+// one `Host` bound to the stream, no method-override field, at most one
+// `Content-Length` of digits, the `Upgrade` and the `Expect`. The
+// transfer coding step checks `Transfer-Encoding`, which this records.
 func checkFields(req *Request) *Refusal {
 	hosts := req.Header.Values("Host")
 	if len(hosts) != 1 {
 		return formError("the request has " + strconv.Itoa(len(hosts)) + " Host fields, not one")
 	}
 	if ref := checkAuthority(hosts[0], req.Binding, "the Host field"); ref != nil {
+		return ref
+	}
+	if ref := checkMethodOverride(req.Header); ref != nil {
 		return ref
 	}
 	if ref := parseContentLength(req); ref != nil {
@@ -192,6 +207,56 @@ func removeRecorded(h http.Header) {
 	for _, name := range recorded {
 		h.Del(name)
 	}
+}
+
+// methodOverrides are the header fields that some servers and
+// frameworks read as the request's method in place of the request
+// line's, folded by foldFieldName (S07-16-tls-and-tunnels, "Method
+// overrides").
+var methodOverrides = []string{"x-http-method-override", "x-http-method", "x-method-override"}
+
+// checkMethodOverride refuses a request that carries a method-override
+// field, with any value, an empty one included. It compares each name
+// folded by foldFieldName, so a name in another case, or with another
+// separator such as `X.HTTP.Method.Override` that a server maps to the
+// same variable, matches too. An upstream that honors the field would
+// turn a `POST` the method rules allowed into a `DELETE` on the same
+// path, so the request is refused with a 403 and http-method-override
+// before any step, the HTTP policy among them, and before anything goes
+// upstream (S07-16-tls-and-tunnels, "Method overrides";
+// SEC05-default-deny). The reader runs it before removeRecorded drops
+// the fields a `Connection` names, so naming the field there doesn't
+// hide it, and Steps.Run runs it again for a request from any reader.
+func checkMethodOverride(h http.Header) *Refusal {
+	for name := range h {
+		folded := foldFieldName(name)
+		for _, override := range methodOverrides {
+			if folded == override {
+				// The detail names the entry of the list above, never
+				// the guest's bytes.
+				return refuse(http.StatusForbidden, RuleMethodOverride, "the request has a "+override+" field")
+			}
+		}
+	}
+	return nil
+}
+
+// foldFieldName lowers each ASCII letter of name and maps every byte
+// that isn't a letter or a digit to `-`, as servers that pass fields to
+// an application as variables do: lighttpd maps each such byte to `_`
+// for CGI, FastCGI and SCGI (S07-16-tls-and-tunnels, "Method
+// overrides").
+func foldFieldName(name string) string {
+	b := []byte(name)
+	for i, c := range b {
+		switch c = lower(c); {
+		case 'a' <= c && c <= 'z', '0' <= c && c <= '9':
+			b[i] = c
+		default:
+			b[i] = '-'
+		}
+	}
+	return string(b)
 }
 
 // maxLengthDigits keeps a Content-Length within an int64.

@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -114,6 +117,15 @@ func (c *countTargets) NewActivePeriod() {
 	c.periods++
 }
 
+// failBuild is a BuildConnector whose every try fails, and which
+// counts its tries.
+type failBuild struct{ tries atomic.Int32 }
+
+func (b *failBuild) ConnectBuild(context.Context, func(*os.File) error) error {
+	b.tries.Add(1)
+	return errors.New("connection refused")
+}
+
 // frames splits fuzz bytes into messages. Each frame is a flags byte, a
 // 2-byte record length and the record. With flag 1 a payload pipe
 // follows: a 2-byte length and the bytes written to it.
@@ -155,7 +167,10 @@ func pipeWith(t *testing.T, b []byte) *os.File {
 // accounting channel and hand-off socket. Whatever they hold, wb-netd
 // sends no name report, release, stream or accounting record: on each
 // channel only its version record, and on the control channel one
-// PolicyAck per policy it applied.
+// PolicyAck per policy it applied and a BuildConnectFailed per refused
+// build connect. A session VM's wb-netd never tries the build
+// connection, and the build VM's applies no policy and takes no
+// hand-off socket (S07-18-build-network).
 func FuzzNetdControl(f *testing.F) {
 	frame := func(m proto.Message, payload proto.Message) []byte {
 		rec, _ := egressmsg.Marshal(m)
@@ -188,6 +203,11 @@ func FuzzNetdControl(f *testing.F) {
 	f.Add(cat(version, change), cat(reset))
 	f.Add(cat(version, start, period, change, period), cat(version))
 	f.Add(cat(version, start, frame(activePeriodStart("isolated"), nil), period), cat(version))
+	connect := frame(buildConnect(egressmsg.BuildVM, gen), nil)
+	f.Add(cat(version, start, connect, frame(buildConnect(vm, gen), nil), change), cat(version))
+	bStart := frame(buildStart(), &egressv1.NetdStartPayload{})
+	f.Add(cat(version, bStart, sock, change, period, connect, connect), cat(version))
+	f.Add(cat(version, bStart, frame(buildConnect(egressmsg.BuildVM, gen+1), nil), bStart), cat(version))
 	f.Fuzz(func(t *testing.T, control, proxyd []byte) {
 		log := slog.New(slog.DiscardHandler)
 
@@ -196,21 +216,29 @@ func FuzzNetdControl(f *testing.F) {
 		conn := newFakeConn(msgs)
 		tg := &countTargets{}
 		cev := &nt.Events{}
+		build := &failBuild{}
 		c, err := hostlink.NewControl(hostlink.ControlConfig{
-			Conn: conn, Own: nt.Own, Log: log, Handoff: tg, Policy: tg, Period: tg, Events: cev,
+			Conn: conn, Own: nt.Own, Log: log, Handoff: tg, Policy: tg, Period: tg, Events: cev, Build: build,
+			BuildRetryWait: time.Millisecond,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, startErr := c.Start()
+		k, startErr := c.Start()
 		if startErr == nil {
 			_ = c.Serve(context.Background())
 		} else {
 			periods = 0
 		}
+		if k.Build {
+			periods = 0
+		}
 		checkControlSends(t, conn, tg)
 		checkPeriods(t, tg, periods)
 		checkControlEvents(t, c, cev)
+		if n := build.tries.Load(); n != 0 && !k.Build {
+			t.Fatalf("control: a session VM's wb-netd made %d build tries", n)
+		}
 
 		hs := newFakeConn(frames(t, proxyd))
 		sev := &nt.Events{}
@@ -270,20 +298,28 @@ func onlyVersion(t *testing.T, what string, c *fakeConn) {
 }
 
 // checkControlEvents checks that the control channel's only events are
-// its refusals of hand-off sockets, counted in order: no pipe is taken
+// refusals: of hand-off sockets, of build connects, and of messages
+// build mode doesn't take, each rule counted in order. No pipe is taken
 // as a hand-off socket, so each one it read is refused on the event
 // channel (S07-20-handoff-sockets, "Audit"). Every refusal the
 // control's recorder counted reached the event channel.
 func checkControlEvents(t *testing.T, c *hostlink.Control, ev *nt.Events) {
 	t.Helper()
-	list := ev.List()
-	for i, e := range list {
-		if e.Decision != netd.Refuse || e.Rule != netd.RuleHandoffSocketRefused || e.Count != uint64(i+1) {
-			t.Fatalf("control: event %d is %+v, want refuse handoff-socket-refused with count %d", i, e, i+1)
+	rules := []netd.Rule{netd.RuleHandoffSocketRefused, netd.RuleBuildConnectRefused, netd.RuleBuildModeRefused}
+	counts := map[netd.Rule]uint64{}
+	for i, e := range ev.List() {
+		if !slices.Contains(rules, e.Rule) {
+			t.Fatalf("control: event %d is %+v, not a refusal", i, e)
+		}
+		counts[e.Rule]++
+		if e.Decision != netd.Refuse || e.Count != counts[e.Rule] {
+			t.Fatalf("control: event %d is %+v, want refuse with count %d", i, e, counts[e.Rule])
 		}
 	}
-	if n := c.Recorder().Count(netd.RuleHandoffSocketRefused); uint64(len(list)) != n {
-		t.Fatalf("control: %d events, but the recorder counted %d of handoff-socket-refused", len(list), n)
+	for _, rule := range rules {
+		if n := c.Recorder().Count(rule); counts[rule] != n {
+			t.Fatalf("control: %d events of %s, but the recorder counted %d", counts[rule], rule, n)
+		}
 	}
 }
 
@@ -309,23 +345,32 @@ func checkSocketEnded(t *testing.T, ev *nt.Events) {
 }
 
 // checkControlSends checks that the control channel sent its version
-// record, then one PolicyAck per applied policy, and no hand-off socket
-// was taken: a pipe is never a datagram socket.
+// record, then one PolicyAck per applied policy and BuildConnectFailed
+// with build-connect-refused for refused build connects, and no
+// descriptor: no try succeeds. No hand-off socket was taken: a pipe is
+// never a datagram socket.
 func checkControlSends(t *testing.T, c *fakeConn, tg *countTargets) {
 	t.Helper()
 	sent, fds := c.sends()
 	if len(sent) == 0 || !bytes.Equal(sent[0], hostversion.Record(nt.Own)) || fds != 0 {
 		t.Fatalf("control: sent %d records and %d descriptors", len(sent), fds)
 	}
+	acks := 0
 	for _, rec := range sent[1:] {
 		m, ref := egressmsg.DecodeNetdToHostd(rec, false)
-		if ref != nil || m.GetPolicyAck() == nil {
-			t.Fatalf("control: sent %x, not a PolicyAck", rec)
+		switch {
+		case ref != nil:
+			t.Fatalf("control: sent %x, refused: %v", rec, ref)
+		case m.GetPolicyAck() != nil:
+			acks++
+		case m.GetBuildConnectFailed().GetRule() == egressmsg.RuleBuildConnectRefused:
+		default:
+			t.Fatalf("control: sent %v, not a PolicyAck or a refused build connect", m)
 		}
 	}
 	tg.mu.Lock()
 	defer tg.mu.Unlock()
-	if tg.applied != len(sent)-1 || tg.replaced != 0 {
-		t.Fatalf("control: %d policies applied, %d acknowledgments, %d sockets taken", tg.applied, len(sent)-1, tg.replaced)
+	if tg.applied != acks || tg.replaced != 0 {
+		t.Fatalf("control: %d policies applied, %d acknowledgments, %d sockets taken", tg.applied, acks, tg.replaced)
 	}
 }

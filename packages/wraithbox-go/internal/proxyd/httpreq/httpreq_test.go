@@ -90,6 +90,7 @@ func TestC02RequestHeadRefusals(t *testing.T) {
 		{"folded field", "GET / HTTP/1.1\r\n" + host + "X-A: 1\r\n  2\r\n\r\n"},
 		{"whitespace before colon", "GET / HTTP/1.1\r\nHost : example.com\r\n\r\n"},
 		{"field name not a token", "GET / HTTP/1.1\r\n" + host + "X(A: 1\r\n\r\n"},
+		{"underscore in a field name", "GET / HTTP/1.1\r\n" + host + "X_Api_Key: k\r\n\r\n"},
 		{"field with no colon", "GET / HTTP/1.1\r\n" + host + "X-A\r\n\r\n"},
 		{"control byte in a value", "GET / HTTP/1.1\r\n" + host + "X-A: a\x01b\r\n\r\n"},
 		{"byte over 0x7E in a value", "GET / HTTP/1.1\r\n" + host + "X-A: caf\xc3\xa9\r\n\r\n"},
@@ -301,6 +302,71 @@ func TestC02Tunnels(t *testing.T) {
 	req, err := read(t, "GET / HTTP/1.1\r\n"+host+"Upgrade: WebSocket\r\nConnection: Upgrade\r\n\r\n")
 	if err != nil || !req.WebSocket {
 		t.Fatalf("a WebSocket upgrade: %v, WebSocket %v", err, req != nil && req.WebSocket)
+	}
+}
+
+// TestC02Trace sees `TRACE` and `TRACK` refused with a 403 and
+// http-trace by the reader, before any step (S07-16-tls-and-tunnels,
+// "`TRACE` and `TRACK`").
+func TestC02Trace(t *testing.T) {
+	for _, method := range []string{"TRACE", "TRACK"} {
+		_, err := read(t, method+" / HTTP/1.1\r\n"+host+"\r\n")
+		wantRefusal(t, err, http.StatusForbidden, RuleTrace)
+	}
+	// Another spelling is a method of its own, which the policy step's
+	// http-method-form check refuses.
+	if _, err := read(t, "trace / HTTP/1.1\r\n"+host+"\r\n"); err != nil {
+		t.Errorf("trace: %v, want the head read for the policy step", err)
+	}
+}
+
+// TestC02MethodOverride sees a request with a method-override field
+// refused with a 403 and http-method-override by the reader, before any
+// step, in any case of the field's name, with any other separator, with
+// any value, repeated, and named in `Connection` (S07-16-tls-and-tunnels,
+// "Method overrides").
+func TestC02MethodOverride(t *testing.T) {
+	var fields []string
+	for _, name := range []string{"X-HTTP-Method-Override", "X-HTTP-Method", "X-Method-Override"} {
+		fields = append(fields,
+			name+": DELETE\r\n",
+			strings.ToLower(name)+": PUT\r\n",
+			strings.ToUpper(name)+": PATCH\r\n",
+			name+":\r\n",
+			name+": GET\r\n"+name+": DELETE\r\n",
+			"Connection: "+name+"\r\n"+name+": DELETE\r\n",
+		)
+		// A server that maps every byte but a letter or a digit to `_`
+		// reads these as the same field.
+		for _, sep := range []string{".", "+", "~", "*", "!", "#", "$", "%", "&", "'", "^", "`", "|"} {
+			fields = append(fields, strings.ReplaceAll(name, "-", sep)+": DELETE\r\n")
+		}
+	}
+	fields = append(fields, "X-HTTP-Method.Override: DELETE\r\n", "x*http*method*override: DELETE\r\n")
+	for _, field := range fields {
+		_, err := read(t, "POST / HTTP/1.1\r\n"+host+field+"Content-Length: 0\r\n\r\n")
+		wantRefusal(t, err, http.StatusForbidden, RuleMethodOverride)
+	}
+	// Fields whose names only resemble one go on to the steps.
+	for _, field := range []string{"X-HTTP-Method-Overrides: DELETE\r\n", "X-Method: DELETE\r\n", "Method-Override: DELETE\r\n", "XHTTPMethod: DELETE\r\n"} {
+		if _, err := read(t, "POST / HTTP/1.1\r\n"+host+field+"Content-Length: 0\r\n\r\n"); err != nil {
+			t.Errorf("%q: %v, want the head read", field, err)
+		}
+	}
+}
+
+// TestC02MethodOverrideInSteps sees Steps.Run refuse a method-override
+// field with http-method-override before any step, for a request that
+// no reader checked, as one from HTTP/2 could be (S07-16-tls-and-tunnels,
+// "Method overrides").
+func TestC02MethodOverrideInSteps(t *testing.T) {
+	for _, name := range []string{"X-Http-Method-Override", "X-Http-Method", "X.method.override"} {
+		var calls []string
+		req := &Request{Method: http.MethodPost, Path: "/", Header: http.Header{name: {"DELETE"}}, ContentLength: -1}
+		wantRefusal(t, steps(&calls).Run(req), http.StatusForbidden, RuleMethodOverride)
+		if len(calls) != 0 {
+			t.Fatalf("%s: steps ran: %v", name, calls)
+		}
 	}
 }
 

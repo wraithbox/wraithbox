@@ -1,7 +1,8 @@
 # S04-04 - Per-VM Processes
 
 **Purpose:** One `wb-vmd` for each VM, the `wb-vmd-layer` entry of the
-Claude Code layer build, and `wb-diskfmt`, which formats a VM's new
+Claude Code layer build, the `wb-vmd-recipe` entry of a named image's
+recipe, and `wb-diskfmt`, which formats a VM's new
 data disk. The `wb-vmd-install` entry of an image build is in
 S04-10-vmd-install.
 
@@ -28,6 +29,7 @@ environment:
 | `wb-vmd-isolated` | `isolated` |
 | `wb-vmd-install` (S04-10-vmd-install) | `build` |
 | `wb-vmd-layer` ("`wb-vmd-layer`", below) | `layer` |
+| `wb-vmd-recipe` ("`wb-vmd-recipe`", below) | `recipe` |
 
 The slot never comes from the program path or a request. So the slot
 and the bundle come from the same table entry. On hosts without
@@ -61,7 +63,9 @@ restore image check (S04-10-vmd-install). Until the layer build
 is built (V1-M7-image-build), `wb-vmd` refuses the `layer` slot
 (`vmd-slot-layer-unsupported`). `wb-vmd-layer` alone serves `layer`. It
 has no install rules and no restore image check, and it uses the build
-bundle too ("`wb-vmd-layer`", below).
+bundle too ("`wb-vmd-layer`", below). Until the recipe build is built,
+`wb-vmd` refuses the `recipe` slot as well
+(`vmd-slot-recipe-unsupported`), and `wb-vmd-recipe` alone serves it.
 
 ### Reaching an instance
 
@@ -103,6 +107,25 @@ in a fourth fixed entry, `wb-vmd-layer`:
 
 `wb-hostd` clones the parent into the new, empty build bundle with the
 identity check of S06-02-image-build, "Taking the sealed image".
+
+### `wb-vmd-recipe`
+
+A named image's recipe runs in a clone of its parent with a network
+(S06-17-named-images, "The recipe VM"). It runs in a fifth fixed
+entry, `wb-vmd-recipe`, which differs from `wb-vmd-layer` only in
+these:
+
+- Its `WB_VMD_SLOT` is `recipe`, a slot of its own, and its profile
+  parameter is the build bundle too. `wb-hostd` never starts it while
+  `wb-vmd-install` or `wb-vmd-layer` runs.
+- The VM it boots has one network device, whose hand-off socket goes
+  to the recipe VM's own `wb-netd` (S06-17-named-images, "The network
+  of a recipe build").
+- It has no Xcode flag, and refuses a start call that sets one with
+  `vmd-xcode-disk-refused`, as every slot but `layer` does.
+
+So `wb-vmd-layer`'s VM never has a network device, whatever a start
+call says.
 
 ### `wb-diskfmt`
 

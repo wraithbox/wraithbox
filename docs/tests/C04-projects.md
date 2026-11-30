@@ -58,6 +58,9 @@ again or changes its remote, and the project commands.
 - Start a session in a directory whose `.git` is a symbolic link to
   project A's `.git`, and see it refused with the reason and nothing
   registered.
+- Start a session in a repository whose `objects/info/alternates`
+  names project A's objects, and in one whose `config` includes project
+  A's `config`, and see both refused with the fix and nothing registered.
 - Start a session in a directory whose `.git` directory holds a link
   into project A's `.git`, once for each of `config`,
   `config.worktree`, `commondir`, `HEAD`, `objects`, `refs`,

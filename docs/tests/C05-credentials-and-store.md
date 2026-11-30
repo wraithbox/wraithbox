@@ -6,7 +6,7 @@ the credential checks `wb-proxyd` makes on guest requests and server
 responses.
 
 **Verifies:** S15-02-secret-store ("Keychain"), S15-06-binding-commands,
-S15-03-access-rules ("Declared access"), S09-05-credentials, S12-03-host-prerequisites ("Development builds on macOS"),
+S15-03-access-rules ("Declared access", rule 8), S09-05-credentials, S12-03-host-prerequisites ("Development builds on macOS"),
 S10-02-packaging-and-signing, S07-08-requests-and-credentials ("Credential replacement")
 
 ## Unit tests
@@ -110,6 +110,17 @@ Spec: S15-02-secret-store, "Keychain".
   and a profile that is missing, a link, of another team, without a
   team name, or of another team name. See each refused with `keychain-team-mixed` after
   the install, and a nonzero exit (`TestC05SetupTeamMixed`).
+
+### Cleanup of generated items
+
+Spec: S15-03-access-rules, rule 8.
+
+- End a build that passed and one that failed, and see `wb-hostd` start
+  `wb-guestadmin-cleanup`, which deletes that build's
+  `wbadmin/build/<build>` item and logs it (S15-03-access-rules, rule
+  8). Make that run fail, and see `cleanup-failed` logged and the item
+  removed by the next run. The test comes with the end of a build in
+  `wb-hostd`, which no code has yet.
 
 ### wb-credset
 

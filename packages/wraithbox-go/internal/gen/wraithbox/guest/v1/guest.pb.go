@@ -37,6 +37,71 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// WipResult is what became of the session's uncommitted changes
+// (S08-03-pushes, "Session end").
+type WipResult int32
+
+const (
+	// Never sent. wb-hostd refuses a report that holds it, or a value it
+	// doesn't know.
+	WipResult_WIP_RESULT_UNSPECIFIED WipResult = 0
+	// The worktree had nothing to commit.
+	WipResult_WIP_RESULT_NONE WipResult = 1
+	// wb-guestd committed WIP and pushed it. wb-hostd takes this only when
+	// its own receive-pack accepted a push to the session's branch
+	// (S06-09-session-lifecycle, "Returned work comes from the host").
+	WipResult_WIP_RESULT_PUSHED WipResult = 2
+	// The WIP commit failed, and the worktree keeps the changes.
+	WipResult_WIP_RESULT_COMMIT_FAILED WipResult = 3
+	// The push failed, and the worktree keeps the changes.
+	WipResult_WIP_RESULT_PUSH_FAILED WipResult = 4
+)
+
+// Enum value maps for WipResult.
+var (
+	WipResult_name = map[int32]string{
+		0: "WIP_RESULT_UNSPECIFIED",
+		1: "WIP_RESULT_NONE",
+		2: "WIP_RESULT_PUSHED",
+		3: "WIP_RESULT_COMMIT_FAILED",
+		4: "WIP_RESULT_PUSH_FAILED",
+	}
+	WipResult_value = map[string]int32{
+		"WIP_RESULT_UNSPECIFIED":   0,
+		"WIP_RESULT_NONE":          1,
+		"WIP_RESULT_PUSHED":        2,
+		"WIP_RESULT_COMMIT_FAILED": 3,
+		"WIP_RESULT_PUSH_FAILED":   4,
+	}
+)
+
+func (x WipResult) Enum() *WipResult {
+	p := new(WipResult)
+	*p = x
+	return p
+}
+
+func (x WipResult) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WipResult) Descriptor() protoreflect.EnumDescriptor {
+	return file_wraithbox_guest_v1_guest_proto_enumTypes[0].Descriptor()
+}
+
+func (WipResult) Type() protoreflect.EnumType {
+	return &file_wraithbox_guest_v1_guest_proto_enumTypes[0]
+}
+
+func (x WipResult) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WipResult.Descriptor instead.
+func (WipResult) EnumDescriptor() ([]byte, []int) {
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{0}
+}
+
 // TimeReason says why the host sends its time
 // (S06-06-devices-and-warm-start, "When the host sends the time").
 type TimeReason int32
@@ -84,11 +149,11 @@ func (x TimeReason) String() string {
 }
 
 func (TimeReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_wraithbox_guest_v1_guest_proto_enumTypes[0].Descriptor()
+	return file_wraithbox_guest_v1_guest_proto_enumTypes[1].Descriptor()
 }
 
 func (TimeReason) Type() protoreflect.EnumType {
-	return &file_wraithbox_guest_v1_guest_proto_enumTypes[0]
+	return &file_wraithbox_guest_v1_guest_proto_enumTypes[1]
 }
 
 func (x TimeReason) Number() protoreflect.EnumNumber {
@@ -97,7 +162,7 @@ func (x TimeReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TimeReason.Descriptor instead.
 func (TimeReason) EnumDescriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{0}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{1}
 }
 
 type EnsureResult int32
@@ -137,11 +202,11 @@ func (x EnsureResult) String() string {
 }
 
 func (EnsureResult) Descriptor() protoreflect.EnumDescriptor {
-	return file_wraithbox_guest_v1_guest_proto_enumTypes[1].Descriptor()
+	return file_wraithbox_guest_v1_guest_proto_enumTypes[2].Descriptor()
 }
 
 func (EnsureResult) Type() protoreflect.EnumType {
-	return &file_wraithbox_guest_v1_guest_proto_enumTypes[1]
+	return &file_wraithbox_guest_v1_guest_proto_enumTypes[2]
 }
 
 func (x EnsureResult) Number() protoreflect.EnumNumber {
@@ -150,7 +215,7 @@ func (x EnsureResult) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EnsureResult.Descriptor instead.
 func (EnsureResult) EnumDescriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{1}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{2}
 }
 
 type KillResult int32
@@ -190,11 +255,11 @@ func (x KillResult) String() string {
 }
 
 func (KillResult) Descriptor() protoreflect.EnumDescriptor {
-	return file_wraithbox_guest_v1_guest_proto_enumTypes[2].Descriptor()
+	return file_wraithbox_guest_v1_guest_proto_enumTypes[3].Descriptor()
 }
 
 func (KillResult) Type() protoreflect.EnumType {
-	return &file_wraithbox_guest_v1_guest_proto_enumTypes[2]
+	return &file_wraithbox_guest_v1_guest_proto_enumTypes[3]
 }
 
 func (x KillResult) Number() protoreflect.EnumNumber {
@@ -203,7 +268,7 @@ func (x KillResult) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use KillResult.Descriptor instead.
 func (KillResult) EnumDescriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{2}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{3}
 }
 
 type RemoveResult int32
@@ -252,11 +317,11 @@ func (x RemoveResult) String() string {
 }
 
 func (RemoveResult) Descriptor() protoreflect.EnumDescriptor {
-	return file_wraithbox_guest_v1_guest_proto_enumTypes[3].Descriptor()
+	return file_wraithbox_guest_v1_guest_proto_enumTypes[4].Descriptor()
 }
 
 func (RemoveResult) Type() protoreflect.EnumType {
-	return &file_wraithbox_guest_v1_guest_proto_enumTypes[3]
+	return &file_wraithbox_guest_v1_guest_proto_enumTypes[4]
 }
 
 func (x RemoveResult) Number() protoreflect.EnumNumber {
@@ -265,7 +330,7 @@ func (x RemoveResult) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RemoveResult.Descriptor instead.
 func (RemoveResult) EnumDescriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{3}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{4}
 }
 
 type HelloRequest struct {
@@ -570,6 +635,525 @@ func (x *ShellResponse) GetFrame() *v1.ServerFrame {
 	return nil
 }
 
+type SessionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Msg:
+	//
+	//	*SessionRequest_Start
+	//	*SessionRequest_Frame
+	//	*SessionRequest_Ack
+	Msg           isSessionRequest_Msg `protobuf_oneof:"msg"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionRequest) Reset() {
+	*x = SessionRequest{}
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionRequest) ProtoMessage() {}
+
+func (x *SessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionRequest.ProtoReflect.Descriptor instead.
+func (*SessionRequest) Descriptor() ([]byte, []int) {
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SessionRequest) GetMsg() isSessionRequest_Msg {
+	if x != nil {
+		return x.Msg
+	}
+	return nil
+}
+
+func (x *SessionRequest) GetStart() *SessionStart {
+	if x != nil {
+		if x, ok := x.Msg.(*SessionRequest_Start); ok {
+			return x.Start
+		}
+	}
+	return nil
+}
+
+func (x *SessionRequest) GetFrame() *v1.ClientFrame {
+	if x != nil {
+		if x, ok := x.Msg.(*SessionRequest_Frame); ok {
+			return x.Frame
+		}
+	}
+	return nil
+}
+
+func (x *SessionRequest) GetAck() *SessionAck {
+	if x != nil {
+		if x, ok := x.Msg.(*SessionRequest_Ack); ok {
+			return x.Ack
+		}
+	}
+	return nil
+}
+
+type isSessionRequest_Msg interface {
+	isSessionRequest_Msg()
+}
+
+type SessionRequest_Start struct {
+	// The first request, and only the first.
+	Start *SessionStart `protobuf:"bytes,1,opt,name=start,proto3,oneof"`
+}
+
+type SessionRequest_Frame struct {
+	// A later request: a frame from wb.
+	Frame *v1.ClientFrame `protobuf:"bytes,2,opt,name=frame,proto3,oneof"`
+}
+
+type SessionRequest_Ack struct {
+	// The last request: wb-hostd recorded the report, and wb-guestd
+	// deletes its copy (S06-09-session-lifecycle, "Reports kept in the
+	// guest").
+	Ack *SessionAck `protobuf:"bytes,3,opt,name=ack,proto3,oneof"`
+}
+
+func (*SessionRequest_Start) isSessionRequest_Msg() {}
+
+func (*SessionRequest_Frame) isSessionRequest_Msg() {}
+
+func (*SessionRequest_Ack) isSessionRequest_Msg() {}
+
+// SessionStart names the session, its user and its agent, and holds the
+// agent's arguments, the terminal setup and the environment the host
+// adds.
+type SessionStart struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The session id of S05-04-naming ("Session id and branch"), 1 to
+	// 128 bytes. wb-hostd chooses it.
+	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// The project user the session runs as, 1 to 64 bytes. wb-guestd
+	// refuses root and any user that isn't a project user of this VM.
+	User string `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
+	// The agent command name, such as `claude` (S05-01-agent-commands).
+	Agent string `protobuf:"bytes,3,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The agent's arguments as wb gave them: at most 4096, 1 MiB in all,
+	// no NUL byte. wb-hostd checked them before the start.
+	Args  [][]byte  `protobuf:"bytes,4,rep,name=args,proto3" json:"args,omitempty"`
+	Setup *v1.Setup `protobuf:"bytes,5,opt,name=setup,proto3" json:"setup,omitempty"`
+	// The variables the host adds to the session's environment: at most 8,
+	// each a name the agent interface lists, at most once, with a value of
+	// 1 to 256 bytes of printable ASCII (S14-claude-in-guest, "Agent
+	// interface").
+	AgentEnv      []*AgentEnv `protobuf:"bytes,6,rep,name=agent_env,json=agentEnv,proto3" json:"agent_env,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionStart) Reset() {
+	*x = SessionStart{}
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionStart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionStart) ProtoMessage() {}
+
+func (x *SessionStart) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionStart.ProtoReflect.Descriptor instead.
+func (*SessionStart) Descriptor() ([]byte, []int) {
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SessionStart) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SessionStart) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *SessionStart) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *SessionStart) GetArgs() [][]byte {
+	if x != nil {
+		return x.Args
+	}
+	return nil
+}
+
+func (x *SessionStart) GetSetup() *v1.Setup {
+	if x != nil {
+		return x.Setup
+	}
+	return nil
+}
+
+func (x *SessionStart) GetAgentEnv() []*AgentEnv {
+	if x != nil {
+		return x.AgentEnv
+	}
+	return nil
+}
+
+// AgentEnv is one variable of SessionStart.agent_env.
+type AgentEnv struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentEnv) Reset() {
+	*x = AgentEnv{}
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentEnv) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentEnv) ProtoMessage() {}
+
+func (x *AgentEnv) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentEnv.ProtoReflect.Descriptor instead.
+func (*AgentEnv) Descriptor() ([]byte, []int) {
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AgentEnv) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AgentEnv) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+// SessionAck acknowledges the report of the session it names.
+type SessionAck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionAck) Reset() {
+	*x = SessionAck{}
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionAck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionAck) ProtoMessage() {}
+
+func (x *SessionAck) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionAck.ProtoReflect.Descriptor instead.
+func (*SessionAck) Descriptor() ([]byte, []int) {
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SessionAck) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+// SessionResponse is guest input. wb-hostd decodes at most 64 KiB
+// of one.
+type SessionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Msg:
+	//
+	//	*SessionResponse_Frame
+	//	*SessionResponse_Report
+	Msg           isSessionResponse_Msg `protobuf_oneof:"msg"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionResponse) Reset() {
+	*x = SessionResponse{}
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionResponse) ProtoMessage() {}
+
+func (x *SessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionResponse.ProtoReflect.Descriptor instead.
+func (*SessionResponse) Descriptor() ([]byte, []int) {
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SessionResponse) GetMsg() isSessionResponse_Msg {
+	if x != nil {
+		return x.Msg
+	}
+	return nil
+}
+
+func (x *SessionResponse) GetFrame() *v1.ServerFrame {
+	if x != nil {
+		if x, ok := x.Msg.(*SessionResponse_Frame); ok {
+			return x.Frame
+		}
+	}
+	return nil
+}
+
+func (x *SessionResponse) GetReport() *SessionReport {
+	if x != nil {
+		if x, ok := x.Msg.(*SessionResponse_Report); ok {
+			return x.Report
+		}
+	}
+	return nil
+}
+
+type isSessionResponse_Msg interface {
+	isSessionResponse_Msg()
+}
+
+type SessionResponse_Frame struct {
+	// An output or a stopped frame, checked against the bounds of
+	// wraithbox.terminal.v1.
+	Frame *v1.ServerFrame `protobuf:"bytes,1,opt,name=frame,proto3,oneof"`
+}
+
+type SessionResponse_Report struct {
+	// The last response.
+	Report *SessionReport `protobuf:"bytes,2,opt,name=report,proto3,oneof"`
+}
+
+func (*SessionResponse_Frame) isSessionResponse_Msg() {}
+
+func (*SessionResponse_Report) isSessionResponse_Msg() {}
+
+// SessionReport is how a session ended in the guest
+// (S06-09-session-lifecycle, "Ending" and "Reports kept in the guest").
+// Guest input: wb-hostd ends the session as a failure, with the rule
+// `guest-session-report`, when the id isn't the session's or a field is
+// out of its bounds, and with `guest-exit-status` for an exit status out
+// of range.
+type SessionReport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The session's id, as in SessionStart.
+	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// The agent's exit status: a code of 0 to 255, or a signal of 1 to 64.
+	Exit *v1.Exit  `protobuf:"bytes,2,opt,name=exit,proto3" json:"exit,omitempty"`
+	Wip  WipResult `protobuf:"varint,3,opt,name=wip,proto3,enum=wraithbox.guest.v1.WipResult" json:"wip,omitempty"`
+	// The result of the kill loop that followed the session, when no
+	// other session of the project user was left. Unset otherwise.
+	Cleanup       *SessionCleanup `protobuf:"bytes,4,opt,name=cleanup,proto3" json:"cleanup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionReport) Reset() {
+	*x = SessionReport{}
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionReport) ProtoMessage() {}
+
+func (x *SessionReport) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionReport.ProtoReflect.Descriptor instead.
+func (*SessionReport) Descriptor() ([]byte, []int) {
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SessionReport) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SessionReport) GetExit() *v1.Exit {
+	if x != nil {
+		return x.Exit
+	}
+	return nil
+}
+
+func (x *SessionReport) GetWip() WipResult {
+	if x != nil {
+		return x.Wip
+	}
+	return WipResult_WIP_RESULT_UNSPECIFIED
+}
+
+func (x *SessionReport) GetCleanup() *SessionCleanup {
+	if x != nil {
+		return x.Cleanup
+	}
+	return nil
+}
+
+// SessionCleanup is a kill loop's result (S06-10-leftover-processes).
+type SessionCleanup struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// CLEAN or PROCESSES_LEFT.
+	Result KillResult `protobuf:"varint,1,opt,name=result,proto3,enum=wraithbox.guest.v1.KillResult" json:"result,omitempty"`
+	// With PROCESSES_LEFT, 1 to 1001. 0 with CLEAN.
+	ProcessesLeft uint32 `protobuf:"varint,2,opt,name=processes_left,json=processesLeft,proto3" json:"processes_left,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionCleanup) Reset() {
+	*x = SessionCleanup{}
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionCleanup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionCleanup) ProtoMessage() {}
+
+func (x *SessionCleanup) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionCleanup.ProtoReflect.Descriptor instead.
+func (*SessionCleanup) Descriptor() ([]byte, []int) {
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SessionCleanup) GetResult() KillResult {
+	if x != nil {
+		return x.Result
+	}
+	return KillResult_KILL_RESULT_UNSPECIFIED
+}
+
+func (x *SessionCleanup) GetProcessesLeft() uint32 {
+	if x != nil {
+		return x.ProcessesLeft
+	}
+	return 0
+}
+
 type SetTimeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The host's wall clock when it sent the request, in nanoseconds since
@@ -582,7 +1166,7 @@ type SetTimeRequest struct {
 
 func (x *SetTimeRequest) Reset() {
 	*x = SetTimeRequest{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[5]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +1178,7 @@ func (x *SetTimeRequest) String() string {
 func (*SetTimeRequest) ProtoMessage() {}
 
 func (x *SetTimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[5]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +1191,7 @@ func (x *SetTimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTimeRequest.ProtoReflect.Descriptor instead.
 func (*SetTimeRequest) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{5}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetTimeRequest) GetUnixNanos() int64 {
@@ -633,7 +1217,7 @@ type SetTimeResponse struct {
 
 func (x *SetTimeResponse) Reset() {
 	*x = SetTimeResponse{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[6]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -645,7 +1229,7 @@ func (x *SetTimeResponse) String() string {
 func (*SetTimeResponse) ProtoMessage() {}
 
 func (x *SetTimeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[6]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -658,7 +1242,7 @@ func (x *SetTimeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTimeResponse.ProtoReflect.Descriptor instead.
 func (*SetTimeResponse) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{6}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{13}
 }
 
 type MountDataRequest struct {
@@ -679,7 +1263,7 @@ type MountDataRequest struct {
 
 func (x *MountDataRequest) Reset() {
 	*x = MountDataRequest{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[7]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -691,7 +1275,7 @@ func (x *MountDataRequest) String() string {
 func (*MountDataRequest) ProtoMessage() {}
 
 func (x *MountDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[7]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -704,7 +1288,7 @@ func (x *MountDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MountDataRequest.ProtoReflect.Descriptor instead.
 func (*MountDataRequest) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{7}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MountDataRequest) GetVolumeUuid() string {
@@ -731,7 +1315,7 @@ type MountDataResponse struct {
 
 func (x *MountDataResponse) Reset() {
 	*x = MountDataResponse{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[8]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -743,7 +1327,7 @@ func (x *MountDataResponse) String() string {
 func (*MountDataResponse) ProtoMessage() {}
 
 func (x *MountDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[8]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -756,7 +1340,7 @@ func (x *MountDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MountDataResponse.ProtoReflect.Descriptor instead.
 func (*MountDataResponse) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{8}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{15}
 }
 
 // ProjectUser is one project user as wb-hostd keeps it in state.db
@@ -788,7 +1372,7 @@ type ProjectUser struct {
 
 func (x *ProjectUser) Reset() {
 	*x = ProjectUser{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[9]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -800,7 +1384,7 @@ func (x *ProjectUser) String() string {
 func (*ProjectUser) ProtoMessage() {}
 
 func (x *ProjectUser) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[9]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -813,7 +1397,7 @@ func (x *ProjectUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectUser.ProtoReflect.Descriptor instead.
 func (*ProjectUser) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{9}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ProjectUser) GetProjectId() string {
@@ -882,7 +1466,7 @@ type EnsureUsersRequest struct {
 
 func (x *EnsureUsersRequest) Reset() {
 	*x = EnsureUsersRequest{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[10]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +1478,7 @@ func (x *EnsureUsersRequest) String() string {
 func (*EnsureUsersRequest) ProtoMessage() {}
 
 func (x *EnsureUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[10]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +1491,7 @@ func (x *EnsureUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureUsersRequest.ProtoReflect.Descriptor instead.
 func (*EnsureUsersRequest) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{10}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *EnsureUsersRequest) GetUsers() []*ProjectUser {
@@ -931,7 +1515,7 @@ type EnsureUsersResponse struct {
 
 func (x *EnsureUsersResponse) Reset() {
 	*x = EnsureUsersResponse{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[11]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -943,7 +1527,7 @@ func (x *EnsureUsersResponse) String() string {
 func (*EnsureUsersResponse) ProtoMessage() {}
 
 func (x *EnsureUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[11]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -956,7 +1540,7 @@ func (x *EnsureUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureUsersResponse.ProtoReflect.Descriptor instead.
 func (*EnsureUsersResponse) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{11}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *EnsureUsersResponse) GetResults() []*EnsureUserResult {
@@ -980,7 +1564,7 @@ type EnsureUserResult struct {
 
 func (x *EnsureUserResult) Reset() {
 	*x = EnsureUserResult{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[12]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -992,7 +1576,7 @@ func (x *EnsureUserResult) String() string {
 func (*EnsureUserResult) ProtoMessage() {}
 
 func (x *EnsureUserResult) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[12]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1005,7 +1589,7 @@ func (x *EnsureUserResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureUserResult.ProtoReflect.Descriptor instead.
 func (*EnsureUserResult) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{12}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *EnsureUserResult) GetUid() uint32 {
@@ -1039,7 +1623,7 @@ type UnlockUserRequest struct {
 
 func (x *UnlockUserRequest) Reset() {
 	*x = UnlockUserRequest{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[13]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1051,7 +1635,7 @@ func (x *UnlockUserRequest) String() string {
 func (*UnlockUserRequest) ProtoMessage() {}
 
 func (x *UnlockUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[13]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1064,7 +1648,7 @@ func (x *UnlockUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlockUserRequest.ProtoReflect.Descriptor instead.
 func (*UnlockUserRequest) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{13}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UnlockUserRequest) GetUid() uint32 {
@@ -1083,7 +1667,7 @@ type UnlockUserResponse struct {
 
 func (x *UnlockUserResponse) Reset() {
 	*x = UnlockUserResponse{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[14]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +1679,7 @@ func (x *UnlockUserResponse) String() string {
 func (*UnlockUserResponse) ProtoMessage() {}
 
 func (x *UnlockUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[14]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +1692,7 @@ func (x *UnlockUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlockUserResponse.ProtoReflect.Descriptor instead.
 func (*UnlockUserResponse) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{14}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{21}
 }
 
 type KillUserRequest struct {
@@ -1126,7 +1710,7 @@ type KillUserRequest struct {
 
 func (x *KillUserRequest) Reset() {
 	*x = KillUserRequest{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[15]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1138,7 +1722,7 @@ func (x *KillUserRequest) String() string {
 func (*KillUserRequest) ProtoMessage() {}
 
 func (x *KillUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[15]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1151,7 +1735,7 @@ func (x *KillUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillUserRequest.ProtoReflect.Descriptor instead.
 func (*KillUserRequest) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{15}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *KillUserRequest) GetKillId() uint64 {
@@ -1190,7 +1774,7 @@ type KillUserResponse struct {
 
 func (x *KillUserResponse) Reset() {
 	*x = KillUserResponse{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[16]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1202,7 +1786,7 @@ func (x *KillUserResponse) String() string {
 func (*KillUserResponse) ProtoMessage() {}
 
 func (x *KillUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[16]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1215,7 +1799,7 @@ func (x *KillUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KillUserResponse.ProtoReflect.Descriptor instead.
 func (*KillUserResponse) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{16}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *KillUserResponse) GetKillId() uint64 {
@@ -1265,7 +1849,7 @@ type CleanupRecord struct {
 
 func (x *CleanupRecord) Reset() {
 	*x = CleanupRecord{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[17]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1277,7 +1861,7 @@ func (x *CleanupRecord) String() string {
 func (*CleanupRecord) ProtoMessage() {}
 
 func (x *CleanupRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[17]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1290,7 +1874,7 @@ func (x *CleanupRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CleanupRecord.ProtoReflect.Descriptor instead.
 func (*CleanupRecord) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{17}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CleanupRecord) GetKillId() uint64 {
@@ -1335,7 +1919,7 @@ type RemoveUserRequest struct {
 
 func (x *RemoveUserRequest) Reset() {
 	*x = RemoveUserRequest{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[18]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1347,7 +1931,7 @@ func (x *RemoveUserRequest) String() string {
 func (*RemoveUserRequest) ProtoMessage() {}
 
 func (x *RemoveUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[18]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1360,7 +1944,7 @@ func (x *RemoveUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveUserRequest.ProtoReflect.Descriptor instead.
 func (*RemoveUserRequest) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{18}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RemoveUserRequest) GetProjectId() string {
@@ -1411,7 +1995,7 @@ type RemoveUserResponse struct {
 
 func (x *RemoveUserResponse) Reset() {
 	*x = RemoveUserResponse{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[19]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1423,7 +2007,7 @@ func (x *RemoveUserResponse) String() string {
 func (*RemoveUserResponse) ProtoMessage() {}
 
 func (x *RemoveUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[19]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1436,7 +2020,7 @@ func (x *RemoveUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveUserResponse.ProtoReflect.Descriptor instead.
 func (*RemoveUserResponse) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{19}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RemoveUserResponse) GetProjectId() string {
@@ -1486,7 +2070,7 @@ type InstallTrustRequest struct {
 
 func (x *InstallTrustRequest) Reset() {
 	*x = InstallTrustRequest{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[20]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1498,7 +2082,7 @@ func (x *InstallTrustRequest) String() string {
 func (*InstallTrustRequest) ProtoMessage() {}
 
 func (x *InstallTrustRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[20]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1511,7 +2095,7 @@ func (x *InstallTrustRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallTrustRequest.ProtoReflect.Descriptor instead.
 func (*InstallTrustRequest) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{20}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *InstallTrustRequest) GetCaCertificates() [][]byte {
@@ -1531,7 +2115,7 @@ type InstallTrustResponse struct {
 
 func (x *InstallTrustResponse) Reset() {
 	*x = InstallTrustResponse{}
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[21]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1543,7 +2127,7 @@ func (x *InstallTrustResponse) String() string {
 func (*InstallTrustResponse) ProtoMessage() {}
 
 func (x *InstallTrustResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[21]
+	mi := &file_wraithbox_guest_v1_guest_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1556,7 +2140,7 @@ func (x *InstallTrustResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallTrustResponse.ProtoReflect.Descriptor instead.
 func (*InstallTrustResponse) Descriptor() ([]byte, []int) {
-	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{21}
+	return file_wraithbox_guest_v1_guest_proto_rawDescGZIP(), []int{28}
 }
 
 var File_wraithbox_guest_v1_guest_proto protoreflect.FileDescriptor
@@ -1578,7 +2162,40 @@ const file_wraithbox_guest_v1_guest_proto_rawDesc = "" +
 	"\x04user\x18\x02 \x01(\tR\x04user\x122\n" +
 	"\x05setup\x18\x03 \x01(\v2\x1c.wraithbox.terminal.v1.SetupR\x05setup\"I\n" +
 	"\rShellResponse\x128\n" +
-	"\x05frame\x18\x01 \x01(\v2\".wraithbox.terminal.v1.ServerFrameR\x05frame\"g\n" +
+	"\x05frame\x18\x01 \x01(\v2\".wraithbox.terminal.v1.ServerFrameR\x05frame\"\xc1\x01\n" +
+	"\x0eSessionRequest\x128\n" +
+	"\x05start\x18\x01 \x01(\v2 .wraithbox.guest.v1.SessionStartH\x00R\x05start\x12:\n" +
+	"\x05frame\x18\x02 \x01(\v2\".wraithbox.terminal.v1.ClientFrameH\x00R\x05frame\x122\n" +
+	"\x03ack\x18\x03 \x01(\v2\x1e.wraithbox.guest.v1.SessionAckH\x00R\x03ackB\x05\n" +
+	"\x03msg\"\xda\x01\n" +
+	"\fSessionStart\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
+	"\x04user\x18\x02 \x01(\tR\x04user\x12\x14\n" +
+	"\x05agent\x18\x03 \x01(\tR\x05agent\x12\x12\n" +
+	"\x04args\x18\x04 \x03(\fR\x04args\x122\n" +
+	"\x05setup\x18\x05 \x01(\v2\x1c.wraithbox.terminal.v1.SetupR\x05setup\x129\n" +
+	"\tagent_env\x18\x06 \x03(\v2\x1c.wraithbox.guest.v1.AgentEnvR\bagentEnv\"4\n" +
+	"\bAgentEnv\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"+\n" +
+	"\n" +
+	"SessionAck\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"\x91\x01\n" +
+	"\x0fSessionResponse\x12:\n" +
+	"\x05frame\x18\x01 \x01(\v2\".wraithbox.terminal.v1.ServerFrameH\x00R\x05frame\x12;\n" +
+	"\x06report\x18\x02 \x01(\v2!.wraithbox.guest.v1.SessionReportH\x00R\x06reportB\x05\n" +
+	"\x03msg\"\xce\x01\n" +
+	"\rSessionReport\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12/\n" +
+	"\x04exit\x18\x02 \x01(\v2\x1b.wraithbox.terminal.v1.ExitR\x04exit\x12/\n" +
+	"\x03wip\x18\x03 \x01(\x0e2\x1d.wraithbox.guest.v1.WipResultR\x03wip\x12<\n" +
+	"\acleanup\x18\x04 \x01(\v2\".wraithbox.guest.v1.SessionCleanupR\acleanup\"o\n" +
+	"\x0eSessionCleanup\x126\n" +
+	"\x06result\x18\x01 \x01(\x0e2\x1e.wraithbox.guest.v1.KillResultR\x06result\x12%\n" +
+	"\x0eprocesses_left\x18\x02 \x01(\rR\rprocessesLeft\"g\n" +
 	"\x0eSetTimeRequest\x12\x1d\n" +
 	"\n" +
 	"unix_nanos\x18\x01 \x01(\x03R\tunixNanos\x126\n" +
@@ -1644,7 +2261,13 @@ const file_wraithbox_guest_v1_guest_proto_rawDesc = "" +
 	"\x04rule\x18\x05 \x01(\tR\x04rule\">\n" +
 	"\x13InstallTrustRequest\x12'\n" +
 	"\x0fca_certificates\x18\x01 \x03(\fR\x0ecaCertificates\"\x16\n" +
-	"\x14InstallTrustResponse*\x88\x01\n" +
+	"\x14InstallTrustResponse*\x8d\x01\n" +
+	"\tWipResult\x12\x1a\n" +
+	"\x16WIP_RESULT_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fWIP_RESULT_NONE\x10\x01\x12\x15\n" +
+	"\x11WIP_RESULT_PUSHED\x10\x02\x12\x1c\n" +
+	"\x18WIP_RESULT_COMMIT_FAILED\x10\x03\x12\x1a\n" +
+	"\x16WIP_RESULT_PUSH_FAILED\x10\x04*\x88\x01\n" +
 	"\n" +
 	"TimeReason\x12\x1b\n" +
 	"\x17TIME_REASON_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -1665,10 +2288,11 @@ const file_wraithbox_guest_v1_guest_proto_rawDesc = "" +
 	"\x19REMOVE_RESULT_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15REMOVE_RESULT_REMOVED\x10\x01\x12 \n" +
 	"\x1cREMOVE_RESULT_PROCESSES_LEFT\x10\x02\x12\x19\n" +
-	"\x15REMOVE_RESULT_REFUSED\x10\x032\xb0\x06\n" +
+	"\x15REMOVE_RESULT_REFUSED\x10\x032\x88\a\n" +
 	"\fGuestService\x12L\n" +
 	"\x05Hello\x12 .wraithbox.guest.v1.HelloRequest\x1a!.wraithbox.guest.v1.HelloResponse\x12P\n" +
-	"\x05Shell\x12 .wraithbox.guest.v1.ShellRequest\x1a!.wraithbox.guest.v1.ShellResponse(\x010\x01\x12R\n" +
+	"\x05Shell\x12 .wraithbox.guest.v1.ShellRequest\x1a!.wraithbox.guest.v1.ShellResponse(\x010\x01\x12V\n" +
+	"\aSession\x12\".wraithbox.guest.v1.SessionRequest\x1a#.wraithbox.guest.v1.SessionResponse(\x010\x01\x12R\n" +
 	"\aSetTime\x12\".wraithbox.guest.v1.SetTimeRequest\x1a#.wraithbox.guest.v1.SetTimeResponse\x12X\n" +
 	"\tMountData\x12$.wraithbox.guest.v1.MountDataRequest\x1a%.wraithbox.guest.v1.MountDataResponse\x12^\n" +
 	"\vEnsureUsers\x12&.wraithbox.guest.v1.EnsureUsersRequest\x1a'.wraithbox.guest.v1.EnsureUsersResponse\x12[\n" +
@@ -1693,74 +2317,96 @@ func file_wraithbox_guest_v1_guest_proto_rawDescGZIP() []byte {
 	return file_wraithbox_guest_v1_guest_proto_rawDescData
 }
 
-var file_wraithbox_guest_v1_guest_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_wraithbox_guest_v1_guest_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_wraithbox_guest_v1_guest_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_wraithbox_guest_v1_guest_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_wraithbox_guest_v1_guest_proto_goTypes = []any{
-	(TimeReason)(0),              // 0: wraithbox.guest.v1.TimeReason
-	(EnsureResult)(0),            // 1: wraithbox.guest.v1.EnsureResult
-	(KillResult)(0),              // 2: wraithbox.guest.v1.KillResult
-	(RemoveResult)(0),            // 3: wraithbox.guest.v1.RemoveResult
-	(*HelloRequest)(nil),         // 4: wraithbox.guest.v1.HelloRequest
-	(*HelloResponse)(nil),        // 5: wraithbox.guest.v1.HelloResponse
-	(*ShellRequest)(nil),         // 6: wraithbox.guest.v1.ShellRequest
-	(*ShellStart)(nil),           // 7: wraithbox.guest.v1.ShellStart
-	(*ShellResponse)(nil),        // 8: wraithbox.guest.v1.ShellResponse
-	(*SetTimeRequest)(nil),       // 9: wraithbox.guest.v1.SetTimeRequest
-	(*SetTimeResponse)(nil),      // 10: wraithbox.guest.v1.SetTimeResponse
-	(*MountDataRequest)(nil),     // 11: wraithbox.guest.v1.MountDataRequest
-	(*MountDataResponse)(nil),    // 12: wraithbox.guest.v1.MountDataResponse
-	(*ProjectUser)(nil),          // 13: wraithbox.guest.v1.ProjectUser
-	(*EnsureUsersRequest)(nil),   // 14: wraithbox.guest.v1.EnsureUsersRequest
-	(*EnsureUsersResponse)(nil),  // 15: wraithbox.guest.v1.EnsureUsersResponse
-	(*EnsureUserResult)(nil),     // 16: wraithbox.guest.v1.EnsureUserResult
-	(*UnlockUserRequest)(nil),    // 17: wraithbox.guest.v1.UnlockUserRequest
-	(*UnlockUserResponse)(nil),   // 18: wraithbox.guest.v1.UnlockUserResponse
-	(*KillUserRequest)(nil),      // 19: wraithbox.guest.v1.KillUserRequest
-	(*KillUserResponse)(nil),     // 20: wraithbox.guest.v1.KillUserResponse
-	(*CleanupRecord)(nil),        // 21: wraithbox.guest.v1.CleanupRecord
-	(*RemoveUserRequest)(nil),    // 22: wraithbox.guest.v1.RemoveUserRequest
-	(*RemoveUserResponse)(nil),   // 23: wraithbox.guest.v1.RemoveUserResponse
-	(*InstallTrustRequest)(nil),  // 24: wraithbox.guest.v1.InstallTrustRequest
-	(*InstallTrustResponse)(nil), // 25: wraithbox.guest.v1.InstallTrustResponse
-	(*v1.ClientFrame)(nil),       // 26: wraithbox.terminal.v1.ClientFrame
-	(*v1.Setup)(nil),             // 27: wraithbox.terminal.v1.Setup
-	(*v1.ServerFrame)(nil),       // 28: wraithbox.terminal.v1.ServerFrame
+	(WipResult)(0),               // 0: wraithbox.guest.v1.WipResult
+	(TimeReason)(0),              // 1: wraithbox.guest.v1.TimeReason
+	(EnsureResult)(0),            // 2: wraithbox.guest.v1.EnsureResult
+	(KillResult)(0),              // 3: wraithbox.guest.v1.KillResult
+	(RemoveResult)(0),            // 4: wraithbox.guest.v1.RemoveResult
+	(*HelloRequest)(nil),         // 5: wraithbox.guest.v1.HelloRequest
+	(*HelloResponse)(nil),        // 6: wraithbox.guest.v1.HelloResponse
+	(*ShellRequest)(nil),         // 7: wraithbox.guest.v1.ShellRequest
+	(*ShellStart)(nil),           // 8: wraithbox.guest.v1.ShellStart
+	(*ShellResponse)(nil),        // 9: wraithbox.guest.v1.ShellResponse
+	(*SessionRequest)(nil),       // 10: wraithbox.guest.v1.SessionRequest
+	(*SessionStart)(nil),         // 11: wraithbox.guest.v1.SessionStart
+	(*AgentEnv)(nil),             // 12: wraithbox.guest.v1.AgentEnv
+	(*SessionAck)(nil),           // 13: wraithbox.guest.v1.SessionAck
+	(*SessionResponse)(nil),      // 14: wraithbox.guest.v1.SessionResponse
+	(*SessionReport)(nil),        // 15: wraithbox.guest.v1.SessionReport
+	(*SessionCleanup)(nil),       // 16: wraithbox.guest.v1.SessionCleanup
+	(*SetTimeRequest)(nil),       // 17: wraithbox.guest.v1.SetTimeRequest
+	(*SetTimeResponse)(nil),      // 18: wraithbox.guest.v1.SetTimeResponse
+	(*MountDataRequest)(nil),     // 19: wraithbox.guest.v1.MountDataRequest
+	(*MountDataResponse)(nil),    // 20: wraithbox.guest.v1.MountDataResponse
+	(*ProjectUser)(nil),          // 21: wraithbox.guest.v1.ProjectUser
+	(*EnsureUsersRequest)(nil),   // 22: wraithbox.guest.v1.EnsureUsersRequest
+	(*EnsureUsersResponse)(nil),  // 23: wraithbox.guest.v1.EnsureUsersResponse
+	(*EnsureUserResult)(nil),     // 24: wraithbox.guest.v1.EnsureUserResult
+	(*UnlockUserRequest)(nil),    // 25: wraithbox.guest.v1.UnlockUserRequest
+	(*UnlockUserResponse)(nil),   // 26: wraithbox.guest.v1.UnlockUserResponse
+	(*KillUserRequest)(nil),      // 27: wraithbox.guest.v1.KillUserRequest
+	(*KillUserResponse)(nil),     // 28: wraithbox.guest.v1.KillUserResponse
+	(*CleanupRecord)(nil),        // 29: wraithbox.guest.v1.CleanupRecord
+	(*RemoveUserRequest)(nil),    // 30: wraithbox.guest.v1.RemoveUserRequest
+	(*RemoveUserResponse)(nil),   // 31: wraithbox.guest.v1.RemoveUserResponse
+	(*InstallTrustRequest)(nil),  // 32: wraithbox.guest.v1.InstallTrustRequest
+	(*InstallTrustResponse)(nil), // 33: wraithbox.guest.v1.InstallTrustResponse
+	(*v1.ClientFrame)(nil),       // 34: wraithbox.terminal.v1.ClientFrame
+	(*v1.Setup)(nil),             // 35: wraithbox.terminal.v1.Setup
+	(*v1.ServerFrame)(nil),       // 36: wraithbox.terminal.v1.ServerFrame
+	(*v1.Exit)(nil),              // 37: wraithbox.terminal.v1.Exit
 }
 var file_wraithbox_guest_v1_guest_proto_depIdxs = []int32{
-	7,  // 0: wraithbox.guest.v1.ShellRequest.start:type_name -> wraithbox.guest.v1.ShellStart
-	26, // 1: wraithbox.guest.v1.ShellRequest.frame:type_name -> wraithbox.terminal.v1.ClientFrame
-	27, // 2: wraithbox.guest.v1.ShellStart.setup:type_name -> wraithbox.terminal.v1.Setup
-	28, // 3: wraithbox.guest.v1.ShellResponse.frame:type_name -> wraithbox.terminal.v1.ServerFrame
-	0,  // 4: wraithbox.guest.v1.SetTimeRequest.reason:type_name -> wraithbox.guest.v1.TimeReason
-	13, // 5: wraithbox.guest.v1.EnsureUsersRequest.users:type_name -> wraithbox.guest.v1.ProjectUser
-	16, // 6: wraithbox.guest.v1.EnsureUsersResponse.results:type_name -> wraithbox.guest.v1.EnsureUserResult
-	1,  // 7: wraithbox.guest.v1.EnsureUserResult.result:type_name -> wraithbox.guest.v1.EnsureResult
-	2,  // 8: wraithbox.guest.v1.KillUserResponse.result:type_name -> wraithbox.guest.v1.KillResult
-	2,  // 9: wraithbox.guest.v1.CleanupRecord.result:type_name -> wraithbox.guest.v1.KillResult
-	3,  // 10: wraithbox.guest.v1.RemoveUserResponse.result:type_name -> wraithbox.guest.v1.RemoveResult
-	4,  // 11: wraithbox.guest.v1.GuestService.Hello:input_type -> wraithbox.guest.v1.HelloRequest
-	6,  // 12: wraithbox.guest.v1.GuestService.Shell:input_type -> wraithbox.guest.v1.ShellRequest
-	9,  // 13: wraithbox.guest.v1.GuestService.SetTime:input_type -> wraithbox.guest.v1.SetTimeRequest
-	11, // 14: wraithbox.guest.v1.GuestService.MountData:input_type -> wraithbox.guest.v1.MountDataRequest
-	14, // 15: wraithbox.guest.v1.GuestService.EnsureUsers:input_type -> wraithbox.guest.v1.EnsureUsersRequest
-	17, // 16: wraithbox.guest.v1.GuestService.UnlockUser:input_type -> wraithbox.guest.v1.UnlockUserRequest
-	19, // 17: wraithbox.guest.v1.GuestService.KillUser:input_type -> wraithbox.guest.v1.KillUserRequest
-	22, // 18: wraithbox.guest.v1.GuestService.RemoveUser:input_type -> wraithbox.guest.v1.RemoveUserRequest
-	24, // 19: wraithbox.guest.v1.GuestService.InstallTrust:input_type -> wraithbox.guest.v1.InstallTrustRequest
-	5,  // 20: wraithbox.guest.v1.GuestService.Hello:output_type -> wraithbox.guest.v1.HelloResponse
-	8,  // 21: wraithbox.guest.v1.GuestService.Shell:output_type -> wraithbox.guest.v1.ShellResponse
-	10, // 22: wraithbox.guest.v1.GuestService.SetTime:output_type -> wraithbox.guest.v1.SetTimeResponse
-	12, // 23: wraithbox.guest.v1.GuestService.MountData:output_type -> wraithbox.guest.v1.MountDataResponse
-	15, // 24: wraithbox.guest.v1.GuestService.EnsureUsers:output_type -> wraithbox.guest.v1.EnsureUsersResponse
-	18, // 25: wraithbox.guest.v1.GuestService.UnlockUser:output_type -> wraithbox.guest.v1.UnlockUserResponse
-	20, // 26: wraithbox.guest.v1.GuestService.KillUser:output_type -> wraithbox.guest.v1.KillUserResponse
-	23, // 27: wraithbox.guest.v1.GuestService.RemoveUser:output_type -> wraithbox.guest.v1.RemoveUserResponse
-	25, // 28: wraithbox.guest.v1.GuestService.InstallTrust:output_type -> wraithbox.guest.v1.InstallTrustResponse
-	20, // [20:29] is the sub-list for method output_type
-	11, // [11:20] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	8,  // 0: wraithbox.guest.v1.ShellRequest.start:type_name -> wraithbox.guest.v1.ShellStart
+	34, // 1: wraithbox.guest.v1.ShellRequest.frame:type_name -> wraithbox.terminal.v1.ClientFrame
+	35, // 2: wraithbox.guest.v1.ShellStart.setup:type_name -> wraithbox.terminal.v1.Setup
+	36, // 3: wraithbox.guest.v1.ShellResponse.frame:type_name -> wraithbox.terminal.v1.ServerFrame
+	11, // 4: wraithbox.guest.v1.SessionRequest.start:type_name -> wraithbox.guest.v1.SessionStart
+	34, // 5: wraithbox.guest.v1.SessionRequest.frame:type_name -> wraithbox.terminal.v1.ClientFrame
+	13, // 6: wraithbox.guest.v1.SessionRequest.ack:type_name -> wraithbox.guest.v1.SessionAck
+	35, // 7: wraithbox.guest.v1.SessionStart.setup:type_name -> wraithbox.terminal.v1.Setup
+	12, // 8: wraithbox.guest.v1.SessionStart.agent_env:type_name -> wraithbox.guest.v1.AgentEnv
+	36, // 9: wraithbox.guest.v1.SessionResponse.frame:type_name -> wraithbox.terminal.v1.ServerFrame
+	15, // 10: wraithbox.guest.v1.SessionResponse.report:type_name -> wraithbox.guest.v1.SessionReport
+	37, // 11: wraithbox.guest.v1.SessionReport.exit:type_name -> wraithbox.terminal.v1.Exit
+	0,  // 12: wraithbox.guest.v1.SessionReport.wip:type_name -> wraithbox.guest.v1.WipResult
+	16, // 13: wraithbox.guest.v1.SessionReport.cleanup:type_name -> wraithbox.guest.v1.SessionCleanup
+	3,  // 14: wraithbox.guest.v1.SessionCleanup.result:type_name -> wraithbox.guest.v1.KillResult
+	1,  // 15: wraithbox.guest.v1.SetTimeRequest.reason:type_name -> wraithbox.guest.v1.TimeReason
+	21, // 16: wraithbox.guest.v1.EnsureUsersRequest.users:type_name -> wraithbox.guest.v1.ProjectUser
+	24, // 17: wraithbox.guest.v1.EnsureUsersResponse.results:type_name -> wraithbox.guest.v1.EnsureUserResult
+	2,  // 18: wraithbox.guest.v1.EnsureUserResult.result:type_name -> wraithbox.guest.v1.EnsureResult
+	3,  // 19: wraithbox.guest.v1.KillUserResponse.result:type_name -> wraithbox.guest.v1.KillResult
+	3,  // 20: wraithbox.guest.v1.CleanupRecord.result:type_name -> wraithbox.guest.v1.KillResult
+	4,  // 21: wraithbox.guest.v1.RemoveUserResponse.result:type_name -> wraithbox.guest.v1.RemoveResult
+	5,  // 22: wraithbox.guest.v1.GuestService.Hello:input_type -> wraithbox.guest.v1.HelloRequest
+	7,  // 23: wraithbox.guest.v1.GuestService.Shell:input_type -> wraithbox.guest.v1.ShellRequest
+	10, // 24: wraithbox.guest.v1.GuestService.Session:input_type -> wraithbox.guest.v1.SessionRequest
+	17, // 25: wraithbox.guest.v1.GuestService.SetTime:input_type -> wraithbox.guest.v1.SetTimeRequest
+	19, // 26: wraithbox.guest.v1.GuestService.MountData:input_type -> wraithbox.guest.v1.MountDataRequest
+	22, // 27: wraithbox.guest.v1.GuestService.EnsureUsers:input_type -> wraithbox.guest.v1.EnsureUsersRequest
+	25, // 28: wraithbox.guest.v1.GuestService.UnlockUser:input_type -> wraithbox.guest.v1.UnlockUserRequest
+	27, // 29: wraithbox.guest.v1.GuestService.KillUser:input_type -> wraithbox.guest.v1.KillUserRequest
+	30, // 30: wraithbox.guest.v1.GuestService.RemoveUser:input_type -> wraithbox.guest.v1.RemoveUserRequest
+	32, // 31: wraithbox.guest.v1.GuestService.InstallTrust:input_type -> wraithbox.guest.v1.InstallTrustRequest
+	6,  // 32: wraithbox.guest.v1.GuestService.Hello:output_type -> wraithbox.guest.v1.HelloResponse
+	9,  // 33: wraithbox.guest.v1.GuestService.Shell:output_type -> wraithbox.guest.v1.ShellResponse
+	14, // 34: wraithbox.guest.v1.GuestService.Session:output_type -> wraithbox.guest.v1.SessionResponse
+	18, // 35: wraithbox.guest.v1.GuestService.SetTime:output_type -> wraithbox.guest.v1.SetTimeResponse
+	20, // 36: wraithbox.guest.v1.GuestService.MountData:output_type -> wraithbox.guest.v1.MountDataResponse
+	23, // 37: wraithbox.guest.v1.GuestService.EnsureUsers:output_type -> wraithbox.guest.v1.EnsureUsersResponse
+	26, // 38: wraithbox.guest.v1.GuestService.UnlockUser:output_type -> wraithbox.guest.v1.UnlockUserResponse
+	28, // 39: wraithbox.guest.v1.GuestService.KillUser:output_type -> wraithbox.guest.v1.KillUserResponse
+	31, // 40: wraithbox.guest.v1.GuestService.RemoveUser:output_type -> wraithbox.guest.v1.RemoveUserResponse
+	33, // 41: wraithbox.guest.v1.GuestService.InstallTrust:output_type -> wraithbox.guest.v1.InstallTrustResponse
+	32, // [32:42] is the sub-list for method output_type
+	22, // [22:32] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_wraithbox_guest_v1_guest_proto_init() }
@@ -1772,13 +2418,22 @@ func file_wraithbox_guest_v1_guest_proto_init() {
 		(*ShellRequest_Start)(nil),
 		(*ShellRequest_Frame)(nil),
 	}
+	file_wraithbox_guest_v1_guest_proto_msgTypes[5].OneofWrappers = []any{
+		(*SessionRequest_Start)(nil),
+		(*SessionRequest_Frame)(nil),
+		(*SessionRequest_Ack)(nil),
+	}
+	file_wraithbox_guest_v1_guest_proto_msgTypes[9].OneofWrappers = []any{
+		(*SessionResponse_Frame)(nil),
+		(*SessionResponse_Report)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wraithbox_guest_v1_guest_proto_rawDesc), len(file_wraithbox_guest_v1_guest_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   22,
+			NumEnums:      5,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

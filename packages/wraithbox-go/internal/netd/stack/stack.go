@@ -87,10 +87,15 @@ type Stack struct {
 }
 
 // New returns the stack of a link over t. It checks cfg, and closes t
-// when cfg isn't valid. The stack owns t, and closes it when Run
+// when cfg isn't valid or is in build mode with a stream or DNS hook. The stack owns t, and closes it when Run
 // returns.
 func New(cfg netd.Config, t link.Transport, hooks netd.Hooks) (*Stack, error) {
 	err := cfg.Validate()
+	if err == nil && cfg.Build && (hooks.Stream != nil || hooks.DNSOverTCP != nil || hooks.DNSOverUDP != nil) {
+		// SEC05-default-deny: build mode serves no egress, so a hook that
+		// would serve some is a caller's error (S07-18-build-network).
+		err = errors.New("netd: build mode takes no stream or DNS hook")
+	}
 	var lease dhcp.Lease
 	if err == nil {
 		lease, err = dhcp.LeaseOf(&cfg)
@@ -327,10 +332,14 @@ func (s *Stack) handleTCP(id gvstack.TransportEndpointID, pkt *gvstack.PacketBuf
 
 // route returns the rule that refuses TCP to dest, or "" when a hook may
 // take it: the DNS-over-TCP server on the gateway's port 53, and the
-// stream policy on a synthetic address.
+// stream policy on a synthetic address. In build mode it refuses all.
 func (s *Stack) route(dest netip.AddrPort) netd.Rule {
 	a := dest.Addr()
 	switch {
+	case s.cfg.Build:
+		// SEC05-default-deny: the build VM gets no egress, and no hook
+		// serves it (S07-18-build-network).
+		return netd.RuleBuildEgressRefused
 	case a == s.cfg.Gateway && dest.Port() == portDNS && s.hooks.DNSOverTCP != nil:
 		return ""
 	case a == s.cfg.Gateway:

@@ -24,6 +24,7 @@ Brief: B49-install-upgrade
 | S17-03-downloads | `wb-download`: entries, confinement, host rules, deadlines, records, audit and space |
 | S17-04-restore-and-release | The steps that fetch a restore image and a Claude Code release |
 | S17-05-upgrades-and-migrations | Replacing the bundle, and migrating `state.db` and configuration |
+| S17-06-command-line-tools | The steps that fetch and check Apple's Command Line Tools for the base layer |
 
 ## Out of scope
 

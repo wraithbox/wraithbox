@@ -142,8 +142,54 @@ func TestDecodeHostdToNetd(t *testing.T) {
 		{"proxyd's active period", proxydPeriod, false, CheckMessageForm},
 		{"change", change, true, ""},
 		{"change without payload", change, false, CheckMessageForm},
+		{"change for build VM", &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_PolicyChange{PolicyChange: &egressv1.PolicyChange{Vm: BuildVM, Sequence: 1}}}, true, CheckVMSlot},
+		{"socket for build VM", &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{HandoffSocket: &egressv1.HandoffSocket{Vm: BuildVM, Generation: 2, Number: 3}}}, true, CheckVMSlot},
 		{"no kind", &egressv1.HostdToNetd{}, false, CheckMessageForm},
 	})
+}
+
+// TestDecodeBuildMode is C01's mode rules for the decoder: the start's
+// VM is `build` exactly when its mode is build, and BuildConnect's
+// checks (S07-18-build-network).
+func TestDecodeBuildMode(t *testing.T) {
+	startGen := func(vm string, gen uint64, mode egressv1.Mode) proto.Message {
+		m := NewNetdStart(vm, gen, testLink())
+		m.Mode = mode
+		return &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: m}}
+	}
+	start := func(vm string, mode egressv1.Mode) proto.Message { return startGen(vm, 1, mode) }
+	connect := func(vm string, gen uint64) proto.Message {
+		return &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_BuildConnect{BuildConnect: &egressv1.BuildConnect{Vm: vm, Generation: gen}}}
+	}
+	runControl(t, func(b []byte, fd bool) *Refusal { _, r := DecodeHostdToNetd(b, fd); return r }, []controlCase{
+		{"build start", start(BuildVM, egressv1.Mode_MODE_BUILD), true, ""},
+		{"build start without payload", start(BuildVM, egressv1.Mode_MODE_BUILD), false, CheckMessageForm},
+		{"build start generation 0", startGen(BuildVM, 0, egressv1.Mode_MODE_BUILD), true, CheckMessageForm},
+		{"build VM without build mode", start(BuildVM, egressv1.Mode_MODE_UNSPECIFIED), true, CheckVMSlot},
+		{"build VM with an unknown mode", start(BuildVM, egressv1.Mode(7)), true, CheckVMSlot},
+		{"work VM in build mode", start("work", egressv1.Mode_MODE_BUILD), true, CheckVMSlot},
+		{"no VM in build mode", start("", egressv1.Mode_MODE_BUILD), true, CheckVMSlot},
+		{"work VM with an unknown mode", start("work", egressv1.Mode(7)), true, ""},
+		{"connect", connect(BuildVM, 1), false, ""},
+		{"connect for a slot", connect("work", 2), false, ""},
+		{"connect with descriptor", connect(BuildVM, 1), true, CheckMessageForm},
+		{"connect generation 0", connect(BuildVM, 0), false, CheckMessageForm},
+		{"connect bad VM", connect("Build", 1), false, CheckVMSlot},
+	})
+	for _, tc := range []struct {
+		vm   string
+		mode egressv1.Mode
+		want bool
+	}{
+		{BuildVM, egressv1.Mode_MODE_BUILD, true},
+		{"work", egressv1.Mode_MODE_BUILD, false},
+		{BuildVM, egressv1.Mode_MODE_UNSPECIFIED, false},
+		{"work", egressv1.Mode(7), false},
+	} {
+		if got := Build(&egressv1.NetdStart{Vm: tc.vm, Mode: tc.mode}); got != tc.want {
+			t.Errorf("Build(%q, %v) = %v, want %v", tc.vm, tc.mode, got, tc.want)
+		}
+	}
 }
 
 func TestDecodeProxydToHostd(t *testing.T) {
@@ -210,6 +256,12 @@ func TestDecodeNetdToHostd(t *testing.T) {
 	held := func(gen, n uint64) proto.Message {
 		return &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_HandoffSocketHeld{HandoffSocketHeld: &egressv1.HandoffSocketHeld{Generation: gen, Number: n}}}
 	}
+	buildSock := func(vm string, gen uint64) proto.Message {
+		return &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_BuildSocket{BuildSocket: &egressv1.BuildSocket{Vm: vm, Generation: gen}}}
+	}
+	failed := func(vm, rule string) proto.Message {
+		return &egressv1.NetdToHostd{Kind: &egressv1.NetdToHostd_BuildConnectFailed{BuildConnectFailed: &egressv1.BuildConnectFailed{Vm: vm, Generation: 4, Rule: rule}}}
+	}
 	runControl(t, func(b []byte, fd bool) *Refusal { _, r := DecodeNetdToHostd(b, fd); return r }, []controlCase{
 		{"held", held(2, 5), false, ""},
 		{"held with descriptor", held(2, 5), true, CheckMessageForm},
@@ -219,6 +271,16 @@ func TestDecodeNetdToHostd(t *testing.T) {
 		{"ack with descriptor", pack("work", 1), true, CheckMessageForm},
 		{"ack bad VM", pack("x", 1), false, CheckVMSlot},
 		{"ack 0", pack("work", 0), false, CheckMessageForm},
+		{"build socket", buildSock(BuildVM, 1), true, ""},
+		{"build socket without descriptor", buildSock(BuildVM, 1), false, CheckMessageForm},
+		{"build socket for a slot", buildSock("work", 1), true, CheckVMSlot},
+		{"build socket generation 0", buildSock(BuildVM, 0), true, CheckMessageForm},
+		{"connect timed out", failed(BuildVM, RuleBuildConnectTimeout), false, ""},
+		{"connect refused for a slot", failed("isolated", RuleBuildConnectRefused), false, ""},
+		{"connect failed with descriptor", failed(BuildVM, RuleBuildConnectTimeout), true, CheckMessageForm},
+		{"connect failed other rule", failed(BuildVM, "build-connect"), false, CheckMessageForm},
+		{"connect failed no rule", failed(BuildVM, ""), false, CheckMessageForm},
+		{"connect failed bad VM", failed("../build", RuleBuildConnectTimeout), false, CheckVMSlot},
 		{"no kind", &egressv1.NetdToHostd{}, false, CheckMessageForm},
 		// Field 2 of ProxydToHostd is PolicyAck too, a field NetdToHostd
 		// doesn't have.

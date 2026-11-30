@@ -139,7 +139,7 @@ func channelEnds(t *testing.T) (*nt.Peer, *fdchan.Channel, *os.File) {
 
 // startChild starts a child with every descriptor of the start
 // interface, and exchanges no record yet.
-func startChild(t *testing.T, env ...string) *child {
+func startChild(t *testing.T) *child {
 	t.Helper()
 	c := &child{t: t}
 	var control, accounting, events *os.File
@@ -158,7 +158,7 @@ func startChild(t *testing.T, env ...string) *child {
 	}
 	c.guest = uc
 	t.Cleanup(func() { _ = c.guest.Close() })
-	c.stderr, c.done = spawn(t, []*os.File{control, link, accounting, events}, env...)
+	c.stderr, c.done = spawn(t, []*os.File{control, link, accounting, events})
 	return c
 }
 
@@ -207,10 +207,17 @@ func testLink() egressmsg.Link {
 // a policy that allows api.example.com on 443.
 func (c *child) start() {
 	c.t.Helper()
+	c.startMode(egressv1.Mode_MODE_UNSPECIFIED)
+}
+
+// startMode is start with a session VM's start message of mode.
+func (c *child) startMode(mode egressv1.Mode) {
+	c.t.Helper()
 	c.control.Hello()
-	withPayload(c.t, c.control, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{
-		NetdStart: egressmsg.NewNetdStart(testVM, testGen, testLink()),
-	}}, &egressv1.NetdStartPayload{})
+	start := egressmsg.NewNetdStart(testVM, testGen, testLink())
+	start.Mode = mode
+	withPayload(c.t, c.control, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: start}},
+		&egressv1.NetdStartPayload{})
 	c.accounting.Hello()
 	p := &policy.Policy{Generation: 1, WildcardBudget: 10, Endpoints: []policy.Endpoint{
 		{Source: policy.Source{Kind: policy.SourceGlobal}, RuleName: "api", Protocol: policy.ProtocolL4, Host: match.ExactHost(nt.Name("api.example.com")), Ports: []uint16{443}},

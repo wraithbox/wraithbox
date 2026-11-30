@@ -1,0 +1,128 @@
+// The session between wb and wb-hostd, for an agent command such as
+// `wb claude` (S05-01-agent-commands; S06-09-session-lifecycle). It
+// runs on the same local IPC endpoint and checks as HostService
+// (hostd.proto) and ShellService (shell.proto).
+//
+// The frames after the first message are those of wraithbox.terminal.v1.
+// wb-hostd builds each server frame new from a checked guest frame, so
+// it holds no unknown field from the guest. Its fields are still guest
+// input, and wb checks them against the bounds of wraithbox.terminal.v1
+// (SEC11-root-gains-nothing).
+//
+// A change an older peer can't read goes in a new major package next to
+// this one, never in an edit of it (S04-08-records-and-bounds, "`.proto`
+// packages").
+syntax = "proto3";
+
+package wraithbox.hostd.v1;
+
+import "wraithbox/terminal/v1/terminal.proto";
+
+// SessionService is wb-hostd's service for the agent commands.
+service SessionService {
+  // Session starts an agent session for a project, and relays its
+  // terminal until it ends (S06-09-session-lifecycle). The first request
+  // holds a SessionOpen, and every later one a client frame. The
+  // responses are any number of SessionWaiting while the start waits,
+  // one SessionOpened, server frames, and a last SessionEnded. A refusal
+  // before the opened message is a gRPC status with the rule, as in
+  // HostService.
+  rpc Session(stream SessionRequest) returns (stream SessionResponse);
+}
+
+message SessionRequest {
+  oneof msg {
+    // The first request, and only the first.
+    SessionOpen open = 1;
+    // Every later request.
+    wraithbox.terminal.v1.ClientFrame frame = 2;
+  }
+}
+
+// SessionOpen names the project and the agent, and holds the agent's
+// arguments, the session flags and the terminal setup. wb-hostd refuses
+// an open out of these bounds with the rule `session-open-form` before
+// anything starts.
+message SessionOpen {
+  // The project id: 32 lowercase hexadecimal characters
+  // (S05-04-naming, "Project id"). wb resolved it from the directory.
+  string project_id = 1;
+  // The agent command name, such as `claude` (S05-01-agent-commands).
+  // wb-hostd refuses a name the agent interface doesn't know.
+  string agent = 2;
+  // The agent's arguments, as the user gave them. They need not be
+  // UTF-8. At most 4096 arguments and 1 MiB of them in all, and none
+  // holds a NUL byte.
+  repeated bytes args = 3;
+  SessionFlags flags = 4;
+  wraithbox.terminal.v1.Setup setup = 5;
+}
+
+// SessionFlags are the session flags of S05-01-agent-commands ("Session
+// flags"). wb-hostd refuses a flag it doesn't build yet with the rule
+// `session-flag-unavailable`, which names when it arrives.
+message SessionFlags {
+  // `--isolated`: run in the isolated VM.
+  bool isolated = 1;
+  // `--ephemeral`: no persisted state (FR14-ephemeral).
+  bool ephemeral = 2;
+  // `--learn`: learn mode (FR10-learn-mode).
+  bool learn = 3;
+}
+
+message SessionResponse {
+  oneof msg {
+    // While the start waits: zero or more, before the opened message.
+    SessionWaiting waiting = 1;
+    // Once, when the session is admitted and starts in the guest.
+    SessionOpened opened = 2;
+    // Every frame of the agent's terminal, after the opened message.
+    wraithbox.terminal.v1.ServerFrame frame = 3;
+    // The last response.
+    SessionEnded ended = 4;
+  }
+}
+
+// SessionWaiting says what the start waits for: the VM, its data mount,
+// a kill of the project user's processes, or the secret store. wb-hostd
+// sends one each time the rule changes.
+message SessionWaiting {
+  // The rule of the wait: 1 to 64 bytes of lowercase letters, digits
+  // and hyphens.
+  string rule = 1;
+  // The text for the user (NFR06-explained-refusals). At most 256
+  // bytes, as a failure's message.
+  string message = 2;
+}
+
+// SessionOpened says which session started. wb shows each field in its
+// title. It removes the escaped set of S16-03-around-the-stream ("Guest
+// text elsewhere") from each, and refuses one longer than its bound.
+message SessionOpened {
+  // The session id (S05-04-naming, "Session id and branch"). At most
+  // 128 bytes.
+  string session_id = 1;
+  // The project's name (S05-04-naming). At most 128 bytes.
+  string project_name = 2;
+  // The project user the session runs as. At most 64 bytes.
+  string guest_user = 3;
+  // The VM the session runs in: `work` or `isolated`. At most 64 bytes.
+  string vm = 4;
+}
+
+// SessionEnded is how the session ended. Exactly one of the two is set.
+// wb exits with the agent's status, or with 255 for a Wraith Box
+// failure (S05-02-exit-status-and-signals, "Exit status").
+message SessionEnded {
+  // The session's id, as in SessionOpened.
+  string session_id = 1;
+  oneof end {
+    // The agent's exit status, as wb-guestd reported it and wb-hostd
+    // checked it.
+    wraithbox.terminal.v1.Exit exit = 2;
+    // Wraith Box failed: a failed start, a report out of its bounds, a
+    // WIP commit or push that failed or that wb-hostd can't confirm, or
+    // a lost link. wb words it as it does a failure frame.
+    wraithbox.terminal.v1.Failure failure = 3;
+  }
+}

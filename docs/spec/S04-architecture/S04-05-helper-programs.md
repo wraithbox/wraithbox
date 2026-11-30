@@ -56,7 +56,8 @@ chooses what it does. The entries are:
 - `wb-guestadmin-build`;
 - `wb-guestadmin-rotate`;
 - `wb-guestadmin-cleanup`, which removes the items of builds, images and
-  system disks that are gone (S15-03-access-rules, rule 8).
+  system disks that are gone. S15-03-access-rules, rule 8, says when
+  `wb-hostd` starts it. The end of each build is one of those times.
 
 ### `wb-release-check`
 
@@ -64,29 +65,53 @@ chooses what it does. The entries are:
 (S14-01-install). `wb-launcher` has one fixed entry,
 `wb-release-check`, with no profile parameter.
 
+Its start interface:
+
+- no arguments, and an empty environment, which it doesn't read;
+- descriptor 2, its log pipe;
+- descriptor 3, the result channel: a connected Unix-domain stream
+  socket, because `wb-hostd` writes the request on it and
+  `wb-release-check` writes the record back;
+- descriptors 4, 5 and 6: the manifest, the signature and the binary,
+  each a regular file open for reading only. It reads them from offset
+  0 with `pread`.
+
 It confines itself first thing, from a compiled-in profile:
 
-- The profile allows its inherited descriptors: the manifest, the
-  signature, the binary and its result pipe.
+- The profile allows nothing, since its inherited descriptors don't
+  need a rule.
 - It denies files, the network, the secret store and starting
   programs.
 
 Then it:
 
-1. reads the requested version from the pipe;
-2. runs the checks;
-3. writes one fixed-format record to the pipe: `pass` with the
-   manifest's signed SHA-256 checksum for the guest's platform, or the
-   rule of the check that failed.
+1. checks its descriptors. A descriptor missing, of another type or
+   open another way, or one open past 6, is refused with
+   `release-check-descriptor-invalid`, and it exits without a record;
+2. exchanges version records with `wb-hostd` on the channel
+   (S04-08-records-and-bounds, "Between host processes");
+3. reads the requested version, one line in the form of
+   S17-04-restore-and-release, "The version";
+4. runs the checks;
+5. writes one record to the channel and exits: `pass` and the
+   manifest's signed SHA-256 checksum for the guest's platform as 64
+   lowercase hex digits, or `fail` and the rule of the check that
+   failed. Each is one line.
 
-It exits after one check.
+`internal/releasecheck/record` holds the request, the record's writer
+and the reader's form check, apart from the check's parsers, so
+`wb-hostd` imports the reader without them.
+
+`wb-hostd` reads the channel with plain reads and takes no descriptor
+from it. A descriptor that `wb-release-check` sends on the socket is
+then never received.
 
 ### `wb-download`
 
 `wb-download` fetches what an image build needs
-(S17-03-downloads). `wb-launcher` has two fixed
-entries, `wb-download-restore` and `wb-download-claude`. Each has its
-hosts compiled into the program. A request then never names a host or
+(S17-03-downloads). `wb-launcher` has three fixed entries,
+`wb-download-restore`, `wb-download-claude` and `wb-download-clt`.
+Each has its hosts compiled into the program. A request then never names a host or
 a URL.
 
 Its compiled-in profile is the network part of the `wb-proxyd` profile
