@@ -40,7 +40,11 @@ milestone is a GitHub milestone of the same name. The maintainer
 confirmed them on 2026-10-04 and changed the cut on 2026-10-16, at the
 close of V1-M1-spikes-closed: the image build became its own
 milestone, V1-M7-image-build, after V1-M3-network-floor, and the
-terminal filter moved into V1-M2-walking-skeleton.
+terminal filter moved into V1-M2-walking-skeleton. On 2026-11-30 the
+maintainer limited the image build to what `wb claude` needs: named
+images, Homebrew and the Xcode variant moved to V1-M10-named-images,
+after V1-M4-claude-end-to-end. The harness, CI, and build tooling got
+their own milestone, V1-M9-harness.
 
 Work follows the order of this list, not the milestone number.
 Numbers are fixed once merged (S01-spec-based-development), so the
@@ -73,17 +77,24 @@ package that ships it. V1-M6-release-gate keeps the profiles of
   SEC11-root-gains-nothing, FR08-no-proxy-config.
 - **V1-M7-image-build: Image build.** `wb image build` downloads the restore image
   and the Command Line Tools, installs and provisions a VM over the
-  build network, installs the minimal base layer, Claude Code in its
-  own top layer, and the Xcode variant, rotates `wbadmin`, then scans
-  and seals the image. The build network is a minimal `wb-netd` for
-  the build VM: DHCP, ARP and the one connection to the guest's port
-  22, with no egress. Named derived images build from their recipes.
-  Covers SEC04-no-guest-secrets (image seal), FR06-native-tools.
+  build network, installs the minimal base layer, and installs Claude
+  Code in its own top layer. It rotates `wbadmin`, then scans and seals the image.
+  The build network is a minimal `wb-netd` for the build VM: DHCP, ARP
+  and the one connection to the guest's port 22, with no egress.
+  Covers SEC04-no-guest-secrets (image seal).
 - **V1-M4-claude-end-to-end: `wb claude` end to end.** Git round trip with carry-in,
   landing and flagging, the model credential, the terminal records and
   the session summary, `wb diff` and `wb land`, on a sealed image. A
-  first prompt on the fixture bundle comes before the git work. Covers FR01-drop-in to FR05-parallel-sessions,
+  first prompt comes before the git work, also on a sealed image. A
+  system disk with no image record, such as a fixture bundle, is
+  refused sessions (maintainer, 2026-11-10). Covers FR01-drop-in to FR05-parallel-sessions,
   FR13-claude-state, SEC03-no-host-exec, SEC04-no-guest-secrets, SEC06-repo-writes.
+- **V1-M10-named-images: Named images.** Named derived images build
+  from their recipes on a clone of the base, through the build policy,
+  with Homebrew from the built-in recipe. `wb image shell` works out a
+  recipe, and the Xcode variant builds from the host's Xcode. Covers
+  FR06-native-tools. Added on 2026-11-30, so that the image build
+  holds only what `wb claude` needs.
 - **V1-M8-hardening: Hardening.** The hardening follow-ups named while
   the earlier milestones were built are closed, or moved to
   V1-M6-release-gate or `post-V1` with a reason. Mutation testing and
@@ -103,6 +114,16 @@ package that ships it. V1-M6-release-gate keeps the profiles of
   full conformance suite and benchmarks, packaging and upgrades. Covers SEC12-least-privilege, SEC13-bounded-resources,
   NFR03-footprint. The benchmarks also measure NFR01-startup and
   NFR02-fs-speed, which are goals and don't pass or fail the gate.
+- **V1-M9-harness: Harness, CI, and build tooling.** This milestone
+  holds changes to the agent harness (`AGENTS.md`, `.claude/`,
+  `docs/agents/`), to the CI workflows and `mise` tasks, and to the
+  tooling that builds the docs site and the app bundle, but not product
+  code, even when only tests use it. Its issues go to
+  `main`, never on a train, and are picked up beside the other
+  milestones as they come up, not in this list's order. Covers no
+  requirement. It closes with V1. Added on 2026-11-30, so that
+  harness work has a milestone and doesn't grow the product
+  milestones.
 
 After V1: X10-linux-hypervisor to X16-openshell-linux, layers 3 and 4 of
 S13-guest-confinement, FR11-port-forward, FR12-clipboard,
