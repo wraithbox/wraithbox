@@ -48,7 +48,8 @@ In a run ("Runs"), the dispatcher does steps 1, 2, 6 and 7, and a
 
 1. **Triage first** (`planning.md`, "Triage"). Every issue in the wave
    is `ready-for-agent`, has no open `blockedBy` issue, and is in the
-   current milestone.
+   current milestone. Split an issue over the size limit before the
+   wave (`planning.md`, "Size").
 2. **Choose the wave.** Up to six issues. Avoid two issues with the same
    `comp:` label, or two that both change a hot file (below), unless one
    is stacked on the other. At most one `needs-vm` builder runs at a
