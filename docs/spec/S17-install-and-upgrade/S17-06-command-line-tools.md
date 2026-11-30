@@ -139,6 +139,6 @@ guest's macOS, and doesn't pin one.
 - **Rejected:** an exact product pinned in code and bumped by Renovate.
   Renovate has no data source for Apple's catalog, and product IDs
   change with each release.
-- **Decided:** pending, B150-named-images.
+- **Decided:** I150 (B150-named-images).
 
 **Status:** Draft

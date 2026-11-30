@@ -260,7 +260,7 @@ image (S06-01-image-layers, "Toolchain prefix").
 - **Rejected:** a network flag on `wb-vmd-layer`. It saves a
   `wb-launcher` entry and a profile, but makes the layer slot's "no
   network device" depend on a flag.
-- **Decided:** pending, B150-named-images.
+- **Decided:** I150 (B150-named-images).
 
 ### The build CA installed at runtime, and removed before sealing
 
@@ -273,7 +273,7 @@ image (S06-01-image-layers, "Toolchain prefix").
 - **Rejected:** pass mode for the build hosts. The guest then doesn't
   hold a CA. But `wb-proxyd` would see host names only, and could
   enforce none of those rules.
-- **Decided:** pending, B150-named-images.
+- **Decided:** I150 (B150-named-images).
 
 ### Formulae only
 
@@ -282,6 +282,6 @@ image (S06-01-image-layers, "Toolchain prefix").
   the VM (T15-shared-toolchain).
 - **Rejected:** a command step run as the toolchain user. In return, a
   tool outside `homebrew/core` bottles can't go in an image.
-- **Decided:** pending, B150-named-images.
+- **Decided:** I150 (B150-named-images).
 
 **Status:** Draft

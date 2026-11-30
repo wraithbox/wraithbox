@@ -54,11 +54,11 @@ message, which also names its VM and generation.
 
 The build VM's `wb-netd` opens the accounting channel, as every
 `wb-netd` does (S04-09-netd-start, "Start interface"), but no event
-channel: a record of the audit contract names a VM slot, `work` or
+channel yet: a record of the audit contract names a VM slot, `work` or
 `isolated`, and the build VM has none. Its events are logged with
 their rule to its standard error only, so they don't reach the audit
-log. This is an open gap against SEC10-audit, which the maintainer
-has yet to decide, and I866 tracks it.
+log. They belong in the audit log (SEC10-audit). This is an open gap
+until I866 gives the audit contract a way to name the build VM.
 
 ### The connection
 

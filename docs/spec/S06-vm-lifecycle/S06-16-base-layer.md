@@ -155,7 +155,6 @@ prefix").
   UID. A UID below 500 keeps it out of the accounts macOS lists.
 - **Rejected:** `_wbtools`, the name in I144's decision and I150's
   triage, which no measurement used.
-- **Decided:** pending, B150-named-images. The maintainer left the
-  pick to I150 (2026-11-10).
+- **Decided:** I150 (B150-named-images).
 
 **Status:** Draft
