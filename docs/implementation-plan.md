@@ -287,8 +287,8 @@ Also in V1-M6: HTTP/2 (#499) and DNS over TCP (#487), moved from
 V1-M3, and mutation testing and deeper fuzz corpora for the `wb-netd`
 and `wb-proxyd` parsers (#548, after #498 and #499). Moved from V1-M7
 on 2026-11-30: IMG.2e (#658), IMG.5c (#669), the build VM's audit
-events (#866) and the in-guest checks of the data mount (#420). Moved from
-V1-M4: the note on `nohup` in guest sessions (#475).
+events (#866), the in-guest checks of the data mount (#420) and the
+host end of the admin path (#811). Moved from V1-M4: the note on `nohup` in guest sessions (#475).
 
 ## Critical path
 
