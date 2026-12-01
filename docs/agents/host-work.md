@@ -84,7 +84,8 @@ Outside a `needs-host` issue, in an attended session:
   build signs nothing in Xcode (`CODE_SIGNING_ALLOWED=NO`), and signs
   the bundle ad-hoc (S17-01-bundle). It writes its build output under
   `packages/wraithbox-swift/.build/`. It makes the guest tools disk
-  image there, and attaches it read-only for its check. Outside the
+  image there, and attaches it read-only twice: to read it back, and
+  for its check. Outside the
   worktree, Xcode registers the built app with Launch Services and
   with the execution policy (`RegisterWithLaunchServices`,
   `RegisterExecutionPolicyException`), and may write to

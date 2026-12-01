@@ -33,6 +33,8 @@ work=$swift_dir/.build/app-work
 stamp_file=$root/build/version
 dev=$work/wb-dev-app
 tools_disk=Contents/Resources/wb-guest-tools.img
+# Where attach_disk mounts a tools disk.
+mount=$work/tools-disk
 # The team that signs the build, or empty for an ad-hoc build. app:identity
 # and the identity command below refuse one that isn't a team ID.
 team=${WB_TEAM_ID:-}
@@ -65,29 +67,70 @@ sign() {
 	codesign "$@" "$target"
 }
 
-# Detaches the tools disk the check attached at $mount: a plain detach,
-# and a forced one only when the plain one fails. Called only once the
-# attach has succeeded, so $mount is the disk's mount point.
+# Detaches the tools disk that attach_disk attached as $device: a plain
+# detach, and a forced one only when the plain one fails.
 detach_disk() {
-	hdiutil detach -quiet "$mount" || hdiutil detach -quiet -force "$mount"
+	hdiutil detach -quiet "$device" || hdiutil detach -quiet -force "$device"
+}
+
+# Attaches the tools disk image $1 read-only at $mount, and sets $device
+# to the image's whole disk. Once hdiutil has attached the image, traps
+# detach it when the script exits or is interrupted, so no disk is left
+# attached. A failed attach detaches nothing.
+#
+# It fails unless hdiutil reports one volume mounted, at $mount, and
+# $mount is a mount point. hdiutil can attach an image and exit 0 with
+# its volume mounted elsewhere or nowhere. $mount is then an empty
+# directory, which the entitlement check of step 8 reads as a disk
+# without its programs and its VERSION file (I952).
+attach_disk() {
+	mkdir -p "$mount"
+	plist=$work/attach.plist
+	hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount" -plist "$1" >"$plist"
+	# Detach by the mount point until the plist names the image's disk.
+	device=$mount
+	trap 'detach_disk' EXIT
+	trap 'detach_disk; exit 130' INT TERM
+	disks=0
+	volumes=0
+	mounted=
+	count=$(plutil -extract system-entities raw -o - "$plist")
+	i=0
+	while [ "$i" -lt "$count" ]; do
+		entity=system-entities.$i
+		if [ "$(plutil -extract "$entity.content-hint" raw -o - "$plist" 2>/dev/null)" = GUID_partition_scheme ]; then
+			device=$(plutil -extract "$entity.dev-entry" raw -o - "$plist")
+			disks=$((disks + 1))
+		fi
+		if point=$(plutil -extract "$entity.mount-point" raw -o - "$plist" 2>/dev/null); then
+			mounted=$point
+			volumes=$((volumes + 1))
+		fi
+		i=$((i + 1))
+	done
+	if [ "$disks" -ne 1 ]; then
+		echo "app:bundle: hdiutil attached $1 as $disks disks with a GUID partition scheme, not one" >&2
+		return 1
+	fi
+	if [ "$volumes" -ne 1 ] || [ "$mounted" != "$mount" ]; then
+		echo "app:bundle: hdiutil attached $1 as $device with $volumes volumes mounted, not one at $mount (mount point: ${mounted:-none})" >&2
+		return 1
+	fi
+	if [ "$(stat -f %d "$mount")" = "$(stat -f %d "$work")" ]; then
+		echo "app:bundle: hdiutil reports $1 mounted at $mount, but $mount is not a mount point" >&2
+		return 1
+	fi
 }
 
 # The entitlement check of step 8, on the bundle $1, with its tools disk
 # attached read-only for the time of the check. A relative $1 is taken
-# from the repository root, where mise runs the task. Once the attach has
-# succeeded, traps detach the disk when the script exits or is
-# interrupted during the check, so no mount is left in the work
-# directory. A failed attach detaches nothing.
+# from the repository root, where mise runs the task.
 check() {
 	case $1 in
 	/*) app_dir=$1 ;;
 	*) app_dir=$root/$1 ;;
 	esac
-	mount=$work/tools-disk
-	mkdir -p "$mount"
-	hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount" "$app_dir/$tools_disk" >/dev/null
-	trap 'detach_disk' EXIT
-	trap 'detach_disk; exit 130' INT TERM
+	attach_disk "$app_dir/$tools_disk"
 	status=0
 	(cd "$go_dir" && "$dev" check -app "$app_dir" -disk "$mount" -stamp "$stamp_file" -bundle-id "$bundle_id" -team "$team") || status=$?
 	trap - EXIT INT TERM
@@ -226,6 +269,21 @@ while read -r source place name entitlements; do
 done <"$work/layout"
 printf '%s' "$stamp" >"$work/disk/VERSION"
 hdiutil create -quiet -srcfolder "$work/disk" -fs APFS -volname wb-guest-tools -format UDTO -o "$work/tools"
+# The image is read back before it goes into the app: each file put on
+# it must be on its volume, byte for byte. So a disk that hdiutil made
+# without them fails here, at the step that made it, and not only at
+# the check of step 8, which checks the disk again in the app (I952).
+attach_disk "$work/tools.cdr"
+for file in "$work/disk"/*; do
+	name=${file##*/}
+	if ! cmp -s "$file" "$mount/$name"; then
+		echo "app:bundle: the tools disk image $work/tools.cdr lacks $name, or holds another $name than $work/disk" >&2
+		exit 1
+	fi
+done
+trap - EXIT INT TERM
+detach_disk
+echo "app:bundle: the tools disk image holds each file of $work/disk"
 mkdir -p "$app/Contents/Resources"
 mv "$work/tools.cdr" "$app/$tools_disk"
 
