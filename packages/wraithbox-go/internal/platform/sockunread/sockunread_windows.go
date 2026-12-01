@@ -17,14 +17,12 @@ const (
 // unread asks with WSAIoctl FIONREAD. On a stream socket it gives what a
 // single receive can read, which Winsock doesn't promise is all of the
 // receive queue, and an urgent mark may end it as SIOCINQ's does on
-// Linux. So when FIONREAD gives 0 and SIOCATMARK says urgent data waits,
-// unread reports 1 (I950, the security review of PR #959, round 1,
-// finding F1).
+// Linux. So unread first asks SIOCATMARK, and reports 1 when it says
+// urgent data waits (I950, the security review of PR #959, round 1,
+// finding F1). It asks before FIONREAD, as on Linux, so urgent data
+// arriving between the two calls can't hide what was there before
+// (round 2, finding F4).
 func unread(fd uintptr) (int, error) {
-	n, err := ioctl(windows.Handle(fd), fionread)
-	if err != nil || n != 0 {
-		return int(n), err
-	}
 	// SIOCATMARK is TRUE when no urgent data waits to be read.
 	noUrgent, err := ioctl(windows.Handle(fd), siocatmark)
 	if err != nil {
@@ -33,7 +31,11 @@ func unread(fd uintptr) (int, error) {
 	if noUrgent == 0 {
 		return 1, nil
 	}
-	return 0, nil
+	n, err := ioctl(windows.Handle(fd), fionread)
+	if err != nil {
+		return 0, err
+	}
+	return int(n), nil
 }
 
 // ioctl runs WSAIoctl code on s, which returns a 4-byte value.
