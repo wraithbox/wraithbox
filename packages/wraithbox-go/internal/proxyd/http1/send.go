@@ -65,24 +65,7 @@ func (c *conn) send(req *httpreq.Request) bool {
 		})
 		return false
 	}
-	// The server closed the kept connection after this request's first
-	// byte, which the idle watch only records, or its probe saw the
-	// close: the stream ends here with no answer.
-	if err := c.checkIdle(); err != nil {
-		c.closeServerIdle(c.requests)
-		return false
-	}
-	// Bytes the server sent after its last response, read along with it
-	// or by the idle watch or its probe since, would be read as the answer to this
-	// request, so it is refused and goes nowhere, as net/http's
-	// Transport closes a connection with an unsolicited response (I498,
-	// the code reviews of PR #812, round 2, finding F11, and round 3,
-	// finding F19; I869).
-	if c.ur.Buffered() > 0 {
-		c.refuse(&httpreq.Refusal{
-			Status: http.StatusBadGateway, Rule: RuleUpstreamRequestFailed,
-			Detail: "the server sent bytes after its last response",
-		})
+	if !c.upstreamQuiet() {
 		return false
 	}
 	c.readBefore = c.ul.read
