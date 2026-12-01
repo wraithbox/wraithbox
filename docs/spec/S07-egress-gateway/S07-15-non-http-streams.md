@@ -187,15 +187,15 @@ unless the next request's first byte has arrived. From that byte the
 server's close no longer ends the stream at once: the request's
 handling does, and a refusal keeps its answer and its record.
 
-Before a later request goes upstream, pipelined or not, `wb-proxyd`
-reads the connection once more for at most 1 ms. Each later request
-waits that 1 ms when the server didn't send a byte. Bytes the server
-sent after its last response that are in the socket by then aren't an
-idle close. The next request gets a `502` with `upstream-request-failed`
-and doesn't go upstream. Bytes that reach the socket only as the
-request goes, or the rest of a TLS record that hasn't arrived by then,
-are read as the start of its response: nothing on the connection tells
-them apart.
+Before a later request goes upstream, pipelined or not, `wb-proxyd` reads
+the connection once more for at most 1 ms, which the request waits when
+the server didn't send a byte. Bytes the server sent after its last
+response that are in the socket by then get the request a `502` with
+`upstream-request-failed`, and it doesn't go upstream. So do three reads
+in a row that began after their 1 ms, as `wb-proxyd` waited to run, since
+those didn't read the socket. Bytes that reach the socket only as the
+request goes, or the rest of a TLS record not there by then, are read as
+the start of its response: nothing on the connection tells them apart.
 
 The response goes to the guest with HTTP/1.1, the reason phrase of its
 status code, the server's fields without the hop-by-hop ones, through

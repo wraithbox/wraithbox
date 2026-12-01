@@ -796,7 +796,12 @@ the host, and its log record names the rule:
   (`TestC02HTTP1UpstreamJunkAfterResponse`,
   `TestC02HTTP1UnsolicitedResponse`,
   `TestC02HTTP1LateUnsolicitedResponse`,
-  `TestC02HTTP1PipelinedLateBytes`). A response head past its
+  `TestC02HTTP1PipelinedLateBytes`). In the last test the test's socket
+  holds the bytes after the response back from the idle watch, so the
+  last read before the request is the one that sees them. A last read
+  that began after its 1 ms passed is made again, and when every try
+  began late the request gets a `502` with `upstream-request-failed`
+  (`TestC02HTTP1ProbeLate`). A response head past its
   bound gets a `502`, and a response body that pauses past its bound
   resets (`TestC02HTTP1ResponseTimeouts`). A stream reset while it
   waits for a response head ends with the reset alone, with no `502`

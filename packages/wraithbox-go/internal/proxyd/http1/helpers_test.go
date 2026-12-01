@@ -290,6 +290,18 @@ type env struct {
 	// its calls.
 	upstream func(ctx context.Context, ctl *fakeCtl) (net.Conn, error)
 	dials    atomic.Int32
+	// under, when set, wraps the socket of the upstream connection, below
+	// TLS on a TLS origin.
+	under func(net.Conn) net.Conn
+}
+
+// socket is c as the upstream connection's socket: wrapped by under, when
+// it is set.
+func (e *env) socket(c net.Conn) net.Conn {
+	if e.under == nil {
+		return c
+	}
+	return e.under(c)
 }
 
 // newEnv is a Handler whose steps pass every request, and whose
@@ -312,7 +324,7 @@ func newEnv(t *testing.T, o *origin) *env {
 		if !ctl.CloseOnEnd(c) {
 			return nil, handoff.ErrEnded
 		}
-		return c, nil
+		return e.socket(c), nil
 	}
 	return e
 }
@@ -331,7 +343,7 @@ func (e *env) upstreamTLS(o *origin) {
 		}
 		roots := x509.NewCertPool()
 		roots.AddCert(o.srv.Certificate())
-		c := tls.Client(raw, &tls.Config{ServerName: testName, RootCAs: roots, MinVersion: tls.VersionTLS12})
+		c := tls.Client(e.socket(raw), &tls.Config{ServerName: testName, RootCAs: roots, MinVersion: tls.VersionTLS12})
 		if err := c.HandshakeContext(ctx); err != nil {
 			return nil, err
 		}

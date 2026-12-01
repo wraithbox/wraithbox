@@ -104,6 +104,11 @@ const (
 	// of a watch doesn't prove that its read took what was in the socket
 	// (I498, the code review of PR #879, round 2, finding F8).
 	IdleProbe = time.Millisecond
+	// probeTries bounds the idle probes before a later request whose
+	// deadline passed before their read began (checkIdle). Each such
+	// probe means the process waited IdleProbe or more to run right
+	// there, and after the last the request is refused.
+	probeTries = 3
 	// BodyPause bounds each wait for the next bytes of a request body.
 	BodyPause = 30 * time.Second
 	// UpstreamWriteTimeout bounds each write upstream but the first on
@@ -172,6 +177,8 @@ type Handler struct {
 	writeTimeout  time.Duration
 	responseHead  time.Duration
 	responsePause time.Duration
+	// now is the idle probe's clock (checkIdle).
+	now func() time.Time
 }
 
 var _ inspect.HTTPHandler = (*Handler)(nil)
@@ -197,6 +204,7 @@ func New(cfg Config) *Handler {
 		writeTimeout:  UpstreamWriteTimeout,
 		responseHead:  ResponseHeadTimeout,
 		responsePause: ResponsePause,
+		now:           time.Now,
 	}
 }
 
