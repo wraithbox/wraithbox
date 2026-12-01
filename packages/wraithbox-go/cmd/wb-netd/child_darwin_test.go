@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/netip"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"gvisor.dev/gvisor/pkg/tcpip/header"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
 	auditv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/audit/v1"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd"
@@ -138,8 +140,9 @@ func channelEnds(t *testing.T) (*nt.Peer, *fdchan.Channel, *os.File) {
 }
 
 // startChild starts a child with every descriptor of the start
-// interface, and exchanges no record yet.
-func startChild(t *testing.T) *child {
+// interface and env on top of the child markers, and exchanges no
+// record yet.
+func startChild(t *testing.T, env ...string) *child {
 	t.Helper()
 	c := &child{t: t}
 	var control, accounting, events *os.File
@@ -158,7 +161,7 @@ func startChild(t *testing.T) *child {
 	}
 	c.guest = uc
 	t.Cleanup(func() { _ = c.guest.Close() })
-	c.stderr, c.done = spawn(t, []*os.File{control, link, accounting, events})
+	c.stderr, c.done = spawn(t, []*os.File{control, link, accounting, events}, env...)
 	return c
 }
 
@@ -178,6 +181,32 @@ func (c *child) wait() (int, string) {
 		c.t.Fatalf("wb-netd didn't exit\n%s", c.stderr.String())
 	}
 	return 0, ""
+}
+
+// childWait bounds a wait for a record the child writes. wb-hostd waits
+// as long for wb-netd's version record and its first policy
+// acknowledgment (netdproc, egress.AckTimeout). It only catches a hung
+// child: when the child exits, its end of each channel closes with it,
+// and a waiting Recv returns io.EOF within fdchan's half-second check
+// for a closed peer.
+const childWait = 10 * time.Second
+
+// hello reads the child's version record on p, checks it as
+// nt.Peer.ReadVersion does, and sends the test's own. It waits for the
+// record or for the child's exit, not for a fixed second: before its
+// first record the child is exec'd, starts the Go runtime and confines
+// itself, which took more than a second on a loaded CI runner (I953).
+func (c *child) hello(p *nt.Peer) {
+	c.t.Helper()
+	m, err := p.Recv(childWait)
+	if err != nil {
+		c.t.Fatalf("no version record from wb-netd: %v\n%s", err, c.stderr.String())
+	}
+	defer func() { _ = m.Close() }()
+	if _, err := hostversion.CheckRecord(nil, nt.Own, m.Record); err != nil || m.File != nil {
+		c.t.Fatalf("version record %q, descriptor %v: %v", m.Record, m.File, err)
+	}
+	p.SendVersion()
 }
 
 // withPayload sends m with the read end of a pipe that holds payload.
@@ -213,19 +242,19 @@ func (c *child) start() {
 // startMode is start with a session VM's start message of mode.
 func (c *child) startMode(mode egressv1.Mode) {
 	c.t.Helper()
-	c.control.Hello()
+	c.hello(c.control)
 	start := egressmsg.NewNetdStart(testVM, testGen, testLink())
 	start.Mode = mode
 	withPayload(c.t, c.control, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: start}},
 		&egressv1.NetdStartPayload{})
-	c.accounting.Hello()
+	c.hello(c.accounting)
 	p := &policy.Policy{Generation: 1, WildcardBudget: 10, Endpoints: []policy.Endpoint{
 		{Source: policy.Source{Kind: policy.SourceGlobal}, RuleName: "api", Protocol: policy.ProtocolL4, Host: match.ExactHost(nt.Name("api.example.com")), Ports: []uint16{443}},
 	}}
 	withPayload(c.t, c.control, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_PolicyChange{
 		PolicyChange: &egressv1.PolicyChange{Vm: testVM, Sequence: 1},
 	}}, policy.ToProto(p))
-	m, err := c.control.Recv(10 * time.Second)
+	m, err := c.control.Recv(childWait)
 	if err != nil {
 		c.t.Fatalf("no policy ack: %v\n%s", err, c.stderr.String())
 	}
@@ -248,7 +277,7 @@ func (c *child) handoff() *nt.Peer {
 	c.control.Send(&egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_HandoffSocket{
 		HandoffSocket: &egressv1.HandoffSocket{Vm: testVM, Generation: testGen, Number: c.number},
 	}}, theirs)
-	m, err := c.control.Recv(10 * time.Second)
+	m, err := c.control.Recv(childWait)
 	if err != nil {
 		c.t.Fatalf("no HandoffSocketHeld: %v\n%s", err, c.stderr.String())
 	}
@@ -256,7 +285,10 @@ func (c *child) handoff() *nt.Peer {
 	if ref != nil || held.GetHandoffSocketHeld().GetNumber() != c.number {
 		c.t.Fatalf("HandoffSocketHeld %v, %v, want number %d\n%s", held, ref, c.number, c.stderr.String())
 	}
-	proxyd.Hello()
+	// The child holds it now. Closing the copy here lets the child's exit
+	// end hello's wait.
+	_ = theirs.Close()
+	c.hello(proxyd)
 	return proxyd
 }
 
@@ -407,7 +439,27 @@ func TestChildHandoffAudit(t *testing.T) {
 	}
 }
 
-// TestChildTransportEnds: when the guest's end of the packet transport
+// TestChildExitEndsWait checks what childWait relies on: a child that
+// exits before its version record ends the wait on the control channel
+// with io.EOF, long before childWait. Without it, a waiting test would
+// sit out the whole bound on a child that has already failed.
+func TestChildExitEndsWait(t *testing.T) {
+	c := startChild(t, childArgs+"=--debug")
+	began := time.Now()
+	m, err := c.control.Recv(childWait)
+	if err == nil {
+		_ = m.Close()
+	}
+	waited := time.Since(began)
+	if !errors.Is(err, io.EOF) || waited >= childWait/2 {
+		t.Fatalf("Recv returned %v after %v, want io.EOF well before %v\n%s", err, waited, childWait, c.stderr.String())
+	}
+	if code, stderr := c.wait(); code != 1 || !strings.Contains(stderr, `"rule":"`+ruleArguments+`"`) {
+		t.Fatalf("exit %d, want 1 with %s\n%s", code, ruleArguments, stderr)
+	}
+}
+
+// TestChildTransportEnds:when the guest's end of the packet transport
 // closes, wb-netd exits 1 with netd-failed, not 0: only wb-hostd closing
 // the control channel is a stop (S04-09-netd-start, "Start interface").
 func TestChildTransportEnds(t *testing.T) {
