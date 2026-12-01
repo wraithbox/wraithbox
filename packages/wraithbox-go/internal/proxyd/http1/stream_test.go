@@ -59,11 +59,19 @@ func (g *guest) readPart() {
 // stream inside its response, and one between requests passes it.
 func TestC02HTTP1Recompute(t *testing.T) {
 	e := newEnv(t, streamingOrigin(t))
+	up := &readingConn{}
+	e.under = func(c net.Conn) net.Conn {
+		up.Conn = c
+		return up
+	}
 	g := e.start(stream.ModeInspect)
 	g.send(get("/"))
 	if got := g.response().Body; got != "ok" {
 		t.Fatalf("got %q", got)
 	}
+	// The guest has the response before the proxy is between requests,
+	// and the idle watch's read marks that it is.
+	up.waitReading(t)
 	e.policy.deny.Store(true)
 	g.ctl.recompute(&policy.Policy{Generation: 2})
 	if g.ctl.hasEnded() {
@@ -77,6 +85,31 @@ func TestC02HTTP1Recompute(t *testing.T) {
 	g.wantEnd("reset")
 	if n := g.ctl.checks.Load(); n != 1 {
 		t.Errorf("%d recompute checks, want 1 per stream", n)
+	}
+}
+
+// readingConn is the upstream socket, and records whether a read is
+// under way.
+type readingConn struct {
+	net.Conn
+	reading atomic.Bool
+}
+
+func (c *readingConn) Read(b []byte) (int, error) {
+	c.reading.Store(true)
+	defer c.reading.Store(false)
+	return c.Conn.Read(b)
+}
+
+// waitReading waits, for at most 10 seconds, until a read is under way.
+// After the guest got a whole response, that read is the idle watch's,
+// which starts once no request is in flight.
+func (c *readingConn) waitReading(t *testing.T) {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); !c.reading.Load(); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the idle watch didn't read the upstream connection")
+		}
 	}
 }
 
