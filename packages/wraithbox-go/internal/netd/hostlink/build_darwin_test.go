@@ -21,16 +21,24 @@ import (
 
 // fakeBuild is a BuildConnector whose tries take their results from
 // results: an error fails the try, nil sends a stream socket. A try
-// with no result waits for its ctx.
+// with no result waits for its ctx. Each try, once counted, sends on
+// started, so a test can wait for a try that runs in its own goroutine.
 type fakeBuild struct {
 	results chan error
+	started chan struct{}
 	tries   atomic.Int32
 }
 
-func newFakeBuild() *fakeBuild { return &fakeBuild{results: make(chan error, 8)} }
+func newFakeBuild() *fakeBuild {
+	return &fakeBuild{results: make(chan error, 8), started: make(chan struct{}, 8)}
+}
 
 func (f *fakeBuild) ConnectBuild(ctx context.Context, send func(theirs *os.File) error) error {
 	f.tries.Add(1)
+	select {
+	case f.started <- struct{}{}:
+	default:
+	}
 	select {
 	case err := <-f.results:
 		if err != nil {
@@ -268,6 +276,15 @@ func TestBuildConnectRefused(t *testing.T) {
 		c.hostd.Send(buildConnect(egressmsg.BuildVM, gen), nil)
 		c.hostd.Send(buildConnect(egressmsg.BuildVM, gen), nil)
 		c.wantFailed(t, egressmsg.RuleBuildConnectRefused)
+		// The first connect's try runs in its own goroutine, and the
+		// refusal can come before it starts (#870). Wait for it, then
+		// count: the refused connect makes no try of its own, and the
+		// first try waits a minute for a result, so the count stays.
+		select {
+		case <-b.started:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the first connect's try didn't start")
+		}
 		if n := b.tries.Load(); n != 1 {
 			t.Errorf("%d tries, want 1", n)
 		}
