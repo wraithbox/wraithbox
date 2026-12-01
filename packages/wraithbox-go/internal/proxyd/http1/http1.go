@@ -104,10 +104,9 @@ const (
 	// of a watch doesn't prove that its read took what was in the socket
 	// (I498, the code review of PR #879, round 2, finding F8).
 	IdleProbe = time.Millisecond
-	// probeTries bounds the idle probes before a later request whose
-	// deadline passed before their read began (checkIdle). Each such
-	// probe means the process waited IdleProbe or more to run right
-	// there, and after the last the request is refused.
+	// probeTries bounds the idle probes that began with less than half of
+	// IdleProbe left, after which a later request is refused
+	// (checkIdle; S07-15-non-http-streams, "Upstream failures").
 	probeTries = 3
 	// BodyPause bounds each wait for the next bytes of a request body.
 	BodyPause = 30 * time.Second

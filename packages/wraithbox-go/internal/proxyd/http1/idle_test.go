@@ -60,21 +60,23 @@ func TestC02HTTP1PipelinedLateBytes(t *testing.T) {
 // TestC02HTTP1ProbeLate: a probe whose deadline passed before its read
 // began, as when wb-proxyd waits to run, read nothing, since Go doesn't
 // read under a deadline that has passed. It is made again, so the stale
-// response still gets the request a 502. When each probe began late, the
-// request fails closed with a 502 and upstream-request-failed, and goes
-// nowhere (I948).
+// response still gets the request a 502. When each probe began late, or
+// with less than half of IdleProbe left, the request fails closed with a
+// 502 and upstream-request-failed, and goes nowhere (I948).
 func TestC02HTTP1ProbeLate(t *testing.T) {
 	for _, tc := range []struct {
 		name, stale, detail string
 		late                int
+		back                time.Duration
 	}{
-		{name: "again", stale: staleResponse, late: 1, detail: "the server sent bytes after its last response"},
-		{name: "closed", late: probeTries, detail: "the kept connection could not be read before the request"},
+		{name: "again", stale: staleResponse, late: 1, back: 10 * time.Millisecond, detail: "the server sent bytes after its last response"},
+		{name: "late", late: probeTries, back: 10 * time.Millisecond, detail: "the kept connection could not be read before the request"},
+		{name: "half", late: probeTries, back: IdleProbe * 6 / 10, detail: "the kept connection could not be read before the request"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, g, upstreamGot := pipelinedAfterAnswer(t, false, tc.stale, func(e *env) { e.h.now = lateClock(tc.late) })
+			e, g, upstreamGot := pipelinedAfterAnswer(t, false, tc.stale, func(e *env) { e.h.now = lateClock(tc.late, tc.back) })
 			e.wantRefusal(g, stream.ModeInspect, http.StatusBadGateway, RuleUpstreamRequestFailed)
-			e.wantLog("detail=\""+tc.detail+"\"", "idle probe began after its deadline")
+			e.wantLog("detail=\""+tc.detail+"\"", "idle probe began late")
 			wantOriginGot(t, upstreamGot, "")
 		})
 	}
@@ -129,15 +131,17 @@ func pipelinedAfterAnswer(t *testing.T, useTLS bool, stale string, set ...func(*
 }
 
 // lateClock is a clock for the idle probe whose first late probes begin
-// after their deadline: the probe reads the clock for its deadline and
-// then as its read begins, and for a late probe the first reading is
-// 10 ms back. That deadline has passed, so Go's read returns at once.
-func lateClock(late int) func() time.Time {
+// late: the probe reads the clock for its deadline and then as its read
+// begins, and for a late probe the first reading is back ago. With back
+// past IdleProbe the deadline has passed, so Go's read returns at once.
+// With back over half of IdleProbe the read waits for the rest, and the
+// probe began with less than half of IdleProbe left.
+func lateClock(late int, back time.Duration) func() time.Time {
 	var calls int
 	return func() time.Time {
 		calls++
 		if calls%2 == 1 && calls/2 < late {
-			return time.Now().Add(-10 * time.Millisecond)
+			return time.Now().Add(-back)
 		}
 		return time.Now()
 	}
