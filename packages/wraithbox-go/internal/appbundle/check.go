@@ -42,6 +42,7 @@ var (
 	RuleVerify               = Rule{"codesign-verify", `S17-01-bundle, "Building a bundle"`}
 	RuleSource               = Rule{"program-source", `S17-01-bundle, "The entitlement check"`}
 	RuleMinMacOS             = Rule{"min-macos", `NFR04-host-platforms; S17-01-bundle, "The entitlement check"`}
+	RuleTestBuild            = Rule{"test-build", `S06-05-disks, "Test data root"; S17-01-bundle, "The entitlement check"`}
 )
 
 // Rules are every rule of the check, for the log of a bundle that passes.
@@ -50,7 +51,7 @@ var Rules = []Rule{
 	RuleAdhocGroup, RuleTeamHelperGroups, RuleTeamOtherGroup, RuleAdhocEntitlement, RuleTeamEntitlement,
 	RuleVirtualization, RuleVMDHasVirtualization, RuleAdhocProfile, RuleTeamProfile, RuleProfileTeam,
 	RuleInfoPlist, RuleStamp, RuleBuildVersion, RuleToolsVersion, RuleVerify,
-	RuleSource, RuleMinMacOS,
+	RuleSource, RuleMinMacOS, RuleTestBuild,
 }
 
 // Violation is one way the bundle breaks a rule.
@@ -101,6 +102,9 @@ type Found struct {
 	// another (ReadLinked).
 	Stamp  string
 	GoMain string
+	// TestBuild says why the program is a test build with the test data
+	// root, or is "" for a program that isn't one (ReadLinked).
+	TestBuild string
 }
 
 // Plist is what was read from one Info.plist.
@@ -220,6 +224,11 @@ func checkProgram(p Program, f Found, m Mode) []Violation {
 	var out []Violation
 	if !fromSource(p, f.GoMain) {
 		out = append(out, Violation{p.Name, RuleSource, fmt.Sprintf("is built from the Go package %q, and its row says %s ./cmd/%s", f.GoMain, p.Source, p.Name)})
+	}
+	// S06-05-disks, "Test data root": a test build takes <data> from
+	// somewhere other than the user database, so it never ships.
+	if f.TestBuild != "" {
+		out = append(out, Violation{p.Name, RuleTestBuild, f.TestBuild + ", which only the needs-vm test builds"})
 	}
 	if !f.Signed || !f.Runtime {
 		out = append(out, Violation{p.Name, RuleSigned, "is not signed with the hardened runtime"})
