@@ -19,7 +19,7 @@ import (
 //   - the code points HFS+ ignores in names are dropped (the list git's
 //     is_hfs_dotgit uses);
 //   - each code point of the NFD form is mapped to the lower case of
-//     its upper case, so MAKEFILE, Makefile and a dotless or dotted I
+//     its upper case, so MAKEFILE, Makefile and Makef\u0131le (dotless i)
 //     all compare alike, and the result is NFC;
 //   - trailing dots and spaces of each component are dropped, as
 //     Windows does.

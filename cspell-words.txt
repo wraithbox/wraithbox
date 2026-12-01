@@ -439,6 +439,7 @@ bigfft
 mathutil
 txlock
 gitdir
+gitlink
 fsmonitor
 creack
 rumdl
