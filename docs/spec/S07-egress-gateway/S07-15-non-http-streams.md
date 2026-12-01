@@ -136,7 +136,7 @@ These bounds are fixed in code (SEC13-bounded-resources):
 | ----- | ----- | --------- |
 | A request's head, from its first byte | 10 s | reset, `http-header-timeout` |
 | From a response's end to the next request | 2 min | close, `http-idle-timeout` |
-| The read of the kept connection before a later request goes upstream | 1 ms | the request goes upstream |
+| The read of the kept connection before a later request goes upstream | 1 ms | the request goes upstream, or `502`, `upstream-request-failed` ("Upstream failures") |
 | Each pause inside a request body | 30 s | reset, `http-body-timeout` |
 | The first write upstream on plain HTTP, the first request head | 5 s | `502`, `upstream-request-failed` |
 | Each later write upstream | 30 s | `502`, `upstream-request-failed` |
@@ -189,13 +189,13 @@ handling does, and a refusal keeps its answer and its record.
 
 Before a later request goes upstream, pipelined or not, `wb-proxyd` reads
 the connection once more for at most 1 ms, which the request waits when
-the server didn't send a byte. Bytes the server sent after its last
-response that are in the socket by then get the request a `502` with
-`upstream-request-failed`, and it doesn't go upstream. So do three reads
-in a row that began after their 1 ms, as `wb-proxyd` waited to run, since
-those didn't read the socket. Bytes that reach the socket only as the
-request goes, or the rest of a TLS record not there by then, are read as
-the start of its response: nothing on the connection tells them apart.
+the server didn't send a byte. Bytes in the socket that the read sees get
+the request a `502` with `upstream-request-failed`, and it doesn't go
+upstream. A read that began with too little of its time left is made
+again, a bounded number of times, and then the request gets that `502`.
+Bytes that reach the socket after the read, such as a TLS record's rest,
+or that it missed as `wb-proxyd` waited to run after it began, are read as
+the start of the response: nothing tells them apart.
 
 The response goes to the guest with HTTP/1.1, the reason phrase of its
 status code, the server's fields without the hop-by-hop ones, through

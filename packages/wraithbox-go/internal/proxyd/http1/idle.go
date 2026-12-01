@@ -155,16 +155,19 @@ func (c *conn) upstreamQuiet() bool {
 // (I498, the reviews of PR #879, round 1, finding F1). The same holds for
 // the probe: when the process waits to run past the probe's deadline
 // before the read begins, the read returns at once and saw nothing. So a
-// probe that began after its deadline is made again, at most probeTries
-// times, and then checkIdle returns errProbeLate (I948).
+// probe that began with less than half of IdleProbe left is made again,
+// at most probeTries times, and then checkIdle returns errProbeLate
+// (I948). The half leaves a wait after the clock's reading room to pass
+// unnoticed only when it is half of IdleProbe or more.
 //
 // What holds afterwards: every byte in the socket when the probe read is
 // in ur, or its error returned. Bytes not in the socket by then, sent as
 // the request goes, or the rest of a TLS record that hasn't arrived
 // within IdleProbe, are read as the start of the response: nothing on
 // the connection tells them from it. Neither does a wait to run that
-// begins after the probe took its time and before Go's read checks the
-// deadline: Go doesn't tell whether its read reached the socket.
+// begins after the clock's reading and lasts until the deadline passed:
+// Go doesn't tell whether its read reached the socket
+// (S07-15-non-http-streams, "Upstream failures").
 func (c *conn) checkIdle() error {
 	err := c.stopIdleWatch()
 	if !errors.Is(err, os.ErrDeadlineExceeded) {
@@ -179,11 +182,11 @@ func (c *conn) checkIdle() error {
 		if !errors.Is(err, os.ErrDeadlineExceeded) {
 			return err
 		}
-		if began.Before(deadline) {
+		if began.Add(IdleProbe / 2).Before(deadline) {
 			return nil
 		}
-		c.h.log.LogAttrs(context.Background(), slog.LevelDebug, "idle probe began after its deadline",
-			streamAttrs(c.s.Inspected, slog.Duration("late", began.Sub(deadline)))...)
+		c.h.log.LogAttrs(context.Background(), slog.LevelDebug, "idle probe began late",
+			streamAttrs(c.s.Inspected, slog.Duration("left", deadline.Sub(began)))...)
 	}
 	return errProbeLate
 }
