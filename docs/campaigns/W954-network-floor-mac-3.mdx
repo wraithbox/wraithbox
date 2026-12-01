@@ -7,30 +7,39 @@ description: "A campaign on V1-M3-network-floor, lane mac, two VM slots, while i
 
 ## Summary
 
-The campaign runs waves of five on the dedicated Mac, lane mac, two VM slots, on V1-M3-network-floor. No wave has run yet.
+The campaign runs waves of five on the dedicated Mac, lane mac, two VM slots, on V1-M3-network-floor, and the maintainer allowed V1-M4-claude-end-to-end as well during wave 1. Wave 1 merged four pull requests into the train: a wb-netd test fix (PR956), the wb-vmd hand-off ack reader (PR957), a below-TLS probe for kept connections in wb-proxyd (PR959) and a wb-guestd exit code fix (PR960). PR958 waits on `main` because it changes a harness script. The ledger counts 38 dollars and 1.6 hours after one wave.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 0.0 | 10 |
-| Dollars | $0.00 | $300.00 |
-| Issues | 0 | 40 |
-| Pull requests | 0 | 40 |
+| Hours | 1.6 | 10 |
+| Dollars | $37.96 | $300.00 |
+| Issues | 5 | 40 |
+| Pull requests | 5 | 40 |
 
 ## Pull requests
 
-No pull requests yet.
+| Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
+|---|---|---|---|---|---|---|
+| PR956 | I870 | test(netd): wait for the running connect's try before counting it | on the train | 1 | none | 1 |
+| PR957 | I751 | fix(swift): skip a failed hand-off ack receive instead of ending the reader | on the train | 1 | S04-02, `vmd.proto` | 9 |
+| PR958 | none | fix(app): fail app:bundle where the tools disk goes wrong | waiting for you (against main) | 1 | S17-01 | 4 |
+| PR959 | I950 | fix(proxyd): count the kept connection's unread socket bytes after a probe times out | on the train | 1 | S07-15, S12-01 | 20 |
+| PR960 | I951 | fix(guestd): wait for the test program's own SIGKILL and SIGSTOP | on the train | 1 | none | 1 |
 
 ## Choices to veto
 
 To veto a pull request on the train, comment `veto #<pr>` on PR955.
 
-None.
+- PR959: on Windows, wb-proxyd counts unread bytes with SIOCATMARK, then FIONREAD, and a kept connection that once got an urgent byte is always refused (fails closed).
+- PR958: opened against `main` with `Refs #952` rather than `Closes`, because the cause is narrowed to two candidates and not found.
 
 ## Waiting for you
 
-Nothing.
+- PR958 (I952): approved and green against `main`. It changes `scripts/app-bundle.sh`, a harness path, so it needs your merge approval. I952 stays open.
+- PR959: the Linux urgent-byte fix is checked against kernel source, and nobody has seen `TestUnreadUrgent` fail without it. wb-proxyd has no Seatbelt profile yet, so SO_NREAD was checked only under `(deny default)`.
+- I961: a flaky `TestRecordsMarginPerMinuteUnderBytes` in wb-hostd, filed as `bug` and `needs-triage`, because the repository has no `flaky` label that the campaign pages assume.
 
 ## Attended queue
 
@@ -38,10 +47,12 @@ Nothing.
 
 ## Health
 
-- First code review approved: 0 of 0 pull requests.
-- Code review rounds per reviewed pull request: none.
-- Follow-ups filed: 0.
-- Flaky tests filed: none.
+- First code review approved: 5 of 5 pull requests.
+- Code review rounds per reviewed pull request: 1.0.
+- Follow-ups filed: 1.
+- Flaky tests filed: I961.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
-No waves yet.
+| Wave | Length | Cost | Issues | Pull requests | Session ended |
+|---|---|---|---|---|---|
+| 1 | 98 min | $37.96 | 5 | 5 | success |
