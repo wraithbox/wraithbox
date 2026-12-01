@@ -69,9 +69,11 @@ public final class HandoffKeeper {
 
     /// How many receives in a row may fail with an error from recvmsg
     /// before the reader ends (S04-12-descriptor-passing, "Acknowledgments
-    /// are input"). A receive that doesn't fail resets the count. The
-    /// bound keeps an error that never clears from waking the reader for
-    /// ever, and leaves room for one that clears, such as ENOBUFS.
+    /// are input"). A receive that doesn't fail, EAGAIN included, resets
+    /// the count. drain retries a failed receive at once, so the bound
+    /// counts back-to-back failures within one wake: an error that never
+    /// clears ends the reader in that wake instead of failing forever,
+    /// and a failure followed by any other result is skipped.
     nonisolated static let maxFailedReceives = 16
 
     /// What an acknowledgment names: the kind, request ID and generation
