@@ -101,7 +101,9 @@ func (c *conn) upstreamFailed(err error, detail string) {
 // request when bytes read with the last response, by the idle watch or
 // by its probe were left over, so none are buffered here. A close the
 // watch or its probe saw ended the stream before the request went, so
-// this one came as the request did. A deadline isn't an idle close.
+// this one came as the request did, or during a probe whose read was
+// skipped: a close with no data leaves no unread bytes to count, and no
+// stale bytes come with it (I950). A deadline isn't an idle close.
 func (c *conn) idleClosed(err error) bool {
 	return c.responses > 0 && c.ul.read == c.readBefore && !errors.Is(err, os.ErrDeadlineExceeded)
 }
