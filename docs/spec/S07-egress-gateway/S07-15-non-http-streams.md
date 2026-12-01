@@ -191,10 +191,15 @@ Before a later request goes upstream, pipelined or not, `wb-proxyd` reads
 the connection once more for at most 1 ms, which the request waits when
 the server didn't send a byte. Bytes in the socket that the read sees get
 the request a `502` with `upstream-request-failed`, and it doesn't go
-upstream. A read that began with too little of its time left is made
-again, a bounded number of times, and then the request gets that `502`.
-Bytes that reach the socket after the read, such as a TLS record's rest,
-or that it missed as `wb-proxyd` waited to run after it began, are read as
+upstream. A read that times out can have returned before it reached the
+socket, when `wb-proxyd` waited to run past its deadline. So after a
+timeout `wb-proxyd` asks the kernel how many bytes the socket holds
+unread (S12-01-platform-interfaces, "Socket receive queue"). With none,
+the request goes. With some, the read is made again, a bounded number
+of times, and then the request gets that `502` with the detail "unread
+bytes in the kept connection's socket". A count that fails gets the
+request the same `502`. Bytes that reach the socket after the count, or
+the rest of a TLS record that the TLS layer already holds, are read as
 the start of the response: nothing tells them apart.
 
 The response goes to the guest with HTTP/1.1, the reason phrase of its

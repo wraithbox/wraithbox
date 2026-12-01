@@ -257,7 +257,9 @@ stream's control and the HTTP handler. Each refusal is checked in
   `http/1.1` only, and that it doesn't get a client certificate when it asks for one
   (`TestC02UpstreamTLS`). A plain HTTP stream gets the dialed
   connection (`TestC02UpstreamPlain`), and a dialer's refusal comes
-  back with its rule (`TestC02UpstreamDialRefused`).
+  back with its rule (`TestC02UpstreamDialRefused`). Both connections
+  count the bytes unread in the dialed socket
+  (`TestC02UpstreamUnread`).
 - An upstream that requires a client certificate gives
   `tls-client-cert-unsupported`, with TLS 1.2 in the handshake and
   with TLS 1.3 on the first read (`TestC02UpstreamClientCert`). One
@@ -796,8 +798,12 @@ the host, and its log record names the rule:
   (`TestC02HTTP1UpstreamJunkAfterResponse`,
   `TestC02HTTP1UnsolicitedResponse`,
   `TestC02HTTP1LateUnsolicitedResponse`,
-  `TestC02HTTP1PipelinedLateBytes`). The last read before a request is redone when it began late
-  (`TestC02HTTP1ProbeLate`).
+  `TestC02HTTP1PipelinedLateBytes`). A last read before a request that
+  stalled past its deadline with bytes in the socket is made again, and
+  the request gets that `502` when each try stalls
+  (`TestC02HTTP1ProbeStall`). Bytes the next read takes without data
+  pass (`TestC02HTTP1ProbeRecordWithoutData`), and a failed count of
+  the socket's bytes fails closed (`TestC02HTTP1ProbeUnreadFails`).
   A response head past its
   bound gets a `502`, and a response body that pauses past its bound
   resets (`TestC02HTTP1ResponseTimeouts`). A stream reset while it

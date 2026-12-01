@@ -3,6 +3,7 @@ package http1
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -105,9 +106,13 @@ func (c *conn) stopIdleWatch() error {
 	return w.err
 }
 
-// errProbeLate is a probe before a later request whose deadline passed
-// each time before its read began (checkIdle).
-var errProbeLate = errors.New("http1: the kept connection could not be read before the request")
+// The errors of checkIdle's probes. errUnreadBytes: the socket held
+// unread bytes after each probe's read. errUnreadUnknown: the count of
+// unread bytes failed.
+var (
+	errUnreadBytes   = errors.New("unread bytes in the kept connection's socket")
+	errUnreadUnknown = errors.New("the kept connection's socket could not be checked")
+)
 
 // upstreamQuiet checks the kept upstream connection before a later
 // request goes on it, and reports whether the request may go. When it
@@ -115,12 +120,13 @@ var errProbeLate = errors.New("http1: the kept connection could not be read befo
 func (c *conn) upstreamQuiet() bool {
 	err := c.checkIdle()
 	switch {
-	case errors.Is(err, errProbeLate):
-		// Bytes in the socket may be unread, and they would be read as the
-		// answer to this request, so it fails closed (I948).
+	case errors.Is(err, errUnreadBytes), errors.Is(err, errUnreadUnknown):
+		// Bytes in the socket are unread, or may be, and they would be read
+		// as the answer to this request, so it fails closed
+		// (S07-15-non-http-streams, "Upstream failures"; I948, I950).
 		c.refuse(&httpreq.Refusal{
 			Status: http.StatusBadGateway, Rule: RuleUpstreamRequestFailed,
-			Detail: "the kept connection could not be read before the request",
+			Detail: err.Error(),
 		})
 	case err != nil:
 		// The server closed the kept connection after this request's first
@@ -154,41 +160,61 @@ func (c *conn) upstreamQuiet() bool {
 // under a deadline IdleProbe ahead, which takes what is in the socket
 // (I498, the reviews of PR #879, round 1, finding F1). The same holds for
 // the probe: when the process waits to run past the probe's deadline
-// before the read begins, the read returns at once and saw nothing. So a
-// probe that began with less than half of IdleProbe left is made again,
-// at most probeTries times, and then checkIdle returns errProbeLate
-// (I948). The half leaves a wait after the clock's reading room to pass
-// unnoticed only when it is half of IdleProbe or more.
+// before the read begins, the read returns at once and saw nothing, and
+// Go doesn't tell that from a read that found nothing. So a probe whose
+// read timed out asks the upstream connection's Unread for the bytes in
+// the socket's kernel receive queue, which needs no deadline. None: the
+// request may go. Some: the read was skipped, or bytes arrived after it,
+// and the probe is made again, at most probeTries times, and then
+// checkIdle returns errUnreadBytes. A TLS record with no data, such as a
+// late session ticket, costs a try: the next read takes it and returns
+// nothing. A failed count, or a connection without Unread, returns
+// errUnreadUnknown (I950).
 //
-// What holds afterwards: every byte in the socket when the probe read is
-// in ur, or its error returned. Bytes not in the socket by then, sent as
-// the request goes, or the rest of a TLS record that hasn't arrived
-// within IdleProbe, are read as the start of the response: nothing on
-// the connection tells them from it. Neither does a wait to run that
-// begins after the clock's reading and lasts until the deadline passed:
-// Go doesn't tell whether its read reached the socket
-// (S07-15-non-http-streams, "Upstream failures").
+// What holds afterwards: every byte in the socket when the probe's
+// count was taken is in ur, or its error returned. Bytes not in the
+// socket by then, sent as the request goes, or the rest of a TLS record
+// that crypto/tls holds, which no count of the socket sees, are read as
+// the start of the response: nothing on the connection tells them from
+// it (S07-15-non-http-streams, "Upstream failures").
 func (c *conn) checkIdle() error {
 	err := c.stopIdleWatch()
 	if !errors.Is(err, os.ErrDeadlineExceeded) {
 		return err
 	}
 	for range probeTries {
-		deadline := c.h.now().Add(IdleProbe)
-		_ = c.up.SetReadDeadline(deadline)
-		began := c.h.now()
+		_ = c.up.SetReadDeadline(c.h.now().Add(IdleProbe))
 		_, err = c.ur.Peek(1)
 		_ = c.up.SetReadDeadline(time.Time{})
 		if !errors.Is(err, os.ErrDeadlineExceeded) {
 			return err
 		}
-		if began.Add(IdleProbe / 2).Before(deadline) {
+		n, err := c.unread()
+		if err != nil {
+			return fmt.Errorf("%w: %w", errUnreadUnknown, err)
+		}
+		if n == 0 {
 			return nil
 		}
-		c.h.log.LogAttrs(context.Background(), slog.LevelDebug, "idle probe began late",
-			streamAttrs(c.s.Inspected, slog.Duration("left", deadline.Sub(began)))...)
+		c.h.log.LogAttrs(context.Background(), slog.LevelDebug, "unread bytes after the idle probe",
+			streamAttrs(c.s.Inspected, slog.Int("unread", n))...)
 	}
-	return errProbeLate
+	return errUnreadBytes
+}
+
+// unreader is the upstream connection's count of the bytes in its
+// socket's kernel receive queue, which both of inspect.Terminator.Upstream's
+// connections have.
+type unreader interface{ Unread() (int, error) }
+
+// unread returns the bytes in the kernel receive queue of up's socket. A
+// connection without Unread is an error, so the probe fails closed.
+func (c *conn) unread() (int, error) {
+	u, ok := c.up.(unreader)
+	if !ok {
+		return 0, fmt.Errorf("the upstream connection is a %T, without Unread", c.up)
+	}
+	return u.Unread()
 }
 
 // closeServerIdle closes the stream with no answer when the server

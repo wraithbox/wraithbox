@@ -300,6 +300,94 @@ func TestC02UpstreamFirstSendEnded(t *testing.T) {
 	}
 }
 
+// unreader is the method of Upstream's connections that the HTTP
+// handler's check of a kept connection calls.
+type unreader interface{ Unread() (int, error) }
+
+// TestC02UpstreamUnread: both of Upstream's connections count the bytes
+// in the dialed socket, which a read takes (S07-15-non-http-streams,
+// "Upstream failures"; I950). A connection that isn't a socket is an
+// error, so the HTTP handler fails closed.
+func TestC02UpstreamUnread(t *testing.T) {
+	for _, useTLS := range []bool{false, true} {
+		e := newEnv(t)
+		if useTLS {
+			u := newUpstreamThen(t, testName, &tls.Config{}, func(tc *tls.Conn) {
+				_, _ = io.WriteString(tc, "ok")
+				_, _ = io.Copy(io.Discard, tc)
+			})
+			e.term.roots = u.ca.pool
+			e.dialer.addr = u.addr
+		} else {
+			e.dialer.addr = plainServer(t, "ok")
+		}
+		s := e.tlsStream(stream.ModeInspect)
+		s.TLS = useTLS
+		c, err := e.term.Upstream(t.Context(), s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ur, ok := c.(unreader)
+		if !ok {
+			t.Fatalf("Upstream's connection is a %T, without Unread", c)
+		}
+		n := waitUnread(t, ur)
+		if _, err := io.ReadFull(c, make([]byte, 2)); err != nil {
+			t.Fatal(err)
+		}
+		if after, err := ur.Unread(); err != nil || after != 0 {
+			t.Errorf("Unread = %d, %v after the read of %d bytes, want 0", after, err, n)
+		}
+		_ = c.Close()
+	}
+	a, b := net.Pipe()
+	defer b.Close()
+	if n, err := unread(a); err == nil {
+		t.Errorf("unread on a pipe = %d, want an error", n)
+	}
+}
+
+// plainServer is a plain server on loopback that sends answer on each
+// connection and keeps it open until the client closes it. It returns
+// its address.
+func plainServer(t *testing.T, answer string) string {
+	t.Helper()
+	ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_, _ = io.WriteString(c, answer)
+			_, _ = io.Copy(io.Discard, c)
+			_ = c.Close()
+		}
+	}()
+	return ln.Addr().String()
+}
+
+// waitUnread waits up to 10 seconds for bytes in c's socket and returns
+// their count.
+func waitUnread(t *testing.T, c unreader) int {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		n, err := c.Unread()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			return n
+		}
+	}
+	t.Fatal("no bytes in the upstream socket")
+	return 0
+}
+
 // TestC02UpstreamDialRefused: the dialer's refusal comes back with its
 // rule.
 func TestC02UpstreamDialRefused(t *testing.T) {

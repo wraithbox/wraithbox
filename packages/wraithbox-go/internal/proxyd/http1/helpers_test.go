@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -14,11 +15,13 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/dnsname"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/sockunread"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/httpreq"
@@ -324,9 +327,25 @@ func newEnv(t *testing.T, o *origin) *env {
 		if !ctl.CloseOnEnd(c) {
 			return nil, handoff.ErrEnded
 		}
-		return e.socket(c), nil
+		return &sockConn{Conn: e.socket(c), raw: c}, nil
 	}
 	return e
+}
+
+// sockConn is an upstream connection with the Unread of
+// inspect.Terminator.Upstream's: the bytes in raw's kernel receive
+// queue.
+type sockConn struct {
+	net.Conn
+	raw net.Conn
+}
+
+func (c *sockConn) Unread() (int, error) {
+	sc, ok := c.raw.(syscall.Conn)
+	if !ok {
+		return 0, fmt.Errorf("the socket is a %T", c.raw)
+	}
+	return sockunread.Unread(sc)
 }
 
 // upstreamTLS makes the stream's upstream connection a TLS connection
@@ -347,7 +366,7 @@ func (e *env) upstreamTLS(o *origin) {
 		if err := c.HandshakeContext(ctx); err != nil {
 			return nil, err
 		}
-		return c, nil
+		return &sockConn{Conn: c, raw: raw}, nil
 	}
 }
 
