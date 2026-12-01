@@ -3062,7 +3062,7 @@
 	},
 	"500": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: remove guest credentials from requests and credential headers from responses on inspected hosts",
 		"summary": "Package M3.6 of docs/implementation-plan.md, part 4 of 4 (M3.6d)."
 	},
@@ -3134,7 +3134,7 @@
 	},
 	"512": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: the program, its confinement and start, hand-off sockets per VM, and restarts",
 		"summary": "Package M3.12 of docs/implementation-plan.md, part 3 of 4 (M3.12c)."
 	},
@@ -3974,7 +3974,7 @@
 	},
 	"651": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: the restore image download: the run, its records and audit, free space, resume, the hash, the floor and the rollback check",
 		"summary": "Package IMG.1 of docs/implementation-plan.md, part 2 of 4 (IMG.1b)."
 	},
@@ -3998,7 +3998,7 @@
 	},
 	"655": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: the image build: build bundle, wb-vmd-install start, the restore image, taking the sealed image and the image records",
 		"summary": "Package IMG.2 of docs/implementation-plan.md, part 2 of 5 (IMG.2b)."
 	},
@@ -4010,7 +4010,7 @@
 	},
 	"657": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb image build: the command, its wb-hostd contract and progress, and the build on a VM through the install",
 		"summary": "Package IMG.2 of docs/implementation-plan.md, part 4 of 5 (IMG.2d)."
 	},
@@ -4028,49 +4028,49 @@
 	},
 	"660": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-build-ssh: the build's one SSH session, its profile, deadlines and log, and wb-hostd's receiver of the build socket",
 		"summary": "Package IMG.3 of docs/implementation-plan.md, part 2 of 3 (IMG.3b)."
 	},
 	"661": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Image build: the build VM's network device and wb-netd, the provisioning boot, and the SSH session on a VM",
 		"summary": "Package IMG.3 of docs/implementation-plan.md, part 3 of 3 (IMG.3c)."
 	},
 	"662": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-guestadmin: the build, rotate and cleanup runs, their requests, confinement and store calls",
 		"summary": "Package IMG.4 of docs/implementation-plan.md, part 1 of 5 (IMG.4a)."
 	},
 	"663": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-guestd: the rotation port, wbadmin's enable, reset and disable, and the result on the control link",
 		"summary": "Package IMG.4 of docs/implementation-plan.md, part 2 of 5 (IMG.4b)."
 	},
 	"664": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: the first-contact gate, the system disk record and wbadmin rotation in each fresh clone",
 		"summary": "Package IMG.4 of docs/implementation-plan.md, part 3 of 5 (IMG.4c)."
 	},
 	"665": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Image build: the build password, the build and layer rotations, and wb-guestadmin-cleanup at start and at each build's end",
 		"summary": "Package IMG.4 of docs/implementation-plan.md, part 4 of 5 (IMG.4d)."
 	},
 	"666": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: a VM's system disk as a checked clone of its image, its replacement, and its project users recreated",
 		"summary": "Package IMG.4 of docs/implementation-plan.md, part 5 of 5 (IMG.4e)."
 	},
 	"667": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-guestd: named provisioning operations for the build's second stage (Remote Login and automatic login off, wbadmin retired, SSH host keys removed)",
 		"summary": "Package IMG.5 of docs/implementation-plan.md, part 1 of 5 (IMG.5a)."
 	},
@@ -4088,7 +4088,7 @@
 	},
 	"670": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Image build: the sealing scan's account, login, launchd and file checks in wb-guestd, and the build's refusal on any finding",
 		"summary": "Package IMG.5 of docs/implementation-plan.md, part 4 of 5 (IMG.5d)."
 	},
@@ -4130,7 +4130,7 @@
 	},
 	"677": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Claude Code install: run wb-release-check, stream the checked bytes, and install the binary and the guest instructions",
 		"summary": "Package IMG.7 of docs/implementation-plan.md, part 2 of 5 (IMG.7b)."
 	},
@@ -4142,13 +4142,13 @@
 	},
 	"679": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Claude Code layer build in wb-hostd: version choice and floor, parents, the layer-only path, and wb image list",
 		"summary": "Package IMG.7 of docs/implementation-plan.md, part 4 of 5 (IMG.7d)."
 	},
 	"680": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Claude Code layer in a VM: full build, layer-only rebuild, and the installed binary and guest instructions",
 		"summary": "Package IMG.7 of docs/implementation-plan.md, part 5 of 5 (IMG.7e)."
 	},
@@ -4178,7 +4178,7 @@
 	},
 	"685": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Secret scanner: a Go matcher over gitleaks' vendored default rules, for the image seal and the carry-ins",
 		"summary": "Package SCAN of docs/implementation-plan.md (the secret scanner package that #546 adds to the plan)."
 	},
@@ -4322,13 +4322,13 @@
 	},
 	"709": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Model credential placeholders: wb-proxyd draws them, wb-hostd keeps each VM's set and puts the newest in the session's environment",
 		"summary": "Package M4.10 of docs/implementation-plan.md, part 1 of 2 (M4.10a)."
 	},
 	"710": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: inject bound credentials on their named places, git transport only on project remotes, and scan whole requests for placeholders as they stream",
 		"summary": "Package M4.10 of docs/implementation-plan.md, part 2 of 2 (M4.10b)."
 	},
@@ -4346,7 +4346,7 @@
 	},
 	"713": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb claude: the command, the agent interface's Command and Launch parts, and wb-guestd starting Claude Code with its environment",
 		"summary": "Package M4.12 of docs/implementation-plan.md, part 1 of 3 (M4.12a), the launch part that the plan puts first in V1-M4."
 	},
@@ -4574,7 +4574,7 @@
 	},
 	"751": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-vmd: a bad hand-off ack or failed receive is skipped, not the end of the ack reader",
 		"summary": "Builds S04-12-descriptor-passing, \"Acknowledgments are input\", in wb-vmd's acknowledgment reader (#754, PR #758)."
 	},
@@ -5171,15 +5171,15 @@
 	},
 	"849": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Campaign 2026-11-29 (V1-M3-network-floor to V1-M4-claude-end-to-end, lane mac)",
 		"summary": "/campaign 6 --lane mac --vm-slots 2 --hours 6 --usd 300 --issues 40 --prs 40"
 	},
 	"850": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "Train 849: Campaign 2026-11-29 (V1-M3-network-floor, lane mac)",
-		"summary": "The train of campaign #849 (V1-M3-network-floor, lane mac)."
+		"summary": "Train of campaign #849."
 	},
 	"851": {
 		"kind": "pr",
@@ -5298,7 +5298,7 @@
 	},
 	"870": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-netd: TestBuildConnectRefused/a_connect_runs fails with 0 tries on a loaded runner",
 		"summary": "TestBuildConnectRefused/a_connect_runs (packages/wraithbox-go/internal/netd/hostlink/build_darwin_test.go) failed once on train/849 at d768caf7, in the Go (xcode-27) job of run 46294772001:"
 	},
@@ -5334,19 +5334,19 @@
 	},
 	"876": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: decide on _method query and body method overrides",
 		"summary": "Review of #872 (code F1, security F3) found that method-override parameters reach the upstream: POST /p?method=DELETE, and method=DELETE in a urlencoded form body."
 	},
 	"877": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: decide on X-Original-URL and other path-override headers",
 		"summary": "Security review of #872 (F4) found the path counterpart of #858: X-Original-URL and X-Rewrite-URL (IIS URL Rewrite, older Symfony and Zend) replace the path the policy rules matched, and X-Forwarded-Prefix,…"
 	},
 	"878": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: refuse field names with separators other than '-'",
 		"summary": "Security review of #872 (F2) found that parseField in internal/proxyd/httpreq/head.go refuses in a field name but accepts every other RFC token separator (., +, ~, !, )."
 	},
@@ -5355,5 +5355,497 @@
 		"state": "merged",
 		"title": "feat(proxyd): watch a kept upstream connection while an inspected stream is idle",
 		"summary": "Between two requests on an inspected HTTP/1.1 stream, wb-proxyd now reads the server's kept connection."
+	},
+	"880": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Research: which hosts we use read a method override, a path override or a folded field name",
+		"summary": "Which hosts that Wraith Box's use cases reach read a request in another form than wb-proxyd matched it, on a request that carries an injected credential?"
+	},
+	"881": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Harness: a request-form refusal in wb-proxyd needs evidence from a host we use",
+		"summary": "The security review of #872 turned one decided refusal (#858) into three more proposed ones (#876, #877, #878), each for a server that might read a request in another form than wb-proxyd matched it."
+	},
+	"882": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd debug shell: reproduce a relay held by a guest that stopped reading",
+		"summary": "The security review of #855 (round 2, \"Not covered\") noted that the debug shell relay's readClient in wb-hostd likely has the defect #855 fixed for sessions: a guest that stops reading its stream holds the relay in a…"
+	},
+	"883": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Harness: split /land-campaign off /campaign, with a review of \"What needs you\" before the merge",
+		"summary": "/campaign land <n handles vetoes, merges the base into the train on a conflict, waits for CI and asks the maintainer to merge."
+	},
+	"884": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(planning): cut V1-M7 to what wb claude needs, add V1-M9-harness and V1-M10-named-images",
+		"summary": "The image build grew with each campaign, and V1-M4's first prompt waits on it."
+	},
+	"885": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "build(deps): update all non-major dependencies",
+		"summary": "This PR contains the following updates:"
+	},
+	"886": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "build(deps): update dependency npm to v12",
+		"summary": "This PR contains the following updates:"
+	},
+	"887": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(agents): limit issue size, and split an oversized issue before a builder gets it",
+		"summary": "The maintainer set a smaller target on 2026-11-30."
+	},
+	"888": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: the program shell: start descriptors, descriptor limit, compiled-in profile and control loop (M3.12c, part 1 of 6)",
+		"summary": "Split from #512 (maintainer, 2026-11-30)."
+	},
+	"889": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: assemble the per-stream pipeline with the request steps, Admit() and audit records (M3.12c, part 2 of 6)",
+		"summary": "Split from #512 (maintainer, 2026-11-30)."
+	},
+	"890": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: a VM's end: close, wait for and cancel handlers, answer with the last event sequence (M3.12c, part 3 of 6)",
+		"summary": "Split from #512 (maintainer, 2026-11-30)."
+	},
+	"891": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: start wb-proxyd, give each VM start a hand-off socket, stop every VM when it exits (M3.12c, part 4 of 6)",
+		"summary": "Split from #512 (maintainer, 2026-11-30)."
+	},
+	"892": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: a VM stop ends its hand-off socket in wb-proxyd and reads its events up to the answer (M3.12c, part 5 of 6)",
+		"summary": "Split from #512 (maintainer, 2026-11-30)."
+	},
+	"893": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: run the CA keeper: boot order at VM start, ProxydStarted, rotation tick and host wake (M3.12c, part 6 of 6)",
+		"summary": "Split from #512 (maintainer, 2026-11-30)."
+	},
+	"894": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: remove credential headers from guest requests and from responses on hosts with a binding (M3.6d, part 1 of 2)",
+		"summary": "Package M3.6d of docs/implementation-plan.md, part 1 of 2."
+	},
+	"895": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: refuse credential parameters in query strings and bodies on git hosting hosts (M3.6d, part 2 of 2)",
+		"summary": "Package M3.6d of docs/implementation-plan.md, part 2 of 2."
+	},
+	"896": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the generic wb-download runner: record checks, audit and free space (IMG.1b, part 1 of 2)",
+		"summary": "Package IMG.1 of docs/implementation-plan.md, IMG.1b part 1 of 2."
+	},
+	"897": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Model credential placeholders: the control messages, the binding names, and wb-proxyd's draw and checks (M4.10a, part 1 of 3)",
+		"summary": "Package M4.10a of docs/implementation-plan.md, part 1 of 3."
+	},
+	"898": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: take the sealed image with identity checks, and the no-follow bundle deleter (IMG.2b, part 1 of 3)",
+		"summary": "Package IMG.2 of docs/implementation-plan.md, IMG.2b part 1 of 3."
+	},
+	"899": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: keep each VM's placeholder set and put the newest in the session's environment (M4.10a, part 2 of 3)",
+		"summary": "Package M4.10a of docs/implementation-plan.md, part 2 of 3."
+	},
+	"900": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the receiver of the build VM's BuildSocket (IMG.3b, part 1 of 2)",
+		"summary": "Package IMG.3 of docs/implementation-plan.md, IMG.3b part 1 of 2."
+	},
+	"901": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: answer placeholder requests and check handed-back sets on the control channel (M4.10a, part 3 of 3)",
+		"summary": "Package M4.10a of docs/implementation-plan.md, part 3 of 3."
+	},
+	"902": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-build-ssh: the build's one SSH session, its profile, deadlines and password-free log (IMG.3b, part 2 of 2)",
+		"summary": "Package IMG.3 of docs/implementation-plan.md, IMG.3b part 2 of 2."
+	},
+	"903": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Build slot network device, build MAC address and build-mode wb-netd start (IMG.3c, part 1 of 3)",
+		"summary": "Package IMG.3 of docs/implementation-plan.md, IMG.3c part 1 of 3."
+	},
+	"904": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: the placeholder scanner (M4.10b, part 1 of 4)",
+		"summary": "Package M4.10b of docs/implementation-plan.md, part 1 of 4."
+	},
+	"905": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the restore image download: partial file, resume, SHA-1, floor and rollback (IMG.1b, part 2 of 2)",
+		"summary": "Package IMG.1 of docs/implementation-plan.md, IMG.1b part 2 of 2."
+	},
+	"906": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: refuse placeholders outside their binding in request heads and bodies (M4.10b, part 2 of 4)",
+		"summary": "Package M4.10b of docs/implementation-plan.md, part 2 of 4."
+	},
+	"907": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: build and image IDs and image records in state.db (IMG.2b, part 2 of 3)",
+		"summary": "Package IMG.2 of docs/implementation-plan.md, IMG.2b part 2 of 3."
+	},
+	"908": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: inject the model credential on the model API's paths (M4.10b, part 3 of 4)",
+		"summary": "Package M4.10b of docs/implementation-plan.md, part 3 of 4."
+	},
+	"909": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: inject git credentials only on transport paths of project remotes (M4.10b, part 4 of 4)",
+		"summary": "Package M4.10b of docs/implementation-plan.md, part 4 of 4."
+	},
+	"910": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the image build step runner and the wb-vmd-install start (IMG.2b, part 3 of 3)",
+		"summary": "Package IMG.2 of docs/implementation-plan.md, IMG.2b part 3 of 3."
+	},
+	"911": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-guestd: start the agent through the session helper, with its binary checked and its environment built (M4.12a, part 1 of 3)",
+		"summary": "Package M4.12a of docs/implementation-plan.md, part 1 of 3."
+	},
+	"912": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb image build: the command, the ImageService contract and its wb-hostd service (IMG.2d, part 1 of 2)",
+		"summary": "Package IMG.2 of docs/implementation-plan.md, IMG.2d part 1 of 2."
+	},
+	"913": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-guestd: serve the guest.v1 Session RPC for the agent (M4.12a, part 2 of 3)",
+		"summary": "Package M4.12a of docs/implementation-plan.md, part 2 of 3."
+	},
+	"914": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb claude: the command in wb, the first-session warning, and the binding name check in wb cred set (M4.12a, part 3 of 3)",
+		"summary": "Package M4.12a of docs/implementation-plan.md, part 3 of 3."
+	},
+	"915": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb image build: the build on a VM through the install (IMG.2d, part 2 of 2)",
+		"summary": "Package IMG.2 of docs/implementation-plan.md, IMG.2d part 2 of 2."
+	},
+	"916": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the provisioning boot step of the image build (IMG.3c, part 2 of 3)",
+		"summary": "Package IMG.3 of docs/implementation-plan.md, IMG.3c part 2 of 3."
+	},
+	"917": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Image build: the provisioning boot and SSH session on a VM (IMG.3c, part 3 of 3)",
+		"summary": "Package IMG.3 of docs/implementation-plan.md, IMG.3c part 3 of 3."
+	},
+	"918": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-guestadmin: the rotation frame and the create-only Keychain write (IMG.4a, part 1 of 3)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4a part 1 of 3."
+	},
+	"919": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-guestadmin: the build, rotate and cleanup runs, their checks, profile and passwords (IMG.4a, part 2 of 3)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4a part 2 of 3."
+	},
+	"920": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the wb-guestadmin launch entries and the runner that reads a run's result (IMG.4a, part 3 of 3)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4a part 3 of 3."
+	},
+	"921": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Image build: ProvisionService, its gates in wb-hostd and wb-guestd, and the host's reply check (IMG.5a, part 1 of 2)",
+		"summary": "Package IMG.5a of docs/implementation-plan.md, part 1 of 2."
+	},
+	"922": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-guestd: check wbadmin's enable, reset and disable on a VM, the old #154 (IMG.4b, part 1 of 2)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4b part 1 of 2."
+	},
+	"923": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Image build: DisableRemoteAccess, RetireAdmin and RemoveHostKeys in wb-guestd, with the VM run (IMG.5a, part 2 of 2)",
+		"summary": "Package IMG.5a of docs/implementation-plan.md, part 2 of 2."
+	},
+	"924": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-guestd: the rotation port, wbadmin's reset and the AdminRotation result (IMG.4b, part 2 of 2)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4b part 2 of 2."
+	},
+	"925": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Image build: the Seal RPC, its findings form and bounds, and the build's refusal on any finding (IMG.5d, part 1 of 3)",
+		"summary": "Package IMG.5d of docs/implementation-plan.md, part 1 of 3."
+	},
+	"926": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the system disk record, its rotation states and the session refusals (IMG.4c, part 1 of 3)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4c part 1 of 3."
+	},
+	"927": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Image build: the sealing scan's account, login, SSH, cron and launchd checks (IMG.5d, part 2 of 3)",
+		"summary": "Package IMG.5d of docs/implementation-plan.md, part 2 of 3."
+	},
+	"928": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the first-contact gate and the wbadmin rotation run (IMG.4c, part 2 of 3)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4c part 2 of 3."
+	},
+	"929": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Image build: the sealing scan's bounded file walk, unreadable paths and TCC skip list, with the VM run (IMG.5d, part 3 of 3)",
+		"summary": "Package IMG.5d of docs/implementation-plan.md, part 3 of 3."
+	},
+	"930": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the wbadmin rotation on a team-signed build, attended, and the peer path (IMG.4c, part 3 of 3)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4c part 3 of 3."
+	},
+	"931": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Claude Code install: wb-hostd runs wb-release-check with a checked start and a deadline on its result (IMG.7b, part 1 of 2)",
+		"summary": "Package IMG.7b of docs/implementation-plan.md, part 1 of 2."
+	},
+	"932": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: the wbadmin removal list and wb-guestadmin-cleanup runs (IMG.4d, part 1 of 3)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4d part 1 of 3."
+	},
+	"933": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Claude Code install: the checked-file stream, InstallClaude, and claude and CLAUDE.md in the guest (IMG.7b, part 2 of 2)",
+		"summary": "Package IMG.7b of docs/implementation-plan.md, part 2 of 2."
+	},
+	"934": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Image build: the build password pipes and the build and layer rotation steps (IMG.4d, part 2 of 3)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4d part 2 of 3."
+	},
+	"935": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Claude Code layer: the channel file reader, the release floor and --claude-version (IMG.7d, part 1 of 4)",
+		"summary": "Package IMG.7d of docs/implementation-plan.md, part 1 of 4."
+	},
+	"936": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Image build: no password in the build bundle, and the attended build's wbadmin items (IMG.4d, part 3 of 3)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4d part 3 of 3."
+	},
+	"937": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Claude Code layer: the layer build's steps in wb-hostd and the parent records (IMG.7d, part 2 of 4)",
+		"summary": "Package IMG.7d of docs/implementation-plan.md, part 2 of 4."
+	},
+	"938": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: a VM's first system disk as a checked clone of its image (IMG.4e, part 1 of 4)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4e part 1 of 4."
+	},
+	"939": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Claude Code layer: the layer-only decision, image-is-parent and old parents' removal (IMG.7d, part 3 of 4)",
+		"summary": "Package IMG.7d of docs/implementation-plan.md, part 3 of 4."
+	},
+	"940": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: replace a stopped VM's system disk, resumable, with cleanup and audit (IMG.4e, part 2 of 4)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4e part 2 of 4."
+	},
+	"941": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Claude Code layer: ListImages and wb image list (IMG.7d, part 4 of 4)",
+		"summary": "Package IMG.7d of docs/implementation-plan.md, part 4 of 4."
+	},
+	"942": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb vm reset-system and wb image use (IMG.4e, part 3 of 4)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4e part 3 of 4."
+	},
+	"943": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Claude Code layer in a VM: the full build and the installed binary and guest instructions (IMG.7e, part 1 of 2)",
+		"summary": "Package IMG.7e of docs/implementation-plan.md, part 1 of 2."
+	},
+	"944": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: project users and homes after a system disk swap, on a VM (IMG.4e, part 4 of 4)",
+		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4e part 4 of 4."
+	},
+	"945": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Claude Code layer in a VM: the layer-only rebuild, wb image list and image-is-parent (IMG.7e, part 2 of 2)",
+		"summary": "Package IMG.7e of docs/implementation-plan.md, part 2 of 2."
+	},
+	"946": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Secret scanner: the internal/secretscan matcher over gitleaks' vendored rules (SCAN, part 1 of 2)",
+		"summary": "Package SCAN of docs/implementation-plan.md (the secret scanner package that #546 adds to the plan), part 1 of 2."
+	},
+	"947": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Secret scanner: the rule pin check, refresh task, Renovate manager and CI wiring (SCAN, part 2 of 2)",
+		"summary": "Package SCAN of docs/implementation-plan.md, part 2 of 2."
+	},
+	"948": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "wb-proxyd: TestC02HTTP1PipelinedLateBytes/tls delivers the stale response on a loaded runner",
+		"summary": "TestC02HTTP1PipelinedLateBytes/tls (packages/wraithbox-go/internal/proxyd/http1/idle_test.go) failed once on #886 (Renovate, changes only renovate.json), in the Go (xcode-27) job of run 46395151673, attempt 1:"
+	},
+	"949": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(proxyd): refuse a request when the idle probe could not read in time",
+		"summary": "Before a later request on a kept HTTP/1.1 connection goes upstream, the proxy reads the connection for at most 1 ms to catch bytes the server sent that answer no request."
+	},
+	"950": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "wb-proxyd: a probe below TLS that a stalled goroutine can't skip, for the kept-connection check",
+		"summary": "Measured in #949 under heavy CPU load: about 1 in 3 skipped reads on TLS and about 1 in 17 on plain still pass as quiet."
+	},
+	"951": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "wb-guestd: TestExit/kill-self reports exit code 2 instead of signal 9",
+		"summary": "TestExit/kill-self_interactive=false (packages/wraithbox-go/internal/guestd/shell/shell_unix_test.go) failed on #885 in the Go (xcode-27) job of run 46702809875 (job 142841212537)."
+	},
+	"952": {
+		"kind": "issue",
+		"state": "open",
+		"title": "app:bundle: the tools disk was built without wb-guestd, wb-guestroot and its version stamp",
+		"summary": "The Swift job's mise run app:bundle step failed on #886 (run 46654045820, job 142665725008)."
+	},
+	"953": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-netd: TestChildHandoffAudit gets no message from the child within 1s on a loaded runner",
+		"summary": "TestChildHandoffAudit (packages/wraithbox-go/cmd/wb-netd/child_darwin_test.go) failed on #886 in the Go (xcode-27) job of run 46746362358 (job 142997246160)."
+	},
+	"954": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Campaign 2026-12-01 (V1-M3-network-floor, lane mac)",
+		"summary": "/campaign 5 --lane mac --vm-slots 2 --hours 10 --usd 300 --issues 40 --prs 40"
+	},
+	"955": {
+		"kind": "pr",
+		"state": "open",
+		"title": "Train 954: Campaign 2026-12-01 (V1-M3-network-floor, lane mac)",
+		"summary": "Train of campaign #954 (V1-M3-network-floor, lane mac)."
+	},
+	"956": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "test(netd): wait for the running connect's try before counting it",
+		"summary": "A test of the build network's connect checks failed once on a busy CI runner."
+	},
+	"957": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(swift): skip a failed hand-off ack receive instead of ending the reader",
+		"summary": "wb-vmd reads wb-hostd's hand-off acknowledgments on one socket."
+	},
+	"958": {
+		"kind": "pr",
+		"state": "open",
+		"title": "fix(app): fail app:bundle where the tools disk goes wrong",
+		"summary": "The app bundle build could put a guest tools disk into the app that the final check then found empty: no guest agent, no root helper, no version stamp."
+	},
+	"959": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(proxyd): count the kept connection's unread socket bytes after a probe times out",
+		"summary": "Before a later request goes on a kept upstream connection, wb-proxyd reads the connection for 1 ms to catch stale bytes the server sent after its last response."
+	},
+	"960": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(guestd): wait for the test program's own SIGKILL and SIGSTOP",
+		"summary": "A shell test sometimes saw a program that killed itself reported as exiting with code 2 instead of dying by signal 9."
+	},
+	"961": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: TestRecordsMarginPerMinuteUnderBytes fails once with event-budget-ignored on ubuntu CI",
+		"summary": "TestRecordsMarginPerMinuteUnderBytes in internal/hostd/events failed once on the Go (ubuntu-26.04) leg of PR #957, whose diff changes no Go code (one Swift doc comment on top of the #751 work):"
 	}
 }
