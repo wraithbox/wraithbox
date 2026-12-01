@@ -151,8 +151,10 @@ public struct VMServiceHandler: Wraithbox_Vmd_V1_VMService.SimpleServiceProtocol
                 "generation": .uint(request.generation), "request_id": .uint(request.requestID),
                 "guest_port": .uint(request.guestPort),
             ])
-        // The answer comes after the record is sent and wb-vmd's copy of
-        // the descriptor is closed (S04-02-vm-provider, "Hand-off on macOS").
+        // The answer comes after the record is sent. HandoffKeeper then
+        // keeps wb-vmd's copy of the descriptor until wb-hostd acknowledges
+        // it, or until its deadline (S04-02-vm-provider, "Hand-off on
+        // macOS").
         try await refusing("ConnectGuest", generation: request.generation) {
             () async throws(VMRefusal) in
             try await connector.connect(

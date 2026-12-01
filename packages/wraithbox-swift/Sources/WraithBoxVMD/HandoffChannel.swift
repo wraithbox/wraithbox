@@ -76,10 +76,20 @@ public struct HandoffChannel: Sendable {
         case refused(String)
         /// Nothing is queued.
         case none
-        /// The channel can't be read any more: a receive error, or
-        /// control data cut off, which may have left descriptors no one
-        /// can name.
+        /// recvmsg failed with an error other than EAGAIN. HandoffKeeper
+        /// skips it, up to a bound of failures in a row.
+        case failed(String)
+        /// The channel can't be read any more: control data was cut off,
+        /// and darwin may have installed descriptors no one can name.
         case ended(String)
+
+        /// Whether recvmsg failed.
+        var isFailure: Bool {
+            if case .failed = self {
+                return true
+            }
+            return false
+        }
     }
 
     /// Receives one record without waiting. A record over maxRecord bytes
@@ -109,7 +119,7 @@ public struct HandoffChannel: Sendable {
             }
         } while count < 0 && errno == EINTR
         if count < 0 {
-            return errno == EAGAIN ? .none : .ended("recvmsg: \(String(cString: strerror(errno)))")
+            return errno == EAGAIN ? .none : .failed("recvmsg: \(String(cString: strerror(errno)))")
         }
         let closed = Self.closeRights(in: Array(control.prefix(min(controlLength, control.count))))
         return Self.decide(

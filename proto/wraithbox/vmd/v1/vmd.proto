@@ -287,8 +287,9 @@ message HandoffMessage {
 //
 // wb-vmd keeps its copy of a descriptor it sent until the HandoffAck for
 // it arrives, or until the exchange's deadline passes, the connect
-// timeout of 5 s, and then closes it (S07-05-stream-hand-off,
-// "Transport"; S04-02-vm-provider, "Hand-off on macOS"). On macOS 27 the
+// timeout of 5 s, and then closes it (S04-12-descriptor-passing, "The
+// legs", has the keep rule; S07-05-stream-hand-off, "Transport";
+// S04-02-vm-provider, "Hand-off on macOS"). On macOS 27 the
 // kernel can collect a socket in flight that no process holds, and it
 // then arrives dead.
 //
@@ -309,17 +310,20 @@ message HandoffMessage {
 //   record has it set (`handoff-ack-malformed`);
 // - it names no descriptor wb-vmd still keeps (`handoff-ack-unexpected`).
 //
-// wb-vmd also logs, each with its rule:
+// wb-vmd reads on after each of those. It also logs, each with its rule:
 //
 // - a deadline that passes without a HandoffAck, with the record's kind,
 //   request ID and generation (`handoff-ack-timeout`);
-// - a channel it can't read any more: a receive failed, such as with
-//   ECONNRESET after wb-hostd closed its end, control data arrived
-//   truncated, or a wake found nothing to read and wb-hostd's end closed
-//   (`handoff-ack-channel-ended`). It stops reading, and every copy it
-//   keeps closes at its deadline. darwin doesn't wake the reader for the
-//   close of wb-hostd's end alone, and the copies close at their
-//   deadlines then too.
+// - a receive that failed with an error from recvmsg, which it skips
+//   (`handoff-ack-receive-failed`);
+// - the end of its reader (`handoff-ack-channel-ended`), only as
+//   S04-12-descriptor-passing, "Acknowledgments are input", says:
+//   wb-hostd closed its end, which a failed receive (such as ECONNRESET)
+//   or a wake with nothing to read shows; control data arrived
+//   truncated; or a bound in code of receives in a row failed. It stops
+//   reading, and every copy it keeps closes at its deadline. darwin
+//   doesn't wake the reader for the close of wb-hostd's end alone, and
+//   the copies close at their deadlines then too.
 //
 // wb-hostd logs a HandoffAck it can't send (`handoff-ack-send-failed`).
 message HandoffAck {
