@@ -48,6 +48,67 @@ func TestReadLinkedGo(t *testing.T) {
 	}
 }
 
+// TestReadLinkedTestBuild builds wb-diskfmt with the tag of the test
+// data root, as the needs-vm test does, and finds it a test build
+// (S06-05-disks, "Test data root"). The same program without the tag
+// is not one. It also keeps cmd/wb-diskfmt/testroot.go compiling.
+func TestReadLinkedTestBuild(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a program")
+	}
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name, tags, want string
+	}{
+		{"tagged", TestDataRootTag, "is built with the tag " + TestDataRootTag},
+		{"tagged with others", "other," + TestDataRootTag, "is built with the tag " + TestDataRootTag},
+		{"untagged", "", ""},
+	} {
+		out := filepath.Join(dir, tc.name)
+		args := []string{"build", "-o", out, "-ldflags=-X main.testDataRoot=/scratch/data"}
+		if tc.tags != "" {
+			args = append(args, "-tags", tc.tags)
+		}
+		cmd := exec.CommandContext(t.Context(), "go", append(args, "../../cmd/wb-diskfmt")...)
+		cmd.Env = append(os.Environ(), "GOOS=darwin", "GOARCH=arm64", "CGO_ENABLED=0")
+		if msg, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("go build %s: %v\n%s", tc.name, err, msg)
+		}
+		if got, err := ReadLinked(out); err != nil || got.TestBuild != tc.want {
+			t.Errorf("%s: ReadLinked = %+v, %v; want TestBuild %q", tc.name, got, err, tc.want)
+		}
+	}
+}
+
+// TestTestBuild: either section of a Swift test build, in any segment,
+// or the Go tag makes a program a test build. A tag that only contains
+// the name doesn't.
+func TestTestBuild(t *testing.T) {
+	tags := func(v string) *buildinfo.BuildInfo {
+		return &buildinfo.BuildInfo{Settings: []debug.BuildSetting{{Key: "-tags", Value: v}}}
+	}
+	cases := []struct {
+		name     string
+		sections []string
+		info     *buildinfo.BuildInfo
+		want     bool
+	}{
+		{"marker section", []string{"__text", testBuildSection}, nil, true},
+		{"data section", []string{TestDataSection, "__cstring"}, nil, true},
+		{"release Swift program", []string{"__text", stampSection}, nil, false},
+		{"Go tag", nil, tags(TestDataRootTag), true},
+		{"Go tag among others", nil, tags("netgo," + TestDataRootTag), true},
+		{"Go tag with a longer name", nil, tags(TestDataRootTag + "x"), false},
+		{"Go program without tags", nil, &buildinfo.BuildInfo{}, false},
+		{"tag in another setting", nil, &buildinfo.BuildInfo{Settings: []debug.BuildSetting{{Key: "-ldflags", Value: TestDataRootTag}}}, false},
+	}
+	for _, tc := range cases {
+		if got := testBuild(tc.sections, tc.info); (got != "") != tc.want {
+			t.Errorf("%s: testBuild = %q, want a test build %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // TestReadLinkedRefusesOtherFiles: a text file and a fat file are
 // errors, so the check stops rather than pass a program it can't read.
 func TestReadLinkedRefusesOtherFiles(t *testing.T) {
