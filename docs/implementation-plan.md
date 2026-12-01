@@ -32,7 +32,7 @@ Agents closed about 3 package issues a day.
 - **V1-M3-network-floor** is in progress. M3.1 to M3.10 are merged
   except the HTTP/1.1 request path (#498), the Keychain and Secure
   Enclave calls on the maintainer's Mac (#505, #509) and `wb-proxyd`'s
-  program (#512). Egress in a VM (#513) closes the milestone, with the
+  program (#512, split into #888 to #893). Egress in a VM (#513) closes the milestone, with the
   fixes found in review and triage.
 - **V1-M7-image-build and V1-M4-claude-end-to-end** were cut into
   issues on 2026-11-10. V1-M5-approvals and V1-M6-release-gate are
@@ -42,11 +42,16 @@ Agents closed about 3 package issues a day.
   IMG.6, and IMG.8) moved to V1-M10-named-images, after V1-M4. Work
   off the path to `wb claude` moved to V1-M5, V1-M6 and V1-M8, and the
   harness, CI and build tooling issues to V1-M9-harness.
+- **On 2026-12-01** the issues on the path to the first prompt (#714)
+  were split to the size limit of `docs/agents/planning.md` ("Size").
+  The tables name each part after the issue it came from. These had no
+  open blocker that day: #306, #656, #678, #859, #888, #894, #896 to
+  #898, #900, #902, #903, #918, #922, #926 and #931.
 - **Code:** about 75,000 lines of Go source, 78,000 lines of Go tests
   and 16,000 lines generated from `.proto` files. Swift has about
   7,200 lines of source and 3,900 of tests. `wb-hostd`, `wb-netd`,
   `wb-guestd`, `wb-diskfmt` and `wb-vmd` run. `wb-proxyd`'s logic is
-  in `internal/proxyd`, and its program is #512. `wb-credset` and
+  in `internal/proxyd`, and its program is #888 to #893. `wb-credset` and
   `wb-guestadmin` are still stubs. `wb` runs `setup`, `vm`, `project`,
   `shell` and `version`. Its other commands print "not implemented
   yet".
@@ -131,19 +136,19 @@ leftovers of V1-M1 in the docs (#169, #236, #237, #247).
 | M3.3 | Policy loader and effective policy: OpenShell subset, bounded YAML, modes, per-VM union | S09-01, S09-02, S07-01; SEC09; C03 | | any | #488, #489 (the per-VM union, #490, in V1-M5), #259 (refuse rules that allow the OAuth token paths, in #489 and #490) |
 | M3.4 | Hand-off, name mapping, accounting records (a 4 KiB record needs larger socket buffers than the 2 KiB macOS default) | S07-05, S07-06, S04-07, S04-08; SEC08; C02, C11 | M3.1 to M3.3 | mac | #491 to #494, folded: #172 (ordering test, macOS only), #179 (malformed report rule, cross-VM restart case) |
 | M3.5 | Stream checks: first bytes, SNI binding, upstream address rule, pass and raw TCP, tunnels | S07-07, S07-15, S07-16; SEC05; C02 | M3.4 | any | #495, #496 |
-| M3.6 | HTTP termination: h1 and h2, request form, caps, transfer coding, guest credential and response header removal | S07-08; SEC04; C02, C05 | M3.5 | any | #497, #498 (HTTP/2, #499, in V1-M6; credential removal, #500, in V1-M4), folded: #246 (rule for a client that rejects the inspected leaf) |
+| M3.6 | HTTP termination: h1 and h2, request form, caps, transfer coding, and the removal of guest credentials and response headers | S07-08; SEC04; C02, C05 | M3.5 | any | #497, #498 (HTTP/2, #499, in V1-M6), #894 (credential header removal, back from V1-M4 on 2026-12-01), folded: #246 (rule for a client that rejects the inspected leaf) |
 | M3.7 | HTTP policy engine and built-in profiles, parts, GraphQL filter (allowlist starts empty) | S07-11, S07-07; SEC06 | M3.3 | any | #501 (the GraphQL filter, #502, in V1-M4), folded: #206 (closed list of what audit mode relaxes, `audit-allowed` rule) |
 | M3.8 | Secret store shim and `wb-credset` | S15-02, S15-03, S12-03; SEC12; C05 | M2.2, H1 | mac, host | #503, #505 (`wb-credset` and `wb cred`, #504 and #514, in V1-M4) |
 | M3.9 | Inspection CA: Secure Enclave key, leaves, rotation, removal list, `wb vm reset-ca`, guest trust | S09-06, S09-07, S09-08; C02 | M3.8 | any, host, vm | #506 to #510 |
 | M3.10 | Audit writer and event channel: OCSF, budgets, free space, a failed write stops the VM; the records V1-M2 only logs (data disk reset, git checks) | S09-11, S04-08; SEC10; C11 | M2.7 | any | #476, #477, folded: #177 (bound on the event retry queue) |
 | M3.11 | Supervision and `wb-launcher` | S04-03, S04-07; SEC13; C11 | M2.3 | mac | moved to V1-M6: #478, #479, #480, #370 (the `wb-diskfmt` kill request, S04-04) |
-| M3.12 | Egress integration: the NIC in the device set, a `wb-netd` per VM, flow reset on restore | S04-02; SEC05, SEC10, SEC11, FR08; C01, C02 | M3.1 to M3.10, H1 | vm, host | #481, #511, #512, #513 |
+| M3.12 | Egress integration: the NIC in the device set, a `wb-netd` per VM, flow reset on restore | S04-02; SEC05, SEC10, SEC11, FR08; C01, C02 | M3.1 to M3.10, H1 | vm, host | #481, #511, #888 to #893 (from #512), #513 |
 
 Made smaller on 2026-10-31, with the parts moved to the milestone
 whose control or user they serve. Each fails closed until it is merged:
 
 - To V1-M4: `wb-credset` and `wb cred` (#504, #514), next to M4.10,
-  credential removal (#500, SEC04-no-guest-secrets), and the GraphQL
+  the refusal of credential parameters (#895, SEC04-no-guest-secrets), and the GraphQL
   filter (#502, SEC06-repo-writes). Until then GraphQL requests on
   built-in hosts are refused.
 - To V1-M5: the per-VM union, modes and limits (#490), next to the
@@ -180,14 +185,14 @@ Cut into issues on 2026-11-10. The maintainer's decisions of that day:
 | # | Package | Specs and IDs | Deps | Lane | Issues |
 |---|---|---|---|---|---|
 | IMG.0 | Spec changes before the build: `wb-build-ssh` on Go's SSH library, macOS 27 for the build, the base layer and recipes, Claude Code's release and top layer, the Xcode variant, the secret scanner | S04-00, S04-05, S15-04, NFR04, S06-01, S06-02, S14-01, S17-04, S06-04 | | any | #165, #143, #150, #220, #194, #224, #306 |
-| SCAN | Secret scanner: `internal/secretscan` over gitleaks' vendored rules, with its pin check and Renovate manager | S06-02, S08-01, S14-03, S10; SEC04 | #306 | any | #685 |
-| IMG.1 | Downloads: `wb-download`, catalog, resume, hash, records, the Claude Code runs, the Command Line Tools entry | S17-03, S17-04; SEC10; C12 | M3.10, and #150 for IMG.1d | any, mac | #650 to #653 |
-| IMG.2 | `wb-vmd-install`, build bundle, sealed image, slot lending, `wb image build`, the restore image's own version | S06-02, S04-04, S06-07; SEC15; C11 | IMG.1 for IMG.2b, and #618 for IMG.2e | vm, host | #654 to #658, after #262 (X30-installer-trust) |
-| IMG.3 | Build network (one inbound port 22, refused for session VMs) and `wb-build-ssh` | S04-05, S15-04, S07-18 | M3.1, and IMG.2b and #629 for IMG.3c | any, vm | #659 to #661 |
-| IMG.4 | `wb-guestadmin`: build, rotation, cleanup, first-contact gate, disk replacement, `wb vm reset-system`, `wb image use`, user recreation | S15-03, S15-04, S06-03; SEC04, SEC12; C09 | IMG.2, IMG.3b, M3.8 (#505), #539, #614 | any, vm, host | #662 to #666, folded: #154, #155, #142 |
-| IMG.5 | Named provisioning operations, `wb-guestroot`'s install, terminfo for Ghostty, kitty, WezTerm, Alacritty and foot, the sealing scan | S06-02; SEC04 | IMG.4d, SCAN, #614 | vm | #667 to #671, folded: #203 and the image half of #474 |
+| SCAN | Secret scanner: `internal/secretscan` over gitleaks' vendored rules, its pin check, and its Renovate manager | S06-02, S08-01, S14-03, S10; SEC04 | #306 | any | #946, and #947 (the pin check and CI wiring) in V1-M9 |
+| IMG.1 | Downloads: `wb-download`, catalog, resume, hash, records, the Claude Code runs, the Command Line Tools entry | S17-03, S17-04; SEC10; C12 | M3.10, and #150 for IMG.1d | any, mac | #650, #896 and #905 (from #651), #652, #653 |
+| IMG.2 | `wb-vmd-install`, build bundle, sealed image, slot lending, `wb image build`, the restore image's own version | S06-02, S04-04, S06-07; SEC15; C11 | IMG.1 for IMG.2b, and #618 for IMG.2e | vm, host | #654, #898, #907 and #910 (from #655), #656, #912 and #915 (from #657), #658, after #262 (X30-installer-trust) |
+| IMG.3 | Build network (one inbound port 22, refused for session VMs) and `wb-build-ssh` | S04-05, S15-04, S07-18 | M3.1, and IMG.2b and #629 for IMG.3c | any, vm | #659, #900 and #902 (from #660), #903, #916 and #917 (from #661) |
+| IMG.4 | `wb-guestadmin`: build, rotation, cleanup, first-contact gate, disk replacement, `wb vm reset-system`, `wb image use`, user recreation | S15-03, S15-04, S06-03; SEC04, SEC12; C09 | IMG.2, IMG.3b, M3.8 (#505), #539, #614 | any, vm, host | #918 to #920 (from #662), #922 and #924 (from #663), #926, #928 and #930 (from #664), #932, #934 and #936 (from #665), #938, #940, #942 and #944 (from #666), folded: #154, #155, #142 |
+| IMG.5 | Named provisioning operations, `wb-guestroot`'s install, terminfo for Ghostty, kitty, WezTerm, Alacritty and foot, the sealing scan | S06-02; SEC04 | IMG.4d, SCAN, #614 | vm | #921 and #923 (from #667), #668, #669, #925, #927 and #929 (from #670), #671, folded: #203 and the image half of #474 |
 | IMG.6a | Base layer: Command Line Tools from the host-fetched package, the toolchain user and prefix, the npm configuration. The rest of IMG.6 is in V1-M10 | S06-01, S06-16; C09 | #150, #565, IMG.5 | any | #672, #868 (the `installer` probe) |
-| IMG.7 | Claude Code in its own top layer: `wb-release-check`, `internal/agent`, install with the managed `CLAUDE.md`, `wb-vmd-layer`, `wb image list` | S14-01, S14-04, S17-04; FR01 | IMG.1c, IMG.2b, IMG.4d, IMG.5 | any, vm, host | #676 to #680, folded: #607 |
+| IMG.7 | Claude Code in its own top layer: `wb-release-check`, `internal/agent`, install with the managed `CLAUDE.md`, `wb-vmd-layer`, `wb image list` | S14-01, S14-04, S17-04; FR01 | IMG.1c, IMG.2b, IMG.4d, IMG.5 | any, vm, host | #676, #931 and #933 (from #677), #678, #935, #937, #939 and #941 (from #679), #943 and #945 (from #680), folded: #607 |
 
 Also in V1-M7: the admin path (#614, B448 option A, no Full Disk
 Access), the guest kernel panic found in X31-admin-channel (#615), the
@@ -227,9 +232,9 @@ The maintainer's decisions of that day:
 | M4.7 | Session lifecycle, guest: reports, worktree, history link, WIP push, leftovers, the launchd domain check | S06-09, S06-10, S06-11, S13-01; C09 | M4.6, M4.12a, M4.2c, #128 | any, vm, host | #702 to #704, #196 (launchd domain check, measured here) |
 | M4.8 | Carry-in: collect, scan, apply | S08-01; FR04; C08 | SCAN, M4.12a | mac, vm | #705, #706 |
 | M4.9 | `~/.claude` carry-in: filter, caps, write as the user | S14-02, S14-03; FR13; C09 | SCAN, M4.8 | any, vm | #707, #708 |
-| M4.10 | Bindings and model credential: placeholders, injection, streaming scan; long-lived token and API key | S09-05, S07-08, S07-09; SEC04; C05, C06 | M4.6a, IMG.7a, #512, and #253, #498, #500 and #567 for M4.10b | any | #709, #710, #253 (folded: #226), #500, #504, #567 |
+| M4.10 | Bindings and model credential: placeholders, injection, streaming scan; long-lived token and API key | S09-05, S07-08, S07-09; SEC04; C05, C06 | M4.6a, IMG.7a, #891, and #253, #498, #894 and #567 for M4.10b | any | #897, #899 and #901 (from #709), #904, #906, #908 and #909 (from #710), #253 (folded: #226), #895, #504, #567 |
 | M4.11 | Terminal records and session summary | S09-12, S16-03, S05-01; SEC10 | M2.11, M3.10, M4.6, and M4.3b and M4.5b for M4.11b | any | #711, #712, folded: #199 |
-| M4.12 | `wb claude`: agent interface, environment, job control, the first prompt, C06 end to end | S14-00, S06-08, S05-01, S05-02; FR01, FR13 | M4.10, M2.12, #504. M4.12b also #513, H4 and IMG.7e. M4.12c the rest of V1-M4 | vm, host | #713 to #715, folded: #135 and the Claude Code part of #231 |
+| M4.12 | `wb claude`: agent interface, environment, job control, the first prompt, C06 end to end | S14-00, S06-08, S05-01, S05-02; FR01, FR13 | M4.10, M2.12, #504. M4.12b also #513, H4, and IMG.7e. M4.12c the rest of V1-M4 | vm, host | #911, #913 and #914 (from #713), #714, #715, folded: #135 and the Claude Code part of #231 |
 
 Also in V1-M4: the GraphQL filter (#502), the project resolution
 checks (#557, #616) and a test-only bundle root for VM tests (#413). H4
