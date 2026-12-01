@@ -23,6 +23,7 @@ import (
 // results: an error fails the try, nil sends a stream socket. A try
 // with no result waits for its ctx. Each try, once counted, sends on
 // started, so a test can wait for a try that runs in its own goroutine.
+// The send doesn't block: a signal past started's buffer is dropped.
 type fakeBuild struct {
 	results chan error
 	started chan struct{}
@@ -296,6 +297,11 @@ func TestBuildConnectRefused(t *testing.T) {
 		case <-done:
 		case <-time.After(5 * time.Second):
 			t.Fatal("Serve didn't return")
+		}
+		// Serve has waited for every try, so a try the refused connect
+		// started late is counted by now.
+		if n := b.tries.Load(); n != 1 {
+			t.Errorf("%d tries after Serve returned, want 1", n)
 		}
 	})
 }
