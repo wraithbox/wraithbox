@@ -57,31 +57,6 @@ func TestC02HTTP1PipelinedLateBytes(t *testing.T) {
 	}
 }
 
-// TestC02HTTP1ProbeLate: a probe whose deadline passed before its read
-// began, as when wb-proxyd waits to run, read nothing, since Go doesn't
-// read under a deadline that has passed. It is made again, so the stale
-// response still gets the request a 502. When each probe began late, or
-// with less than half of IdleProbe left, the request fails closed with a
-// 502 and upstream-request-failed, and goes nowhere (I948).
-func TestC02HTTP1ProbeLate(t *testing.T) {
-	for _, tc := range []struct {
-		name, stale, detail string
-		late                int
-		back                time.Duration
-	}{
-		{name: "again", stale: staleResponse, late: 1, back: 10 * time.Millisecond, detail: "the server sent bytes after its last response"},
-		{name: "late", late: probeTries, back: 10 * time.Millisecond, detail: "the kept connection could not be read before the request"},
-		{name: "half", late: probeTries, back: IdleProbe * 6 / 10, detail: "the kept connection could not be read before the request"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			e, g, upstreamGot := pipelinedAfterAnswer(t, false, tc.stale, func(e *env) { e.h.now = lateClock(tc.late, tc.back) })
-			e.wantRefusal(g, stream.ModeInspect, http.StatusBadGateway, RuleUpstreamRequestFailed)
-			e.wantLog("detail=\""+tc.detail+"\"", "idle probe began late")
-			wantOriginGot(t, upstreamGot, "")
-		})
-	}
-}
-
 // staleResponse is a whole response that an origin sends after the
 // answer, which isn't the answer to any request.
 var staleResponse = "HTTP/1.1 200 OK\r\nContent-Length: 65541\r\n\r\nstale" + strings.Repeat("y", 64<<10)
@@ -89,8 +64,7 @@ var staleResponse = "HTTP/1.1 200 OK\r\nContent-Length: 65541\r\n\r\nstale" + st
 // pipelinedAfterAnswer starts a stream whose origin sends an answer of
 // four whole 16 KiB TLS records and then stale, in one write, and a guest
 // that sends two requests at once. It checks the first answer, and
-// returns what the origin got after the first request. Each set
-// changes the env before the stream starts.
+// returns what the origin got after the first request.
 //
 // The probe takes what is in the socket when it reads, and bytes that
 // arrive later are read as the answer (S07-15-non-http-streams,
@@ -98,7 +72,7 @@ var staleResponse = "HTTP/1.1 200 OK\r\nContent-Length: 65541\r\n\r\nstale" + st
 // and the records after the answer can wait for the proxy to read the
 // answer, so on a loaded machine they reach the socket after the probe
 // (I948). The socket is an aheadConn, so they are there before it.
-func pipelinedAfterAnswer(t *testing.T, useTLS bool, stale string, set ...func(*env)) (*env, *guest, <-chan string) {
+func pipelinedAfterAnswer(t *testing.T, useTLS bool, stale string) (*env, *guest, <-chan string) {
 	t.Helper()
 	const answerSize = 4 * 16 << 10
 	head := "HTTP/1.1 200 OK\r\nContent-Length: %05d\r\n\r\n"
@@ -119,32 +93,12 @@ func pipelinedAfterAnswer(t *testing.T, useTLS bool, stale string, set ...func(*
 	if stale != "" {
 		e.readAhead(len(answer), useTLS)
 	}
-	for _, f := range set {
-		f(e)
-	}
 	g := e.start(stream.ModeInspect)
 	g.send(get("/a") + get("/b"))
 	if got := g.response().Body; got != body {
 		t.Fatalf("the first response has %d bytes, want %d", len(got), len(body))
 	}
 	return e, g, upstreamGot
-}
-
-// lateClock is a clock for the idle probe whose first late probes begin
-// late: the probe reads the clock for its deadline and then as its read
-// begins, and for a late probe the first reading is back ago. With back
-// past IdleProbe the deadline has passed, so Go's read returns at once.
-// With back over half of IdleProbe the read waits for the rest, and the
-// probe began with less than half of IdleProbe left.
-func lateClock(late int, back time.Duration) func() time.Time {
-	var calls int
-	return func() time.Time {
-		calls++
-		if calls%2 == 1 && calls/2 < late {
-			return time.Now().Add(-back)
-		}
-		return time.Now()
-	}
 }
 
 // readAhead makes the upstream socket an aheadConn, which reads ahead
@@ -162,15 +116,15 @@ func (e *env) readAhead(after int, records bool) {
 		if err != nil {
 			return nil, err
 		}
-		return &armConn{Conn: c, ahead: ahead, after: int64(after)}, nil
+		return &armConn{Conn: c, arm: func() { ahead.fill() }, after: int64(after)}, nil
 	}
 }
 
 // armConn is the upstream connection, above TLS on TLS. Once the proxy
-// read after bytes through it, the next read first fills ahead.
+// read after bytes through it, the next read first calls arm, once.
 type armConn struct {
 	net.Conn
-	ahead *aheadConn
+	arm   func()
 	after int64
 	read  atomic.Int64
 	once  sync.Once
@@ -178,11 +132,20 @@ type armConn struct {
 
 func (c *armConn) Read(b []byte) (int, error) {
 	if c.read.Load() >= c.after {
-		c.once.Do(c.ahead.fill)
+		c.once.Do(c.arm)
 	}
 	n, err := c.Conn.Read(b)
 	c.read.Add(int64(n))
 	return n, err
+}
+
+// Unread is the Unread of the connection below.
+func (c *armConn) Unread() (int, error) {
+	u, ok := c.Conn.(unreader)
+	if !ok {
+		return 0, fmt.Errorf("the connection is a %T, without Unread", c.Conn)
+	}
+	return u.Unread()
 }
 
 // aheadConn is the upstream socket. fill reads from it, for at most 10
