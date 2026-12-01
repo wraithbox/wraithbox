@@ -172,14 +172,24 @@ func run(log *slog.Logger) error {
 // ignoreStop keeps the sender's queue full until the process is killed,
 // so every write the receiver lets through is taken at once. sent is
 // the records queued so far. It logs once the records written reach
-// pastAllowance, so a test kills it only then.
+// pastAllowance, so a test kills it only then. It also logs the counts
+// once a second, so a log that ends early shows whether flood-netd
+// still ran and whether its writes went through (#874).
 func ignoreStop(log *slog.Logger, sender *eventchan.Sender, vm eventchan.VM, sent int) {
 	logged := false
+	progress := time.NewTicker(time.Second)
+	defer progress.Stop()
 	for {
 		queued := sender.Queued()
-		if written := sent - queued; !logged && written >= pastAllowance {
+		written := sent - queued
+		if !logged && written >= pastAllowance {
 			log.Info("flood-netd wrote past the allowance", "written", written)
 			logged = true
+		}
+		select {
+		case <-progress.C:
+			log.Info("flood-netd still sending", "written", written, "queued", queued)
+		default:
 		}
 		if queued < eventchan.DefaultQueueCap {
 			sender.Emit(vm, event())

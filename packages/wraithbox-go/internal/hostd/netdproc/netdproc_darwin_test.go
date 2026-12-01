@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime/pprof"
 	"slices"
 	"strconv"
 	"strings"
@@ -527,7 +529,7 @@ func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
 	}()
 	// What it wrote and the receiver didn't read stays in the socket
 	// after the kill, so the drain finds a record past the allowance.
-	waitWithin(t, s.netdLog, "flood-netd wrote past the allowance", waitSender)
+	s.waitPastAllowance(t, run, pid, waitSender)
 	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
 	}
@@ -542,6 +544,52 @@ func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
 	if n := len(rec.Records()); n > allowance+slack {
 		t.Errorf("%d records read, more than the allowance of %d", n, allowance)
 	}
+}
+
+// waitPastAllowance waits until flood-netd logs that it wrote past the
+// stop allowance. It fails the test with both sides' state when
+// flood-netd exits first, as it does when wb-hostd ends it, or when d
+// passes first (#874).
+func (s *setup) waitPastAllowance(t *testing.T, run vm.NetworkRun, pid int, d time.Duration) {
+	t.Helper()
+	const want = "flood-netd wrote past the allowance"
+	deadline := time.After(d)
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for !strings.Contains(s.netdLog.String(), want) {
+		select {
+		case <-run.Exited():
+			if !strings.Contains(s.netdLog.String(), want) {
+				s.dumpAndFail(t, pid, run, "flood-netd exited before it wrote past the allowance")
+			}
+			return
+		case <-deadline:
+			s.dumpAndFail(t, pid, run, fmt.Sprintf("no %q within %s", want, d))
+		case <-tick.C:
+		}
+	}
+}
+
+// dumpAndFail fails the test with why and what each side was doing:
+// wb-hostd's goroutines, which run in this test binary, flood-netd's,
+// which SIGQUIT writes to its log as it exits, and both logs. A
+// flood-netd that has exited gets no signal: it is reaped, and its pid
+// may belong to another process.
+func (s *setup) dumpAndFail(t *testing.T, pid int, run vm.NetworkRun, why string) {
+	t.Helper()
+	var hostd bytes.Buffer
+	_ = pprof.Lookup("goroutine").WriteTo(&hostd, 2)
+	select {
+	case <-run.Exited():
+	default:
+		if err := syscall.Kill(pid, syscall.SIGQUIT); err == nil {
+			select {
+			case <-run.Exited():
+			case <-time.After(10 * time.Second):
+			}
+		}
+	}
+	t.Fatalf("%s\n--- wb-hostd log\n%s\n--- wb-hostd goroutines\n%s\n--- flood-netd log\n%s", why, s.log, hostd.String(), s.netdLog)
 }
 
 // TestNewActivePeriodReachesNetd: wb-hostd's new active period reaches
