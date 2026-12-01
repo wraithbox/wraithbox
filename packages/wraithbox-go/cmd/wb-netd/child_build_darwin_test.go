@@ -45,7 +45,7 @@ func (c *child) buildConnectVM(vm string, generation uint64) {
 // build-connect-refused from the control channel.
 func (c *child) wantConnectRefused() {
 	c.t.Helper()
-	r, err := c.control.Recv(10 * time.Second)
+	r, err := c.control.Recv(childWait)
 	if err != nil {
 		c.t.Fatalf("no answer to the BuildConnect: %v\n%s", err, c.stderr.String())
 	}
@@ -109,12 +109,12 @@ func TestChildSessionRefusesBuild(t *testing.T) {
 // events, and it exits 0 when wb-hostd closes the control channel.
 func TestChildBuild(t *testing.T) {
 	c := startChild(t)
-	c.control.Hello()
+	c.hello(c.control)
 	m := egressmsg.NewNetdStart(egressmsg.BuildVM, testGen, testLink())
 	m.Mode = egressv1.Mode_MODE_BUILD
 	withPayload(t, c.control, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: m}},
 		&egressv1.NetdStartPayload{})
-	c.accounting.Hello()
+	c.hello(c.accounting)
 
 	// The answer comes from Serve, which starts after the link opens:
 	// a frame sent before that would be dropped with link-not-started.
