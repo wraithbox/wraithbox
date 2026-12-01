@@ -21,9 +21,9 @@ import (
 	"gvisor.dev/gvisor/pkg/tcpip/header"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
-	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
 	auditv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/audit/v1"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd"
 	nt "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/netdtest"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
