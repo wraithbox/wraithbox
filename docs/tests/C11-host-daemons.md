@@ -133,7 +133,7 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
   `connect-cap` until then.
 - **Hand-off acknowledgment** (S04-02-vm-provider, "Hand-off on macOS";
   S04-12-descriptor-passing, "Acknowledgments are input";
-  `HandoffKeeperTests`). A sent
+  `HandoffKeeperTests`, `HandoffReaderTests`). A sent
   connection and a sent packet transport are kept until their
   `HandoffAck`, accepted or refused, and closed at a short deadline
   without one, logged with `handoff-ack-timeout`. An acknowledgment that

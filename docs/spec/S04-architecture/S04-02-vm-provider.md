@@ -60,11 +60,11 @@ that acknowledgment, or for the connect timeout of 5 s at most, as
 S04-12-descriptor-passing asks. It checks each acknowledgment as input,
 refuses one of the wrong form (`handoff-ack-malformed`) or for a
 descriptor it doesn't keep (`handoff-ack-unexpected`), and reads on. It
-logs a deadline that passes (`handoff-ack-timeout`). Its reader ends,
-logged `handoff-ack-channel-ended`, only as S04-12-descriptor-passing
-("Acknowledgments are input") says. `wb-hostd` logs an acknowledgment
-it can't send (`handoff-ack-send-failed`). `HandoffAck`'s comments list
-these rules.
+logs a deadline that passes (`handoff-ack-timeout`) and a failed receive
+it skips (`handoff-ack-receive-failed`). Its reader ends, logged
+`handoff-ack-channel-ended`, only as S04-12-descriptor-passing says.
+`wb-hostd` logs an acknowledgment it can't send
+(`handoff-ack-send-failed`). `HandoffAck`'s comments list these rules.
 
 ### The host opens every connection
 
