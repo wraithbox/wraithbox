@@ -74,6 +74,45 @@ func TestUnread(t *testing.T) {
 	}
 }
 
+// TestUnreadUrgent: the peer sends a TCP urgent byte and then stream
+// bytes. A read skips the urgent byte and returns the stream bytes, so
+// Unread must not count 0 while they wait. Linux's SIOCINQ counts only up
+// to the urgent mark (I950, the security review of PR #959, round 1,
+// finding F1).
+func TestUnreadUrgent(t *testing.T) {
+	ours, theirs := tcpPair(t)
+	rc, err := theirs.SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sendErr error
+	if err := rc.Control(func(fd uintptr) { sendErr = sendUrgent(fd, []byte("X")) }); err != nil {
+		t.Fatal(err)
+	}
+	if sendErr != nil {
+		t.Fatal(sendErr)
+	}
+	stale := []byte("stale")
+	if _, err := theirs.Write(stale); err != nil {
+		t.Fatal(err)
+	}
+	// The stream bytes arrive soon after the write, and from then on a
+	// read returns them, so the count must not stay 0.
+	var n int
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if n, err = Unread(ours); err != nil || n != 0 {
+			break
+		}
+	}
+	if err != nil || n == 0 {
+		t.Fatalf("Unread with urgent and stream bytes sent = %d, %v, want more than 0", n, err)
+	}
+	_ = ours.SetReadDeadline(time.Now().Add(10 * time.Second))
+	if got, err := ours.Read(make([]byte, 16)); err != nil || got == 0 {
+		t.Fatalf("read after the urgent byte = %d, %v, want the stream bytes", got, err)
+	}
+}
+
 // TestUnreadClosed: a closed socket is an error, never a count, so a
 // caller fails closed.
 func TestUnreadClosed(t *testing.T) {

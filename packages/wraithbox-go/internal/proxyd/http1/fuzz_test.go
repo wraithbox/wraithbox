@@ -64,10 +64,12 @@ const partSep = "\x00"
 // scriptConn is an upstream connection that releases its n-th part once
 // n request heads were written to it, ends with io.EOF once every part
 // was read, and honors read deadlines as a Go socket does: a read under
-// a deadline that has passed returns the timeout without reading. So a
-// kept connection's later requests go upstream, and the idle watch
-// reads what the server sent in between (I498, the security review of
-// PR #879, round 1, finding F4).
+// a deadline that has passed returns the timeout without reading. Its
+// Unread counts the released bytes not read yet, as a socket's receive
+// queue would. So a kept connection's later requests go upstream, and
+// the idle watch and its probe see what the server sent in between
+// (I498, the security review of PR #879, round 1, finding F4; I950, the
+// security review of PR #959, round 1, finding F2).
 type scriptConn struct {
 	memConn
 	parts [][]byte
@@ -147,6 +149,13 @@ func (s *scriptConn) Write(b []byte) (int, error) {
 	return n, err
 }
 
+// Unread is the count of the bytes released and not read yet.
+func (s *scriptConn) Unread() (int, error) {
+	s.smu.Lock()
+	defer s.smu.Unlock()
+	return len(s.avail), nil
+}
+
 func (s *scriptConn) SetReadDeadline(t time.Time) error {
 	s.smu.Lock()
 	s.deadline = t
@@ -190,57 +199,84 @@ func FuzzHTTP1Conn(f *testing.F) {
 		f.Fatal(ref)
 	}
 	f.Fuzz(func(t *testing.T, guestBytes, upstreamBytes []byte, refuse bool) {
-		pol := &policyStep{}
-		if refuse {
-			pol.refuse.Store(&httpreq.Refusal{Status: http.StatusForbidden, Rule: "http-policy"})
-		}
-		steps := &httpreq.Steps{RemoveCredentials: &passStep{}, Policy: pol, Response: dropCookies{}}
-		h := New(Config{
-			Log:   slog.New(slog.DiscardHandler),
-			Steps: func(*stream.Inspected) *httpreq.Steps { return steps },
-		})
-		// A response the parts cut short waits for a part that only the
-		// next request releases, so it times out soon.
-		h.responseHead, h.responsePause = 100*time.Millisecond, 100*time.Millisecond
-		conn := &memConn{r: bytes.NewReader(guestBytes)}
-		up := newScriptConn(upstreamBytes)
-		var dials atomic.Int32
-		ctl := newFakeCtl(conn)
-		s := &inspect.Stream{
-			Inspected: &stream.Inspected{
-				VM: "work", Generation: 1, ID: 1, Name: n, Port: 443,
-				Protocol: policy.StreamTLS, Mode: stream.ModeInspect, Conn: conn, Control: ctl, Began: time.Now(),
-			},
-			Conn: conn, TLS: true,
-			Upstream: func(context.Context) (net.Conn, error) {
-				dials.Add(1)
-				if !ctl.CloseOnEnd(up) {
-					return nil, handoff.ErrEnded
-				}
-				return up, nil
-			},
-		}
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			h.Serve(s)
-		}()
-		select {
-		case <-done:
-		case <-time.After(10 * time.Second):
-			t.Fatal("Serve didn't return")
-		}
-		select {
-		case <-ctl.done:
-		default:
-			t.Fatal("Serve returned with the stream open")
-		}
-		passed := 0
-		if !refuse {
-			passed = int(pol.calls.Load())
-		}
-		checkUpstream(t, int(dials.Load()), up.written(), passed)
+		dials, sent, passed := serveScript(t, n, guestBytes, upstreamBytes, refuse)
+		checkUpstream(t, dials, sent, passed)
 	})
+}
+
+// TestFuzzHTTP1ConnSeed checks that FuzzHTTP1Conn's later requests reach
+// the server: the seed of two requests with an answer for each sends
+// both upstream, so the checks of a kept connection's later requests
+// have something to check (I950, the security review of PR #959, round
+// 1, finding F2).
+func TestFuzzHTTP1ConnSeed(t *testing.T) {
+	n, ref := dnsname.FromHost(testName)
+	if ref != nil {
+		t.Fatal(ref)
+	}
+	dials, sent, passed := serveScript(t, n, []byte(get("/a")+get("/b")),
+		[]byte("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"+partSep+"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi"), false)
+	checkUpstream(t, dials, sent, passed)
+	if got := bytes.Count(sent, []byte(" HTTP/1.1\r\nHost: ")); got != 2 || passed != 2 {
+		t.Fatalf("%d requests went upstream and %d passed the steps, want 2 and 2: %q", got, passed, sent)
+	}
+}
+
+// serveScript serves guestBytes on one stream whose upstream answers
+// with upstreamBytes, with a policy step that passes or refuses every
+// request. It returns the upstream connections opened, the bytes that
+// went upstream and the requests that passed the steps.
+func serveScript(t *testing.T, n dnsname.Name, guestBytes, upstreamBytes []byte, refuse bool) (dials int, sent []byte, passed int) {
+	t.Helper()
+	pol := &policyStep{}
+	if refuse {
+		pol.refuse.Store(&httpreq.Refusal{Status: http.StatusForbidden, Rule: "http-policy"})
+	}
+	steps := &httpreq.Steps{RemoveCredentials: &passStep{}, Policy: pol, Response: dropCookies{}}
+	h := New(Config{
+		Log:   slog.New(slog.DiscardHandler),
+		Steps: func(*stream.Inspected) *httpreq.Steps { return steps },
+	})
+	// A response the parts cut short waits for a part that only the
+	// next request releases, so it times out soon.
+	h.responseHead, h.responsePause = 100*time.Millisecond, 100*time.Millisecond
+	conn := &memConn{r: bytes.NewReader(guestBytes)}
+	up := newScriptConn(upstreamBytes)
+	var opened atomic.Int32
+	ctl := newFakeCtl(conn)
+	s := &inspect.Stream{
+		Inspected: &stream.Inspected{
+			VM: "work", Generation: 1, ID: 1, Name: n, Port: 443,
+			Protocol: policy.StreamTLS, Mode: stream.ModeInspect, Conn: conn, Control: ctl, Began: time.Now(),
+		},
+		Conn: conn, TLS: true,
+		Upstream: func(context.Context) (net.Conn, error) {
+			opened.Add(1)
+			if !ctl.CloseOnEnd(up) {
+				return nil, handoff.ErrEnded
+			}
+			return up, nil
+		},
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		h.Serve(s)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Serve didn't return")
+	}
+	select {
+	case <-ctl.done:
+	default:
+		t.Fatal("Serve returned with the stream open")
+	}
+	if !refuse {
+		passed = int(pol.calls.Load())
+	}
+	return int(opened.Load()), up.written(), passed
 }
 
 // checkUpstream checks what went upstream over dials connections when
