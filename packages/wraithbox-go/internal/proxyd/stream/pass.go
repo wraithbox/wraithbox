@@ -94,7 +94,7 @@ func (r *relay) sendHello(hello []byte, entry policy.PassHost) bool {
 	if !r.endStream(false) {
 		how = endedByHandoff
 	}
-	r.h.ended(r.st, how, r.toUpstream.Load(), 0)
+	r.h.ended(r.st, how, r.toUpstream.Load(), 0, nil)
 	return false
 }
 
@@ -177,6 +177,10 @@ func (r *relay) checkedCopy(dst, src net.Conn, count *atomic.Int64, buf []byte, 
 		buf = append(buf, chunk[:n]...)
 		switch {
 		case n > 0:
+		case errors.Is(err, handoff.ErrPeerClosed):
+			// wb-netd closed the stream's socket outright, not the
+			// guest's half-close: stop ends the stream and upstream.
+			return err
 		case errors.Is(err, io.EOF):
 			closeWrite(dst)
 			return nil

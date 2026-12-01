@@ -1,0 +1,93 @@
+package handoff
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"sync/atomic"
+	"syscall"
+
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/sockhangup"
+)
+
+// ErrPeerClosed is a read's end of file on a stream's socket when wb-netd
+// closed its end outright, not only half-closed it for the guest's FIN.
+// It wraps io.EOF, so a reader that only looks for the end still sees
+// one. A relay that half-closes upstream at the guest's end checks for
+// it first, and closes the stream and its upstream connection instead
+// (S07-20-handoff-sockets, "Stream bounds"; I807).
+var ErrPeerClosed = fmt.Errorf("handoff: wb-netd closed the stream's socket: %w", io.EOF)
+
+// errNotSocket is the hang-up check's error on a connection that isn't
+// a socket, so it fails closed.
+var errNotSocket = errors.New("handoff: the stream's connection isn't a socket")
+
+// WatchHangUp returns c with reads that end with ErrPeerClosed rather
+// than io.EOF when wb-netd closed its end of the stream's socket
+// outright. At each end of file it asks the kernel whether the peer
+// hung up (internal/platform/sockhangup). When the check fails, the
+// read ends with ErrPeerClosed too, wrapping the check's error: an end
+// that can't be told from a close is taken as one, and the stream
+// closes (fail closed). Once our own end has shut down its writes with
+// CloseWrite, an end of file is io.EOF: both ways are done, and the
+// stream ends as a close would end it. The receiver wraps each stream's
+// socket with it, inside BoundWrites (Stream.Conn), and the stream
+// relays' socketpair tests wrap theirs the same way.
+func WatchHangUp(c net.Conn) net.Conn {
+	h := &hangUpConn{Conn: c}
+	if sc, ok := c.(syscall.Conn); ok {
+		h.check = func() (bool, error) { return sockhangup.HungUp(sc) }
+	} else {
+		h.check = func() (bool, error) { return false, errNotSocket }
+	}
+	return h
+}
+
+// hangUpConn is a stream's socket whose end of file says whether
+// wb-netd closed its end outright.
+type hangUpConn struct {
+	net.Conn
+	// check reports whether the peer hung up.
+	check func() (bool, error)
+	// shut is set before our own end shuts down its writes.
+	shut atomic.Bool
+}
+
+// Read reads from the socket. At end of file it returns ErrPeerClosed
+// when wb-netd closed its end, and io.EOF when it only half-closed it.
+func (c *hangUpConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	if !errors.Is(err, io.EOF) {
+		return n, err
+	}
+	return n, c.endOfFile()
+}
+
+// endOfFile asks whether wb-netd hung up, and then whether our own end
+// shut down its writes. In that order a CloseWrite that races the check
+// is always seen: shut is set before the shutdown, so a hang-up the
+// check saw because of our own shutdown finds shut set. Our own
+// shutdown makes macOS report a hang-up whatever wb-netd did
+// (sockhangup.HungUp).
+func (c *hangUpConn) endOfFile() error {
+	hup, err := c.check()
+	switch {
+	case c.shut.Load():
+		return io.EOF
+	case err != nil:
+		return fmt.Errorf("%w (the hang-up check failed: %w)", ErrPeerClosed, err)
+	case hup:
+		return ErrPeerClosed
+	}
+	return io.EOF
+}
+
+// CloseWrite half-closes the socket, and marks our end as shut first.
+func (c *hangUpConn) CloseWrite() error {
+	c.shut.Store(true)
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return errNoHalfClose
+}

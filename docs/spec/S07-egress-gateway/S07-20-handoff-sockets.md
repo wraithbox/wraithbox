@@ -215,8 +215,8 @@ Each stream's socket is bounded in time where it can stall:
   code, longer than `wb-netd`'s guest bound. When it passes, it resets
   the stream and closes its upstream connection
   (`stream-write-timeout`). That covers a `wb-netd` that stops reading.
-- When a stream's socket ends, `wb-proxyd` closes the upstream
-  connection.
+- When a stream's socket ends, `wb-proxyd` closes the upstream connection.
+  A half-close, the guest's FIN, half-closes it (S12-01-platform-interfaces, "Socket hang-up").
 
 A stream on which neither side sends isn't bounded in time. It holds
 its place under the caps of S07-05-stream-hand-off ("Caps") and

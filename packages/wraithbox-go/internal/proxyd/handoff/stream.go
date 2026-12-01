@@ -29,8 +29,9 @@ type Stream struct {
 	Addr netip.Addr
 	Port uint16
 	// Conn is the stream's socket, from wb-netd. Each write to it is
-	// bounded by StreamWriteTimeout (S07-20-handoff-sockets, "Stream
-	// bounds").
+	// bounded by StreamWriteTimeout, and a read ends with ErrPeerClosed
+	// when wb-netd closed its end outright (S07-20-handoff-sockets,
+	// "Stream bounds").
 	Conn net.Conn
 
 	sock *socket

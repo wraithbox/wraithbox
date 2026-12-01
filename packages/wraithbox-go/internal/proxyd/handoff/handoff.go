@@ -80,6 +80,12 @@ const (
 	// guest read too slowly. The stream is reset and its upstream
 	// connection closed (S07-20-handoff-sockets, "Stream bounds").
 	RuleStreamWriteTimeout = "stream-write-timeout"
+	// RulePeerClosed: wb-netd closed its end of a stream's socket
+	// outright, or the check that tells a close from a half-close
+	// failed. The relay closes the stream and its upstream connection
+	// rather than half-closing upstream (S07-20-handoff-sockets, "Stream
+	// bounds"). A relay's end record names it.
+	RulePeerClosed = "stream-peer-closed"
 	// RuleHandoffSocketEnd: a HandoffSocketEnd from wb-hostd closed the
 	// VM's sockets up to its number, with no HandoffSocketClosed
 	// (S07-21-vm-end, "The end exchange").
