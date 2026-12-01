@@ -354,6 +354,32 @@ func TestC05BuildCheckEmptyStamp(t *testing.T) {
 	}
 }
 
+// TestC05BuildCheckEmptyToolsDisk: a tools disk with nothing on it, as
+// the check read in I952, fails the check for each guest program and
+// for the missing VERSION file.
+func TestC05BuildCheckEmptyToolsDisk(t *testing.T) {
+	b := goodBundle("")
+	b.DiskPrograms = nil
+	b.ToolsVersion = ""
+	got := Check(b, Programs, testMode(""))
+	if !hasViolation(got, ToolsVersionFile, RuleToolsVersion) {
+		t.Errorf("an unstamped tools disk passes: %v", got)
+	}
+	disk := 0
+	for _, p := range Programs {
+		if p.Place != PlaceToolsDisk {
+			continue
+		}
+		disk++
+		if !hasViolation(got, p.Name, RuleMissing) {
+			t.Errorf("a tools disk without %s passes: %v", p.Name, got)
+		}
+	}
+	if disk == 0 {
+		t.Fatal("the layout table names no program for the tools disk")
+	}
+}
+
 func TestLayoutTable(t *testing.T) {
 	names := map[string]bool{}
 	virtualization := 0

@@ -44,7 +44,8 @@ anything is built.
    depends on `WB_TEAM_ID` ("Signing identity" below).
 5. The guest tools disk: the guest programs, signed as in step 7, and
    a `VERSION` file. They go in one APFS volume of a raw disk image,
-   the format Virtualization attaches.
+   the format Virtualization attaches. The build reads the image back
+   and fails unless its volume holds every file put on it.
 6. Assembly into the app from step 4. The app gets the programs,
    `wb-vmd`, the guest tools disk and `WBBuildVersion`. Each program
    with a group gets a helper bundle, with the app's profile copied in
