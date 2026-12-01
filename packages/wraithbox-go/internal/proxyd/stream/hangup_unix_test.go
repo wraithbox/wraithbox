@@ -1,0 +1,182 @@
+//go:build darwin || linux
+
+package stream
+
+import (
+	"errors"
+	"io"
+	"net"
+	"os"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/tlsparse/tlstest"
+)
+
+// unixPair returns wb-netd's end and wb-proxyd's end of an AF_UNIX
+// SOCK_STREAM socketpair, as wb-netd makes for each stream
+// (S07-05-stream-hand-off, "Streams").
+func unixPair(t *testing.T) (netdEnd, proxydEnd *net.UnixConn) {
+	t.Helper()
+	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conns := make([]*net.UnixConn, 2)
+	for i, fd := range fds {
+		f := os.NewFile(uintptr(fd), "stream")
+		c, err := net.FileConn(f)
+		_ = f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		uc, ok := c.(*net.UnixConn)
+		if !ok {
+			t.Fatalf("the socket is a %T", c)
+		}
+		conns[i] = uc
+	}
+	return conns[0], conns[1]
+}
+
+// startUnix serves one stream on a socketpair, read through
+// handoff.WatchHangUp as the receiver reads it, and returns wb-netd's
+// end.
+func (x *harness) startUnix(p *policy.Policy, host string, port uint16) *net.UnixConn {
+	x.t.Helper()
+	netdEnd, proxydEnd := unixPair(x.t)
+	x.startOn(p, host, port, netdEnd, proxydEnd, handoff.WatchHangUp(proxydEnd))
+	return netdEnd
+}
+
+// upstreamClosed reports whether the upstream server's connection c was
+// closed by wb-proxyd, not only half-closed: a write to it gets a reset,
+// which a later write or read reports. A half-closed connection takes
+// the bytes and stays open until waitLong.
+func upstreamClosed(c net.Conn) bool {
+	for end := time.Now().Add(waitLong); time.Now().Before(end); {
+		if _, err := c.Write([]byte("late")); err != nil {
+			return true
+		}
+		_ = c.SetReadDeadline(time.Now().Add(50 * time.Millisecond))
+		_, err := c.Read(make([]byte, 16))
+		if err != nil && !errors.Is(err, os.ErrDeadlineExceeded) && !errors.Is(err, io.EOF) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestC02NetdClosedRaw is I807: wb-netd closes its end of a raw relay's
+// socket outright while upstream sends nothing. The stream closes, with
+// stream-peer-closed in the relay's end record, and so does the
+// upstream connection, rather than staying open half-closed
+// (S07-20-handoff-sockets, "Stream bounds").
+func TestC02NetdClosedRaw(t *testing.T) {
+	closed := make(chan bool, 1)
+	srv := newServer(t, func(s *server, c net.Conn) {
+		s.read(c, len("hello"))
+		s.readRest(c)
+		closed <- upstreamClosed(c)
+	})
+	x := newHarness(t, srv.addr())
+	netdEnd := x.startUnix(testPolicy(t), rawHost, rawPort)
+	if _, err := netdEnd.Write([]byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	if got := srv.receivedBefore(t, len("hello")); got != "hello" {
+		t.Fatalf("server got %q", got)
+	}
+	if err := netdEnd.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if how := x.ended(); how != "close" {
+		t.Errorf("ended with %q, want close", how)
+	}
+	<-x.done
+	x.wantAllowed(RuleRawAllowed, "end="+handoff.RulePeerClosed, "bytes_up=5", "error=")
+	if !<-closed {
+		t.Error("the upstream connection stayed open")
+	}
+}
+
+// TestC02NetdHalfClosedRaw: the guest's FIN, wb-netd's half-close, still
+// half-closes upstream and keeps the stream open, so the server's answer
+// after it reaches the guest, and the stream closes once both ways are
+// done (S07-15-non-http-streams, "Raw TCP entries").
+func TestC02NetdHalfClosedRaw(t *testing.T) {
+	srv := newServer(t, func(s *server, c net.Conn) {
+		s.readRest(c)
+		time.Sleep(50 * time.Millisecond)
+		_, _ = c.Write([]byte("answer"))
+	})
+	x := newHarness(t, srv.addr())
+	netdEnd := x.startUnix(testPolicy(t), rawHost, rawPort)
+	if _, err := netdEnd.Write([]byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	if err := netdEnd.CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+	_ = netdEnd.SetReadDeadline(time.Now().Add(waitLong))
+	got, err := io.ReadAll(netdEnd)
+	if err != nil || string(got) != "answer" {
+		t.Errorf("guest got %q, %v", got, err)
+	}
+	if how := x.ended(); how != "close" {
+		t.Errorf("ended with %q, want close", how)
+	}
+	<-x.done
+	x.wantAllowed(RuleRawAllowed, "end=closed")
+	if got := srv.received(t); string(got) != "hello" {
+		t.Errorf("server got %q", got)
+	}
+}
+
+// TestC02NetdClosedPass: wb-netd closes its end of a pass relay's socket
+// before the ServerHello, while the checked copy waits for the guest's
+// next record. The stream and upstream close with stream-peer-closed.
+func TestC02NetdClosedPass(t *testing.T) {
+	hello := tlstest.Hello{ServerName: passHost}.Records()
+	closed := make(chan bool, 1)
+	srv := newServer(t, func(s *server, c net.Conn) {
+		s.read(c, len(hello))
+		s.readRest(c)
+		closed <- upstreamClosed(c)
+	})
+	x := newHarness(t, srv.addr())
+	netdEnd := x.startUnix(testPolicy(t), passHost, 443)
+	if _, err := netdEnd.Write(hello); err != nil {
+		t.Fatal(err)
+	}
+	if got := srv.receivedBefore(t, len(hello)); got != string(hello) {
+		t.Fatalf("server got %x", got)
+	}
+	if err := netdEnd.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if how := x.ended(); how != "close" {
+		t.Errorf("ended with %q, want close", how)
+	}
+	<-x.done
+	x.wantAllowed(RulePassAllowed, "end="+handoff.RulePeerClosed)
+	if !<-closed {
+		t.Error("the upstream connection stayed open")
+	}
+}
+
+// receivedBefore waits until the server read n bytes, and returns them.
+func (s *server) receivedBefore(t *testing.T, n int) string {
+	t.Helper()
+	for end := time.Now().Add(waitLong); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if got := s.got.String(); len(got) >= n {
+			return got
+		}
+	}
+	t.Fatalf("the server read %q, want %d bytes", s.got.String(), n)
+	return ""
+}

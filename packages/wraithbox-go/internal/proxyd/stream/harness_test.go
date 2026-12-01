@@ -300,6 +300,14 @@ func newHarness(t *testing.T, addr string) *harness {
 func (x *harness) start(p *policy.Policy, host string, port uint16) {
 	x.t.Helper()
 	guest, proxy := tcpPair(x.t)
+	x.startOn(p, host, port, guest, proxy, proxy)
+}
+
+// startOn is start on a pair the test made: guest is the guest's end,
+// proxy the stream's socket, and conn what the stream reads it through
+// before handoff.BoundWrites.
+func (x *harness) startOn(p *policy.Policy, host string, port uint16, guest, proxy, conn net.Conn) {
+	x.t.Helper()
 	x.guest = guest
 	x.ctl = &fakeCtl{conn: proxy, ended: make(chan string, 1), done: make(chan struct{}), p: p}
 	ctl := x.ctl
@@ -308,7 +316,7 @@ func (x *harness) start(p *policy.Policy, host string, port uint16) {
 	}
 	st := &stream{
 		vm: "vm-1", gen: 3, id: 7, name: mustName(x.t, host), port: port,
-		conn: handoff.BoundWrites(proxy, handoff.StreamWriteTimeout, func() { ctl.Reset() }),
+		conn: handoff.BoundWrites(conn, handoff.StreamWriteTimeout, func() { ctl.Reset() }),
 		ctl:  ctl, began: time.Now(),
 	}
 	go func() {

@@ -77,11 +77,15 @@ func (h *Handler) allowed(st *stream, rule string, mode Mode, attrs ...slog.Attr
 	h.log.LogAttrs(context.Background(), slog.LevelInfo, "egress stream allowed", all...)
 }
 
-// ended logs the end of a relay that was allowed: how it ended, and the
-// bytes it relayed each way.
-func (h *Handler) ended(st *stream, how string, toUpstream, toGuest int64) {
+// ended logs the end of a relay that was allowed: how it ended, the
+// bytes it relayed each way, and the error that ended it when there is
+// one to name.
+func (h *Handler) ended(st *stream, how string, toUpstream, toGuest int64, err error) {
 	all := append(streamAttrs(st),
 		slog.String("end", how), slog.Int64("bytes_up", toUpstream), slog.Int64("bytes_down", toGuest))
+	if err != nil {
+		all = append(all, slog.String("error", err.Error()))
+	}
 	h.log.LogAttrs(context.Background(), slog.LevelInfo, "egress relay ended", all...)
 }
 

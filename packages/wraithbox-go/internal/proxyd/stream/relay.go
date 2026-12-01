@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 )
 
 // raw relays a raw TCP entry's stream: no first-byte check, a dial
@@ -72,6 +73,9 @@ type relay struct {
 
 	toUpstream atomic.Int64
 	toGuest    atomic.Int64
+	// endErr is the error stop logs with the relay's end, set by run's
+	// goroutine only.
+	endErr error
 }
 
 // direction copies one way until its source ends, which returns nil, or
@@ -103,12 +107,22 @@ func (r *relay) run(toUpstream, toGuest direction) {
 	if !ended && !r.endStream(true) {
 		how = endedByHandoff
 	}
-	r.h.ended(r.st, how, r.toUpstream.Load(), r.toGuest.Load())
+	r.h.ended(r.st, how, r.toUpstream.Load(), r.toGuest.Load(), r.endErr)
 }
 
 // stop ends the stream on a direction's error, logs a refusal, and
-// returns how the relay ended.
+// returns how the relay ended. When wb-netd closed the stream's socket
+// outright, the stream closes and its upstream connection with it, and
+// the relay ended with handoff.RulePeerClosed (S07-20-handoff-sockets,
+// "Stream bounds").
 func (r *relay) stop(err error) string {
+	if errors.Is(err, handoff.ErrPeerClosed) {
+		if !r.endStream(true) {
+			return endedByHandoff
+		}
+		r.endErr = err
+		return handoff.RulePeerClosed
+	}
 	ref, isRefusal := errors.AsType[*refusal](err)
 	if !isRefusal {
 		if !r.endStream(false) {
@@ -137,7 +151,9 @@ func (r *relay) endStream(closeIt bool) bool {
 }
 
 // pipe copies src to dst unchanged until src ends, and then half-closes
-// dst, so its reader sees the end. It returns nil at src's end.
+// dst, so its reader sees the end. It returns nil at src's end. An end
+// of the stream's socket that is wb-netd's close, handoff.ErrPeerClosed,
+// isn't io.EOF to io.Copy, so pipe returns it and doesn't half-close.
 func (r *relay) pipe(dst, src net.Conn, count *atomic.Int64) error {
 	n, err := io.Copy(dst, src)
 	count.Add(n)

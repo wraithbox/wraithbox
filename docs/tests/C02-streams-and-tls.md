@@ -210,6 +210,15 @@ looked like, and reaches the audit hook.
   at its deadline, the relay end with `first-send-timeout`, and a
   hand-off reset during the write wait no longer than that
   (`TestC02FirstSendTimeout`).
+- Close `wb-netd`'s end of a raw and a pass relay's socket while
+  upstream sends nothing. See the stream and the upstream connection
+  close, with `stream-peer-closed` in the relay's end record
+  (`TestC02NetdClosedRaw`, `TestC02NetdClosedPass`). Half-close it
+  instead, and see upstream half-closed and the server's later answer
+  reach the guest (`TestC02NetdHalfClosedRaw`). On the receiver's
+  sockets, a half-closed stream keeps its place under the stream cap,
+  and a closed one frees it once the relay closes it
+  (`TestStreamPeerClosed`).
 - `tlsparse` refuses each malformed record and ClientHello with its
   check (`TestReadClientHelloRefuses`), and reads a server's records
   only to its ServerHello (`TestServerFlight`).
