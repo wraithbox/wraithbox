@@ -34,7 +34,10 @@ func serveLocal(t *testing.T, s *hostservice.Server, own string) string {
 	if err != nil {
 		t.Fatalf("Listen: %v", err)
 	}
-	srv := grpc.NewServer(grpc.Creds(grpccreds.New(log, own)))
+	// WaitForHandlers: Stop returns only once every handler has returned,
+	// so no handler still writes the state database while the test's
+	// later cleanups close it and remove its directory (#972).
+	srv := grpc.NewServer(grpc.Creds(grpccreds.New(log, own)), grpc.WaitForHandlers(true))
 	hostdv1.RegisterHostServiceServer(srv, s)
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(srv.Stop)
