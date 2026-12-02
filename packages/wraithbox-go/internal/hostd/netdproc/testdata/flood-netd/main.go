@@ -20,13 +20,17 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"os/signal"
+	"runtime/pprof"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/eventchan"
 	auditv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/audit/v1"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/hostlink"
 	nt "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/netdtest"
@@ -112,15 +116,44 @@ func (periods) NewActivePeriod() {}
 
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	dumpOnQuit()
 	if err := run(log); err != nil {
 		log.Error("flood-netd failed", "error", err.Error())
 		os.Exit(1)
 	}
 }
 
+// dumpOnQuit writes the goroutines, grouped by stack, to stderr at a
+// SIGQUIT and exits with status 2. wb-hostd's log pipe keeps at most
+// 100 lines a second, and the runtime's own SIGQUIT traceback, one
+// stack per goroutine, runs past that and loses most of its lines
+// (#874). The grouped dump fits.
+func dumpOnQuit() {
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGQUIT)
+	go func() {
+		<-quit
+		_ = pprof.Lookup("goroutine").WriteTo(os.Stderr, 1)
+		os.Exit(2)
+	}()
+}
+
 func run(log *slog.Logger) error {
 	control, err := fdchan.New(os.NewFile(3, "control"), egressmsg.MaxRecord)
 	if err != nil {
+		return err
+	}
+	// wb-hostd's accounting reader ends a wb-netd whose version record
+	// doesn't come within hostversion.Timeout, as cmd/wb-netd sends it
+	// (hostlink.NewAccounting). Without it, a run slower than that was
+	// killed in silence (#874). The deferred close keeps the channel
+	// from being collected and closed while flood-netd runs.
+	accounting, err := fdchan.New(os.NewFile(5, "accounting"), egressmsg.MaxRecord)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = accounting.Close() }()
+	if err := accounting.Send(hostversion.Record(nt.Own), nil); err != nil {
 		return err
 	}
 	events, err := fdchan.New(os.NewFile(6, "events"), eventchan.MaxRecord)

@@ -487,8 +487,11 @@ func TestStopReadsPastAFullQueue(t *testing.T) {
 // outcome doesn't depend on how fast it writes: TestNetdStopTimeoutKills
 // covers the stop's kill.
 func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
-	// The stop's own kill must not come first. The wait for the sender
-	// fails the test before it does.
+	// No kill but the test's may come first. The wait for the sender
+	// fails the test before the stop's own kill at StopTimeout, and
+	// flood-netd sends its version record on the accounting channel, so
+	// the accounting reader doesn't end it with peer-version-timeout
+	// (#874).
 	const stopTimeout, waitSender = 2 * time.Minute, time.Minute
 	// The allowance is events.stopAllowance. The slack is the records
 	// read before the hold began, as flood-netd's pastAllowance counts.
@@ -530,6 +533,13 @@ func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
 	// What it wrote and the receiver didn't read stays in the socket
 	// after the kill, so the drain finds a record past the allowance.
 	s.waitPastAllowance(t, run, pid, waitSender)
+	// Once it has exited it is reaped, and its pid may belong to another
+	// process, so only a running one is killed.
+	select {
+	case <-run.Exited():
+		s.dumpAndFail(t, pid, run, "flood-netd exited before the test killed it")
+	default:
+	}
 	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
 	}
@@ -549,7 +559,8 @@ func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
 // waitPastAllowance waits until flood-netd logs that it wrote past the
 // stop allowance. It fails the test with both sides' state when
 // flood-netd exits first, as it does when wb-hostd ends it, or when d
-// passes first (#874).
+// passes first (#874). Nothing but the test may end flood-netd, so an
+// exit fails the test even after the line.
 func (s *setup) waitPastAllowance(t *testing.T, run vm.NetworkRun, pid int, d time.Duration) {
 	t.Helper()
 	const want = "flood-netd wrote past the allowance"
@@ -559,10 +570,7 @@ func (s *setup) waitPastAllowance(t *testing.T, run vm.NetworkRun, pid int, d ti
 	for !strings.Contains(s.netdLog.String(), want) {
 		select {
 		case <-run.Exited():
-			if !strings.Contains(s.netdLog.String(), want) {
-				s.dumpAndFail(t, pid, run, "flood-netd exited before it wrote past the allowance")
-			}
-			return
+			s.dumpAndFail(t, pid, run, "flood-netd exited before the test killed it")
 		case <-deadline:
 			s.dumpAndFail(t, pid, run, fmt.Sprintf("no %q within %s", want, d))
 		case <-tick.C:
@@ -574,7 +582,8 @@ func (s *setup) waitPastAllowance(t *testing.T, run vm.NetworkRun, pid int, d ti
 // wb-hostd's goroutines, which run in this test binary, flood-netd's,
 // which SIGQUIT writes to its log as it exits, and both logs. A
 // flood-netd that has exited gets no signal: it is reaped, and its pid
-// may belong to another process.
+// may belong to another process. Its exit doesn't wait for the copy of
+// its log, so the log is printed once it has settled.
 func (s *setup) dumpAndFail(t *testing.T, pid int, run vm.NetworkRun, why string) {
 	t.Helper()
 	var hostd bytes.Buffer
@@ -589,7 +598,20 @@ func (s *setup) dumpAndFail(t *testing.T, pid int, run vm.NetworkRun, why string
 			}
 		}
 	}
+	settle(s.netdLog)
 	t.Fatalf("%s\n--- wb-hostd log\n%s\n--- wb-hostd goroutines\n%s\n--- flood-netd log\n%s", why, s.log, hostd.String(), s.netdLog)
+}
+
+// settle waits until b has not grown for 200 ms, or for 2 s at most.
+func settle(b *syncBuffer) {
+	const quiet, most = 200 * time.Millisecond, 2 * time.Second
+	n, since := len(b.String()), time.Now()
+	for deadline := time.Now().Add(most); time.Now().Before(deadline) && time.Since(since) < quiet; {
+		time.Sleep(10 * time.Millisecond)
+		if m := len(b.String()); m != n {
+			n, since = m, time.Now()
+		}
+	}
 }
 
 // TestNewActivePeriodReachesNetd: wb-hostd's new active period reaches
