@@ -7,16 +7,16 @@ description: "Campaign 991 runs waves of six on the V1-M3-network-floor mileston
 
 ## Summary
 
-Wave 1 took three issues and merged two pull requests into the train. PR994 records in S17-06 that the installer refuses a CLT package with changed files under a kept signature, and PR995 makes `wb-vmd` serve the layer slot with no network device. PR996 lends the isolated VM's slot to a maintenance VM, and it is approved and green but stays open on the train merge check's re-check rule. Wave 1 cost 39.54 dollars.
+Two waves took six issues and merged six pull requests into the train. PR994 records in S17-06 that the installer refuses a CLT package with changed files under a kept signature, PR995 makes `wb-vmd` serve the layer slot with no network device, and PR996 lends the isolated VM's slot to a maintenance VM. PR1003 puts a time limit on the proxy relay's writes upstream, PR1002 caps the wildcard budget, and PR1004 writes the secret scanner spec. The two waves cost 86.99 dollars, and nothing is left open.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 1.9 | 8 |
-| Dollars | $39.54 | $300.00 |
-| Issues | 3 | 40 |
-| Pull requests | 3 | 40 |
+| Hours | 3.6 | 8 |
+| Dollars | $86.99 | $300.00 |
+| Issues | 6 | 40 |
+| Pull requests | 6 | 40 |
 
 ## Pull requests
 
@@ -24,7 +24,10 @@ Wave 1 took three issues and merged two pull requests into the train. PR994 reco
 |---|---|---|---|---|---|---|
 | PR994 | I868 | docs(spec): S17-06 trust base records the installer probe of a tampered CLT package | on the train | 1 | S06-16, S17-06 | 2 |
 | PR995 | I678 | feat(swift): serve the layer slot in wb-vmd, with no network device | on the train | 2 | S04-04, S06-06, `vmd.proto` | 13 |
-| PR996 | I656 | feat(hostd): lend the isolated VM's slot to a maintenance VM | open | 1 | S06-07 | 7 |
+| PR996 | I656 | feat(hostd): lend the isolated VM's slot to a maintenance VM | on the train | 1 | S06-07 | 7 |
+| PR1002 | I796 | fix(go): cap the wildcard budget at 65,534 so a one-name over-count fits | on the train | 2 | S07-03, S07-06, `control.proto`, `policy.proto` | 11 |
+| PR1003 | I980 | fix(proxyd): bound a relay's writes upstream with upstream-write-timeout | on the train | 1 | S07-15, S07-20 | 13 |
+| PR1004 | I306 | docs(spec): S06-18 secret scanner over gitleaks' vendored rules | on the train | 2 | S00, S04-08, S06, S06-02, S06-18, S08-01, S10-01, S14, S14-03 | 11 |
 
 ## Picks and harness changes
 
@@ -39,12 +42,17 @@ None.
 To veto a pull request on the train, comment `veto #<pr>` on PR992.
 
 - PR994: dropped the planned `wb-guestd` check of the package's table of contents, because `pkgutil --check-signature` already refuses every changed file. The spec records the property as verified instead of adding a parser.
+- PR1002: capped the wildcard budget at 65,534, as the maintainer decided on 2026-11-29, instead of treating one over-counted record as non-fatal.
+- PR1004: archives in carry-ins are refused by default, the strict option, and the seal scope is left open in S06-18.
 
 ## Waiting for you
 
-- PR996 (I656): approved, green and mergeable, but not merged. Its `re-checked:` comment names the head commit on its second line, and the train merge check reads only first lines.
 - PR996 (I656): a production lend refuses with `slot-lend-unchecked` until I614 wires the admin connections in `run.go`.
 - I999: decide whether to bind the CLT product's packages by identifier, a new control.
+- I1001: several names can land in the period-start window, so the cap of I796 covers only one. Decide between option 2 of I796 and the in-band marker of I809. Both change how a record past a SEC13 bound is treated.
+- S06-18 (PR1004): decide the seal scope, which is homes, the prefix, `/private/etc` and the temp folders, or everything the IMG.5d walk covers.
+- I1005: confirm that priority high fits this proxy follow-up.
+- S07-20-handoff-sockets is at 299 lines, one under the 300-line page limit, and needs a split.
 - B150-named-images: its inferred Evidence bullet, that `pkgutil` checks only the table of contents, is wrong after I868. Add a note that points to S17-06?
 - Train CI run 46974112616 failed in the Swift `app:bundle` step with no message after signing the tools disk binaries, and the rerun passed. No issue was filed, and I952 is related.
 
@@ -54,12 +62,13 @@ Nothing.
 
 ## Health
 
-- First code review approved: 2 of 3 pull requests.
-- Code review rounds per reviewed pull request: 1.3.
-- Follow-ups filed: 5.
+- First code review approved: 3 of 6 pull requests.
+- Code review rounds per reviewed pull request: 1.5.
+- Follow-ups filed: 6.
 - Flaky tests filed: none.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
 | Wave | Length | Cost | Issues | Pull requests | Session ended |
 |---|---|---|---|---|---|
 | 1 | 112 min | $39.54 | 3 | 3 | success |
+| 2 | 104 min | $47.46 | 3 | 3 | success |

@@ -1894,7 +1894,7 @@
 	},
 	"306": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "S06-vm-lifecycle, S08-workspace-and-git, S14-claude-in-guest: the secret scanner",
 		"summary": "Three places scan for secrets with \"the secret scanner of the image seal\", and no spec says what that scanner is:"
 	},
@@ -4004,7 +4004,7 @@
 	},
 	"656": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: maintenance VM admission and the lend of the isolated VM's slot",
 		"summary": "Package IMG.2 of docs/implementation-plan.md, part 3 of 5 (IMG.2c)."
 	},
@@ -4845,7 +4845,7 @@
 	},
 	"796": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: a kept wildcard set over-counted by one ends wb-proxyd when the budget is at its maximum",
 		"summary": "Found by the security review of #795 (finding F3, round 1)."
 	},
@@ -5958,7 +5958,7 @@
 	},
 	"980": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: bound a relay's write upstream once its stream socket's writes are shut",
 		"summary": "In that state, if the guest has filled the relay toward an upstream that doesn't read, the relay blocks in its write upstream, and wb-netd's close of the socket isn't seen."
 	},
@@ -6054,7 +6054,7 @@
 	},
 	"996": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(hostd): lend the isolated VM's slot to a maintenance VM",
 		"summary": "The host daemon's VM manager can now lend the isolated VM's slot to a maintenance VM such as the image build, so that a third macOS VM never runs."
 	},
@@ -6081,5 +6081,35 @@
 		"state": "open",
 		"title": "wb-vmd: test the deny probe of a running wb-vmd-layer",
 		"summary": "The security review of #995 (round 1) showed it can run without a VM."
+	},
+	"1001": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: late accounting writes over-count its wildcard set past the one name the budget cap leaves",
+		"summary": "What happens."
+	},
+	"1002": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(go): cap the wildcard budget at 65,534 so a one-name over-count fits",
+		"summary": "The largest wildcard budget a user can set drops by one, from 65,535 names to 65,534."
+	},
+	"1003": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(proxyd): bound a relay's writes upstream with upstream-write-timeout",
+		"summary": "A relay that copies the guest's bytes to an upstream server could block forever when that server stopped reading."
+	},
+	"1004": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): S06-18 secret scanner over gitleaks' vendored rules",
+		"summary": "The design now names the secret scanner that the image seal and both carry-ins share."
+	},
+	"1005": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: bound the TLS writes an inspected upstream causes during a response read",
+		"summary": "Follow-up of #980, from the security review of #1003 (finding F1, round 1)."
 	}
 }
