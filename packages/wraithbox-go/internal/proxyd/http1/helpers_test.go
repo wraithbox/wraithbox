@@ -200,6 +200,7 @@ func (p *policyStep) OpenCheck(*httpreq.Request) func(*policy.Policy) egressmsg.
 type dropCookies struct{}
 
 func (dropCookies) Response(_ *httpreq.Request, h http.Header) { h.Del("Set-Cookie") }
+func (dropCookies) Trailer(_ *httpreq.Request, h http.Header)  { h.Del("Set-Cookie") }
 
 // lockedBuffer is a log sink for concurrent writers.
 type lockedBuffer struct {
@@ -447,6 +448,8 @@ type reply struct {
 	Header     http.Header
 	Close      bool
 	Body       string
+	// Trailer holds the trailer fields the guest got after the body.
+	Trailer http.Header
 }
 
 // response reads one response and its body.
@@ -462,7 +465,7 @@ func (g *guest) response() *reply {
 	if err != nil {
 		g.t.Fatalf("reading the body: %v", err)
 	}
-	return &reply{StatusCode: resp.StatusCode, Header: resp.Header, Close: resp.Close, Body: string(b)}
+	return &reply{StatusCode: resp.StatusCode, Header: resp.Header, Close: resp.Close, Body: string(b), Trailer: resp.Trailer}
 }
 
 // wantEnd waits for Serve to return, and fails the test unless the

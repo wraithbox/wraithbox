@@ -105,7 +105,7 @@ func checkAcceptedHead(t *testing.T, req *Request) {
 func checkAcceptedFieldNames(t *testing.T, h http.Header) {
 	t.Helper()
 	for name := range h {
-		if strings.IndexByte(name, '_') >= 0 || slices.Contains(methodOverrides, foldFieldName(name)) {
+		if strings.IndexByte(name, '_') >= 0 || slices.Contains(methodOverrides, FoldFieldName(name)) {
 			t.Fatalf("an accepted head has the field name %q", name)
 		}
 	}
@@ -182,7 +182,7 @@ func checkAgainstNetHTTP(t *testing.T, req *Request, head []byte) {
 		t.Fatalf("method %q, net/http %q", req.Method, ref.Method)
 	}
 	for name := range ref.Header {
-		if slices.Contains(methodOverrides, foldFieldName(name)) {
+		if slices.Contains(methodOverrides, FoldFieldName(name)) {
 			t.Fatalf("net/http reads a method-override field in an accepted head")
 		}
 	}
