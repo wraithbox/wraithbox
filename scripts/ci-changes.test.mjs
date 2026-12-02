@@ -824,10 +824,10 @@ describe('ci.yml', () => {
 		expect(workflow.jobs.changes.outputs.bundle).toBe('${{ steps.detect.outputs.bundle }}');
 	});
 
-	test('a bundle-only run skips the Swift lint, contracts and test steps, and runs the rest', () => {
+	test('a bundle-only run skips the Swift lint, contracts, test and test data root steps, and runs the rest', () => {
 		const swiftOnly = "${{ !(needs.changes.result == 'success' && needs.changes.outputs.swift == 'false') }}";
 		const gated = swiftSteps.filter((s) => s.if === swiftOnly).map((s) => s.name);
-		expect(gated).toEqual(['Lint (swift-format + SwiftLint)', 'Contracts (Swift drift)', 'Test']);
+		expect(gated).toEqual(['Lint (swift-format + SwiftLint)', 'Contracts (Swift drift)', 'Test', 'Build wb-vmd with the test data root']);
 		for (const name of ['Build', 'Sign wb-vmd (ad-hoc, hardened runtime)', 'Bundle (ad-hoc Wraith Box.app + entitlement check)']) {
 			expect(step(name)?.if).toBeUndefined();
 		}
