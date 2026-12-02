@@ -271,6 +271,9 @@ public nonisolated struct Wraithbox_Vmd_V1_StartRequest: Sendable {
   /// generation (S06-06-devices-and-warm-start, "MAC address").
   /// wb-vmd refuses any other length, and an address that isn't a
   /// locally administered unicast one, with the rule `vmd-mac-invalid`.
+  /// The layer slot's VM has no network device, so there it must be
+  /// empty, and any address is refused with `vmd-layer-network-refused`
+  /// (S04-04-vm-processes, "`wb-vmd-layer`").
   public var macAddress: Data = Data()
 
   /// Asks for a start with the macOS provisioning options, which create

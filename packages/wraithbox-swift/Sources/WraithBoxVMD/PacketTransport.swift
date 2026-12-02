@@ -5,6 +5,7 @@
 // wb-hostd later gives to the VM's wb-netd. wb-vmd never reads or writes
 // a frame, so guest bytes stay out of its code (SEC12-least-privilege).
 import Darwin
+import WraithBoxVM
 
 /// The MAC address of the VM's one network device. wb-hostd makes it once
 /// per slot and keeps it (S06-06-devices-and-warm-start, "MAC
@@ -35,8 +36,27 @@ public struct MACAddress: Sendable, Equatable, CustomStringConvertible {
         self.bytes = bytes
     }
 
-    /// The address of an install's VM, whose fixed set has no network
-    /// device, so nothing uses it.
+    /// The address of a start's `mac_address` in `slot`, checked before
+    /// any device is created. The layer slot's VM never has a network
+    /// device, whatever a start call says (S04-04-vm-processes,
+    /// "`wb-vmd-layer`"; SEC05-default-deny). So a layer start that names
+    /// an address is refused with `vmd-layer-network-refused`, and one
+    /// without gets `unused`. Every other slot takes only a valid address.
+    public init(start bytes: [UInt8], slot: VMSlot) throws(VMRefusal) {
+        guard slot == .layer else {
+            try self.init(validating: bytes)
+            return
+        }
+        guard bytes.isEmpty else {
+            throw VMRefusal(
+                .layerNetworkRefused, .permissionDenied,
+                "the layer slot has no network device, and mac_address is \(bytes.count) bytes")
+        }
+        self = .unused
+    }
+
+    /// The address of an install's VM and of a layer VM, whose fixed sets
+    /// have no network device, so nothing uses it.
     static let unused = MACAddress(unchecked: [0x02, 0, 0, 0, 0, 0])
 
     private init(unchecked bytes: [UInt8]) {

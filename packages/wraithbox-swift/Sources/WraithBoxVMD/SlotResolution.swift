@@ -19,9 +19,6 @@ public enum StartupRule: String, Sendable, Equatable, CaseIterable {
     case slotMissing = "vmd-slot-missing"
     /// WB_VMD_SLOT holds a value that isn't a slot.
     case slotUnknown = "vmd-slot-unknown"
-    /// The layer slot, which only wb-vmd-layer serves, and wb-vmd-layer
-    /// isn't built yet (S04-04-vm-processes, "`wb-vmd-layer`").
-    case slotLayerUnsupported = "vmd-slot-layer-unsupported"
     /// The slot's bundle path doesn't exist or isn't a directory.
     case bundleMissing = "vmd-bundle-missing"
     /// The bundle's real path isn't the slot's bundle under the real path
@@ -199,17 +196,13 @@ public enum SlotResolution {
         guard let value else {
             throw StartupRefusal(.slotMissing, "\(variable) is not set")
         }
+        // Every slot is served. The layer slot is wb-vmd-layer's: the build
+        // bundle, the session profile and no restore image check
+        // (S04-04-vm-processes, "`wb-vmd-layer`").
         guard let slot = VMSlot(rawValue: value) else {
             throw StartupRefusal(.slotUnknown, "\(variable) is \"\(value)\"")
         }
-        switch slot {
-        case .work, .isolated, .build:
-            return slot
-        case .layer:
-            throw StartupRefusal(
-                .slotLayerUnsupported, "the layer slot needs wb-vmd-layer, which is not built yet"
-            )
-        }
+        return slot
     }
 
     /// The home directory from the user database, never from HOME

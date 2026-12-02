@@ -43,11 +43,22 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
 - **Host.** On a macOS older than 27, `wb-vmd` is refused with
   `vmd-host-unsupported` before `sandbox_init`, whatever its slot.
 - **Slot.** Start `wb-vmd` with `WB_VMD_SLOT` unset, with an unknown
-  value, with the `layer` slot, with its bundle a symbolic link to the
-  other slot's bundle, and with its bundle missing. See
-  `vmd-slot-missing`, `vmd-slot-unknown`, `vmd-slot-layer-unsupported`,
-  `vmd-slot-bundle-mismatch` and `vmd-bundle-missing` logged before
-  `sandbox_init`.
+  value, with its bundle a symbolic link to the other slot's bundle,
+  and with its bundle missing. See `vmd-slot-missing`,
+  `vmd-slot-unknown`, `vmd-slot-bundle-mismatch` and
+  `vmd-bundle-missing` logged before `sandbox_init`.
+- **Layer slot** (S04-04-vm-processes, "`wb-vmd-layer`";
+  `LayerSlotTests`, `LayerStartTests`). The `layer` slot resolves to
+  the build bundle under the real path of `<data>`, with no restore
+  image, and a layer bundle that links to the work slot's bundle is
+  refused with `vmd-slot-bundle-mismatch`. Its profile has the same
+  rules as the `work` and `isolated` profiles, and its parameters are
+  `BUNDLE` and `CACHE`. Under `sandbox-exec` with that profile and
+  those parameters, starting a program fails with EPERM. A start with
+  a MAC address, valid or not, is refused with
+  `vmd-layer-network-refused` before any device exists, and a start
+  without one boots the layer set, which has no network device, after
+  the device set check accepts it, and doesn't send a packet transport.
 - **Build slot** (S04-10-vmd-install, "`wb-vmd-install`", "The
   restore image"; `BuildSlotTests`). The `build` slot resolves to the
   build bundle and the real path of the restore image. The `work`
