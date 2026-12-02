@@ -23,7 +23,6 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	auditv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/audit/v1"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
-	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd"
 	nt "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/netdtest"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
@@ -191,20 +190,15 @@ func (c *child) wait() (int, string) {
 // for a closed peer.
 const childWait = 10 * time.Second
 
-// hello reads the child's version record on p, checks it as
-// nt.Peer.ReadVersion does, and sends the test's own. It waits for the
-// record or for the child's exit, not for a fixed second: before its
-// first record the child is exec'd, starts the Go runtime and confines
-// itself, which took more than a second on a loaded CI runner (I953).
-func (c *child) hello(p *nt.Peer) {
+// hello reads and checks the child's version record on p, the channel
+// named name, and sends the test's own. It waits for the record or for
+// the child's exit, not for a fixed second: before its first record the
+// child is exec'd, starts the Go runtime and confines itself, which took
+// more than a second on a loaded CI runner (I953).
+func (c *child) hello(p *nt.Peer, name string) {
 	c.t.Helper()
-	m, err := p.Recv(childWait)
-	if err != nil {
-		c.t.Fatalf("no version record from wb-netd: %v\n%s", err, c.stderr.String())
-	}
-	defer func() { _ = m.Close() }()
-	if _, err := hostversion.CheckRecord(nil, nt.Own, m.Record); err != nil || m.File != nil {
-		c.t.Fatalf("version record %q, descriptor %v: %v", m.Record, m.File, err)
+	if err := p.ReadVersionWithin(childWait); err != nil {
+		c.t.Fatalf("wb-netd's %s: %v\n%s", name, err, c.stderr.String())
 	}
 	p.SendVersion()
 }
@@ -242,12 +236,12 @@ func (c *child) start() {
 // startMode is start with a session VM's start message of mode.
 func (c *child) startMode(mode egressv1.Mode) {
 	c.t.Helper()
-	c.hello(c.control)
+	c.hello(c.control, "control channel")
 	start := egressmsg.NewNetdStart(testVM, testGen, testLink())
 	start.Mode = mode
 	withPayload(c.t, c.control, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: start}},
 		&egressv1.NetdStartPayload{})
-	c.hello(c.accounting)
+	c.hello(c.accounting, "accounting channel")
 	p := &policy.Policy{Generation: 1, WildcardBudget: 10, Endpoints: []policy.Endpoint{
 		{Source: policy.Source{Kind: policy.SourceGlobal}, RuleName: "api", Protocol: policy.ProtocolL4, Host: match.ExactHost(nt.Name("api.example.com")), Ports: []uint16{443}},
 	}}
@@ -288,7 +282,7 @@ func (c *child) handoff() *nt.Peer {
 	// The child holds it now. Closing the copy here lets the child's exit
 	// end hello's wait.
 	_ = theirs.Close()
-	c.hello(proxyd)
+	c.hello(proxyd, "hand-off socket")
 	return proxyd
 }
 
@@ -459,7 +453,7 @@ func TestChildExitEndsWait(t *testing.T) {
 	}
 }
 
-// TestChildTransportEnds:when the guest's end of the packet transport
+// TestChildTransportEnds: when the guest's end of the packet transport
 // closes, wb-netd exits 1 with netd-failed, not 0: only wb-hostd closing
 // the control channel is a stop (S04-09-netd-start, "Start interface").
 func TestChildTransportEnds(t *testing.T) {
