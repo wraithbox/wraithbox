@@ -4136,7 +4136,7 @@
 	},
 	"678": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-vmd-layer: serve the layer slot, with no network device and no install rules",
 		"summary": "Package IMG.7 of docs/implementation-plan.md, part 3 of 5 (IMG.7c)."
 	},
@@ -4244,7 +4244,7 @@
 	},
 	"696": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Risky-path flagger: the matching rules in S08-09 and the Go flagger, with fuzz properties",
 		"summary": "Package M4.5 of docs/implementation-plan.md, part 1 of 3 (M4.5a)."
 	},
@@ -5286,7 +5286,7 @@
 	},
 	"868": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Probe whether installer refuses a CLT package with changed files under a kept signature",
 		"summary": "S17-06-command-line-tools, \"The trust base\" (from #150): wb-guestd checks Apple's signature over a Command Line Tools package's table of contents with pkgutil --check-signature, then installs it with installer."
 	},
@@ -5802,13 +5802,13 @@
 	},
 	"954": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Campaign 2026-12-01 (V1-M3-network-floor, lane mac)",
 		"summary": "/campaign 5 --lane mac --vm-slots 2 --hours 10 --usd 300 --issues 40 --prs 40"
 	},
 	"955": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "Train 954: Campaign 2026-12-01 (V1-M3-network-floor, lane mac)",
 		"summary": "Train of campaign #954 (V1-M3-network-floor, lane mac)."
 	},
@@ -5826,7 +5826,7 @@
 	},
 	"958": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "fix(app): fail app:bundle where the tools disk goes wrong",
 		"summary": "The app bundle build could put a guest tools disk into the app that the final check then found empty: no guest agent, no root helper, no version stamp."
 	},
@@ -5874,7 +5874,7 @@
 	},
 	"966": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(go): add the risky-path flagger with its S08-09 matching rules",
 		"summary": "Returned work can change files that the host or CI runs on its own, so wb diff and the session summary will flag those paths for the user to read first."
 	},
@@ -5997,5 +5997,89 @@
 		"state": "merged",
 		"title": "fix(go): wait for hostservice test handlers before cleanup",
 		"summary": "A host-service test sometimes failed after its checks passed, because removing the test's temporary directory found a file that had just appeared in it."
+	},
+	"987": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S08-09: flag an embedded bare repository in returned work",
+		"summary": "Found by the security review of #966 (finding F7, round 1), and outside #696's scope: #696 fixed the list of rules, and this adds one."
+	},
+	"988": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S08-09: more files and fields the host runs, from the reviews of the risky-path flagger",
+		"summary": "Found by the code review (finding F5) and the security review (finding F9) of #966, round 1, and outside #696's scope: #696 decided the extent of the list of named files in S08-09-risky-changes."
+	},
+	"989": {
+		"kind": "issue",
+		"state": "open",
+		"title": "fix(go): riskpath misses names of rules below the target of a changed link",
+		"summary": "The risky-path flagger (internal/riskpath, S08-09-risky-changes, #696) doesn't look below the target of a changed link for the names of rules."
+	},
+	"990": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Risky-path flagger: design the link and limit rules from the open review findings of #966",
+		"summary": "The findings that four review rounds of #966 left open in the risky-path flagger (internal/riskpath, S08-09-risky-changes, #696)."
+	},
+	"991": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Campaign 2026-12-02 (V1-M3-network-floor, lane mac)",
+		"summary": "/campaign 6 --lane mac --vm-slots 2 --hours 8 --usd 300 --issues 40 --prs 40"
+	},
+	"992": {
+		"kind": "pr",
+		"state": "open",
+		"title": "Train 991: Campaign 2026-12-02 (V1-M3-network-floor, lane mac)",
+		"summary": "Train of campaign #991."
+	},
+	"993": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Test that wb-guestd refuses a CLT package with a changed Bom under a kept signature",
+		"summary": "I868 found that installer on macOS 27.2 (26B123) installs a Command Line Tools package whose Bom changed under a kept table of contents and signature."
+	},
+	"994": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): S17-06 trust base records the installer probe of a tampered CLT package",
+		"summary": "We tested in a throwaway macOS VM whether Apple's installer rejects a Command Line Tools package when someone changes the files inside it but keeps the signed table of contents."
+	},
+	"995": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(swift): serve the layer slot in wb-vmd, with no network device",
+		"summary": "wb-vmd now serves the layer slot that the Claude Code layer build will boot its parent clone in."
+	},
+	"996": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(hostd): lend the isolated VM's slot to a maintenance VM",
+		"summary": "The host daemon's VM manager can now lend the isolated VM's slot to a maintenance VM such as the image build, so that a third macOS VM never runs."
+	},
+	"997": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: Stop admits a session in the window before it moves the slot to stopping",
+		"summary": "Manager.Stop reads the session registry before it takes the manager's lock and moves the slot to stopping (packages/wraithbox-go/internal/hostd/vm/stop.go:60-67)."
+	},
+	"998": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-vmd: refuse inherited descriptors above the slot's highest",
+		"summary": "wb-vmd checks only descriptor 5 among the inherited descriptors (packages/wraithbox-swift/Sources/WraithBoxVMD/StartInterface.swift:66)."
+	},
+	"999": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Bind the CLT product's packages by identifier, not only by Apple's signature",
+		"summary": "S06-16-base-layer accepts any package whose pkgutil --check-signature status is signed Apple Software with the pinned chain and root."
+	},
+	"1000": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-vmd: test the deny probe of a running wb-vmd-layer",
+		"summary": "The security review of #995 (round 1) showed it can run without a VM."
 	}
 }

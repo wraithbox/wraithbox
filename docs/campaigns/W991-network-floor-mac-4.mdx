@@ -7,20 +7,24 @@ description: "Campaign 991 runs waves of six on the V1-M3-network-floor mileston
 
 ## Summary
 
-The campaign started on 2026-12-02 with waves of six issues from V1-M3-network-floor on the dedicated Mac. No wave has run yet.
+Wave 1 took three issues and merged two pull requests into the train. PR994 records in S17-06 that the installer refuses a CLT package with changed files under a kept signature, and PR995 makes `wb-vmd` serve the layer slot with no network device. PR996 lends the isolated VM's slot to a maintenance VM, and it is approved and green but stays open on the train merge check's re-check rule. Wave 1 cost 39.54 dollars.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 0.0 | 8 |
-| Dollars | $0.00 | $300.00 |
-| Issues | 0 | 40 |
-| Pull requests | 0 | 40 |
+| Hours | 1.9 | 8 |
+| Dollars | $39.54 | $300.00 |
+| Issues | 3 | 40 |
+| Pull requests | 3 | 40 |
 
 ## Pull requests
 
-No pull requests yet.
+| Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
+|---|---|---|---|---|---|---|
+| PR994 | I868 | docs(spec): S17-06 trust base records the installer probe of a tampered CLT package | on the train | 1 | S06-16, S17-06 | 2 |
+| PR995 | I678 | feat(swift): serve the layer slot in wb-vmd, with no network device | on the train | 2 | S04-04, S06-06, `vmd.proto` | 13 |
+| PR996 | I656 | feat(hostd): lend the isolated VM's slot to a maintenance VM | open | 1 | S06-07 | 7 |
 
 ## Picks and harness changes
 
@@ -34,11 +38,15 @@ None.
 
 To veto a pull request on the train, comment `veto #<pr>` on PR992.
 
-None.
+- PR994: dropped the planned `wb-guestd` check of the package's table of contents, because `pkgutil --check-signature` already refuses every changed file. The spec records the property as verified instead of adding a parser.
 
 ## Waiting for you
 
-Nothing.
+- PR996 (I656): approved, green and mergeable, but not merged. Its `re-checked:` comment names the head commit on its second line, and the train merge check reads only first lines.
+- PR996 (I656): a production lend refuses with `slot-lend-unchecked` until I614 wires the admin connections in `run.go`.
+- I999: decide whether to bind the CLT product's packages by identifier, a new control.
+- B150-named-images: its inferred Evidence bullet, that `pkgutil` checks only the table of contents, is wrong after I868. Add a note that points to S17-06?
+- Train CI run 46974112616 failed in the Swift `app:bundle` step with no message after signing the tools disk binaries, and the rerun passed. No issue was filed, and I952 is related.
 
 ## Attended queue
 
@@ -46,10 +54,12 @@ Nothing.
 
 ## Health
 
-- First code review approved: 0 of 0 pull requests.
-- Code review rounds per reviewed pull request: none.
-- Follow-ups filed: 0.
+- First code review approved: 2 of 3 pull requests.
+- Code review rounds per reviewed pull request: 1.3.
+- Follow-ups filed: 5.
 - Flaky tests filed: none.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
-No waves yet.
+| Wave | Length | Cost | Issues | Pull requests | Session ended |
+|---|---|---|---|---|---|
+| 1 | 112 min | $39.54 | 3 | 3 | success |
