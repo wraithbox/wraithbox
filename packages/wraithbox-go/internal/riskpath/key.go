@@ -11,19 +11,45 @@ import (
 )
 
 // key returns p in the form the rules and the collision check compare
-// (S08-09-risky-changes, "How paths are matched"). It is at least as
-// broad as the name comparison of APFS, HFS+ and NTFS, so two paths
-// that one of them opens as the same file get the same key. Each
-// component is keyed on its own, by keyComp.
-func key(p string) string {
+// (S08-09-risky-changes, "How paths are matched"), and the steps that
+// took. It is at least as broad as the name comparison of APFS, HFS+
+// and NTFS, so two paths that one of them opens as the same file get
+// the same key. Each component is keyed on its own, by keyComp, so the
+// key has as many components as p.
+func key(p string) (string, int64) {
+	if isPlain(p) {
+		return p, int64(len(p)) + 1
+	}
+	var cost int64
 	comps := strings.Split(p, "/")
 	for i, c := range comps {
-		comps[i] = keyComp(c)
+		k, n := keyComp(c)
+		comps[i] = k
+		cost += n
 	}
-	return strings.Join(comps, "/")
+	return strings.Join(comps, "/"), cost + int64(len(p))
 }
 
-// keyComp returns one path component in key form:
+// isPlain reports whether p is its own key: ASCII with no upper case
+// letter and no component that ends in a dot or a space.
+func isPlain(p string) bool {
+	last := byte('/')
+	for i := range len(p) {
+		c := p[i]
+		switch {
+		case c >= utf8.RuneSelf, c >= 'A' && c <= 'Z':
+			return false
+		case c == '/' && (last == '.' || last == ' '):
+			return false
+		}
+		last = c
+	}
+	return last != '.' && last != ' '
+}
+
+// keyComp returns one path component in key form, and the steps that
+// took: one for each byte of an ASCII component, and stepsPerFoldByte
+// for each byte of any other.
 //
 //   - invalid UTF-8 becomes U+FFFD, so the rest of the path still
 //     matches;
@@ -36,7 +62,27 @@ func key(p string) string {
 //     ligature in Makeﬁle becomes "fi" and ß becomes "ss",
 //     and is then put in NFC;
 //   - trailing dots and spaces are dropped, as Windows does.
-func keyComp(c string) string {
+//
+// An ASCII component needs only the lower case and the last step, which
+// is what the others come to for it.
+func keyComp(c string) (string, int64) {
+	if isASCII(c) {
+		return strings.TrimRight(strings.ToLower(c), ". "), int64(len(c)) + 1
+	}
+	return foldComp(c), stepsPerFoldByte*int64(len(c)) + 1
+}
+
+func isASCII(c string) bool {
+	for i := range len(c) {
+		if c[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
+// foldComp is keyComp for a component of any bytes.
+func foldComp(c string) string {
 	d := norm.NFD.String(strings.ToValidUTF8(c, string(utf8.RuneError)))
 	var b strings.Builder
 	b.Grow(len(d))
@@ -63,11 +109,11 @@ func hfsIgnorable(r rune) bool {
 	return false
 }
 
-// pathProblem returns why p is not a path git can put in a tree or is
-// in a form a Windows host reads as another name, or "" when it is
-// neither. A path with a problem is flagged with RuleUnparseablePath
-// and still matched against the other rules.
-func pathProblem(p string) string {
+// pathProblem returns why p, whose key is k, is not a path git can put
+// in a tree or is in a form a Windows host reads as another name, or ""
+// when it is neither. A path with a problem is flagged with
+// RuleUnparseablePath and still matched against the other rules.
+func pathProblem(p, k string) string {
 	switch {
 	case p == "":
 		return "empty path"
@@ -84,7 +130,7 @@ func pathProblem(p string) string {
 			return problem
 		}
 	}
-	if hasEmptyComponent(key(p)) {
+	if hasEmptyComponent(k) {
 		return "path has a component of only dots and spaces"
 	}
 	return ""

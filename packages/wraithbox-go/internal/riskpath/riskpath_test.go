@@ -23,6 +23,12 @@ func (b blobs) read(id string, limit int) ([]byte, error) {
 	return []byte(s), nil
 }
 
+// keyOf is key without its cost.
+func keyOf(p string) string {
+	k, _ := key(p)
+	return k
+}
+
 func added(p string) Change { return Change{Path: p, NewMode: ModeFile, NewID: "n"} }
 
 // rulesOf returns the rules flagged for path p, sorted.
@@ -145,8 +151,8 @@ func TestRuleGroups(t *testing.T) {
 func TestNormalizationVariants(t *testing.T) {
 	// U+00E9 (NFC) and e + U+0301 (NFD) name one file on APFS.
 	nfc, nfd := "caf\u00e9/.envrc", "cafe\u0301/.ENVRC"
-	if key(nfc) != key(nfd) {
-		t.Fatalf("key(%q) = %q, key(%q) = %q", nfc, key(nfc), nfd, key(nfd))
+	if a, b := keyOf(nfc), keyOf(nfd); a != b {
+		t.Fatalf("key(%q) = %q, key(%q) = %q", nfc, a, nfd, b)
 	}
 	g := Check(Input{Changes: []Change{added(nfd)}})
 	if !flagged(g, nfd, RuleShellEnv) {
@@ -362,7 +368,7 @@ func TestCollisions(t *testing.T) {
 		{
 			name:    "two changes differ in case",
 			changes: []Change{added("src/Readme"), added("src/README")},
-			path:    "src/Readme", detail: "same file as src/README",
+			path:    "src/Readme", detail: "same file as README",
 		},
 		{
 			name:    "change and tree differ in form",
@@ -374,7 +380,7 @@ func TestCollisions(t *testing.T) {
 			name:    "directory differs in case",
 			changes: []Change{added("Src/a.go")},
 			tree:    []Entry{{Path: "src/b.go", Mode: ModeFile, ID: "x"}},
-			path:    "Src/a.go", detail: "same file as src",
+			path:    "Src/a.go", detail: "directory Src is the same as src",
 		},
 		{
 			name:    "trailing dot",

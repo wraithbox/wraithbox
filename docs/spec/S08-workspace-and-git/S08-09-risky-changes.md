@@ -35,12 +35,12 @@ tree:
 | Rule | What it flags |
 |---|---|
 | `executable` | a new executable, and an executable bit set or cleared |
-| `submodule` | a new or changed gitlink. Its object ID is shown whole and escaped, never cut short |
+| `submodule` | a new or changed gitlink. Its object ID is shown whole and escaped. Only the cap on a detail cuts one (below), and that cap is longer than any git object ID |
 | `link-target` | a symbolic link whose target leaves the repository or can't be resolved, changed or not (below) |
 | `collision` | a path that is the same file as another path of the tree on the host (below) |
 | `mode` | a file mode git doesn't write |
 | `unparseable-path` | a path that git can't store in a tree: empty, not UTF-8, with a NUL byte, or with an empty, `.` or `..` component. Also a name that Windows reads as another name: one with a backslash, a colon, or a tilde before a digit, as in `GITMOD~1` |
-| `unchecked` | an input over a limit, a path over a limit, and a check without the tip's tree (below) |
+| `unchecked` | a part of the check that a limit or a budget dropped, a path over a limit, and a check without the tip's tree (below) |
 
 ### How paths are matched
 
@@ -100,7 +100,8 @@ Paths of one tree that compare equal in the form above are one file
 on APFS and NTFS. A changed path, or one of its directories,
 that collides with another path of the tree is flagged `collision`,
 once, at the first part that collides. The detail names at most
-eight of the other paths and counts the rest.
+eight of the other spellings of that part and counts the rest. It
+doesn't repeat the directory they are in.
 
 ### What can't arrive
 
@@ -128,15 +129,77 @@ them, and the caller escapes them with its terminal filter.
 
 ### Limits
 
-Every input is guest bytes. The flagger bounds its time and memory
-with fixed limits and fails closed at each one. The values are in
-the code. A check with too many changes, tree entries, or links isn't
-done at all and returns one `unchecked` flag that names the limit. A
-path longer than the limit, or with more parts than the limit, is
-flagged `unchecked` and left out of the rest of the check. A check
-without the tip's tree is flagged `unchecked` too, because it can't
-see the links and collisions of the unchanged paths. The flagger reads
-each link target blob once, even when many links share it.
+Every input is guest bytes, so the flagger bounds its time, its memory
+and its output by construction (SEC13-bounded-resources). It counts its
+work in steps. A step is one byte hashed, compared, copied or read, and
+work that isn't a byte has a fixed cost in steps. One check has three
+parts, and each part has its own bound. The values are constants of
+`internal/riskpath`.
+
+**Each change on its own.** The flagger checks the path, the name and
+the modes of every change. This part reads no tree, link or blob, and
+it runs whatever limit the rest of the input is over. It costs at most
+8 steps for each byte of the changed paths and 66 for each change, plus
+the folding of the path parts outside ASCII. Folding costs 64 steps a
+byte and has a budget of 2^28 steps. A check over that budget folds
+nothing: each change whose path has a byte outside ASCII is flagged
+`unchecked` in place of its name rules, and the paths in ASCII are
+matched as in any check.
+
+**The tree and its links.** Links, the names they make a change visible
+at, and collisions have a budget of 2^29 steps and these count limits:
+100,000 changes, 1,000,000 tree entries and 10,000 links. A link that
+is both a change and a tree entry counts once. Over a count limit, the
+fold budget or the step budget, this part is dropped as a whole. The
+check then returns one `unchecked` flag with no path that names the
+limit, and flags each changed link `link-target`, since nothing looked
+at its target. The flags of the first part stay, so a changed
+`Makefile` is flagged in an input of any size.
+
+Within this part:
+
+- a changed path longer than 4,096 bytes or with more than 128 parts is
+  flagged `unchecked`, keeps the flags of the first part, and is left
+  out of this one;
+- a link of the tree over one of those two limits is flagged
+  `unchecked` and not followed;
+- any other path of the tree needs no limit and gets no flag. The
+  flagger reads it up to the first part that no changed path shares;
+- a path that following links would build obeys the same two limits.
+  The flagger doesn't build a longer one, and flags the change or the
+  link `link-target`;
+- a change is matched at 64 paths through links at most, and one with
+  more is flagged `link-target`;
+- links with the same name in the matching form, the same target and
+  the same problem are followed as one, so they cost one link;
+- each link target blob is read once, however many links share it.
+
+**Manifests.** Each distinct pair of old and new `package.json` or
+`go.mod` blobs is read and compared once, however many changes share
+it. The reads have a budget of 64 MiB, which they overrun by less than
+two blobs of the 1 MiB cap. Over it, no comparison is kept: every
+manifest is flagged by its rule as not compared, and one `unchecked`
+flag says why.
+
+**Output.** A change gets at most three flags for each rule and 16
+more, a link of the tree gets at most one, and at most four flags have
+no path. A flag's detail is at most 256 bytes. A longer one is cut at a
+code point and ends with the number of bytes left out, and a list ends
+with the number of names left out. A cap shortens a detail and never
+removes a flag.
+
+The steps of a part are the same for any order of the input, so
+running out of a budget doesn't depend on the order either. The sort of
+the flags is outside the steps, and it is bounded by the number of
+flags.
+
+A check without the tip's tree is flagged `unchecked` too, because it
+can't see the links and collisions of the unchanged paths.
+
+The package's tests hold a check to these bounds by counting steps,
+flags and detail bytes, never time: one test for each input shape that
+a review of PR966 used against it, and a fuzz property
+over the limits of a check and over small ones.
 
 The summary groups flags by rule. A project that often changes its CI
 or agent configuration gets many (X07-git-round-trip).

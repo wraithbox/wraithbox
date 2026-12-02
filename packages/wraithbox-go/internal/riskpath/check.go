@@ -3,165 +3,115 @@ package riskpath
 import (
 	"errors"
 	"fmt"
-	"path"
 	"strings"
 )
 
-// checker holds what Check knows about the whole tree while it flags
-// one change at a time.
+// checker is the state of one check.
 type checker struct {
 	read  Reader
-	links *linkIndex
-	// targets maps a link's path and ID to its target.
-	targets map[string]linkTarget
-	// blobs caches each link target read, by blob ID, so many links to
-	// one blob cost one read and one copy.
-	blobs map[string]blobRead
-	// resolved caches each target by the link's directory and blob ID.
-	resolved map[string]linkTarget
-	names    *nameTree
+	lim   limits
+	steps steps
+	// unfolded is whether the changed paths are over lim.foldSteps.
+	unfolded bool
 }
 
-type linkTarget struct {
-	raw     string
-	key     string
-	problem string
+// owned is a change and what the flagger found from its path alone.
+type owned struct {
+	ch Change
+	// key is the path in key form, or "" for a change that is unkeyed.
+	key string
+	// rules are the name rules its own path matches.
+	rules []Rule
+	// over is whether the path is over MaxPath or MaxDepth, or unkeyed.
+	// Such a change is left out of the tree part.
+	over bool
 }
 
-type blobRead struct {
-	content string
-	problem string
-}
+// uncheckedName is the detail of a change whose path has bytes outside
+// ASCII in a check that is over MaxFoldSteps.
+const uncheckedName = "name not matched: the changed paths outside ASCII cost more than %d steps"
 
-// newChecker indexes the tree and the new side of the changes. The
-// caller has dropped the paths over the limits.
-func newChecker(changes []Change, tree []Entry, read Reader) *checker {
-	c := &checker{
-		read: read, targets: map[string]linkTarget{}, blobs: map[string]blobRead{},
-		resolved: map[string]linkTarget{}, names: newNameTree(),
-	}
-	var links []link
-	addEntry := func(e Entry, changed bool) {
-		c.names.add(e.Path)
-		id := e.Path + "\x00" + e.ID
-		if _, done := c.targets[id]; done || e.Mode != ModeLink {
-			return
-		}
-		t := c.target(e.Path, e.ID)
-		c.targets[id] = t
-		links = append(links, link{path: e.Path, key: key(e.Path), target: t.key, problem: t.problem, changed: changed})
-	}
+// alone flags each change by what its own path and modes show, with no
+// look at the tree, at a link or at a blob. It runs on every change
+// whatever the count limits say, so a named file is flagged in any
+// input (S08-09-risky-changes, "Limits").
+//
+// Its cost is in proportion to the bytes of the changed paths, and the
+// part of it that folds the components outside ASCII has the budget
+// lim.foldSteps. Over it, no component is folded: each change whose
+// path has a byte outside ASCII is flagged with RuleUnchecked in place
+// of its name rules, and c.unfolded is set. The cost is added up before
+// any work, so the order of the changes doesn't decide who is flagged.
+func (c *checker) alone(changes []Change) ([]Flag, []owned) {
+	var fold int64
 	for _, ch := range changes {
-		if ch.NewMode != ModeNone {
-			addEntry(Entry{Path: ch.Path, Mode: ch.NewMode, ID: ch.NewID}, true)
+		fold += foldCost(ch.Path)
+	}
+	c.steps.own += int64(len(changes))
+	c.unfolded = fold > c.lim.foldSteps
+	var flags []Flag
+	own := make([]owned, len(changes))
+	for i, ch := range changes {
+		add := func(r Rule, detail string) {
+			flags = append(flags, newFlag(ch.Path, r, detail))
+		}
+		if c.unfolded && !isASCII(ch.Path) {
+			own[i] = c.unkeyed(ch, add)
+		} else {
+			own[i] = c.keyed(ch, add)
+		}
+		modes(ch, add)
+	}
+	return flags, own
+}
+
+// foldCost returns the steps that key takes to fold the components of p
+// that aren't ASCII.
+func foldCost(p string) int64 {
+	if isASCII(p) {
+		return 0
+	}
+	var cost int64
+	for c := range strings.SplitSeq(p, "/") {
+		if !isASCII(c) {
+			cost += stepsPerFoldByte * int64(len(c))
 		}
 	}
-	for _, e := range tree {
-		addEntry(e, false)
-	}
-	c.links = newLinkIndex(links)
-	return c
+	return cost
 }
 
-// target reads and resolves the link with the given ID at p.
-func (c *checker) target(p, id string) linkTarget {
-	dir, _ := path.Split(p)
-	if t, ok := c.resolved[dir+"\x00"+id]; ok {
-		return t
+// keyed flags a change by its path.
+func (c *checker) keyed(ch Change, add func(Rule, string)) owned {
+	k, cost := key(ch.Path)
+	c.steps.own += cost + int64(len(ch.Path)+len(k)) + stepsPerItem
+	o := owned{ch: ch, key: k, rules: matchKey(k)}
+	if limit := pathLimit(ch.Path); limit != "" {
+		o.over = true
+		add(RuleUnchecked, limit+": its links and collisions not checked")
 	}
-	b, ok := c.blobs[id]
-	if !ok {
-		content, problem := c.blob(id, MaxLinkTarget)
-		b = blobRead{content: string(content), problem: problem}
-		c.blobs[id] = b
-	}
-	var t linkTarget
-	if b.problem != "" {
-		t = linkTarget{problem: "link target " + b.problem}
-	} else {
-		k, problem := resolveTarget(p, b.content)
-		t = linkTarget{raw: b.content, key: k, problem: problem}
-	}
-	c.resolved[dir+"\x00"+id] = t
-	return t
-}
-
-// blob reads a blob with a size cap. problem is why it couldn't.
-func (c *checker) blob(id string, limit int) (content []byte, problem string) {
-	if c.read == nil {
-		return nil, "not read"
-	}
-	b, err := c.read(id, limit)
-	switch {
-	case errors.Is(err, ErrTooLarge) || len(b) > limit:
-		return nil, fmt.Sprintf("larger than %d bytes", limit)
-	case err != nil:
-		return nil, "unreadable"
-	}
-	return b, ""
-}
-
-// change returns the flags of one change.
-func (c *checker) change(ch Change) []Flag {
-	var out []Flag
-	add := func(r Rule, detail string) {
-		out = append(out, Flag{Path: ch.Path, Rule: r, Detail: detail})
-	}
-	if p := pathProblem(ch.Path); p != "" {
+	if p := pathProblem(ch.Path, k); p != "" {
 		add(RuleUnparseablePath, p)
 	}
-	k := key(ch.Path)
-	as, ok := c.links.aliases(k)
-	if !ok {
-		add(RuleLinkTarget, fmt.Sprintf("visible at more than %d paths through links", maxAliases))
-	}
-	nameFlags(ch, k, as, add)
-	c.modes(ch, add)
-	if ch.NewMode == ModeLink {
-		c.linkChange(ch, k, as, add)
-	}
-	if ch.NewMode != ModeNone {
-		if d := c.names.collision(ch.Path); d != "" {
-			add(RuleCollision, d)
-		}
-	}
-	if ch.NewMode == ModeFile || ch.NewMode == ModeExec {
-		c.content(ch, k, as, add)
-	}
-	return out
-}
-
-// unchangedLinks flags each link of the tree that isn't one of the
-// changes and whose target the flagger can't place inside the tree: a
-// change below its target would be visible at its path unseen
-// (S08-09-risky-changes, "Symbolic links").
-func (c *checker) unchangedLinks() []Flag {
-	var out []Flag
-	for _, l := range c.links.all {
-		if !l.changed && l.problem != "" {
-			out = append(out, Flag{Path: l.path, Rule: RuleLinkTarget, Detail: "unchanged link: " + l.problem})
-		}
-	}
-	return out
-}
-
-// nameFlags flags the name rules a change's path matches, directly or at
-// a path a link makes it visible at (S08-09-risky-changes, "Symbolic
-// links").
-func nameFlags(ch Change, k string, as []alias, add func(Rule, string)) {
-	done := map[Rule]bool{}
-	for _, r := range matchKey(k) {
-		done[r] = true
+	for _, r := range o.rules {
 		add(r, status(ch))
 	}
-	for _, a := range as {
-		for _, r := range matchKey(a.key) {
-			if !done[r] {
-				done[r] = true
-				add(r, status(ch)+throughLink(a.via))
-			}
+	if ch.NewMode == ModeLink {
+		for _, n := range linkNames(k) {
+			add(n.rule, n.detail)
 		}
 	}
+	return o
+}
+
+// unkeyed flags a change whose path the check doesn't fold. The path
+// problems that need no key are still flagged.
+func (c *checker) unkeyed(ch Change, add func(Rule, string)) owned {
+	c.steps.own += int64(len(ch.Path)) + stepsPerItem
+	add(RuleUnchecked, fmt.Sprintf(uncheckedName, c.lim.foldSteps))
+	if p := pathProblem(ch.Path, ch.Path); p != "" {
+		add(RuleUnparseablePath, p)
+	}
+	return owned{ch: ch, over: true}
 }
 
 func status(ch Change) string {
@@ -176,7 +126,7 @@ func status(ch Change) string {
 
 // modes flags new executables, executable-bit changes, gitlinks and
 // modes git doesn't write.
-func (c *checker) modes(ch Change, add func(Rule, string)) {
+func modes(ch Change, add func(Rule, string)) {
 	for _, m := range []Mode{ch.OldMode, ch.NewMode} {
 		switch m {
 		case ModeNone, ModeFile, ModeExec, ModeLink, ModeGitlink:
@@ -193,66 +143,45 @@ func (c *checker) modes(ch Change, add func(Rule, string)) {
 		add(RuleExecutable, "executable bit cleared")
 	}
 	if ch.NewMode == ModeGitlink {
-		// The ID is shown whole, never sliced (#70).
+		// The ID is shown as the caller gave it, and no code indexes
+		// into it (#70). Only MaxDetail cuts it, which is longer than
+		// any git object ID.
 		add(RuleSubmodule, "gitlink "+ch.NewID)
 	}
 }
 
-// linkChange flags what a changed link exposes at its own name and
-// what its target is (S08-09-risky-changes, "Symbolic links").
-func (c *checker) linkChange(ch Change, k string, as []alias, add func(Rule, string)) {
-	for _, a := range append([]alias{{key: k}}, as...) {
-		linkName(a, add)
-	}
-	c.linkTarget(ch, add)
+// named is a rule and the detail of a link at a name the rule knows.
+type named struct {
+	rule   Rule
+	detail string
 }
 
-// linkName flags a link at a manifest's name, and a link at the leading
-// part of a name of more than one component, such as .github, whose
-// target then supplies the rest of the name.
-func linkName(a alias, add func(Rule, string)) {
-	via := throughLink(a.via)
-	for _, l := range leadingRules(a.key) {
-		add(l.rule, "link at the directory of "+strings.Join(l.names, ", ")+via)
+// linkNames returns what a link at a path in key form exposes by its
+// name: a manifest's name, or the leading part of a name of more than
+// one component, such as .github, whose target then supplies the rest
+// of the name (S08-09-risky-changes, "Symbolic links").
+func linkNames(k string) []named {
+	var out []named
+	for _, l := range leadingRules(k) {
+		out = append(out, named{l.rule, "link at the directory of " + strings.Join(l.names, ", ")})
 	}
-	if r, _, ok := contentRule(a.key); ok {
-		add(r, "link at a manifest's name"+via)
+	if r, ok := manifestRule(k); ok {
+		out = append(out, named{r, "link at a manifest's name"})
 	}
+	return out
 }
 
-// linkTarget flags a changed link whose target leaves the tree or
-// can't be resolved, and the rules and manifest names its target and
-// the links on the way match.
-func (c *checker) linkTarget(ch Change, add func(Rule, string)) {
-	t := c.targets[ch.Path+"\x00"+ch.NewID]
-	if t.problem != "" {
-		add(RuleLinkTarget, t.problem)
-		return
+// blob reads a blob with a size cap. problem is why it couldn't.
+func (c *checker) blob(id string, limit int) (content []byte, problem string) {
+	if c.read == nil {
+		return nil, "not read"
 	}
-	keys, problems := c.links.follow(t.key)
-	for _, p := range problems {
-		add(RuleLinkTarget, p)
+	b, err := c.read(id, limit)
+	switch {
+	case errors.Is(err, ErrTooLarge) || len(b) > limit:
+		return nil, fmt.Sprintf("larger than %d bytes", limit)
+	case err != nil:
+		return nil, "unreadable"
 	}
-	done := map[Rule]bool{}
-	for _, tk := range keys {
-		rs := matchKey(tk)
-		if r, _, ok := contentRule(tk); ok {
-			rs = append(rs, r)
-		}
-		for _, r := range rs {
-			if !done[r] {
-				done[r] = true
-				add(r, "link to "+t.raw)
-			}
-		}
-	}
-}
-
-// throughLink is the end of a detail for a path seen through link via,
-// or "" for the path itself.
-func throughLink(via string) string {
-	if via == "" {
-		return ""
-	}
-	return " through link " + via
+	return b, ""
 }
