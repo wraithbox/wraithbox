@@ -194,11 +194,7 @@ func (m *Manager) finish(ctx context.Context, r *run, why ending) {
 	}
 
 	m.mu.Lock()
-	rec := m.slots[r.slot]
-	if rec.run == r {
-		rec.phase, rec.run = PhaseStopped, nil
-	}
-	lastErr := cloneVMError(rec.lastErr)
+	lastErr := cloneVMError(m.slots[r.slot].lastErr)
 	rule := r.rule
 	transport := r.transport
 	r.transport = nil
@@ -206,7 +202,10 @@ func (m *Manager) finish(ctx context.Context, r *run, why ending) {
 	// The VM is stopped, so the transport's other end is gone. Closing
 	// the host end releases it (S04-07-supervision, "A new `wb-netd`").
 	closeTransport(transport)
-	close(r.ended)
+	// The stop is logged and its record accepted before the slot reads
+	// stopped and ended is closed. A caller that sees the slot stopped,
+	// as Stop does and a new Start must, comes after the run's stop
+	// record, so the old run's records never follow the new run's (I815).
 	m.logEnd(ctx, r, why, lastErr, closeErr)
 	if rule == "" {
 		rule = why.rule()
@@ -218,6 +217,13 @@ func (m *Manager) finish(ctx context.Context, r *run, why ending) {
 	unexpected := why == endUnexpected || why == endStartFailed || why == endNetdExited
 	stop := audit.VMStopped(string(r.slot), r.generation, string(rule), why.String(), unexpected)
 	m.cfg.Audit.Record(audit.WithOpenRuns(stop, open))
+
+	m.mu.Lock()
+	if rec := m.slots[r.slot]; rec.run == r {
+		rec.phase, rec.run = PhaseStopped, nil
+	}
+	m.mu.Unlock()
+	close(r.ended)
 	if m.cfg.OnEnded != nil {
 		// No run is saved yet, so every end is a cold stop. Warm start
 		// sets Cold to false for a save.
