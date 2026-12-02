@@ -27,22 +27,25 @@ func manifestRule(k string) (Rule, bool) {
 
 // manifest is a changed file to compare as the manifest of a rule: the
 // `scripts` and `bin` of a package.json, or the `go` and `toolchain`
-// lines of a go.mod. via is the link that makes the file visible at the
-// manifest's name, or "" when that is its own name.
+// lines of a go.mod. A link may make the file visible at the manifest's
+// name, and how is then the end of the detail that names the link. It is
+// "" when the name is the file's own.
 type manifest struct {
 	ch   Change
 	rule Rule
-	via  string
+	how  string
 }
 
 // isFile reports whether a mode is one of a file with content.
 func isFile(m Mode) bool { return m == ModeFile || m == ModeExec }
 
-// ownManifests returns the changed files that have a manifest's name.
+// ownManifests returns the changed files that have a manifest's name. A
+// file that is deleted or replaced is one of them: its scripts are gone,
+// which the rule compares with no content.
 func ownManifests(own []owned) []manifest {
 	var out []manifest
 	for _, o := range own {
-		if r, ok := manifestRule(o.key); ok && isFile(o.ch.NewMode) {
+		if r, ok := manifestRule(o.name); ok && (isFile(o.ch.OldMode) || isFile(o.ch.NewMode)) {
 			out = append(out, manifest{ch: o.ch, rule: r})
 		}
 	}
@@ -52,9 +55,9 @@ func ownManifests(own []owned) []manifest {
 // comparison is what decides the result of comparing a manifest, so two
 // changes with the same blobs are read and parsed once.
 type comparison struct {
-	rule         Rule
-	hasOld       bool
-	oldID, newID string
+	rule           Rule
+	hasOld, hasNew bool
+	oldID, newID   string
 }
 
 type compared struct {
@@ -74,9 +77,12 @@ func (c *checker) manifests(all []manifest) []Flag {
 	done := map[comparison]compared{}
 	var flags []Flag
 	for _, m := range all {
-		id := comparison{rule: m.rule, hasOld: isFile(m.ch.OldMode), newID: m.ch.NewID}
+		id := comparison{rule: m.rule, hasOld: isFile(m.ch.OldMode), hasNew: isFile(m.ch.NewMode)}
 		if id.hasOld {
 			id.oldID = m.ch.OldID
+		}
+		if id.hasNew {
+			id.newID = m.ch.NewID
 		}
 		res, ok := done[id]
 		if !ok {
@@ -87,7 +93,7 @@ func (c *checker) manifests(all []manifest) []Flag {
 			done[id] = res
 		}
 		if res.changed {
-			flags = append(flags, newFlag(m.ch.Path, m.rule, clip(res.detail, maxBody)+throughLink(m.via)))
+			flags = append(flags, newFlag(m.ch.Path, m.rule, clip(res.detail, maxBody)+m.how))
 		}
 	}
 	if c.steps.manifest > c.lim.manifestSteps {
@@ -101,15 +107,16 @@ func (c *checker) manifests(all []manifest) []Flag {
 func (c *checker) notCompared(all []manifest) []Flag {
 	flags := []Flag{{Rule: RuleUnchecked, Detail: fmt.Sprintf("manifests cost more than %d steps: content not compared", c.lim.manifestSteps)}}
 	for _, m := range all {
-		flags = append(flags, newFlag(m.ch.Path, m.rule, "content not compared"+throughLink(m.via)))
+		flags = append(flags, newFlag(m.ch.Path, m.rule, "content not compared"+m.how))
 	}
 	return flags
 }
 
-// compare reads both sides of a manifest and compares them, or returns
-// why a side can't be read.
+// compare reads the sides of a manifest that are files and compares
+// them, or returns why a side can't be read. A side that isn't a file
+// compares as no content.
 func (c *checker) compare(id comparison) compared {
-	var old []byte
+	var old, cur []byte
 	if id.hasOld {
 		b, problem := c.manifestBlob(id.oldID)
 		if problem != "" {
@@ -117,17 +124,21 @@ func (c *checker) compare(id comparison) compared {
 		}
 		old = b
 	}
-	cur, problem := c.manifestBlob(id.newID)
-	if problem != "" {
-		return compared{"content " + problem, true}
+	if id.hasNew {
+		b, problem := c.manifestBlob(id.newID)
+		if problem != "" {
+			return compared{"content " + problem, true}
+		}
+		cur = b
 	}
 	detail, changed := manifestDiffs[id.rule](old, cur)
 	return compared{detail, changed}
 }
 
-// manifestBlob reads one side of a manifest and charges its bytes.
+// manifestBlob reads one side of a manifest and charges its bytes and
+// the fixed cost of a read.
 func (c *checker) manifestBlob(id string) ([]byte, string) {
 	b, problem := c.blob(id, MaxManifest)
-	c.steps.manifest += int64(len(b)) + stepsPerName
+	c.steps.manifest += int64(len(b)) + stepsPerRead
 	return b, problem
 }

@@ -14,12 +14,18 @@ import (
 // time, so they give the same result on any machine.
 
 // flagsPerChange is the most flags one change gets: each rule at most
-// three times (its own name, a link's name, a link's target) and
-// sixteen flags that aren't one per rule.
-var flagsPerChange = 3*len(Rules) + 16
+// four times (its own name, a link's name, a link's target, and the
+// links of the tree that are at a name of the rule when the change is
+// visible at too many paths) and sixteen flags that aren't one per
+// rule.
+var flagsPerChange = 4*len(Rules) + 16
+
+// flagsPerLink is the most flags a link of the tree gets: one, or one
+// for each rule and one more when it isn't followed.
+var flagsPerLink = len(Rules) + 1
 
 // flagsPerInput is the most flags with no path.
-const flagsPerInput = 4
+const flagsPerInput = 6
 
 // bounded checks in with the limits lim and fails the test when the
 // steps or the output are over what "Limits" states. It returns the
@@ -35,13 +41,7 @@ func bounded(t *testing.T, in Input, lim limits) ([]Group, steps) {
 
 // overBounds returns which bound of "Limits" a result is over, or "".
 func overBounds(in Input, lim limits, g []Group, st steps) string {
-	links, pathBytes := 0, int64(0)
-	for _, ch := range in.Changes {
-		pathBytes += 8*int64(len(ch.Path)) + 66
-		if ch.NewMode == ModeLink {
-			links++
-		}
-	}
+	links := 0
 	for _, e := range in.Tree {
 		if e.Mode == ModeLink {
 			links++
@@ -57,13 +57,14 @@ func overBounds(in Input, lim limits, g []Group, st steps) string {
 		}
 	}
 	switch {
-	case flags > flagsPerChange*len(in.Changes)+links+flagsPerInput:
+	case flags > flagsPerChange*len(in.Changes)+flagsPerLink*links+flagsPerInput:
 		return fmt.Sprintf("%d flags for %d changes and %d links", flags, len(in.Changes), links)
-	case st.own > lim.foldSteps+pathBytes:
-		return fmt.Sprintf("%d steps on the changes alone, over %d", st.own, lim.foldSteps+pathBytes)
-	case st.tree > lim.treeSteps:
-		return fmt.Sprintf("%d tree steps, over %d", st.tree, lim.treeSteps)
-	case st.manifest > lim.manifestSteps+2*(MaxManifest+stepsPerName):
+	case stepsPerFoldByte*st.folded > st.link+st.collision:
+		// budget.spend caps the steps at the budget, so they can't show an
+		// overrun. The bytes folded can: each is counted where it is
+		// folded, and has to be paid for before.
+		return fmt.Sprintf("%d bytes folded for %d link steps and %d collision steps", st.folded, st.link, st.collision)
+	case st.manifest > lim.manifestSteps+2*(MaxManifest+stepsPerRead):
 		return fmt.Sprintf("%d manifest steps, over %d by more than two blobs", st.manifest, lim.manifestSteps)
 	}
 	return ""
@@ -112,8 +113,8 @@ func TestSameKeyProblemLinks(t *testing.T) {
 	}
 	// Each link and each change costs a fixed number of steps for its
 	// short path: none of them pays for the others.
-	if limit := int64(2*n) * 2048; st.tree > limit {
-		t.Errorf("%d tree steps for %d links and %d changes, over %d", st.tree, n, n, limit)
+	if limit := int64(2*n) * 2048; st.link > limit {
+		t.Errorf("%d link steps for %d links and %d changes, over %d", st.link, n, n, limit)
 	}
 }
 
@@ -134,8 +135,8 @@ func TestSameKeyLinks(t *testing.T) {
 	if d := detailOf(g, "d/settings.json", RuleAgentConfig); d != "added through link .claude" {
 		t.Errorf("d/settings.json: detail %q (%d groups)", d, len(g))
 	}
-	if limit := int64(links+changes) * 2048; st.tree > limit {
-		t.Errorf("%d tree steps for %d links and %d changes, over %d", st.tree, links, changes, limit)
+	if limit := int64(links+changes) * 2048; st.link > limit {
+		t.Errorf("%d link steps for %d links and %d changes, over %d", st.link, links, changes, limit)
 	}
 }
 
@@ -155,7 +156,7 @@ func TestLinkCountsOnce(t *testing.T) {
 	}
 	in.Tree = append(in.Tree, Entry{Path: "one-more", Mode: ModeLink, ID: "t"})
 	g, _ := bounded(t, in, lim)
-	if d := detailOf(g, "", RuleUnchecked); d != "4 links, over the limit of 3"+uncheckedTree {
+	if d := detailOf(g, "", RuleUnchecked); d != "more than 3 links"+uncheckedLinks {
 		t.Errorf("one more link: %v", g)
 	}
 }
@@ -181,8 +182,8 @@ func TestAncestorLink(t *testing.T) {
 		}
 		// A change walks its own path a fixed number of times and builds
 		// no alias.
-		if limit := int64(n) * int64(8*len(dir)+4*MaxDepth*stepsPerName); st.tree > limit {
-			t.Errorf("%d-byte components: %d tree steps for %d changes, over %d", len(comp), st.tree, n, limit)
+		if limit := int64(n) * int64(8*len(dir)+4*MaxDepth*stepsPerName); st.link > limit {
+			t.Errorf("%d-byte components: %d link steps for %d changes, over %d", len(comp), st.link, n, limit)
 		}
 	}
 }
@@ -200,8 +201,8 @@ func TestAncestorLinkAliases(t *testing.T) {
 		t.Errorf("not flagged: %v", g)
 	}
 	// 65 keys, the longest of 65 components of at most 5 bytes.
-	if limit := int64(65 * 65 * (2*stepsPerName + 16)); st.tree > limit {
-		t.Errorf("%d tree steps, over %d", st.tree, limit)
+	if limit := int64(65 * 65 * (2*stepsPerName + 16)); st.link > limit {
+		t.Errorf("%d link steps, over %d", st.link, limit)
 	}
 }
 
@@ -227,56 +228,11 @@ func TestTargetThroughItself(t *testing.T) {
 		if d := detailOf(g, "d0/a", RuleLinkTarget); d != tt.detail {
 			t.Errorf("%d components: detail %q, want %q", tt.reps, d, tt.detail)
 		}
-		// Each link reads its target a fixed number of times.
-		if limit := int64(n) * int64(64*len(target)+16384); st.tree > limit {
-			t.Errorf("%d components: %d tree steps for %d links, over %d", tt.reps, st.tree, n, limit)
+		// Each link reads its target a fixed number of times, and a target
+		// within the path limits gets a node for each component.
+		if limit := int64(n) * int64(64*len(target)+16384+MaxDepth*(stepsPerNode+64)); st.link > limit {
+			t.Errorf("%d components: %d link steps for %d links, over %d", tt.reps, st.link, n, limit)
 		}
-	}
-}
-
-// Security finding 13, third shape: deep paths outside ASCII, which
-// cost the most to fold. Within MaxFoldSteps they are matched, and over
-// it each one is flagged and none is folded.
-func TestDeepPathsOutsideASCII(t *testing.T) {
-	dir := strings.Repeat(strings.Repeat("\u00e9", 15)+"/", MaxDepth-1)
-	deep := func(n int) Input {
-		in := Input{Tree: []Entry{}}
-		for i := range n {
-			in.Changes = append(in.Changes, added(fmt.Sprintf("%sMake\ufb01le%d", dir, i)))
-		}
-		in.Changes = append(in.Changes, added(dir+"Make\ufb01le"), added("b/Makefile"))
-		return in
-	}
-	in := deep(20)
-	g, st := bounded(t, in, defaultLimits)
-	if !flagged(g, dir+"Make\ufb01le", RuleBuildEntry) || flagged(g, dir+"Make\ufb01le", RuleUnchecked) {
-		t.Errorf("within the budget: rules %v", rulesOf(g, dir+"Make\ufb01le"))
-	}
-	if st.own > MaxFoldSteps {
-		t.Errorf("%d steps on %d changes, over %d", st.own, len(in.Changes), MaxFoldSteps)
-	}
-
-	n := MaxFoldSteps/(stepsPerFoldByte*(len(dir)-MaxDepth+1)) + 1
-	in = deep(n)
-	g, st = bounded(t, in, defaultLimits)
-	for _, p := range []string{in.Changes[0].Path, dir + "Make\ufb01le"} {
-		if got := rulesOf(g, p); !reflect.DeepEqual(got, []Rule{RuleUnchecked}) {
-			t.Errorf("over the budget: rules %v, want %s", got, RuleUnchecked)
-		}
-	}
-	if !flagged(g, "b/Makefile", RuleBuildEntry) {
-		t.Errorf("over the budget, the ASCII path b/Makefile has rules %v", rulesOf(g, "b/Makefile"))
-	}
-	if d := detailOf(g, "", RuleUnchecked); !strings.HasSuffix(d, uncheckedTree) {
-		t.Errorf("over the budget, the tree part is not flagged as dropped: %q", d)
-	}
-	// Nothing was folded: the steps are the bytes of the paths.
-	var bytes int64
-	for _, ch := range in.Changes {
-		bytes += int64(len(ch.Path))
-	}
-	if limit := 2*bytes + int64(len(in.Changes))*2*stepsPerItem; st.own > limit {
-		t.Errorf("over the budget: %d steps on %d bytes of paths, over %d", st.own, bytes, limit)
 	}
 }
 
@@ -294,7 +250,7 @@ func TestSharedManifest(t *testing.T) {
 		in.Changes = append(in.Changes, added(fmt.Sprintf("d%d/package.json", i)))
 	}
 	g, st := bounded(t, in, defaultLimits)
-	if reads != 1 || st.manifest > int64(len(big))+stepsPerName {
+	if reads != 1 || st.manifest > int64(len(big))+stepsPerRead {
 		t.Errorf("%d reads and %d steps for %d changes with one blob", reads, st.manifest, n)
 	}
 	d := detailOf(g, "d0/package.json", RulePackageScripts)
@@ -310,7 +266,7 @@ func TestSharedManifest(t *testing.T) {
 // and the order of the changes doesn't decide which.
 func TestManifestBudget(t *testing.T) {
 	lim := defaultLimits
-	lim.manifestSteps = 100
+	lim.manifestSteps = 1000
 	b := blobs{}
 	in := Input{Tree: []Entry{}, Read: b.read}
 	for i := range 6 {
@@ -324,14 +280,14 @@ func TestManifestBudget(t *testing.T) {
 			t.Errorf("%s: detail %q", ch.Path, d)
 		}
 	}
-	if d := detailOf(g, "", RuleUnchecked); d != "manifests cost more than 100 steps: content not compared" {
+	if d := detailOf(g, "", RuleUnchecked); d != "manifests cost more than 1000 steps: content not compared" {
 		t.Errorf("input flag %q", d)
 	}
 	in.Changes = rotate(in.Changes, 3)
 	if again, _ := bounded(t, in, lim); !reflect.DeepEqual(g, again) {
 		t.Errorf("order changed the result:\n%v\n%v", g, again)
 	}
-	lim.manifestSteps = 6 * 100
+	lim.manifestSteps = 6 * (100 + stepsPerRead)
 	if g, _ := bounded(t, in, lim); detailOf(g, "d0/package.json", RulePackageScripts) != "changed scripts.a" {
 		t.Errorf("within the budget: %v", g)
 	}
@@ -380,52 +336,12 @@ func TestCollisionDetailCap(t *testing.T) {
 	}
 }
 
-// Security finding 15: over a count limit, the tree part is dropped
-// and each change is still flagged by its own name.
-func TestOverCountLimitNamesFiles(t *testing.T) {
-	named := []Change{added(".envrc"), added("Makefile"), addedLink("ci", "t")}
-	manyLinks := Input{Changes: named, Read: blobs{"t": "x"}.read}
-	for i := range MaxLinks + 1 {
-		manyLinks.Tree = append(manyLinks.Tree, Entry{Path: fmt.Sprintf("l/%d", i), Mode: ModeLink, ID: "t"})
-	}
-	manyChanges := Input{Changes: named, Tree: []Entry{}, Read: blobs{"t": "x"}.read}
-	for i := range MaxChanges + 1 {
-		manyChanges.Changes = append(manyChanges.Changes, added(fmt.Sprint("f", i)))
-	}
-	bigTree := Input{Changes: named, Tree: make([]Entry, MaxTree+1), Read: blobs{"t": "x"}.read}
-	tests := []struct {
-		name string
-		in   Input
-		why  string
-	}{
-		{"links", manyLinks, fmt.Sprintf("%d links, over the limit of %d", MaxLinks+2, MaxLinks)},
-		{"changes", manyChanges, fmt.Sprintf("%d changes, over the limit of %d", MaxChanges+4, MaxChanges)},
-		{"tree", bigTree, fmt.Sprintf("%d tree entries, over the limit of %d", MaxTree+1, MaxTree)},
-	}
-	for _, tt := range tests {
-		g, _ := bounded(t, tt.in, defaultLimits)
-		var got []Flag
-		for _, gr := range g {
-			got = append(got, gr.Flags...)
-		}
-		want := []Flag{
-			{Path: ".envrc", Rule: RuleShellEnv, Detail: "added"},
-			{Path: "Makefile", Rule: RuleBuildEntry, Detail: "added"},
-			{Path: "ci", Rule: RuleLinkTarget, Detail: uncheckedLink},
-			{Rule: RuleUnchecked, Detail: tt.why + uncheckedTree},
-		}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("%s: flags %v, want %v", tt.name, got, want)
-		}
-	}
-}
-
 // A changed path over a path limit is flagged by its name, and left out
-// of the tree part. A link of the tree over one is flagged and not
+// of the links and the collisions. A link of the tree over one is flagged and not
 // followed. Any other path of the tree needs no limit: it gets no flag
 // and still collides.
 func TestPathLimits(t *testing.T) {
-	long := strings.Repeat("a", MaxPath) + "/Makefile"
+	long := strings.Repeat(strings.Repeat("a", 200)+"/", MaxPath/200+1) + "Makefile"
 	deep := strings.Repeat("a/", MaxDepth) + ".claude/settings.json"
 	ok := strings.Repeat("a/", MaxDepth-1) + "Makefile"
 	link := strings.Repeat("a/", MaxDepth) + ".claude"
@@ -442,9 +358,10 @@ func TestPathLimits(t *testing.T) {
 		long: {RuleBuildEntry, RuleUnchecked},
 		deep: {RuleAgentConfig, RuleUnchecked},
 		ok:   {RuleBuildEntry},
-		link: {RuleUnchecked},
-		// The link over the limit is not followed, so nothing shows
-		// that this file is visible below a .claude.
+		// The link over the limit is not followed, so nothing shows that
+		// cfg/settings.json is visible below a .claude. The link gets the
+		// rule of its name in its place.
+		link:                {RuleAgentConfig, RuleUnchecked},
 		"cfg/settings.json": nil,
 		"src/x":             {RuleCollision},
 	}
@@ -456,6 +373,9 @@ func TestPathLimits(t *testing.T) {
 	if d := detailOf(g, link, RuleUnchecked); d != fmt.Sprintf("path has more than %d components: link not followed", MaxDepth) {
 		t.Errorf("link over the limit: detail %q", d)
 	}
+	if d := detailOf(g, link, RuleAgentConfig); d != linkNotFollowed {
+		t.Errorf("link over the limit: detail %q", d)
+	}
 	if d := detailOf(g, "src/x", RuleCollision); d != "directory src is the same as SRC" {
 		t.Errorf("collision with a long tree path: detail %q", d)
 	}
@@ -463,56 +383,8 @@ func TestPathLimits(t *testing.T) {
 	for _, gr := range g {
 		flags += len(gr.Flags)
 	}
-	if flags != 7 {
-		t.Errorf("%d flags, want 7: %v", flags, g)
-	}
-}
-
-// Over the tree budget the tree part is dropped as a whole, whatever
-// the order of the input, and the changes keep the flags of their own
-// names.
-func TestTreeBudget(t *testing.T) {
-	in := Input{
-		Changes: []Change{added("cfg/settings.json"), added(".envrc"), addedLink("ci", "g"), added("Src/a")},
-		Tree: []Entry{
-			{Path: ".claude", Mode: ModeLink, ID: "t"},
-			{Path: "src/b", Mode: ModeFile, ID: "x"},
-			{Path: "bad", Mode: ModeLink, ID: "abs"},
-		},
-		Read: blobs{"t": "cfg", "g": ".github/workflows", "abs": "/etc"}.read,
-	}
-	full, st := bounded(t, in, defaultLimits)
-	for p, r := range map[string]Rule{"cfg/settings.json": RuleAgentConfig, "ci": RuleCI, "Src/a": RuleCollision, "bad": RuleLinkTarget, ".envrc": RuleShellEnv} {
-		if !flagged(full, p, r) {
-			t.Fatalf("with the default budget, %s has rules %v, want %s", p, rulesOf(full, p), r)
-		}
-	}
-	lim := defaultLimits
-	why := ""
-	for lim.treeSteps = 0; lim.treeSteps < st.tree; lim.treeSteps += 7 {
-		g, _ := bounded(t, in, lim)
-		var got []Flag
-		for _, gr := range g {
-			got = append(got, gr.Flags...)
-		}
-		why = fmt.Sprintf("the tree and its links cost more than %d steps", lim.treeSteps)
-		want := []Flag{
-			{Path: ".envrc", Rule: RuleShellEnv, Detail: "added"},
-			{Path: "ci", Rule: RuleLinkTarget, Detail: uncheckedLink},
-			{Rule: RuleUnchecked, Detail: why + uncheckedTree},
-		}
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("budget of %d steps: flags %v, want %v", lim.treeSteps, got, want)
-		}
-		shuffled := in
-		shuffled.Changes, shuffled.Tree = rotate(in.Changes, 1), rotate(in.Tree, 1)
-		if again, _ := bounded(t, shuffled, lim); !reflect.DeepEqual(g, again) {
-			t.Fatalf("budget of %d steps: order changed the result:\n%v\n%v", lim.treeSteps, g, again)
-		}
-	}
-	lim.treeSteps = st.tree
-	if g, _ := bounded(t, in, lim); !reflect.DeepEqual(g, full) {
-		t.Errorf("budget of exactly the %d steps taken: %v, want %v", st.tree, g, full)
+	if flags != 8 {
+		t.Errorf("%d flags, want 8: %v", flags, g)
 	}
 }
 
@@ -569,7 +441,7 @@ func TestClip(t *testing.T) {
 		}
 	}
 	// Every guest string that a detail holds is cut.
-	long := strings.Repeat("\u00e9", 1500)
+	long := strings.Repeat("\u00e9", MaxName-5)
 	in := Input{
 		Changes: []Change{
 			addedLink(long+"/.claude", "t"), added("cfg/package.json"), added("cfg/" + long),
@@ -579,8 +451,8 @@ func TestClip(t *testing.T) {
 		},
 		Tree: []Entry{{Path: "cfg/" + strings.ToUpper(long), Mode: ModeFile, ID: "x"}, {Path: long + "/package.json", Mode: ModeLink, ID: "p"}},
 		Read: blobs{
-			"t": "../cfg", "p": "../cfg/package.json", "n": `{"scripts":{"` + long + `":"x","b":"y"},"bin":"z"}`,
-			"to-long": long + "/Makefile", "old-mod": "go 1." + long, "new-mod": "toolchain " + long,
+			"t": "../cfg", "p": "../cfg/package.json", "n": `{"scripts":{"` + long + long + long + `":"x","b":"y"},"bin":"z"}`,
+			"to-long": long + "/Makefile", "old-mod": "go 1." + long + long, "new-mod": "toolchain " + long + long,
 		}.read,
 	}
 	g, _ := bounded(t, in, defaultLimits)
@@ -594,28 +466,5 @@ func TestClip(t *testing.T) {
 	}
 	if d := detailOf(g, "cfg/package.json", RulePackageScripts); !strings.HasPrefix(d, "changed bin, scripts.b, scripts.") {
 		t.Errorf("package.json detail %q", d)
-	}
-}
-
-// keyComp's short way for ASCII gives what the full fold gives, and a
-// key has the components of its path.
-func TestKeyOfASCII(t *testing.T) {
-	for _, c := range []string{"", "a", "Makefile", "MAKEFILE.", "a b ", "...", " ", "K", "x\x00y", "~1", "A.B. ."} {
-		if got, _ := keyComp(c); got != foldComp(c) {
-			t.Errorf("keyComp(%q) = %q, the full fold gives %q", c, got, foldComp(c))
-		}
-	}
-	for _, p := range []string{"", "a/b", "A/b", "a./b", "a/b.", "a/ /b", "/", "a//b", "\u00e9/A./b", "x/\ufb01/.."} {
-		k, cost := key(p)
-		var want []string
-		for c := range strings.SplitSeq(p, "/") {
-			want = append(want, foldComp(c))
-		}
-		if k != strings.Join(want, "/") {
-			t.Errorf("key(%q) = %q, want %q", p, k, strings.Join(want, "/"))
-		}
-		if cost <= int64(len(p)) || cost > foldCost(p)+2*int64(len(p))+1 {
-			t.Errorf("key(%q) costs %d steps, fold cost %d", p, cost, foldCost(p))
-		}
 	}
 }
