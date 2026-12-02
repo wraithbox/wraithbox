@@ -175,7 +175,10 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
 - **MAC address** (S06-06-devices-and-warm-start, "MAC address"). A
   multicast, a universally administered, a broadcast, a short, and an
   empty address are each refused with `vmd-mac-invalid`, and `Start`
-  refuses one before it builds a VM or sends a record.
+  refuses one before it builds a VM or sends a record. The `layer` slot
+  is the exception: its `mac_address` must be empty, and a non-empty
+  one is refused with `vmd-layer-network-refused` (S04-04-vm-processes,
+  "`wb-vmd-layer`"; "Layer slot", above).
 
 ### VM boot (needs-vm)
 
