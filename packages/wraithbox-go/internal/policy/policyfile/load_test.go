@@ -1,6 +1,7 @@
 package policyfile
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -104,6 +105,21 @@ func TestLoadExtension(t *testing.T) {
 	}
 }
 
+// budgetFile is a global policy file that sets only the wildcard budget.
+func budgetFile(n int) string {
+	return "version: 1\nwraithbox:\n  wildcard_budget: " + strconv.Itoa(n) + "\n"
+}
+
+// TestLoadWildcardBudgetAtCap: the largest budget, one below the names
+// wb-hostd keeps per VM, loads (S07-06-name-mapping, "Kept by
+// wb-hostd"). One more is refused in TestLoadRefuses.
+func TestLoadWildcardBudgetAtCap(t *testing.T) {
+	f := mustLoad(t, global, budgetFile(policy.MaxWildcardBudget))
+	if f.WildcardBudget == nil || *f.WildcardBudget != policy.MaxWildcardBudget {
+		t.Errorf("wildcard budget = %v, want %d", f.WildcardBudget, policy.MaxWildcardBudget)
+	}
+}
+
 // TestLoadRefuses feeds each load-time refusal a file that breaks it,
 // and checks the rule, that the message names the file, and that it
 // shows the value at fault.
@@ -189,7 +205,7 @@ func TestLoadRefuses(t *testing.T) {
 		{"raw TCP without port", global, "version: 1\nwraithbox:\n  raw_tcp:\n    - {host: db.example.com, reason: r}\n", RulePort, ""},
 		{"audit on covered host", global, withRule("{host: '*.github.com', port: 443, enforcement: audit}"), RuleAuditGuarded, "*.github.com"},
 		{"protocol conflict", global, withRuleAndExt("  raw_tcp:\n    - {host: example.com, port: 443, reason: r}\n", ep), RuleProtocolConflict, "example.com:443"},
-		{"wildcard budget too big", global, "version: 1\nwraithbox:\n  wildcard_budget: 65536\n", RuleValue, "65536"},
+		{"wildcard budget too big", global, budgetFile(policy.MaxWildcardBudget + 1), RuleValue, strconv.Itoa(policy.MaxWildcardBudget + 1)},
 		{"unknown part", global, "version: 1\nwraithbox:\n  parts_off:\n    - {profile: git-hosting, kind: github, part: nope}\n", policy.RulePart, "git-hosting/github/nope"},
 		{"part without profile", global, "version: 1\nwraithbox:\n  parts_off:\n    - {part: nope}\n", RuleValue, ""},
 	}
