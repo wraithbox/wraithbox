@@ -107,7 +107,14 @@ that isn't picked, or more issues than the wave's size.
 3. Read the result: the wave's cost, how its session ended, its issues
    and pull requests, and `stop`. `waveFileMissing: true`, a session that
    ended other than `success`, or `costEstimated: true` goes on the
-   report's `waiting` list. Read the wave's report from
+   report's `waiting` list. `picksChanged` lists the picks added and
+   removed while the wave ran. Match each against the `pick` and
+   `unpick` commands you ran in that time. Put any other on the report's
+   `waiting` list, and leave it in place for the maintainer: only they
+   say whether it stays. When the ledger fails its check after the
+   wave, the error names `record-wave-<k>.json`, which holds the wave's
+   cost and counts. Put it on the report's `waiting` list and go to
+   "End". Read the wave's report from
    `.scratch/campaign/<n>/wave-<k>.json` (`wave` skill, "Campaign mode")
    and its `result`.
 4. Comment the wave's result on the campaign issue: the counts, cost,
