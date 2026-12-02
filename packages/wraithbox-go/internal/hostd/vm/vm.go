@@ -127,14 +127,17 @@ type Config struct {
 	// mode.
 	Audit Audit
 	// Sessions lists the slot's sessions that are starting, running,
-	// paused or ending. nil means none. Stop and Lend call it before the
-	// slot moves to stopping, so session admission must refuse a VM whose
-	// Status isn't running: then no session starts in a VM that stops.
+	// paused or ending. nil means none to Stop, and Lend refuses without
+	// it. Stop calls it before the slot moves to stopping, so session
+	// admission must refuse a VM whose Status isn't running: then no
+	// session starts in a VM that stops. Lend calls it under the manager's
+	// lock, so it must not call the manager.
 	Sessions func(Slot) []Session
 	// AdminConnections lists the slot's open `wb vm admin` connections
-	// (S15-05-admin-path). nil means none. Lend calls it as it calls
-	// Sessions: an open connection blocks a lend as a session does
-	// (S06-07-slot-admission, "Lending the isolated slot").
+	// (S15-05-admin-path). Lend refuses without it, and calls it under
+	// the manager's lock, so it must not call the manager. An open
+	// connection blocks a lend as a session does (S06-07-slot-admission,
+	// "Lending the isolated slot").
 	AdminConnections func(Slot) []AdminConnection
 	// OnRunning, when set, is called once for each run that reaches
 	// running, with the slot, the run's generation, and a channel that is

@@ -428,7 +428,11 @@ cloner of `internal/hostd/vm/vmtest`:
   lend with `vm-slot-lent`, a start of the work VM isn't, and the
   isolated VM starts after `Return` (`TestC11LentSlotIsReserved`).
   Concurrent lends and isolated starts never leave both running
-  (`TestC11LendRacesIsolatedStarts`, with the race detector). A
+  (`TestC11LendRacesIsolatedStarts`, with the race detector), and a
+  session that registers inside the lend's window reads a VM that
+  isn't running (`TestLendSessionAdmittedInLendWindow`). A lend without
+  either hook is refused with `slot-lend-unchecked`
+  (`TestLendRefusedWithoutHooks`). A
   maintenance VM's start on the framework's limit is refused with
   `vm-limit-other-software` (`TestC11MaintenanceStartOnLimit`).
 - **Tools disk**, in a temporary directory with a cloner that copies:

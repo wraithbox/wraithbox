@@ -116,8 +116,8 @@ names the build, never a VM outside Wraith Box ("Other software"
 below).
 
 `wb-hostd` holds a lend in memory only, so a `wb-hostd` restart ends
-it. The new `wb-hostd` has no maintenance VM: `wb-vmd-install` ends
-with the old `wb-hostd` (S04-07-supervision, "When `wb-hostd`
+it. The new `wb-hostd` has no maintenance VM: the maintenance VM's
+`wb-vmd` ends with the old `wb-hostd` (S04-07-supervision, "When `wb-hostd`
 stops"), so the slot is free again.
 
 ### A maintenance VM gets nothing of a session VM
