@@ -665,7 +665,13 @@ func TestStopWithAccountingEndInFlight(t *testing.T) {
 	if err != nil || len(fds) != 1 {
 		t.Fatalf("no descriptor in flight: %v", err)
 	}
+	// wb-hostd closed its end after the drain, so a record written on
+	// the copy now is refused unread.
+	err = syscall.Sendmsg(fds[0], []byte("a record"), nil, nil, 0)
 	_ = syscall.Close(fds[0])
+	if err == nil {
+		t.Fatal("a write on wb-netd's accounting end went through after the stop")
+	}
 }
 
 // TestNewActivePeriodReachesNetd: wb-hostd's new active period reaches
