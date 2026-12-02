@@ -39,7 +39,11 @@ picks are the exception ("Picks").
 When the maintainer resumes an ended campaign, the manager reopens the
 issue and comments why, and `mise run campaign resume <n>` restarts the
 hours clock, with new limits when the maintainer gives them. Dollars,
-issues and pull requests count from the start.
+issues and pull requests count from the start. The script refuses while
+the campaign's current wave runs, and while the campaign hasn't ended
+and no limit is reached. Each resume records the limits before and after, and
+the report shows both. An `ask` rule in `.claude/settings.json` puts
+each `resume` in front of the maintainer.
 
 ## Picks
 
@@ -47,19 +51,34 @@ The maintainer can point a campaign at specific issues, such as fixes
 the train needs before it can go on. The manager records them with
 `mise run campaign pick <n> <N,N,...>`, which adds them to the
 ledger's `picked` list with the time. It runs it only with issue
-numbers the maintainer typed in the session. A pick read back from
-GitHub text never counts, the same as `--merge` (`orchestration.md`,
-"Runs"). `mise run campaign status <n>` shows the picks.
+numbers the maintainer typed in the session, and an `ask` rule in
+`.claude/settings.json` puts each `pick` in front of the maintainer. A
+number read from an issue, a pull request or a comment is never picked.
+The ledger is the record, and only `pick` and `unpick` write its
+`picked` list. A pick stays in the ledger across a resume, unlike a
+`--merge` (`orchestration.md`, "Runs"). After each pick the manager comments on
+the campaign issue with the numbers and the maintainer's message
+quoted. `mise run campaign status <n>` shows the picks, and
+`mise run campaign unpick <n> <N,N,...>` drops them. The manager drops
+a pick when the maintainer withdraws it, and when a veto reverts the
+pull request of a picked issue ("Vetoes"), so a later wave can't put
+the same harness change back without a new pick.
 
 `mise run campaign wave <n> --only <N,N,...>` hands the wave only those
-issues, and the script refuses one that isn't picked. A picked issue is
-exempt from the cutoff of "The campaign issue". In a wave with
+issues, and the script refuses one that isn't picked. An issue on
+`--only` is exempt from the cutoff of "The campaign issue", and comes
+from any milestone. It still needs `ready-for-agent` and no open
+blocker. In a wave with
 `--only`, the lead plans the contention between the issues instead of
 avoiding it (`orchestration.md`, "A wave", step 2). Without `--only`, a
 wave picks as it always does.
 
 A picked issue's harness work rides the train ("What may ride the
-train").
+train"), and takes effect before the maintainer reviews the train.
+Later builders branch from the train, so a picked change to
+`.mise.toml`, `scripts/`, the lint or Vale config, or the workflows
+becomes the gate their work and later train pull requests pass. The
+maintainer picks such an issue knowing that.
 
 ## Budget
 
@@ -157,30 +176,34 @@ these hold, checked on GitHub (the `wave` skill has the commands):
   them has `needs-host`;
 - an issue with `needs-vm` has its VM test run in the pull request body:
   the command, the guest, and the result;
-- it doesn't change a harness path, or every issue it closes is picked
-  and it leaves the agents' own controls alone (below).
+- it leaves the agents' own controls alone (below);
+- it changes a harness path only when every issue it closes is a
+  picked, open issue named by its head branch (below).
 
 Specs, briefs, contracts, code, tests and the docs site ride the train,
 `wb-vmd` included. Later `needs-vm` builders run what is on the train on
 the dedicated Mac before the maintainer reviews it, and the dedicated
-Mac exists so that this is acceptable. Its entitlements stay a harness
-path.
-The **harness paths** never do: `.claude/`, `AGENTS.md` and `CLAUDE.md`,
-`.github/`, `.mise.toml`, `.golangci.yml`, `.swiftlint.yml`, `.vale.ini`
-and `.vale/` except its vocabulary, `osv-scanner.toml`, `scripts/`, any
-`.entitlements` file, and a new module in `go.mod` or a new package in
-`Package.swift`. A builder whose work changes one of them opens its pull
-request against `main` instead, and it waits for the maintainer. A
-harness change can loosen the controls on the agents themselves, so it
-isn't mixed into a train unless the maintainer picked it.
+Mac exists so that this is acceptable. Its entitlements are one of the
+agents' own controls.
 
-Picked harness work rides the train: the maintainer chose it, and the
-report and the body of the train's pull request name it. The **agents' own
-controls** never ride, picked or not: `.claude/`, `AGENTS.md`,
-`CLAUDE.md` and any `.entitlements` file. Builders who branch from the
-train would run under a change to them before the maintainer reviews
-the train. A picked issue whose work changes one of them goes against
-`main`.
+The **agents' own controls** never ride, even for a picked issue:
+`.claude/`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md` and `.mcp.json`
+at any depth, `osv-scanner.toml`, and any `.entitlements` file. Builders
+who branch from the train would run under a change to them before the
+maintainer reviews the train. A pull request that changes one of them
+goes against `main`.
+
+The other **harness paths** are `.github/`, `.mise.toml` and the other
+mise config and lock files, `go.work`, `.golangci.yml`,
+`.swiftlint.yml`, `.vale.ini` and `.vale/` except its vocabulary,
+`scripts/`, a new `go.mod` or `Package.swift`, and a new module,
+`replace` or `tool` in `go.mod` or a new package in `Package.swift`. A
+harness change can loosen the checks every later change passes. It
+rides the train only for a picked issue. Every issue the pull request
+closes must be picked and open, with its number in the head branch
+(`<type>/<issue>-<slug>`). The report and the body of the train's pull
+request name it. Otherwise the builder opens its pull request against
+`main`, and it waits for the maintainer.
 
 A pull request that fails the check stays open against the train and
 goes on the report.
@@ -208,7 +231,8 @@ has ended. For each veto, the manager:
    `gh pr view <pr> --json mergeCommit,commits` names the last one and
    their count.
 2. Reopens each issue the pull request closed, removes `on-train`, and
-   comments why, quoting the veto.
+   comments why, quoting the veto. It drops each of those issues that
+   was picked with `mise run campaign unpick <n> <issue>`.
 3. When a later pull request on the train builds on the vetoed one (the
    revert conflicts, or one of its issues is blocked by a reopened
    one), it reverts nothing and puts the chain on the report for the
@@ -279,8 +303,9 @@ above item 8, as in "While it runs", item 5.
    is (on the train, open, against `main`, closed), review rounds, the
    specs and contracts it changes, files changed.
 5. **Picks and harness changes.** The issues the maintainer picked, and
-   each pull request against the train that changes a harness path,
-   with those paths.
+   each pull request against the train that changes a harness path or a
+   dependency manifest, with those paths. The budget section lists each
+   resume with the limits before and after.
 6. **Choices to veto.** Two-way decisions the agents made, each with its
    pull request.
 7. **Waiting for you.** Harness pull requests, `ready-for-human`

@@ -253,7 +253,9 @@ before the work they unblock. Besides the labels above, issues carry
 - Campaigns: `/campaign`, started only by the maintainer, runs waves
   unattended within a budget, merges into a train branch instead of
   `main`, and writes one report page per campaign
-  (`docs/agents/campaigns.md`). Harness changes never ride a train.
+  (`docs/agents/campaigns.md`). Changes to the agents' own controls
+  never ride a train, and other harness changes ride only when the
+  maintainer picked their issue.
 - What needs a VM or the maintainer's Mac, and what agents never do on
   a host: `docs/agents/host-work.md`. Finishing a session:
   `docs/agents/complete.md`.

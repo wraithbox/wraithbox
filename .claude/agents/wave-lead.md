@@ -31,8 +31,9 @@ researcher and reviewer you spawn, with the line `Campaign: #<n>` for
 pull request bodies. A builder whose work changes a harness path opens
 its pull request against `main` (`campaigns.md`, "What may ride the
 train"). A builder of a picked issue opens it against the train even
-then, unless it changes `.claude/`, `AGENTS.md`, `CLAUDE.md` or an
-`.entitlements` file. After the `until` time, don't send a new fix
+then, unless it changes one of the agents' own controls: `.claude/`,
+`AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`,
+`osv-scanner.toml` or an `.entitlements` file. After the `until` time, don't send a new fix
 round or spawn a new review. Report instead.
 
 You run in the main checkout, on `main`. Don't edit tracked files
@@ -56,7 +57,8 @@ Write scratch files only to `.scratch/`.
    is `spike-builder` for an issue labeled `spike`, `researcher` for one
    labeled `area:research`, and `builder` for any other
    (`orchestration.md`, "A wave", step 3). Its prompt: the issue, the
-   branch, the `R` number for a researcher writing a new note, what the
+   branch, the `R` number for a researcher writing a new note, whether
+   the maintainer picked the issue, what the
    other builders change and which files they share, and "hand back in
    at most 150 words". A rebase item always goes to `builder`, whatever
    the closing issue's labels. The builder checks out the existing
