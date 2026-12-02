@@ -110,13 +110,28 @@ system trust store. `wb-guestd` checks Apple's signature over the
 table of contents against a compiled-in Apple root before it installs
 anything (S06-16-base-layer, "Apple's signature").
 
-One property is still to be verified (I868): a package
-whose files were changed, with its table of contents and signature
-kept, fails `installer`. The table of contents holds the checksum of
-every file in the package. If `installer` checks them, a compromised
-`wb-download` or catalog can pick an older Apple package, which the
-floor bounds, but can't change one. If it doesn't, `wb-guestd` checks
-each file against the table of contents before the install.
+The table of contents holds the checksum of every file in the
+package, and the same check refuses a package with a changed file. A
+compromised `wb-download` or catalog can still pick an older Apple
+package, and the floor bounds how old. I868 verified this on macOS 27.2
+(26B123), with packages of product `142-50405` whose header, table of
+contents and signature were kept:
+
+- `pkgutil --check-signature` reports `package is invalid (checksum
+  did not verify)` and exits 1 when one file of the package changed,
+  whether `PackageInfo`, `Bom` or `Payload`. `wb-guestd` refuses that
+  status with `clt-signature-invalid`.
+- `installer` alone refuses a changed `PackageInfo` or `Payload`, and
+  installs a package whose `Bom` was changed. The signature check
+  catches the `Bom` change too, so it runs before any install
+  (S06-16-base-layer, "The Command Line Tools", step 3), and
+  `wb-guestd` doesn't check the files itself.
+
+`CLTools_macOS_SDK.pkg` and `CLTools_SwiftBackDeploy.pkg`, the
+packages probed, store their files without compression in the archive.
+Each `Payload` is a stream of xz chunks without an integrity check of
+their own, so the archive's checksum is the only check on the bytes
+`installer` unpacks.
 
 ### Bounds
 
