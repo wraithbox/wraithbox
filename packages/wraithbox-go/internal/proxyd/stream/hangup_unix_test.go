@@ -6,7 +6,9 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/netip"
 	"os"
+	"strconv"
 	"syscall"
 	"testing"
 	"time"
@@ -297,43 +299,113 @@ func TestC02HangUpWaitFailedRaw(t *testing.T) {
 }
 
 // TestDescriptorsPerStream counts the descriptors a raw relay holds
-// while it waits: its stream's socket, its upstream connection and the
-// wait's duplicate, handoff.DescriptorsPerStream (S07-20-handoff-sockets,
-// "Who a failure is charged to"). wb-netd's end and the server's
-// connection are the test's own, in the same process.
+// while it waits: its stream's socket, the wait's duplicate of it and
+// its upstream connection, handoff.DescriptorsPerStream
+// (S07-20-handoff-sockets, "Who a failure is charged to"). It counts
+// only descriptors that refer to those two sockets, so a descriptor the
+// runtime or another test opens or closes meanwhile doesn't move the
+// count. wb-netd's end and the server's connection are the test's own,
+// other sockets in the same process.
 func TestDescriptorsPerStream(t *testing.T) {
-	accepted := make(chan struct{})
+	relayAddr := make(chan net.Addr, 1)
 	srv := newServer(t, func(s *server, c net.Conn) {
-		close(accepted)
+		relayAddr <- c.RemoteAddr()
 		s.readRest(c)
 	})
 	x := newHarness(t, srv.addr())
-	before := openDescriptors(t)
-	netdEnd := x.startUnix(testPolicy(t), rawHost, rawPort)
-	<-accepted
-	const testsOwn = 2
-	want := before + testsOwn + handoff.DescriptorsPerStream
+	netdEnd, proxydEnd := unixPair(t)
+	watched := handoff.WatchHangUp(proxydEnd)
+	x.watched = watched
+	x.startOn(testPolicy(t), rawHost, rawPort, netdEnd, proxydEnd, watched)
+	stream := socketIdentity(t, proxydEnd)
+	if socketIdentity(t, netdEnd) == stream {
+		t.Fatal("fstat doesn't tell the two ends of the socketpair apart")
+	}
+	upstream := (<-relayAddr).String()
+
+	got := 0
 	for end := time.Now().Add(waitLong); time.Now().Before(end); time.Sleep(time.Millisecond) {
-		if openDescriptors(t) >= want {
+		if got = streamDescriptors(t, stream, upstream); got == handoff.DescriptorsPerStream {
 			break
 		}
 	}
 	time.Sleep(50 * time.Millisecond)
-	if got := openDescriptors(t); got != want {
-		t.Errorf("%d descriptors open during the relay, want %d: %d before, %d the test's and %d the stream's",
-			got, want, before, testsOwn, handoff.DescriptorsPerStream)
+	if got = streamDescriptors(t, stream, upstream); got != handoff.DescriptorsPerStream {
+		t.Errorf("%d descriptors refer to the stream's socket and upstream connection, want %d",
+			got, handoff.DescriptorsPerStream)
 	}
 	_ = netdEnd.Close()
 	_ = x.ended()
 	<-x.done
 }
 
-// openDescriptors counts the process's open descriptors.
-func openDescriptors(t *testing.T) int {
+// fileID is what fstat says a descriptor refers to: its device and
+// inode, each of the type Stat_t has on this platform.
+type fileID struct {
+	dev, ino any
+}
+
+// socketIdentity returns the socket c refers to.
+func socketIdentity(t *testing.T, c syscall.Conn) fileID {
+	t.Helper()
+	rc, err := c.SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id fileID
+	var statErr error
+	if err := rc.Control(func(fd uintptr) { id, statErr = fstatID(int(fd)) }); err != nil {
+		t.Fatal(err)
+	}
+	if statErr != nil {
+		t.Fatal(statErr)
+	}
+	return id
+}
+
+// fstatID returns the device and inode fd refers to.
+func fstatID(fd int) (fileID, error) {
+	var st syscall.Stat_t
+	if err := syscall.Fstat(fd, &st); err != nil {
+		return fileID{}, err
+	}
+	return fileID{dev: st.Dev, ino: st.Ino}, nil
+}
+
+// streamDescriptors counts the process's descriptors that refer to the
+// socket stream, or to a TCP socket whose own address is upstream. A
+// descriptor that closes while it counts isn't counted.
+func streamDescriptors(t *testing.T, stream fileID, upstream string) int {
 	t.Helper()
 	entries, err := os.ReadDir("/dev/fd")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return len(entries)
+	n := 0
+	for _, e := range entries {
+		fd, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		if id, err := fstatID(fd); err == nil && id == stream {
+			n++
+			continue
+		}
+		if sa, err := syscall.Getsockname(fd); err == nil && sockaddrString(sa) == upstream {
+			n++
+		}
+	}
+	return n
+}
+
+// sockaddrString writes an IPv4 or IPv6 socket address as net.Addr's
+// String does, and returns "" for any other.
+func sockaddrString(sa syscall.Sockaddr) string {
+	switch a := sa.(type) {
+	case *syscall.SockaddrInet4:
+		return net.JoinHostPort(netip.AddrFrom4(a.Addr).String(), strconv.Itoa(a.Port))
+	case *syscall.SockaddrInet6:
+		return net.JoinHostPort(netip.AddrFrom16(a.Addr).Unmap().String(), strconv.Itoa(a.Port))
+	}
+	return ""
 }
