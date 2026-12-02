@@ -2,6 +2,7 @@ package netdtest
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"syscall"
@@ -58,13 +59,32 @@ func (p *Peer) SendVersion() {
 	}
 }
 
-// ReadVersion reads wb-netd's version record and checks it.
+// ReadVersion reads wb-netd's version record within a second and checks
+// it.
 func (p *Peer) ReadVersion() {
 	p.t.Helper()
-	m := p.Next(time.Second)
-	if _, err := hostversion.CheckRecord(nil, Own, m.Record); err != nil || m.File != nil {
-		p.t.Fatalf("version record %q, descriptor %v: %v", m.Record, m.File, err)
+	if err := p.ReadVersionWithin(time.Second); err != nil {
+		p.t.Fatal(err)
 	}
+}
+
+// ReadVersionWithin reads wb-netd's version record within d and checks
+// it: one version record of Own, with no descriptor. It returns what
+// failed, so a caller can add what it knows, such as a child's standard
+// error.
+func (p *Peer) ReadVersionWithin(d time.Duration) error {
+	m, err := p.Recv(d)
+	if err != nil {
+		return fmt.Errorf("no version record within %v: %w", d, err)
+	}
+	defer func() { _ = m.Close() }()
+	if m.File != nil {
+		return fmt.Errorf("version record %q carries descriptor %v", m.Record, m.File.Fd())
+	}
+	if _, err := hostversion.CheckRecord(nil, Own, m.Record); err != nil {
+		return fmt.Errorf("version record %q: %w", m.Record, err)
+	}
+	return nil
 }
 
 // Hello reads wb-netd's version record and sends its own.

@@ -109,12 +109,12 @@ func TestChildSessionRefusesBuild(t *testing.T) {
 // events, and it exits 0 when wb-hostd closes the control channel.
 func TestChildBuild(t *testing.T) {
 	c := startChild(t)
-	c.hello(c.control)
+	c.hello(c.control, "control channel")
 	m := egressmsg.NewNetdStart(egressmsg.BuildVM, testGen, testLink())
 	m.Mode = egressv1.Mode_MODE_BUILD
 	withPayload(t, c.control, &egressv1.HostdToNetd{Kind: &egressv1.HostdToNetd_NetdStart{NetdStart: m}},
 		&egressv1.NetdStartPayload{})
-	c.hello(c.accounting)
+	c.hello(c.accounting, "accounting channel")
 
 	// The answer comes from Serve, which starts after the link opens:
 	// a frame sent before that would be dropped with link-not-started.
