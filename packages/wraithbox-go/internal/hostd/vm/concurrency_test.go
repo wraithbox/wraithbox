@@ -168,8 +168,12 @@ func TestStopRacesExit(t *testing.T) {
 		done := make(chan error)
 		go func() { done <- m.Stop(context.Background(), vm.SlotWork) }()
 		inst.Exit()
+		// A stop that comes after the exit is refused: with vm-stopping
+		// while the run ends, and vm-not-running once the slot stopped.
 		if err := <-done; err != nil {
-			refusal(t, err, vm.RuleNotRunning)
+			if r, ok := errors.AsType[*vm.Refusal](err); !ok || (r.Rule != vm.RuleStopping && r.Rule != vm.RuleNotRunning) {
+				t.Fatalf("err = %v, want a refusal with vm-stopping or vm-not-running", err)
+			}
 		}
 		waitStopped(t, m, vm.SlotWork)
 		if c := inst.Closes(); c != 1 {
