@@ -187,3 +187,41 @@ func TestStreamWaitEnds(t *testing.T) {
 	}
 	wantWaitEnd(t, waitPeerClosed(s), nil)
 }
+
+// TestStreamEndWaitsForWait: the stream's end frees its place under the
+// cap only once a running wait returned, so the wait's duplicate of the
+// socket never outlives the place (DescriptorsPerStream;
+// SEC13-bounded-resources). The test holds a wait open itself, as a
+// wait that hasn't yet seen Done close, and sees the next stream refused
+// at the cap until it lets the wait go.
+func TestStreamEndWaitsForWait(t *testing.T) {
+	h, a, _ := twoVMs(t, Caps{Streams: 1, Pending: 8})
+	a.report("a.example.com", wire(1))
+	a.stream(genA, wire(1), 443, 1)
+	s := h.expectStream()
+	s.waits.Add(1)
+	ended := make(chan bool, 1)
+	go func() { ended <- s.Reset() }()
+	<-s.Done()
+
+	a.stream(genA, wire(1), 443, 2)
+	h.expectEvent("work", RuleStreamHandoffRefused, CheckStreamCap)
+	a.expectReset(2)
+	select {
+	case <-ended:
+		t.Fatal("the end returned while a wait ran")
+	default:
+	}
+
+	s.waits.Done()
+	select {
+	case did := <-ended:
+		if !did {
+			t.Fatal("the stream had ended before the reset")
+		}
+	case <-time.After(wait):
+		t.Fatal("the end didn't return once the wait did")
+	}
+	a.stream(genA, wire(1), 443, 3)
+	h.expectStream()
+}
