@@ -7,60 +7,11 @@ import (
 	"strings"
 )
 
-// contentRule returns the rule and the diff of the manifest a path in
-// key form is named as, if any.
-func contentRule(k string) (Rule, func(old, cur []byte) (string, bool), bool) {
-	switch k[strings.LastIndexByte(k, '/')+1:] {
-	case "package.json":
-		return RulePackageScripts, packageDiff, true
-	case "go.mod":
-		return RuleToolchain, goModDiff, true
-	}
-	return "", nil, false
-}
-
-// content flags what only a file's content shows (S08-09-risky-changes,
-// "How the flagger reads a change"): the `scripts` and `bin` of a
-// package.json, and the `go` and `toolchain` lines of a go.mod. It
-// looks at the file under its own name and each name a link makes it
-// visible at. A side that can't be read or parsed is flagged, never
-// taken as unchanged.
-func (c *checker) content(ch Change, k string, as []alias, add func(Rule, string)) {
-	done := map[Rule]bool{}
-	for _, a := range append([]alias{{key: k}}, as...) {
-		rule, diff, ok := contentRule(a.key)
-		if !ok || done[rule] {
-			continue
-		}
-		done[rule] = true
-		if d, changed := c.manifestDiff(ch, diff); changed {
-			add(rule, d+throughLink(a.via))
-		}
-	}
-}
-
-// manifestDiff reads both sides of a manifest and compares them, or
-// returns why a side can't be read.
-func (c *checker) manifestDiff(ch Change, diff func(old, cur []byte) (string, bool)) (string, bool) {
-	var old []byte
-	if ch.OldMode == ModeFile || ch.OldMode == ModeExec {
-		b, problem := c.blob(ch.OldID, MaxManifest)
-		if problem != "" {
-			return "old content " + problem, true
-		}
-		old = b
-	}
-	cur, problem := c.blob(ch.NewID, MaxManifest)
-	if problem != "" {
-		return "content " + problem, true
-	}
-	return diff(old, cur)
-}
-
-// packageDiff names the changed `scripts` keys and a changed `bin`.
-// npm reads the exact keys, and the last of duplicates, which is what a
-// map of the top-level object gives. encoding/json's struct fields
-// would match keys in any case.
+// packageDiff names a changed `bin` and the changed `scripts` keys, as
+// many as fit in the detail, with the number of the rest. npm reads the
+// exact keys, and the last of duplicates, which is what a map of the
+// top-level object gives. encoding/json's struct fields would match
+// keys in any case.
 func packageDiff(old, cur []byte) (string, bool) {
 	a, okA := packageFields(old)
 	b, okB := packageFields(cur)
@@ -70,25 +21,28 @@ func packageDiff(old, cur []byte) (string, bool) {
 	case !okB:
 		return "package.json is not a JSON object with a scripts object", true
 	}
-	var changed []string
+	var scripts []string
 	for name, v := range b.scripts {
 		if w, ok := a.scripts[name]; !ok || w != v {
-			changed = append(changed, "scripts."+name)
+			scripts = append(scripts, "scripts."+name)
 		}
 	}
 	for name := range a.scripts {
 		if _, ok := b.scripts[name]; !ok {
-			changed = append(changed, "scripts."+name+" (removed)")
+			scripts = append(scripts, "scripts."+name+" (removed)")
 		}
 	}
-	sort.Strings(changed)
+	sort.Strings(scripts)
+	var changed []string
 	if a.bin != b.bin {
+		// bin comes first, so no number of scripts pushes it out.
 		changed = append(changed, "bin")
 	}
+	changed = append(changed, scripts...)
 	if len(changed) == 0 {
 		return "", false
 	}
-	return "changed " + strings.Join(changed, ", "), true
+	return list("changed ", changed, len(changed), maxBody), true
 }
 
 type packageInfo struct {
@@ -130,6 +84,10 @@ func compact(raw json.RawMessage) string {
 	return b.String()
 }
 
+// maxGoLines is the cap of each side of a go.mod detail. Two sides and
+// the words around them fit in maxBody.
+const maxGoLines = 56
+
 // goModDiff shows the `go` and `toolchain` lines of both sides when they
 // differ. A changed toolchain line makes the go command fetch and run
 // that toolchain.
@@ -138,7 +96,7 @@ func goModDiff(old, cur []byte) (string, bool) {
 	if a == b {
 		return "", false
 	}
-	return "go and toolchain lines " + quoteEmpty(a) + " -> " + quoteEmpty(b), true
+	return "go and toolchain lines " + clip(quoteEmpty(a), maxGoLines) + " -> " + clip(quoteEmpty(b), maxGoLines), true
 }
 
 // parens spaces out parentheses, which the go.mod lexer reads as tokens

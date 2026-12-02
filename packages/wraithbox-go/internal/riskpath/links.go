@@ -1,8 +1,6 @@
 package riskpath
 
 import (
-	"fmt"
-	"sort"
 	"strings"
 	"unicode/utf8"
 )
@@ -13,16 +11,10 @@ import (
 // RuleLinkTarget. A link to one of its own ancestors reaches it.
 const maxAliases = 64
 
-// link is a symbolic link of the tree.
-type link struct {
-	path   string // as the guest wrote it, for the detail
-	key    string
-	target string // the target's key; "" is the top of the tree
-	// problem is why the target isn't inside the tree, or "".
-	problem string
-	// changed is whether the link is one of the changes.
-	changed bool
-}
+// maxProblems is how many links with a problem on the way to a changed
+// link's target get a flag of their own. The rest are counted in one
+// more flag.
+const maxProblems = 3
 
 // alias is another path at which a file is visible, through link via.
 type alias struct {
@@ -34,8 +26,10 @@ type alias struct {
 // to, or why it doesn't point inside the tree. It reads the target
 // lexically. A ".." after a named component is refused, because the
 // named component may itself be a link that leads elsewhere, and so
-// are absolute targets and Windows drive and separator forms.
-func resolveTarget(linkPath, target string) (string, string) {
+// are absolute targets, Windows drive and separator forms, and a target
+// over MaxPath or MaxDepth.
+func (t *tree) resolveTarget(linkPath, target string) (string, string) {
+	t.b.spend(len(linkPath) + len(target))
 	if p := targetFormProblem(target); p != "" {
 		return "", p
 	}
@@ -61,9 +55,13 @@ func resolveTarget(linkPath, target string) (string, string) {
 	if len(dir) == 0 {
 		return "", ""
 	}
-	k := key(strings.Join(dir, "/"))
-	if hasEmptyComponent(k) {
+	k, cost := key(strings.Join(dir, "/"))
+	t.b.spend(int(cost))
+	switch {
+	case hasEmptyComponent(k):
 		return "", "link target has a component of only dots and spaces"
+	case len(k) > MaxPath || len(dir) > MaxDepth:
+		return "", "link target is over the path limits"
 	}
 	return k, ""
 }
@@ -85,125 +83,164 @@ func targetFormProblem(target string) string {
 	return ""
 }
 
-// below returns the rest of k below p, one of the prefixes of k,
-// starting with "/", or "" when k is p.
-func below(k, p string) string {
-	if p == "" {
-		return "/" + k
-	}
-	return k[len(p):]
+// stop is one node on the way down a path of the index.
+type stop struct {
+	n *node
+	// below is the rest of the path below the node: "" at the path
+	// itself, and otherwise the rest with a "/" in front.
+	below string
+	// parts is the number of components of below.
+	parts int
 }
 
-// prefixes returns the top of the tree (""), each directory of a path
-// in key form, and the path itself, shortest first.
-func prefixes(k string) []string {
-	out := []string{""}
-	for i := range len(k) {
-		if k[i] == '/' {
-			out = append(out, k[:i])
+// stops returns the top of the tree and then each directory of the path
+// in key form k, and k itself, for as far as the index has nodes. A
+// link can only be at, or point to, one of these.
+func (t *tree) stops(k string) []stop {
+	if k == "" {
+		return []stop{{n: t.root}}
+	}
+	full := "/" + k
+	left := strings.Count(full, "/")
+	t.b.spend(len(full) + stepsPerName)
+	out := []stop{{n: t.root, below: full, parts: left}}
+	n := t.root
+	for off := 0; off < len(full); {
+		end := len(full)
+		if i := strings.IndexByte(full[off+1:], '/'); i >= 0 {
+			end = off + 1 + i
 		}
-	}
-	return append(out, k)
-}
-
-// linkIndex is the tree's links, indexed so that finding the links on
-// a path, or the links into it, costs a map lookup per component.
-type linkIndex struct {
-	all []link // sorted
-	// byTarget are the links that resolve inside the tree, by target.
-	byTarget map[string][]link
-	// byKey are all links, by their own key.
-	byKey map[string][]link
-}
-
-func newLinkIndex(links []link) *linkIndex {
-	sortLinks(links)
-	x := &linkIndex{all: links, byTarget: map[string][]link{}, byKey: map[string][]link{}}
-	for _, l := range links {
-		x.byKey[l.key] = append(x.byKey[l.key], l)
-		if l.problem == "" {
-			x.byTarget[l.target] = append(x.byTarget[l.target], l)
+		c := full[off+1 : end]
+		t.b.spend(len(c) + stepsPerName)
+		n = n.kids[c]
+		if n == nil {
+			break
 		}
+		left--
+		out = append(out, stop{n: n, below: full[end:], parts: left})
+		off = end
 	}
-	return x
+	return out
+}
+
+// through returns the path that a link from or to head gives for the
+// rest of a path below it. ok is false when that path is over MaxPath
+// or MaxDepth, and then it isn't built.
+func (t *tree) through(head string, headParts int, s stop) (path string, ok bool) {
+	t.b.spend(stepsPerName)
+	if len(head)+len(s.below) > MaxPath || headParts+s.parts > MaxDepth {
+		return "", false
+	}
+	t.b.spend(len(head) + len(s.below))
+	return strings.TrimPrefix(head+s.below, "/"), true
+}
+
+// aliases are the other paths a file is visible at through links.
+type aliases struct {
+	list []alias
+	// tooMany is whether there are more than maxAliases of them.
+	tooMany bool
+	// tooLong is a link that makes the file visible at a path over
+	// MaxPath or MaxDepth, which the flagger didn't follow, or "".
+	tooLong string
 }
 
 // aliases returns the other keys at which the file at key k is visible
-// through links, in a fixed order for a fixed set of links. ok is false
-// when there are more than maxAliases of them. A link whose target
-// isn't known gives no alias: Check flags it on its own.
-func (x *linkIndex) aliases(k string) (out []alias, ok bool) {
+// through links, in a fixed order for a fixed set of links. A link
+// whose target isn't known gives no alias: resolve flags it on its own.
+func (t *tree) aliases(k string) aliases {
+	var out aliases
 	seen := map[string]bool{k: true}
 	queue := []string{k}
-	for len(queue) > 0 {
-		q := queue[0]
-		queue = queue[1:]
-		for _, t := range prefixes(q) {
-			rest := below(q, t)
-			for _, l := range x.byTarget[t] {
-				a := l.key + rest
-				if seen[a] {
-					continue
+	for i := 0; i < len(queue); i++ {
+		for _, s := range t.stops(queue[i]) {
+			for _, e := range s.n.into {
+				a, ok := t.through(e.key, e.keyParts, s)
+				switch {
+				case !ok && out.tooLong == "":
+					out.tooLong = e.path
+				case !ok:
+				case seen[a]:
+				case len(out.list) == maxAliases:
+					out.tooMany = true
+					return out
+				default:
+					seen[a] = true
+					out.list = append(out.list, alias{key: a, via: e.path})
+					queue = append(queue, a)
 				}
-				if len(out) == maxAliases {
-					return out, false
-				}
-				seen[a] = true
-				out = append(out, alias{key: a, via: l.path})
-				queue = append(queue, a)
 			}
 		}
 	}
-	return out, true
+	return out
+}
+
+// followed is where a path leads through the tree's links.
+type followed struct {
+	// keys are the path itself, and then each path a link on the way
+	// resolves it to, along every link should two have one key.
+	keys []string
+	// problems are why it doesn't end inside the tree, for the first
+	// maxProblems links with a problem in the order they were met. more
+	// is the number of the other links with one.
+	problems []string
+	more     int
+	blamed   map[*edge]bool
+	// tooMany is whether it leads to more than maxAliases paths.
+	tooMany bool
+}
+
+// blame records that link e keeps the path from ending inside the tree,
+// once for each link.
+func (f *followed) blame(e *edge, before, after string) {
+	switch {
+	case f.blamed[e]:
+	case len(f.problems) == maxProblems:
+		f.blamed[e] = true
+		f.more++
+	default:
+		f.blamed[e] = true
+		f.problems = append(f.problems, before+clip(e.path, maxVia)+after)
+	}
 }
 
 // follow returns the keys a path in key form leads to through the
-// tree's links: k itself, then each path a link on the way resolves it
-// to, along every link should two have one key. problems are why it
-// doesn't end inside the tree: a link on the way points out of it or
-// can't be read, the links loop, or they lead to more than maxAliases
-// paths.
-func (x *linkIndex) follow(k string) (keys, problems []string) {
+// tree's links, and why it doesn't end inside the tree: a link on the
+// way points out of it or can't be read, the links loop, or they lead
+// to a path over the limits or to more than maxAliases paths.
+func (t *tree) follow(k string) followed {
+	f := followed{keys: []string{k}, blamed: map[*edge]bool{}}
 	seen := map[string]bool{k: true}
-	keys = []string{k}
-	for i := 0; i < len(keys); i++ {
-		for _, p := range prefixes(keys[i])[1:] {
-			rest := below(keys[i], p)
-			for _, l := range x.byKey[p] {
-				if l.problem != "" {
-					problems = append(problems, "target is reached through link "+l.path+": "+l.problem)
-					continue
-				}
-				next := strings.TrimPrefix(l.target+rest, "/")
-				switch {
-				case seen[next]:
-					problems = append(problems, "target loops through link "+l.path)
-				case len(keys) > maxAliases:
-					return keys, append(problems, fmt.Sprintf("target leads to more than %d paths through links", maxAliases))
-				default:
-					seen[next] = true
-					keys = append(keys, next)
+	for i := 0; i < len(f.keys); i++ {
+		// The first stop is the top of the tree, which is no link.
+		for _, s := range t.stops(f.keys[i])[1:] {
+			for _, e := range s.n.links {
+				if t.step(&f, seen, s, e); f.tooMany {
+					return f
 				}
 			}
 		}
 	}
-	return keys, problems
+	return f
 }
 
-// sortLinks puts links in a fixed order, so aliases and so Check don't
-// depend on the order of the input.
-func sortLinks(links []link) {
-	sort.Slice(links, func(i, j int) bool {
-		a, b := links[i], links[j]
-		if a.key != b.key {
-			return a.key < b.key
-		}
-		if a.target != b.target {
-			return a.target < b.target
-		}
-		if a.path != b.path {
-			return a.path < b.path
-		}
-		return a.problem < b.problem
-	})
+// step follows link e, which is at stop s of a path that follow is on.
+func (t *tree) step(f *followed, seen map[string]bool, s stop, e *edge) {
+	if e.problem != "" {
+		t.b.spend(stepsPerName)
+		f.blame(e, "target is reached through link ", ": "+e.problem)
+		return
+	}
+	next, ok := t.through(e.target, e.targetParts, s)
+	switch {
+	case !ok:
+		f.blame(e, "target leads to a path over the path limits through link ", "")
+	case seen[next]:
+		f.blame(e, "target loops through link ", "")
+	case len(f.keys) > maxAliases:
+		f.tooMany = true
+	default:
+		seen[next] = true
+		f.keys = append(f.keys, next)
+	}
 }

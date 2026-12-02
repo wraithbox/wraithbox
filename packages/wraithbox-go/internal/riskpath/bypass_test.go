@@ -201,58 +201,6 @@ func TestNoTree(t *testing.T) {
 	}
 }
 
-func TestLimits(t *testing.T) {
-	over := func(name string, in Input, detail string) {
-		t.Helper()
-		g := Check(in)
-		if len(g) != 1 || len(g[0].Flags) != 1 || g[0].Flags[0] != (Flag{Rule: RuleUnchecked, Detail: detail}) {
-			t.Errorf("%s: got %v, want one flag %q", name, g, detail)
-		}
-	}
-	changes := make([]Change, MaxChanges+1)
-	for i := range changes {
-		changes[i] = added(fmt.Sprint(i))
-	}
-	over("changes", Input{Changes: changes, Tree: []Entry{}}, fmt.Sprintf("%d changes, over the limit of %d: not checked", MaxChanges+1, MaxChanges))
-	one := []Change{added("a")}
-	over("tree", Input{Changes: one, Tree: make([]Entry, MaxTree+1)}, fmt.Sprintf("%d tree entries, over the limit of %d: not checked", MaxTree+1, MaxTree))
-	links := make([]Entry, MaxLinks+1)
-	for i := range links {
-		links[i] = Entry{Path: fmt.Sprintf("l/%d", i), Mode: ModeLink, ID: "t"}
-	}
-	over("links", Input{Changes: one, Tree: links}, fmt.Sprintf("%d links, over the limit of %d: not checked", MaxLinks+1, MaxLinks))
-
-	long := strings.Repeat("a", MaxPath) + "/Makefile"
-	deep := strings.Repeat("a/", MaxDepth) + "Makefile"
-	ok := strings.Repeat("a/", MaxDepth-1) + "Makefile"
-	g := Check(Input{Changes: []Change{added(long), added(deep), added(ok)}, Tree: []Entry{}})
-	for p, want := range map[string][]Rule{long: {RuleUnchecked}, deep: {RuleUnchecked}, ok: {RuleBuildEntry}} {
-		if got := rulesOf(g, p); fmt.Sprint(got) != fmt.Sprint(want) {
-			t.Errorf("path of %d bytes, %d components: rules %v, want %v", len(p), strings.Count(p, "/")+1, got, want)
-		}
-	}
-}
-
-// Many spellings of one name don't make every detail list all of
-// them.
-func TestCollisionDetailCap(t *testing.T) {
-	var changes []Change
-	for i := range 20 {
-		name := []byte("readme")
-		for b := range name {
-			if i>>b&1 == 1 {
-				name[b] -= 'a' - 'A'
-			}
-		}
-		changes = append(changes, added("d/"+string(name)))
-	}
-	g := Check(Input{Changes: changes, Tree: []Entry{}})
-	d := detailOf(g, "d/readme", RuleCollision)
-	if !strings.HasSuffix(d, " and 11 more") || strings.Count(d, "d/") != maxCollisionNames {
-		t.Errorf("detail %q", d)
-	}
-}
-
 // Links to one blob read it once.
 func TestOneReadPerBlob(t *testing.T) {
 	var tree []Entry

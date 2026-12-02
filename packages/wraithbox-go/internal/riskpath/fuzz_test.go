@@ -107,17 +107,44 @@ func variant(p string, sel uint64) string {
 	return norm.NFC.String(s)
 }
 
-// FuzzRiskPath checks the properties of #696 and of the first review
-// of #966:
+// fuzzLimits picks the limits of a fuzzed check from sel. Half of the
+// checks have the limits of Check. The others have small ones, so the
+// fuzzer reaches each way a check runs out.
+func fuzzLimits(sel uint64) limits {
+	lim := defaultLimits
+	if sel>>63 == 0 {
+		return lim
+	}
+	if sel>>62&1 == 1 {
+		lim.treeSteps = int64(sel >> 44 & 0xfff)
+	}
+	if sel>>61&1 == 1 {
+		lim.manifestSteps = int64(sel >> 44 & 0xff)
+	}
+	if sel>>60&1 == 1 {
+		lim.foldSteps = int64(sel >> 44 & 0x3ff)
+	}
+	if sel>>59&1 == 1 {
+		lim.changes, lim.tree, lim.links = int(sel>>56&3)+1, int(sel>>54&3)+1, int(sel>>52&3)
+	}
+	return lim
+}
+
+// FuzzRiskPath checks the properties of #696 and of the reviews of
+// #966, with the limits of Check and with small ones:
 //
-//   - Check doesn't panic on any input, and no content read asks for
+//   - a check doesn't panic on any input, and no content read asks for
 //     more than the size cap;
+//   - its steps, its number of flags and the bytes of each detail are
+//     within the bounds of S08-09-risky-changes, "Limits";
 //   - the result doesn't depend on the order of the changes and the
-//     tree;
+//     tree, also when a budget runs out;
 //   - a read that fails, and a path that isn't UTF-8, always gives a
 //     flag;
-//   - one more tree entry never takes a (path, rule) flag away, short
-//     of a cap on following links;
+//   - every flag that a change gets from its own path and modes is in
+//     the result, whatever limit the input is over;
+//   - one more tree entry never takes a (path, rule) flag away, unless
+//     it puts the check over a limit, which is flagged itself;
 //   - a case, ligature or normalization variant of a flagged path gets
 //     the same rules.
 func FuzzRiskPath(f *testing.F) {
@@ -138,18 +165,26 @@ func FuzzRiskPath(f *testing.F) {
 	f.Add(rec(0, 1, ".cargo/config.toml", "", "x"), uint64(1<<41), uint8(0))
 	f.Add(append(rec(1, 3, "package.json", "", "!x"), rec(2, 1, "data/pkg", "", "+n")...), uint64(1<<41|1<<40), uint8(5))
 	f.Add(append(rec(0, 3, ".github", "", "gh"), rec(1, 1, "gh/workflows/x.yml", "", "y")...), uint64(3), uint8(6))
+	f.Add(append(rec(1, 3, "d/loop", "", "."), rec(0, 1, "d/f", "", "x")...), uint64(1<<63|1<<62|900<<44), uint8(1))
+	f.Add(append(rec(0, 1, "caf\u00e9/Makefile", "", "x"), rec(0, 1, "Makefile", "", "x")...), uint64(1<<63|1<<60|8<<44), uint8(1))
+	f.Add(append(rec(0, 1, "a/package.json", "", "{}"), rec(0, 3, "b", "", "a")...), uint64(1<<63|1<<61|1<<59), uint8(0))
 	f.Fuzz(func(t *testing.T, data []byte, sel uint64, rot uint8) {
 		in := fuzzInput(data)
 		r := &capReader{t: t}
 		in.Read = r.read
-		got := Check(in)
+		lim := fuzzLimits(sel)
+		got, st := check(in, lim)
 
+		if msg := overBounds(in, lim, got, st); msg != "" {
+			t.Fatal(msg)
+		}
 		failClosed(t, in, got, r.failed)
-		sameForOrder(t, in, got, rot)
+		ownFlagsKept(t, in, lim, got)
+		sameForOrder(t, in, lim, got, rot)
 		if len(in.Changes) == 0 {
 			return
 		}
-		moreTree(t, in, got, Entry{Path: variant(in.Changes[0].Path, sel>>3), Mode: fuzzModes[int(rot)%len(fuzzModes)], ID: in.Changes[0].NewID})
+		moreTree(t, in, lim, got, Entry{Path: variant(in.Changes[0].Path, sel>>3), Mode: fuzzModes[int(rot)%len(fuzzModes)], ID: in.Changes[0].NewID})
 		sameForVariant(t, in.Changes[0], sel, r.read)
 	})
 }
@@ -162,44 +197,73 @@ func failClosed(t *testing.T, in Input, got []Group, failed bool) {
 		t.Fatalf("a read failed and nothing is flagged: %v", in)
 	}
 	for _, ch := range in.Changes {
-		if !utf8.ValidString(ch.Path) && len(rulesOf(got, ch.Path)) == 0 && !overAll(got) {
+		if !utf8.ValidString(ch.Path) && len(rulesOf(got, ch.Path)) == 0 {
 			t.Fatalf("%q isn't UTF-8 and isn't flagged: %v", ch.Path, got)
 		}
 	}
 }
 
-// overAll reports whether Check flagged the whole input as over a
-// limit, with no flag for any one path.
-func overAll(got []Group) bool {
-	return len(got) == 1 && len(got[0].Flags) == 1 && got[0].Flags[0].Path == ""
+// ownFlagsKept checks that the result has every flag that the changes
+// get from their own paths and modes: no limit on the rest of the input
+// takes one away.
+func ownFlagsKept(t *testing.T, in Input, lim limits, got []Group) {
+	t.Helper()
+	have := map[Flag]bool{}
+	for _, g := range got {
+		for _, f := range g.Flags {
+			have[f] = true
+		}
+	}
+	c := &checker{lim: lim}
+	own, _ := c.alone(in.Changes)
+	for _, f := range own {
+		if !have[f] {
+			t.Fatalf("the flag %v of a change on its own is not in the result: %v", f, got)
+		}
+	}
 }
 
 // sameForOrder checks that the result doesn't depend on the order of
 // the input.
-func sameForOrder(t *testing.T, in Input, got []Group, rot uint8) {
+func sameForOrder(t *testing.T, in Input, lim limits, got []Group, rot uint8) {
 	t.Helper()
 	shuffled := in
 	shuffled.Changes = rotate(in.Changes, int(rot))
 	shuffled.Tree = rotate(in.Tree, int(rot)/2)
-	if again := Check(shuffled); !reflect.DeepEqual(got, again) {
+	if again, _ := check(shuffled, lim); !reflect.DeepEqual(got, again) {
 		t.Fatalf("order changed the result:\n%v\n%v", got, again)
 	}
 }
 
+// degraded reports whether a result says that the check stopped early:
+// a part of it was dropped, which is a RuleUnchecked flag with no path,
+// or following links hit a cap or a path limit.
+func degraded(got []Group) bool {
+	for _, g := range got {
+		for _, f := range g.Flags {
+			if f.Rule == RuleUnchecked && f.Path == "" {
+				return true
+			}
+			if strings.Contains(f.Detail, "more than") || strings.Contains(f.Detail, "over the path limits") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // moreTree checks that adding e to the tree keeps every (path, rule)
-// flag, unless the larger input hits the cap on following links, which
-// stops matching early and is flagged itself.
-func moreTree(t *testing.T, in Input, got []Group, e Entry) {
+// flag. It asks nothing when either check stopped early: the larger
+// input may be over a limit that the smaller one is within, and a
+// dropped part takes its flags with it. What ownFlagsKept checks holds
+// in that case too.
+func moreTree(t *testing.T, in Input, lim limits, got []Group, e Entry) {
 	t.Helper()
 	more := in
 	more.Tree = append(append([]Entry{}, in.Tree...), e)
-	bigger := Check(more)
-	for _, g := range bigger {
-		for _, f := range g.Flags {
-			if strings.Contains(f.Detail, "more than") {
-				return
-			}
-		}
+	bigger, _ := check(more, lim)
+	if degraded(got) || degraded(bigger) {
+		return
 	}
 	for _, g := range got {
 		for _, f := range g.Flags {
