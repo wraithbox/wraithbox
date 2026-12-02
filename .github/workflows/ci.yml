@@ -313,12 +313,15 @@ jobs:
       # (restore-keys). Restored on every run, saved only by a push to main
       # (the save step below), so a pull request never writes a cache that
       # main restores. A miss or a stale cache only costs time: SwiftPM
-      # rebuilds what changed, and tests always run.
+      # rebuilds what changed, and tests always run. The prefix starts with
+      # a layout version, v2 since .build/test-data-root joined the cache
+      # (#969). Change it when what the cache holds changes, so the next
+      # push to main misses, builds and saves the new layout.
       - name: Swift build cache key
         id: swift-cache-key
         run: |
           xcode=$(xcodebuild -version | shasum -a 256 | cut -c 1-16)
-          echo "prefix=swift-build-${ImageOS}-${ImageVersion}-${RUNNER_ARCH}-xcode-${xcode}-" >>"$GITHUB_OUTPUT"
+          echo "prefix=swift-build-v2-${ImageOS}-${ImageVersion}-${RUNNER_ARCH}-xcode-${xcode}-" >>"$GITHUB_OUTPUT"
 
       - name: Restore Swift build cache
         id: swift-cache
@@ -347,9 +350,11 @@ jobs:
       # scratch directory .build/test-data-root, so the code only the
       # needs-vm go:test-vm used to build compiles on every Swift change
       # (S06-05-disks, "Test data root", #969). It doesn't read a Go file,
-      # so a change to the Go module alone (`bundle`) skips it.
+      # so a change to the Go module alone (`bundle`) skips it, unless the
+      # run saves the cache: a push to main that missed it builds
+      # test-data-root too, so every saved entry holds it.
       - name: Build wb-vmd with the test data root
-        if: ${{ !(needs.changes.result == 'success' && needs.changes.outputs.swift == 'false') }}
+        if: ${{ !(needs.changes.result == 'success' && needs.changes.outputs.swift == 'false') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true') }}
         run: mise run swift:build-test-data-root
 
       - name: Build
@@ -400,7 +405,7 @@ jobs:
         working-directory: packages/wraithbox-swift/.build
         run: |
           shopt -s nullglob
-          for config in out/Products/Debug out/Products/Release; do
+          for config in out/Products/Debug out/Products/Release test-data-root/out/Products/Debug; do
             if [ ! -d "$config" ]; then
               echo "Trim: expected $config in .build, found none; the build layout changed, so update this step" >&2
               exit 1
