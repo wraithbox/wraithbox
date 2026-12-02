@@ -55,8 +55,10 @@ var SyntheticRange = netip.MustParsePrefix("198.18.0.0/15")
 const MaxEntries = 1 << (32 - 15)
 
 // MaxWildcardNames is the most names of one VM's active period in a
-// start payload: the largest wildcard budget, policy.MaxWildcardBudget,
-// which a test checks.
+// start payload and in wb-hostd's kept set: one more than the largest
+// wildcard budget, policy.MaxWildcardBudget, which a test checks. The
+// one over is the name wb-hostd may count more than wb-netd or
+// wb-proxyd (S07-06-name-mapping, "Kept by wb-hostd").
 const MaxWildcardNames = 65535
 
 // Check names the check that failed. The receivers log it next to their

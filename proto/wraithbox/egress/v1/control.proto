@@ -165,7 +165,7 @@ message WildcardNames {
   // The VM slot, `work` or `isolated` (S06-04-vms-and-placement).
   // Another value is refused with the check `vm-slot`.
   string vm = 1;
-  // At most 65,535 (the wildcard budget's maximum), each in the
+  // At most 65,535 (one over the wildcard budget's maximum), each in the
   // canonical name form of NameReport, none twice.
   repeated string names = 2;
 }

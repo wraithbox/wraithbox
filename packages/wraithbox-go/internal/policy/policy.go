@@ -40,7 +40,12 @@ const (
 	MaxRuleName       = 128
 	MaxReason         = 256
 	MaxRepository     = 2048
-	MaxWildcardBudget = 65535
+	// MaxWildcardBudget is one below egressmsg.MaxWildcardNames. wb-hostd
+	// may count one name more than wb-netd or wb-proxyd did, and with
+	// the budget full that name still fits the name limit
+	// (S07-06-name-mapping, "Kept by wb-hostd"; SEC13-bounded-resources,
+	// SEC08-proj-isolation).
+	MaxWildcardBudget = 65534
 	// ProjectIDLen is the length of a project id: lowercase
 	// hexadecimal (S05-04-naming).
 	ProjectIDLen = 32
