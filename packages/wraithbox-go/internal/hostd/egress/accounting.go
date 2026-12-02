@@ -35,6 +35,8 @@ type Reader struct {
 	// replaces the one SenderGone sets.
 	gone   chan struct{}
 	goneMu sync.Mutex
+	// drainedN is the records the drain read. The loop's own.
+	drainedN int
 }
 
 // Read sends wb-hostd's version record on conn, the accounting channel
@@ -142,10 +144,10 @@ func (r *Reader) take(m *fdchan.Message) bool {
 // it, so a write after the drain fails, and records past DrainMax are
 // left unread.
 func (r *Reader) drain() {
-	for n := range DrainMax {
+	for ; r.drainedN < DrainMax; r.drainedN++ {
 		m, err := r.conn.TryRecv()
 		if errors.Is(err, fdchan.ErrNoMessage) {
-			r.drained(slog.LevelInfo, "accounting channel drained, its sender is gone", "stop", n)
+			r.drained(slog.LevelInfo, "accounting channel drained, its sender is gone", "stop")
 			return
 		}
 		if err != nil {
@@ -156,15 +158,16 @@ func (r *Reader) drain() {
 			return
 		}
 	}
-	r.drained(slog.LevelWarn, "accounting channel drained up to its bound, the rest left unread", "refuse", DrainMax)
+	r.drained(slog.LevelWarn, "accounting channel drained up to its bound, the rest left unread", "refuse")
 }
 
-// drained logs the end of a drain that read n records.
-func (r *Reader) drained(level slog.Level, msg, decision string, n int) {
+// drained logs a stop of the read with RuleSenderGone: the drain's, or
+// the sender's close of its end.
+func (r *Reader) drained(level slog.Level, msg, decision string) {
 	r.s.log.LogAttrs(context.Background(), level, msg,
 		slog.String("rule", RuleSenderGone), slog.String("decision", decision),
 		slog.String("sender", r.src.String()), slog.String("vm", r.src.VM),
-		slog.Int("drained", n), slog.Uint64("records", r.read), slog.Int("bound", DrainMax))
+		slog.Int("drained", r.drainedN), slog.Uint64("records", r.read), slog.Int("bound", DrainMax))
 }
 
 // versions sends wb-hostd's version record and checks that the sender's
@@ -181,7 +184,7 @@ func (r *Reader) versions() bool {
 	}
 	m, err := r.recvVersion()
 	if errors.Is(err, fdchan.ErrNoMessage) {
-		r.drained(slog.LevelInfo, "accounting channel drained, its sender is gone", "stop", 0)
+		r.drained(slog.LevelInfo, "accounting channel drained, its sender is gone", "stop")
 		return false
 	}
 	if errors.Is(err, os.ErrDeadlineExceeded) {
@@ -234,8 +237,7 @@ func (r *Reader) failed(err error) {
 		return
 	}
 	if errors.Is(err, io.EOF) {
-		r.s.log.Info("accounting channel closed by its sender",
-			"sender", r.src.String(), "vm", r.src.VM, "records", r.read)
+		r.drained(slog.LevelInfo, "accounting channel closed by its sender", "stop")
 		return
 	}
 	r.endSender(RuleAccountingFailed, "recv", err.Error())

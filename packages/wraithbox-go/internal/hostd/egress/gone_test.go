@@ -105,6 +105,9 @@ func TestSenderGoneDrainBound(t *testing.T) {
 	}
 	expectLog(t, buf, `"rule":"`+RuleSenderGone+`"`, `"decision":"refuse"`,
 		fmt.Sprintf(`"drained":%d`, DrainMax), fmt.Sprintf(`"records":%d`, DrainMax))
+	if !conn.isClosed() {
+		t.Fatal("the reader didn't close the channel")
+	}
 }
 
 // TestSenderGoneRefusedRecord: a record refused after the sender is

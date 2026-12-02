@@ -42,10 +42,10 @@ const (
 	// error that is neither a refusal nor the sender's exit, or the
 	// version record couldn't be sent. It ends the sender.
 	RuleAccountingFailed = "accounting-channel-failed"
-	// RuleSenderGone: the sender of an accounting channel exited, and
-	// the reader read what was queued and stopped. It reads at most
-	// DrainMax records, and leaves the rest unread
-	// (S04-08-records-and-bounds, "Accounting records").
+	// RuleSenderGone: the sender of an accounting channel exited or
+	// closed its end, and the reader read what was queued and stopped.
+	// After the exit it reads at most DrainMax records, and leaves the
+	// rest unread (S07-06-name-mapping, "Kept by wb-hostd").
 	RuleSenderGone = "accounting-sender-gone"
 	// RuleControlRefused: wb-hostd refused a message from wb-proxyd on
 	// its control channel. It ends wb-proxyd (S04-architecture, "Control
