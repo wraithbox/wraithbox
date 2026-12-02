@@ -76,8 +76,8 @@ export function closes(/** @type {string} */ body) {
 /** Where a pull request is, in the report's words. */
 export function placeOf(/** @type {Pr} */ pr) {
 	const onTrain = pr.baseRefName.startsWith('train/');
-	if (pr.state === 'MERGED') return onTrain ? 'on the train' : `merged into ${pr.baseRefName}`;
-	if (pr.state === 'OPEN') return onTrain ? 'open' : `waiting for you (against ${pr.baseRefName})`;
+	if (pr.state === 'MERGED') return onTrain ? 'on the train' : `merged into ${codeSpan(pr.baseRefName)}`;
+	if (pr.state === 'OPEN') return onTrain ? 'open' : `waiting for you (against ${codeSpan(pr.baseRefName)})`;
 	return 'closed';
 }
 
@@ -115,8 +115,9 @@ export function specsOf(/** @type {Pr} */ pr) {
  * skill's train merge check greps for them. Keep the three in step with
  * its `own`, `harness` and `vale` greps.
  */
-const OWN_CONTROLS = /(^|\/)(\.claude\/|AGENTS\.md$|CLAUDE\.md$|CLAUDE\.local\.md$|\.mcp\.json$|osv-scanner\.toml$)|\.entitlements$/;
-const HARNESS = /^(\.github\/|\.golangci\.yml$|\.swiftlint\.yml$|\.vale\.ini$|scripts\/|\.config\/mise|\.mise\/)|(^|\/)(\.?mise(\.local)?\.toml|mise\.lock|go\.work)$/;
+const OWN_CONTROLS = /(^|\/)(\.claude(\/|$)|AGENTS\.md$|CLAUDE\.md$|CLAUDE\.local\.md$|\.mcp\.json$|osv-scanner\.toml$)|\.entitlements$/;
+const HARNESS =
+	/^(\.github\/|scripts\/|\.config\/mise)|(^|\/)(\.mise|\.?mise-tasks)\/|(^|\/)(\.golangci\.(ya?ml|toml|json)|\.swiftlint\.yml|\.swift-format|\.vale\.ini|\.?cspell\.json|\.tool-versions|package\.json|bunfig\.toml|\.npmrc|\.?mise(\.[a-z0-9_-]+)?\.(toml|lock)|go\.work)$/;
 const VALE_VOCABULARY = '.vale/styles/config/vocabularies/wraithbox/accept.txt';
 /**
  * A dependency manifest can add a Go module or a Swift package, a

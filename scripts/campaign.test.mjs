@@ -20,6 +20,7 @@ import {
 	onlyOf,
 	parseArgs,
 	pickedIssues,
+	picksChanged,
 	removePicks,
 	resumeRefusal,
 	readSession,
@@ -27,6 +28,7 @@ import {
 	resumeLedger,
 	spentOf,
 	waveEnv,
+	waveOk,
 	wavePrompt,
 } from './campaign.mjs';
 
@@ -172,12 +174,32 @@ describe('checkLedger', () => {
 			(/** @type {any} */ l) => { l.limits.hours = -1; },
 			(/** @type {any} */ l) => { l.waves = null; },
 			(/** @type {any} */ l) => { l.resumes = [{ at: 'x', limits: l.limits }]; },
+			(/** @type {any} */ l) => { l.startedAt = '2026-11-08T08:00:00Z {globalThis.PWNED=1}'; },
+			(/** @type {any} */ l) => { l.startedAt = 'Nov 8 2026 <b>x</b>'; },
+			(/** @type {any} */ l) => { l.picked = [{ issue: 815, at: '2026-11-08 08:00 {x}' }]; },
+			(/** @type {any} */ l) => { l.waves = [{ ...wave({}), k: '1 {globalThis.PWNED=1}' }]; },
+			(/** @type {any} */ l) => { l.waves = [{ ...wave({}), endedAt: '2026-11-08T09:00:00.000Z <x>' }]; },
+			(/** @type {any} */ l) => { l.waves = [{ ...wave({}), costUsd: '1' }]; },
 		];
 		for (const spoil of cases) {
 			const l = good();
 			spoil(l);
 			expect(() => checkLedger(l, 954)).toThrow(/ledger of campaign 954 is refused/);
 		}
+	});
+});
+
+describe('waveOk and picksChanged', () => {
+	test('a wave entry the script wrote passes, and a field of the wrong type fails', () => {
+		expect(waveOk(wave({}))).toBe(true);
+		expect(waveOk({ ...wave({}), issues: ['1'] })).toBe(false);
+		expect(waveOk({ ...wave({}), allowance: { size: 1, usd: 1, until: 'soon' } })).toBe(false);
+		expect(waveOk({ ...wave({}), costEstimated: 'no' })).toBe(false);
+	});
+	test('names the picks added and removed during a wave', () => {
+		const at = start.toISOString();
+		expect(picksChanged([{ issue: 1, at }, { issue: 2, at }], [{ issue: 2, at }, { issue: 3, at }])).toEqual({ added: [3], removed: [1] });
+		expect(picksChanged(undefined, undefined)).toEqual({ added: [], removed: [] });
 	});
 });
 
@@ -327,10 +349,19 @@ describe('readSession', () => {
 
 describe('readWaveFile and campaignPrs', () => {
 	test('keeps only positive whole numbers', () => {
-		expect(readWaveFile('{"issues":[1,"2",-3,4.5,5],"prs":[9]}')).toEqual({ issues: [1, 5], prs: [9], missing: false });
+		expect(readWaveFile('{"issues":[1,"2",-3,4.5,5],"prs":[9]}')).toEqual({ issues: [1, 5], prs: [9], picks: [], missing: false });
+	});
+	test('keeps a pick record only when its branch names its issue', () => {
+		const picks = [
+			{ issue: 970, pr: 975, branch: 'fix/970-windows-testdata' },
+			{ issue: 971, pr: 976, branch: 'fix/970-windows-testdata' },
+			{ issue: 972, pr: '977', branch: 'fix/972-x' },
+			{ issue: 973, pr: 978, branch: 'fix/973-x; rm' },
+		];
+		expect(readWaveFile(JSON.stringify({ picks })).picks).toEqual([{ issue: 970, pr: 975, branch: 'fix/970-windows-testdata' }]);
 	});
 	test('a missing or broken file counts nothing and says so', () => {
-		expect(readWaveFile('')).toEqual({ issues: [], prs: [], missing: true });
+		expect(readWaveFile('')).toEqual({ issues: [], prs: [], picks: [], missing: true });
 	});
 	const ours = { isCrossRepository: false, author: { login: 'lsimons' } };
 	test('matches the Campaign line exactly', () => {
@@ -366,7 +397,8 @@ describe('report helpers', () => {
 	test('placeOf names where a pull request is', () => {
 		expect(placeOf(pr({}))).toBe('on the train');
 		expect(placeOf(pr({ state: 'OPEN' }))).toBe('open');
-		expect(placeOf(pr({ state: 'OPEN', baseRefName: 'main' }))).toBe('waiting for you (against main)');
+		expect(placeOf(pr({ state: 'OPEN', baseRefName: 'main' }))).toBe('waiting for you (against `main`)');
+		expect(placeOf(pr({ state: 'MERGED', baseRefName: 'x`{globalThis.PWNED=1}`' }))).toBe("merged into `x'\\{globalThis.PWNED=1\\}'`");
 		expect(placeOf(pr({ state: 'CLOSED' }))).toBe('closed');
 	});
 	test('rounds and the first verdict come from the code reviews', () => {
@@ -379,7 +411,7 @@ describe('report helpers', () => {
 		expect(firstApproved(pr({ reviews }))).toBe(false);
 		expect(firstApproved(pr({}))).toBeNull();
 	});
-	test('harnessFilesOf sees renames, manifests, nested agent files and mise names', () => {
+	test('harnessFilesOf sees renames, manifests, nested agent files and config, and mise names', () => {
 		const files = [
 			{ path: 'docs/old-ci.yml', previous: '.github/workflows/ci.yml' },
 			{ path: 'packages/new/go.mod' },
@@ -392,6 +424,19 @@ describe('report helpers', () => {
 			{ path: 'go.work' },
 			{ path: 'mise.lock' },
 			{ path: 'packages/wraithbox-go/go.sum' },
+			{ path: 'packages/x/.claude' },
+			{ path: 'packages/wraithbox-go/.golangci.yaml' },
+			{ path: 'packages/x/.swiftlint.yml' },
+			{ path: '.swift-format' },
+			{ path: 'cspell.json' },
+			{ path: 'docs/.vale.ini' },
+			{ path: 'mise.ci.toml' },
+			{ path: 'mise-tasks/build' },
+			{ path: '.tool-versions' },
+			{ path: 'packages/wraithbox-doc/package.json' },
+			{ path: 'packages/wraithbox-doc/bunfig.toml' },
+			{ path: '.npmrc' },
+			{ path: 'cspell-words.txt' },
 		];
 		expect(harnessFilesOf(pr({ files }))).toEqual([
 			'.github/workflows/ci.yml',
@@ -404,6 +449,18 @@ describe('report helpers', () => {
 			'.config/mise/config.toml',
 			'go.work',
 			'mise.lock',
+			'packages/x/.claude',
+			'packages/wraithbox-go/.golangci.yaml',
+			'packages/x/.swiftlint.yml',
+			'.swift-format',
+			'cspell.json',
+			'docs/.vale.ini',
+			'mise.ci.toml',
+			'mise-tasks/build',
+			'.tool-versions',
+			'packages/wraithbox-doc/package.json',
+			'packages/wraithbox-doc/bunfig.toml',
+			'.npmrc',
 		]);
 	});
 	test('harnessFilesOf names harness paths, and not the Vale vocabulary', () => {
@@ -438,6 +495,19 @@ describe('report helpers', () => {
 			{ path: 'packages/wraithbox-go/internal/x.go' },
 			{ path: 'packages/wraithbox-go/go.mod' },
 			{ path: 'packages/wraithbox-go/go.sum' },
+			{ path: 'packages/x/.claude' },
+			{ path: 'packages/wraithbox-go/.golangci.yaml' },
+			{ path: 'packages/x/.swiftlint.yml' },
+			{ path: '.swift-format' },
+			{ path: 'cspell.json' },
+			{ path: 'docs/.vale.ini' },
+			{ path: 'mise.ci.toml' },
+			{ path: 'mise-tasks/build' },
+			{ path: '.tool-versions' },
+			{ path: 'packages/wraithbox-doc/package.json' },
+			{ path: 'packages/wraithbox-doc/bunfig.toml' },
+			{ path: '.npmrc' },
+			{ path: 'cspell-words.txt' },
 		];
 		expect(specsOf(pr({ files }))).toEqual(['S03', 'S07', 'S07-15', '`go.mod`', '`netd.proto`']);
 	});
