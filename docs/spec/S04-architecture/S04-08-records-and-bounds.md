@@ -11,8 +11,7 @@ processes, the bounds on host work a guest can cause, and logs.
 inherited sockets of type `SOCK_SEQPACKET` or `SOCK_DGRAM`. macOS uses
 `SOCK_DGRAM` (C11-host-daemons, "Descriptor channels"), a socket per kind.
 
-- One record goes in one message. A record arrives whole or not at
-  all.
+- One record goes in one message, and arrives whole or not at all.
 - Each record is at most 4 KiB, in a fixed format (`AccountingRecord`).
 - `wb-hostd` parses them with `egressmsg.DecodeAccountingRecord`, which
   has a fuzz target (C11-host-daemons) and refuses another daemon's kind.
@@ -216,6 +215,7 @@ its limits before it merges.
 | Upstream name resolution | `wb-proxyd` | one lookup per stream, so bounded by the connections in flight | S07-05-stream-hand-off |
 | Leaf certificates | `wb-proxyd` | a leaf only for a name the VM resolved, cached per VM, CA and name, so at most the allowlisted names plus the wildcard budget | S09-06-ca-keys |
 | Pushes and fetches | `wb-hostd`, `wb-git` | the pack scanner's caps, git's memory limit, deadlines, one push per project at a time | S08-04-push-checks, "Pack scanner", and S08-05-push-limits, "Bounds" |
+| The image's files at sealing, and the secret scan's report | `wb-guestd`, `wb-hostd` | in `wb-guestd`, one file at a time, the cap of the secret scanner per file, a deadline per file and per seal, and memory of one file plus its decode passes and the rules, each over a limit failing the seal. In `wb-hostd`, a fixed number of findings per report, each a rule and a path cut to 1024 bytes and escaped | S06-18-secret-scanner |
 | Leftover-process results | `wb-hostd` | "Leftover-process limits", below | S06-10-leftover-processes, S06-11-reconnect-and-recovery ("Reconnect") and S06-09-session-lifecycle ("Deadlines") |
 | Recovery pushes | `wb-hostd`, `wb-git` | one per lost session, to its own branch only, under the same limits as other pushes | S06-11-reconnect-and-recovery, "Recovery" |
 | Approval requests | `wb-netd`, `wb-hostd`, `wb-prover` | 16 pending requests and 10 new requests a minute per VM, one open request per name, prover runs at once | S09-10-approval-flow, and S09-09-approvals |
