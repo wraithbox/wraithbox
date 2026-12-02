@@ -89,15 +89,32 @@ type direction func() error
 // it when it asks for a close, and is logged with its rule. Otherwise
 // the stream is closed once both directions are done. A stream that the
 // hand-off ended first isn't logged as refused.
+//
+// A third goroutine waits for wb-netd's close of the stream's socket
+// (Control.WaitPeerClosed), and its handoff.ErrPeerClosed ends the
+// relay as a direction's would. It sees the close that no direction's
+// read does: after wb-netd's half-close while upstream is silent, or
+// while the write upstream blocks (S07-20-handoff-sockets, "Stream
+// bounds"; SEC13-bounded-resources; I962). The stream ends before run
+// returns, and the wait ends with it, so no goroutine or descriptor
+// outlives the relay.
 func (r *relay) run(toUpstream, toGuest direction) {
 	results := make(chan error, 2)
 	for _, d := range []direction{toUpstream, toGuest} {
 		go func() { results <- d() }()
 	}
+	hangUp := make(chan error, 1)
+	go func() { hangUp <- r.st.ctl.WaitPeerClosed() }()
 	how := "closed"
 	ended := false
-	for range 2 {
-		err := <-results
+	for pending := 2; pending > 0; {
+		var err error
+		select {
+		case err = <-results:
+			pending--
+		case err = <-hangUp:
+			hangUp = nil
+		}
 		if ended || err == nil {
 			continue
 		}

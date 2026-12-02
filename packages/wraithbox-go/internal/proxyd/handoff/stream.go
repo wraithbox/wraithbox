@@ -33,6 +33,9 @@ type Stream struct {
 	// when wb-netd closed its end outright (S07-20-handoff-sockets,
 	// "Stream bounds").
 	Conn net.Conn
+	// watched is the stream's socket as WatchHangUp returned it, inside
+	// Conn, which WaitPeerClosed waits on.
+	watched net.Conn
 
 	sock *socket
 	// endMu guards ended's change and closers. It is held only for those
@@ -132,6 +135,15 @@ func (s *Stream) doneChan() chan struct{} {
 	s.doneOnce.Do(func() { s.done = make(chan struct{}) })
 	return s.done
 }
+
+// WaitPeerClosed blocks until wb-netd closes its end of the stream's
+// socket outright, and then returns ErrPeerClosed, or until the stream
+// ends, and then returns nil (the package function WaitPeerClosed). A
+// relay runs it once, beside its two directions, so a close that no
+// read sees still ends the stream and frees its place under the cap
+// (S07-20-handoff-sockets, "Stream bounds"; SEC13-bounded-resources).
+// It ends with Done, so it holds nothing past the stream's end.
+func (s *Stream) WaitPeerClosed() error { return WaitPeerClosed(s.watched, s.Done()) }
 
 // ErrEnded is SendWhileOpen's error when the stream had ended.
 var ErrEnded = errors.New("handoff: the stream has ended")

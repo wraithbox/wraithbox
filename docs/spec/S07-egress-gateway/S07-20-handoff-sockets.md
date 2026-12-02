@@ -178,7 +178,7 @@ limit, and never toward a `wb-netd`'s.
 
 `wb-proxyd` raises its descriptor limit at its start to cover every
 descriptor the `wb-netd`s of all VM slots can make it hold at once. Per
-slot that is its hand-off socket, two for each stream and one for each
+slot that is its hand-off socket, three for each stream, one for each
 message read but not yet decided under S07-05-stream-hand-off ("Caps"),
 and the most one message can carry (S07-05-stream-hand-off, "Message
 form"). A margin in code covers its own. If it can't, it logs `proxyd-descriptor-limit` and
@@ -215,12 +215,12 @@ Each stream's socket is bounded in time where it can stall:
   the stream and closes its upstream connection
   (`stream-write-timeout`). That covers a `wb-netd` that stops reading.
 - At the first end of a stream's socket, `wb-proxyd` closes upstream, or
-  half-closes it for the guest's FIN (S12-01-platform-interfaces, "Socket hang-up").
+  half-closes it for the guest's FIN. A raw or pass relay also waits for
+  `wb-netd`'s close while it doesn't read the socket (S12-01-platform-interfaces, "Socket hang-up").
 
-A stream isn't bounded in time while neither side sends. A close by
-`wb-netd` isn't seen while upstream doesn't read, or after a half-close
-while upstream is silent (I962). Such a stream holds its place under
-S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
+A stream isn't bounded in time while neither side sends. Once upstream
+ended, a close while the write upstream blocks isn't seen, and holds the
+stream's place under S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
 
 ### Audit
 

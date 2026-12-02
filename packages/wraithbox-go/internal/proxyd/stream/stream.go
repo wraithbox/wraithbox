@@ -184,8 +184,11 @@ type Dialer interface {
 // stream, as it runs under the lock an end takes.
 // An end during the send doesn't wait for it, and the send's write to
 // a connection CloseOnEnd holds fails. AddCheck resets the stream
-// itself, and logs it, when the check fails at once.
+// itself, and logs it, when the check fails at once. WaitPeerClosed
+// blocks until wb-netd closes the stream's socket outright, and returns
+// handoff.ErrPeerClosed, or until the stream ends, and returns nil.
 type Control interface {
+	WaitPeerClosed() error
 	Reset() bool
 	Close() bool
 	Done() <-chan struct{}

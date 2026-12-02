@@ -169,6 +169,12 @@ func (c *fakeCtl) Done() <-chan struct{}                                        
 func (c *fakeCtl) AddCheck(func(*policy.Policy) egressmsg.Check) egressmsg.Check { return "" }
 func (c *fakeCtl) Policy() *policy.Policy                                        { return c.p }
 
+// WaitPeerClosed waits for the end: no relay runs here.
+func (c *fakeCtl) WaitPeerClosed() error {
+	<-c.done
+	return nil
+}
+
 // SendWhileOpen runs record and send unless the stream has ended, as a
 // handoff.Stream does.
 func (c *fakeCtl) SendWhileOpen(record func(), send func() error) error {

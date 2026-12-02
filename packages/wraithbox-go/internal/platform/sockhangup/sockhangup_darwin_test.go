@@ -42,13 +42,19 @@ func runConfined() int {
 			return 1
 		}
 	}
+	// Wait duplicates the descriptor, which works under (deny default)
+	// too. The peer closed, so it answers before it waits.
+	if got, err := Wait(os.NewFile(5, "socket"), make(chan struct{})); err != nil || !got {
+		fmt.Printf("FAIL Wait(5) = %v, %v, want true\n", got, err)
+		return 1
+	}
 	fmt.Println(resultOK)
 	return 0
 }
 
-// TestHungUpConfined: poll works on the process's own sockets under
-// (deny default), so it works under wb-proxyd's Seatbelt profile, which
-// allows more (S04-03-self-sandboxing).
+// TestHungUpConfined: poll and Wait's duplicate work on the process's own
+// sockets under (deny default), so they work under wb-proxyd's Seatbelt
+// profile, which allows more (S04-03-self-sandboxing).
 func TestHungUpConfined(t *testing.T) {
 	var files []*os.File
 	for _, end := range []func(theirs *net.UnixConn) error{

@@ -5,8 +5,10 @@ package sockhangup
 import (
 	"net"
 	"os"
+	"runtime"
 	"syscall"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -133,4 +135,159 @@ func TestAnswer(t *testing.T) {
 			}
 		})
 	}
+}
+
+// waitResult is one Wait's answer.
+type waitResult struct {
+	hup bool
+	err error
+}
+
+// startWait runs Wait on c until stop closes, and returns its answer's
+// channel.
+func startWait(c *net.UnixConn, stop <-chan struct{}) <-chan waitResult {
+	got := make(chan waitResult, 1)
+	go func() {
+		hup, err := Wait(c, stop)
+		got <- waitResult{hup, err}
+	}()
+	return got
+}
+
+// wantNoAnswer checks Wait hasn't returned within a short while.
+func wantNoAnswer(t *testing.T, got <-chan waitResult, after string) {
+	t.Helper()
+	select {
+	case r := <-got:
+		t.Fatalf("Wait returned %v, %v after %s, want it to wait", r.hup, r.err, after)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+// wantAnswer checks Wait returns hup with no error.
+func wantAnswer(t *testing.T, got <-chan waitResult, hup bool) {
+	t.Helper()
+	select {
+	case r := <-got:
+		if r.err != nil || r.hup != hup {
+			t.Fatalf("Wait = %v, %v, want %v", r.hup, r.err, hup)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Wait didn't return")
+	}
+}
+
+// TestWait is the blocking wait's contract test on macOS and Linux
+// (S12-01-platform-interfaces, "Socket hang-up"; I962): it waits while
+// the peer is open, sends bytes no one reads, or shuts down its writes,
+// and returns true once the peer closes, also after a half-close and
+// with our bytes unread.
+func TestWait(t *testing.T) {
+	cases := []struct {
+		name   string
+		before func(t *testing.T, ours, theirs *net.UnixConn)
+	}{
+		{"open", func(*testing.T, *net.UnixConn, *net.UnixConn) {}},
+		{"peer sent bytes no one reads", func(t *testing.T, _, theirs *net.UnixConn) {
+			mustWrite(t, theirs)
+		}},
+		{"peer shut down its writes", func(t *testing.T, _, theirs *net.UnixConn) {
+			mustDo(t, theirs.CloseWrite())
+		}},
+		{"our bytes unread", func(t *testing.T, ours, _ *net.UnixConn) {
+			mustWrite(t, ours)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ours, theirs := unixPair(t)
+			got := startWait(ours, make(chan struct{}))
+			tc.before(t, ours, theirs)
+			wantNoAnswer(t, got, tc.name)
+			mustWrite(t, ours)
+			wantNoAnswer(t, got, "our bytes")
+			mustDo(t, theirs.Close())
+			wantAnswer(t, got, true)
+		})
+	}
+}
+
+// TestWaitClosedBefore: a peer that closed before the call is a hang-up
+// at once.
+func TestWaitClosedBefore(t *testing.T) {
+	ours, theirs := unixPair(t)
+	mustDo(t, theirs.Close())
+	wantAnswer(t, startWait(ours, make(chan struct{})), true)
+}
+
+// TestWaitStop: closing stop ends the wait with false, and a stop
+// closed before the call returns at once.
+func TestWaitStop(t *testing.T) {
+	ours, _ := unixPair(t)
+	stop := make(chan struct{})
+	got := startWait(ours, stop)
+	wantNoAnswer(t, got, "the call")
+	close(stop)
+	wantAnswer(t, got, false)
+	wantAnswer(t, startWait(ours, stop), false)
+}
+
+// TestWaitClosed: a socket that is closed itself is an error, as for
+// HungUp.
+func TestWaitClosed(t *testing.T) {
+	ours, _ := unixPair(t)
+	mustDo(t, ours.Close())
+	if hup, err := Wait(ours, make(chan struct{})); err == nil {
+		t.Fatalf("Wait on a closed socket = %v, nil, want an error", hup)
+	}
+}
+
+// TestWaitLeavesNothing: once Wait returns, by a hang-up or by stop, the
+// duplicate descriptor is closed and its goroutine has ended, so a
+// stream's wait holds neither past its end (I962).
+func TestWaitLeavesNothing(t *testing.T) {
+	for _, byStop := range []bool{false, true} {
+		ours, theirs := unixPair(t)
+		fds, goroutines := openDescriptors(t), runtime.NumGoroutine()
+		stop := make(chan struct{})
+		got := startWait(ours, stop)
+		wantNoAnswer(t, got, "the call")
+		if byStop {
+			close(stop)
+		} else {
+			mustDo(t, theirs.Close())
+		}
+		wantAnswer(t, got, !byStop)
+		if after := openDescriptors(t); after != fds-boolInt(!byStop) {
+			t.Errorf("stop %v: %d descriptors open after Wait, want %d", byStop, after, fds-boolInt(!byStop))
+		}
+		// startWait's own goroutine ends just after it hands the answer
+		// over, so the count may take a moment to come down.
+		after := runtime.NumGoroutine()
+		for end := time.Now().Add(time.Second); after > goroutines && time.Now().Before(end); after = runtime.NumGoroutine() {
+			runtime.Gosched()
+		}
+		if after > goroutines {
+			t.Errorf("stop %v: %d goroutines after Wait, %d before", byStop, after, goroutines)
+		}
+	}
+}
+
+// boolInt is 1 for true: the peer's own descriptor, which the test
+// closes.
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// openDescriptors counts the process's open descriptors.
+func openDescriptors(t *testing.T) int {
+	t.Helper()
+	entries, err := os.ReadDir("/dev/fd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(entries)
 }
