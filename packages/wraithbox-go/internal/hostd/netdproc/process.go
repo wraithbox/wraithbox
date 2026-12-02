@@ -396,8 +396,9 @@ func (p *proc) Exited() <-chan struct{} { return p.exited }
 
 // Stop implements vm.NetworkRun: it closes the control channel, which
 // ends wb-netd with status 0, and kills a wb-netd that doesn't exit
-// within Config.StopTimeout. Its ends of the channels close with it, so the
-// readers end once they read what it left. Only then are the VM's runs
+// within Config.StopTimeout. Once it exited, the readers read what it
+// left and stop, also when a copy of its end is still open elsewhere.
+// Only then are the VM's runs
 // ended (events.Hub.End) and its accounting stopped.
 func (p *proc) Stop() []audit.OpenRun {
 	p.periodMu.Lock()
@@ -421,6 +422,11 @@ func (p *proc) Stop() []audit.OpenRun {
 	// The receiver reads what wb-netd left, up to what is left of the
 	// allowance, and stops, so the stop doesn't wait for a hold.
 	p.receiver.SenderGone()
+	// The accounting reader reads what wb-netd left and stops, so the
+	// stop doesn't wait for a copy of wb-netd's end that it sent away
+	// to close (S04-08-records-and-bounds, "Accounting records";
+	// SEC13-bounded-resources).
+	p.reader.SenderGone()
 	<-p.receiver.Done()
 	<-p.reader.Done()
 	runs := p.s.cfg.Events.End(p.vm)

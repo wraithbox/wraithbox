@@ -2,6 +2,7 @@ package egress
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/netip"
@@ -27,16 +28,21 @@ const own = "1.2.3-dev+abc"
 const wait = 3 * time.Second
 
 // fakeConn hands Recv the pushed messages, then io.EOF once its input
-// is closed, or os.ErrClosed once Close was called. It records each
-// record sent and whether a descriptor came with it.
+// is closed, or os.ErrClosed once Close was called. A read deadline set
+// to now or earlier wakes one waiting Recv with os.ErrDeadlineExceeded.
+// TryRecv takes a pushed message without waiting, and once endless is
+// set, hands out that record each time. It records each record sent
+// and whether a descriptor came with it.
 type fakeConn struct {
 	in     chan received
 	sent   chan sent
 	closed chan struct{}
+	wake   chan struct{}
 	once   sync.Once
 
 	mu      sync.Mutex
 	sendErr error
+	endless []byte
 }
 
 type received struct {
@@ -50,7 +56,10 @@ type sent struct {
 }
 
 func newFakeConn() *fakeConn {
-	return &fakeConn{in: make(chan received, 64), sent: make(chan sent, 64), closed: make(chan struct{})}
+	return &fakeConn{
+		in: make(chan received, 64), sent: make(chan sent, 64),
+		closed: make(chan struct{}), wake: make(chan struct{}, 1),
+	}
 }
 
 func (c *fakeConn) push(record []byte) { c.in <- received{m: &fdchan.Message{Record: record}} }
@@ -71,7 +80,27 @@ func (c *fakeConn) Recv() (*fdchan.Message, error) {
 		return r.m, r.err
 	case <-c.closed:
 		return nil, os.ErrClosed
+	case <-c.wake:
+		return nil, fmt.Errorf("read: %w", os.ErrDeadlineExceeded)
 	}
+}
+
+func (c *fakeConn) TryRecv() (*fdchan.Message, error) {
+	c.mu.Lock()
+	endless := c.endless
+	c.mu.Unlock()
+	select {
+	case r, ok := <-c.in:
+		if !ok {
+			return nil, io.EOF
+		}
+		return r.m, r.err
+	default:
+	}
+	if endless != nil {
+		return &fdchan.Message{Record: endless}, nil
+	}
+	return nil, fdchan.ErrNoMessage
 }
 
 func (c *fakeConn) Send(record []byte, fd syscall.Conn) error {
@@ -85,7 +114,16 @@ func (c *fakeConn) Send(record []byte, fd syscall.Conn) error {
 	return nil
 }
 
-func (c *fakeConn) SetReadDeadline(time.Time) error { return nil }
+func (c *fakeConn) SetReadDeadline(t time.Time) error {
+	if t.IsZero() || t.After(time.Now()) {
+		return nil
+	}
+	select {
+	case c.wake <- struct{}{}:
+	default:
+	}
+	return nil
+}
 
 func (c *fakeConn) Close() error {
 	c.once.Do(func() { close(c.closed) })

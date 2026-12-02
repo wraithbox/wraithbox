@@ -6,38 +6,95 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
 )
 
+// DrainMax is the most records a reader reads once its sender is gone
+// (SenderGone). fdchan sizes a channel's receive buffer for 16 records
+// of egressmsg.MaxRecord bytes and their slack, 81,920 bytes, and each
+// queued datagram takes at least one byte of it. So DrainMax is more
+// than an exited sender can have left, and it bounds a drain that
+// whoever holds a copy of the sender's end keeps filling.
+const DrainMax = 1 << 17
+
 // Reader reads one sender's accounting channel into a State.
 type Reader struct {
 	s    *State
-	conn Conn
+	conn AccountingConn
 	src  Source
 	end  Ender
 	own  string
 	read uint64
 	done chan struct{}
+	// gone is closed once the sender exited, see SenderGone. goneMu
+	// orders it against the reader's own deadlines, so none of them
+	// replaces the one SenderGone sets.
+	gone   chan struct{}
+	goneMu sync.Mutex
 }
 
 // Read sends wb-hostd's version record on conn, the accounting channel
-// of src, and reads it until the sender closes it or a record ends the
-// sender through end. own is wb-hostd's build version.
+// of src, and reads it until the sender closes it, a record ends the
+// sender through end, or SenderGone says the sender exited. own is
+// wb-hostd's build version.
 //
 // wb-hostd reads what is left in the channel after the sender exits,
 // before it starts a new one (S04-08-records-and-bounds, "Accounting
-// records"): wait for Done.
-func (s *State) Read(conn Conn, src Source, end Ender, own string) *Reader {
-	r := &Reader{s: s, conn: conn, src: src, end: end, own: own, done: make(chan struct{})}
+// records"): call SenderGone, then wait for Done.
+func (s *State) Read(conn AccountingConn, src Source, end Ender, own string) *Reader {
+	r := &Reader{
+		s: s, conn: conn, src: src, end: end, own: own,
+		done: make(chan struct{}), gone: make(chan struct{}),
+	}
 	go r.loop()
 	return r
 }
 
 // Done is closed once the reader stops.
 func (r *Reader) Done() <-chan struct{} { return r.done }
+
+// SenderGone tells the reader that its sender has exited. The reader
+// reads what is queued, at most DrainMax records, and stops. So a
+// caller that waits for Done doesn't wait for every copy of the
+// sender's end to close: a copy the sender sent as SCM_RIGHTS, unread
+// in another socket, keeps the channel connected after the exit
+// (S04-08-records-and-bounds, "Accounting records";
+// SEC13-bounded-resources).
+func (r *Reader) SenderGone() {
+	r.goneMu.Lock()
+	defer r.goneMu.Unlock()
+	if r.isGone() {
+		return
+	}
+	close(r.gone)
+	// Wake a Recv that waits. An error is a closed channel, whose Recv
+	// returns at once.
+	_ = r.conn.SetReadDeadline(time.Now())
+}
+
+func (r *Reader) isGone() bool {
+	select {
+	case <-r.gone:
+		return true
+	default:
+		return false
+	}
+}
+
+// setReadDeadline sets the channel's read deadline to t, or to now once
+// the sender is gone.
+func (r *Reader) setReadDeadline(t time.Time) error {
+	r.goneMu.Lock()
+	defer r.goneMu.Unlock()
+	if r.isGone() {
+		t = time.Now()
+	}
+	return r.conn.SetReadDeadline(t)
+}
 
 func (r *Reader) loop() {
 	defer close(r.done)
@@ -46,19 +103,68 @@ func (r *Reader) loop() {
 		return
 	}
 	for {
+		if r.isGone() {
+			r.drain()
+			return
+		}
 		m, err := r.conn.Recv()
+		if errors.Is(err, os.ErrDeadlineExceeded) && r.isGone() {
+			r.drain()
+			return
+		}
 		if err != nil {
 			r.failed(err)
 			return
 		}
-		ref := r.s.Record(r.src, m.Record, m.File != nil)
-		_ = m.Close()
-		if ref != nil {
-			r.refused(ref)
+		if !r.take(m) {
 			return
 		}
-		r.read++
 	}
+}
+
+// take applies one record, and reports whether the reader reads on: a
+// refused record ends the sender.
+func (r *Reader) take(m *fdchan.Message) bool {
+	ref := r.s.Record(r.src, m.Record, m.File != nil)
+	_ = m.Close()
+	if ref != nil {
+		r.refused(ref)
+		return false
+	}
+	r.read++
+	return true
+}
+
+// drain reads what a gone sender left, until the channel is empty, a
+// record ends the sender, or DrainMax records are read. It applies each
+// record as the loop does, so the records it reads are accounted, and
+// logs where it stopped with RuleSenderGone. The channel closes after
+// it, so a write after the drain fails, and records past DrainMax are
+// left unread.
+func (r *Reader) drain() {
+	for n := range DrainMax {
+		m, err := r.conn.TryRecv()
+		if errors.Is(err, fdchan.ErrNoMessage) {
+			r.drained(slog.LevelInfo, "accounting channel drained, its sender is gone", "stop", n)
+			return
+		}
+		if err != nil {
+			r.failed(err)
+			return
+		}
+		if !r.take(m) {
+			return
+		}
+	}
+	r.drained(slog.LevelWarn, "accounting channel drained up to its bound, the rest left unread", "refuse", DrainMax)
+}
+
+// drained logs the end of a drain that read n records.
+func (r *Reader) drained(level slog.Level, msg, decision string, n int) {
+	r.s.log.LogAttrs(context.Background(), level, msg,
+		slog.String("rule", RuleSenderGone), slog.String("decision", decision),
+		slog.String("sender", r.src.String()), slog.String("vm", r.src.VM),
+		slog.Int("drained", n), slog.Uint64("records", r.read), slog.Int("bound", DrainMax))
 }
 
 // versions sends wb-hostd's version record and checks that the sender's
@@ -69,11 +175,15 @@ func (r *Reader) versions() bool {
 		r.endSender(RuleAccountingFailed, "send-version", err.Error())
 		return false
 	}
-	if err := r.conn.SetReadDeadline(time.Now().Add(hostversion.Timeout)); err != nil {
+	if err := r.setReadDeadline(time.Now().Add(hostversion.Timeout)); err != nil {
 		r.endSender(RuleAccountingFailed, "deadline", err.Error())
 		return false
 	}
-	m, err := r.conn.Recv()
+	m, err := r.recvVersion()
+	if errors.Is(err, fdchan.ErrNoMessage) {
+		r.drained(slog.LevelInfo, "accounting channel drained, its sender is gone", "stop", 0)
+		return false
+	}
 	if errors.Is(err, os.ErrDeadlineExceeded) {
 		ref := hostversion.RecordTimeout(r.s.log, r.own, err)
 		r.endSender(hostversion.RuleTimeout, "version-record", ref.Error())
@@ -97,11 +207,22 @@ func (r *Reader) versions() bool {
 		r.endSender(rule, "version-record", err.Error())
 		return false
 	}
-	if err := r.conn.SetReadDeadline(time.Time{}); err != nil {
+	if err := r.setReadDeadline(time.Time{}); err != nil {
 		r.endSender(RuleAccountingFailed, "deadline", err.Error())
 		return false
 	}
 	return true
+}
+
+// recvVersion receives the sender's first record. Once the sender is
+// gone, it takes one that is queued without waiting, and returns
+// fdchan.ErrNoMessage when none is.
+func (r *Reader) recvVersion() (*fdchan.Message, error) {
+	m, err := r.conn.Recv()
+	if !errors.Is(err, os.ErrDeadlineExceeded) || !r.isGone() {
+		return m, err
+	}
+	return r.conn.TryRecv()
 }
 
 // failed handles an error of Recv: the sender's exit, or a refusal of
