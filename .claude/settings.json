@@ -61,7 +61,11 @@
       "Bash(mise run vm:clean *)",
       "Bash(codesign -f -s - --entitlements spikes/vm.entitlements .scratch/*)",
       "Bash(mise run campaign)",
-      "Bash(mise run campaign *)"
+      "Bash(mise run campaign start *)",
+      "Bash(mise run campaign status *)",
+      "Bash(mise run campaign wave *)",
+      "Bash(mise run campaign report *)",
+      "Bash(mise run campaign unpick *)"
     ],
     "deny": [
       "Bash(mise run * ::: *)",
