@@ -2,11 +2,7 @@
 
 package main
 
-import (
-	"errors"
-	"log/slog"
-	"path/filepath"
-)
+import "log/slog"
 
 // testDataRoot is <data> of a test build: the needs-vm test builds
 // wb-diskfmt with the tag wbtestdataroot and sets this with
@@ -17,15 +13,10 @@ import (
 // check").
 var testDataRoot string
 
-// init replaces dataDir with the test data root. A test build without
-// an absolute root refuses to start (rulePaths), so it never falls back
-// to the real <data>.
+// init replaces dataDir with the test data root, which testDataDir
+// checks.
 func init() {
 	dataDir = func(log *slog.Logger) (string, error) {
-		if !filepath.IsAbs(testDataRoot) {
-			return "", errors.New("the test build has no absolute test data root")
-		}
-		log.Info("test data root", slog.String("data", testDataRoot))
-		return testDataRoot, nil
+		return testDataDir(log, testDataRoot)
 	}
 }

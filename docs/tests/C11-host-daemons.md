@@ -202,8 +202,11 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
   root"), and runs the test binary as `wb-hostd` from the clone, with
   `<config>` and `<logs>` in `.scratch/go-test-vm`. The test data root
   is a new directory under the system's temporary directory, which the
-  test removes at its end. The test fails when the real `<data>` is
-  made, removed, or changed during the run. Through `wb vm` it checks:
+  test removes at its end. The test fails when the real `<data>`
+  exists at the end and didn't at the start, or the other way round,
+  or when its inode or modification time changed. A file made or
+  removed directly in `<data>` changes the modification time, and one
+  deeper down doesn't. Through `wb vm` it checks:
   - `start` links, `status` shows the guest's version equal to the
     build's and the generation, `tools.img` has a new inode, and the
     boot's time call took under 1 s;
