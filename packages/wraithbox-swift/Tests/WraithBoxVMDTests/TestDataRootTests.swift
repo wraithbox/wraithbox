@@ -33,7 +33,8 @@ struct TestDataRootTests {
 
     @Test("a root of PATH_MAX bytes is refused")
     func overLong() throws {
-        let bytes = [UInt8(ascii: "/")] + [UInt8](repeating: UInt8(ascii: "a"), count: Int(PATH_MAX) - 1)
+        let bytes =
+            [UInt8(ascii: "/")] + [UInt8](repeating: UInt8(ascii: "a"), count: Int(PATH_MAX) - 1)
         try expectRefusal(.testDataInvalid) {
             try TestDataRoot.parse(bytes)
         }
