@@ -38,10 +38,13 @@ const (
 )
 
 // Lease is a lend of the isolated VM's slot to a maintenance VM. It
-// holds the slot until Return. A lease is held in memory only, so a new
-// wb-hostd has none: the maintenance VM's wb-vmd ended with the old
-// wb-hostd's lifeline, and the slot is free again (S06-07-slot-admission,
-// "The lent slot is reserved").
+// holds the slot until Return. The caller calls Return only once the
+// maintenance VM's instance is closed, after StartFailed too: the lease
+// holds no handle on that VM, and a Return while it still runs lets an
+// isolated start run next to it (NFR05-two-macos-vms). A lease is held in
+// memory only, so a new wb-hostd has none: the maintenance VM's wb-vmd
+// ended with the old wb-hostd's lifeline, and the slot is free again
+// (S06-07-slot-admission, "The lent slot is reserved").
 type Lease struct {
 	m     *Manager
 	owner string
@@ -66,14 +69,18 @@ func (l *Lease) Case() LendCase { return l.cause }
 // the slot, and with maintenance-vm-sessions while the isolated VM has a
 // session that is starting, running, paused or ending, a debug shell
 // included, or an open `wb vm admin` connection. A VM that is starting
-// is refused with vm-starting.
+// is refused with vm-starting. Without the Sessions or the
+// AdminConnections hook it is refused with slot-lend-unchecked: a lend
+// goes ahead only once both said the VM is free.
 //
 // The lend begins under the manager's lock, before any stop, and from
 // then every start of the isolated VM is refused with vm-slot-lent ("The
 // lent slot is reserved"). A running isolated VM is stopped cold: no call
-// saves a VM's state before M6.4, and a cold stop of a VM with no
-// session loses no work. Lend returns once the isolated VM is stopped,
-// and the isolated VM isn't started again at Return ("The return").
+// saves a VM's state before V1-M6-release-gate, and a cold stop of a VM
+// with no session loses no work. Lend returns once the isolated VM is
+// stopped, and the isolated VM isn't started again at Return ("The
+// return"). A caller that goes away while Lend waits for a VM that was
+// already stopping gets ctx's error, and the lease is returned.
 //
 // SEC08-proj-isolation: a lend moves a slot, never a VM's disks or
 // identity. The lease carries no bundle, MAC address or generation of
@@ -86,19 +93,17 @@ func (m *Manager) Lend(ctx context.Context, owner string) (*Lease, error) {
 	if r := m.checkRequest(SlotIsolated); r != nil {
 		return nil, m.refuse(ctx, "lend", r)
 	}
-	// The hooks run before the lend begins, as Stop's does: session
-	// admission refuses a VM that isn't running, and a start once the
-	// slot is lent, which closes the window in between.
-	var sessions []Session
-	if m.cfg.Sessions != nil {
-		sessions = m.cfg.Sessions(SlotIsolated)
-	}
-	var admin []AdminConnection
-	if m.cfg.AdminConnections != nil {
-		admin = m.cfg.AdminConnections(SlotIsolated)
+	if m.cfg.Sessions == nil || m.cfg.AdminConnections == nil {
+		// Fail closed: without a hook the manager can't tell that the
+		// isolated VM is free (S06-07-slot-admission, "Lending the isolated
+		// slot").
+		return nil, m.refuse(ctx, "lend", &Refusal{
+			Rule: RuleLendUnchecked, Slot: SlotIsolated, Owner: owner,
+			Message: fmt.Sprintf("can't start %s: wb-hostd can't list the isolated VM's sessions and admin connections, so it doesn't lend the VM's slot", owner),
+		})
 	}
 	l := &Lease{m: m, owner: owner, since: time.Now()}
-	stop, ended, ref := m.beginLend(l, sessions, admin)
+	stop, ended, ref := m.beginLend(l)
 	if ref != nil {
 		return nil, m.refuse(ctx, "lend", ref)
 	}
@@ -111,24 +116,30 @@ func (m *Manager) Lend(ctx context.Context, owner string) (*Lease, error) {
 		// in Stop. The deadlines bound each step.
 		m.stopRun(context.WithoutCancel(ctx), stop, stop.generation)
 	}
-	if ended != nil {
-		<-ended
+	if ended == nil {
+		return l, nil
 	}
-	return l, nil
+	select {
+	case <-ended:
+		return l, nil
+	case <-ctx.Done():
+		l.Return()
+		return nil, ctx.Err()
+	}
 }
 
 // beginLend takes the isolated slot for l. It returns the run to stop
 // cold, or the channel of a run that is already ending, or neither when
 // the VM is stopped.
-func (m *Manager) beginLend(l *Lease, sessions []Session, admin []AdminConnection) (*run, <-chan struct{}, *Refusal) {
+func (m *Manager) beginLend(l *Lease) (*run, <-chan struct{}, *Refusal) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec := m.slots[SlotIsolated]
 	if rec.lease != nil {
 		return nil, nil, maintenanceRunningRefusal(rec, l.owner)
 	}
-	if len(sessions) > 0 || len(admin) > 0 {
-		return nil, nil, maintenanceSessionsRefusal(rec, l.owner, sessions, admin)
+	if r := m.inUseLocked(rec, l.owner); r != nil {
+		return nil, nil, r
 	}
 	switch rec.phase {
 	case PhaseStopped:
@@ -158,13 +169,32 @@ func (m *Manager) beginLend(l *Lease, sessions []Session, admin []AdminConnectio
 	l.cause = LendIsolatedIdle
 	rec.lease = l
 	rec.phase = PhaseStopping
+	// The run's stop record names the lend, as forceLocked's names its
+	// cause.
+	rec.run.rule = RuleSlotLend
 	return rec.run, nil, nil
 }
 
-// Return ends the lease, and the isolated VM's slot is free again. The
-// isolated VM isn't started: one stopped cold stays stopped until its
-// next session starts it (S06-07-slot-admission, "The return"). A second
-// Return does nothing.
+// inUseLocked refuses the lend while the isolated VM has a live session,
+// a debug shell or an open admin connection. Callers hold m.mu, so the
+// hooks' answer and the move to stopping are one decision: session
+// admission registers a session before it reads the VM's phase, so a
+// session is either listed here or reads stopping and is refused
+// (S06-07-slot-admission, "Lending the isolated slot").
+func (m *Manager) inUseLocked(rec *slotRecord, owner string) *Refusal {
+	sessions := m.cfg.Sessions(SlotIsolated)
+	admin := m.cfg.AdminConnections(SlotIsolated)
+	if len(sessions) == 0 && len(admin) == 0 {
+		return nil
+	}
+	return maintenanceSessionsRefusal(rec, owner, sessions, admin)
+}
+
+// Return ends the lease, and the isolated VM's slot is free again. Call
+// it only once the maintenance VM's instance is closed, after StartFailed
+// too. The isolated VM isn't started: one stopped cold stays stopped
+// until its next session starts it (S06-07-slot-admission, "The return").
+// A second Return does nothing.
 func (l *Lease) Return() {
 	l.once.Do(func() {
 		m := l.m
@@ -187,6 +217,9 @@ func (l *Lease) Return() {
 // session VM's is (S06-07-slot-admission, "Other software").
 func (l *Lease) StartFailed(ctx context.Context, err error) error {
 	m := l.m
+	if err == nil {
+		err = errors.New("the start failed without an error")
+	}
 	ref := providerRefusal(SlotIsolated, 0, "start", err)
 	ref.Owner = l.owner
 	ref.Message = fmt.Sprintf("the VM of %s failed to start: %s", l.owner, BoundText(err.Error()))

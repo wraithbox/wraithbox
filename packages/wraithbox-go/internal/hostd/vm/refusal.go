@@ -106,6 +106,10 @@ const (
 	// holds its slot (S06-07-slot-admission, "The lent slot is
 	// reserved").
 	RuleSlotLent Rule = "vm-slot-lent"
+	// RuleLendUnchecked: a lend while the Sessions or the
+	// AdminConnections hook is missing, so the manager can't tell that
+	// the isolated VM is free.
+	RuleLendUnchecked Rule = "slot-lend-unchecked"
 	// RuleSlotLend is logged and recorded, never returned: the rule of
 	// an accepted lend, and of the cold stop it makes.
 	RuleSlotLend Rule = "slot-lend"
@@ -234,7 +238,7 @@ var ownRules = map[Rule]bool{
 	RuleGuestPort: true, RuleStartTimeout: true, RuleStoppedUnexpectedly: true,
 	RuleResetting: true, RuleDataDiskFailed: true, RuleStart: true, RuleStop: true,
 	RuleMaintenanceSessions: true, RuleMaintenanceRunning: true, RuleSlotLent: true,
-	RuleSlotLend: true, RuleSlotReturn: true,
+	RuleSlotLend: true, RuleSlotReturn: true, RuleLendUnchecked: true,
 }
 
 // foreignPrefixes are the rule prefixes of the data disk steps and of
