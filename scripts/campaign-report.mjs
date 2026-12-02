@@ -98,6 +98,48 @@ export function specsOf(/** @type {Pr} */ pr) {
 	return [...found].sort();
 }
 
+/**
+ * A harness path (docs/agents/campaigns.md, "What may ride the train"),
+ * as the `wave` skill's train merge check greps for it. A new Go module
+ * or Swift package isn't visible in a file name: the "Specs and
+ * contracts" column names a changed go.mod or Package.swift.
+ */
+const HARNESS = /^(\.claude\/|AGENTS\.md$|CLAUDE\.md$|\.github\/|\.mise\.toml$|\.golangci\.yml$|\.swiftlint\.yml$|\.vale\.ini$|osv-scanner\.toml$|scripts\/)|\.entitlements$/;
+const VALE_VOCABULARY = '.vale/styles/config/vocabularies/wraithbox/accept.txt';
+
+/** The harness paths a pull request changes. */
+export function harnessFilesOf(/** @type {Pr} */ pr) {
+	return pr.files
+		.map((f) => f.path)
+		.filter((p) => HARNESS.test(p) || (p.startsWith('.vale/') && p !== VALE_VOCABULARY));
+}
+
+/**
+ * The maintainer's picks, and each pull request against a train that
+ * changes a harness path (docs/agents/campaigns.md, "The report").
+ * @param {import('./campaign.mjs').Ledger} ledger @param {Pr[]} prs
+ */
+function picksSection(ledger, prs) {
+	const picked = ledger.picked ?? [];
+	const picks = picked.length
+		? picked.map((p) => `I${p.issue} (${p.at.slice(0, 16).replace('T', ' ')} UTC)`).join(', ')
+		: 'none';
+	const harness = prs
+		.filter((pr) => pr.baseRefName.startsWith('train/') && pr.state !== 'CLOSED')
+		.map((pr) => ({ pr, files: harnessFilesOf(pr) }))
+		.filter(({ files }) => files.length);
+	const rows = harness.map(
+		({ pr, files }) => `- PR${pr.number} (${placeOf(pr)}, closes ${closes(pr.body).map((n) => `I${n}`).join(', ') || 'none'}): ${files.map((f) => `\`${f}\``).join(', ')}`,
+	);
+	return [
+		`Issues the maintainer picked for this campaign: ${picks}.`,
+		'',
+		'Pull requests on the train that change a harness path:',
+		'',
+		rows.length ? rows.join('\n') : 'None.',
+	].join('\n');
+}
+
 /** @param {number} n */
 function money(n) {
 	return `$${n.toFixed(2)}`;
@@ -107,6 +149,16 @@ function money(n) {
 function list(items, empty) {
 	if (!items.length) return empty;
 	return items.map((item) => `- ${item.replace(/\s*\n\s*/g, ' ').trim()}`).join('\n');
+}
+
+/**
+ * The hours row's name. A resume restarts the hours clock, and the other
+ * limits count from the start.
+ * @param {import('./campaign.mjs').Ledger} ledger
+ */
+function hoursLabel(ledger) {
+	const last = ledger.resumes?.at(-1);
+	return last ? `Hours since resumed ${last.at.slice(0, 16).replace('T', ' ')} UTC` : 'Hours';
 }
 
 /**
@@ -120,7 +172,7 @@ function budgetTable(ledger, spent) {
 	return [
 		'| Limit | Spent | Of |',
 		'|---|---|---|',
-		row('Hours', spent.hours.toFixed(1), String(limits.hours)),
+		row(hoursLabel(ledger), spent.hours.toFixed(1), String(limits.hours)),
 		row('Dollars', money(spent.usd), money(limits.usd)),
 		row('Issues', String(spent.issues), String(limits.issues)),
 		row('Pull requests', String(spent.prs), String(limits.prs)),
@@ -198,6 +250,10 @@ ${budgetTable(ledger, spent)}
 
 ${prTable(sorted)}
 
+## Picks and harness changes
+
+${picksSection(ledger, sorted)}
+
 ## Choices to veto
 
 To veto a pull request on the train, comment \`veto #<pr>\` on ${trainPr}.
@@ -236,6 +292,10 @@ description: ${JSON.stringify(narrative.description)}
 **${status}.** Train \`${ledger.train}\` in ${trainPr}. To veto a pull request on the train, comment \`veto #<pr>\` on ${trainPr}.
 
 ${body.trim()}
+
+## Picks and harness changes
+
+${picksSection(ledger, sorted)}
 
 ## The run
 

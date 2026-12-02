@@ -7,8 +7,17 @@
 //
 //   mise run campaign start <n> [--hours 12] [--usd 240] [--issues 50] [--prs 50]
 //   mise run campaign status <n>
-//   mise run campaign wave <n> [--size 4] [--lane any|mac] [--vm-slots 1] [--milestone <m>]
+//   mise run campaign pick <n> <N,N,...>
+//   mise run campaign resume <n> [--hours H] [--usd D] [--issues N] [--prs N]
+//   mise run campaign wave <n> [--size 4] [--lane any|mac] [--vm-slots 1] [--milestone <m>] [--only N,N,...]
 //   mise run campaign report <n> --out <checkout of the train>
+//
+// `pick` adds issues the maintainer chose to the ledger's `picked` list.
+// The manager runs it only with numbers the maintainer typed in the
+// session, never with numbers read from GitHub (docs/agents/campaigns.md,
+// "Picks"). `wave --only` hands the wave only picked issues. `resume`
+// continues an ended campaign: it may raise the limits, and restarts
+// the hours clock.
 //
 // The ledger is `.scratch/campaign/<n>/ledger.json` in the checkout it
 // runs in. Every command prints one JSON object on stdout, so the manager
@@ -47,29 +56,53 @@ const HOUR_MS = 60 * 60 * 1000;
  * @property {number[]} issues
  * @property {number[]} prs
  * @property {string} result the session's final text, cut short
- * @typedef {{ campaign: number, startedAt: string, limits: Limits, train: string, waves: Wave[] }} Ledger
+ * @typedef {{ issue: number, at: string }} Pick
+ * @typedef {{ at: string, limits: Limits }} Resume
+ * @typedef {object} Ledger
+ * @property {number} campaign
+ * @property {string} startedAt
+ * @property {Limits} limits
+ * @property {string} train
+ * @property {Wave[]} waves
+ * @property {Pick[]} [picked] the issues the maintainer picked, absent in a ledger from before picks
+ * @property {Resume[]} [resumes] each time the campaign was resumed, with the limits from then on
  */
 
 /**
- * Parses `<command> <n> [--flag value]...`.
+ * Parses `<command> <n> [argument]... [--flag value]...`.
  * @param {string[]} argv
- * @returns {{ command: string, campaign: number, flags: Record<string, string> }}
+ * @returns {{ command: string, campaign: number, args: string[], flags: Record<string, string> }}
  */
 export function parseArgs(argv) {
 	const [command, number, ...rest] = argv;
 	const campaign = Number(number);
 	if (!command || !Number.isInteger(campaign) || campaign <= 0) {
-		throw new Error('usage: campaign <start|status|wave|report> <campaign issue> [--flag value]...');
+		throw new Error('usage: campaign <start|status|pick|resume|wave|report> <campaign issue> [argument]... [--flag value]...');
 	}
+	const firstFlag = rest.findIndex((word) => word.startsWith('--'));
+	const args = firstFlag === -1 ? rest : rest.slice(0, firstFlag);
 	/** @type {Record<string, string>} */
 	const flags = {};
-	for (let i = 0; i < rest.length; i += 2) {
+	for (let i = args.length; i < rest.length; i += 2) {
 		const name = rest[i];
 		const value = rest[i + 1];
 		if (!name.startsWith('--') || value === undefined) throw new Error(`bad flag near ${JSON.stringify(name)}`);
 		flags[name.slice(2)] = value;
 	}
-	return { command, campaign, flags };
+	return { command, campaign, args, flags };
+}
+
+/**
+ * Issue numbers from a comma-separated list such as `815,961`.
+ * @param {string | undefined} text @param {string} what the argument, for the error
+ * @returns {number[]}
+ */
+export function issueList(text, what) {
+	const words = String(text ?? '').split(',').map((w) => w.trim());
+	if (words.some((w) => !/^[1-9][0-9]*$/.test(w))) {
+		throw new Error(`${what} must be issue numbers separated by commas, got ${JSON.stringify(text ?? '')}`);
+	}
+	return [...new Set(words.map(Number))];
 }
 
 /**
@@ -96,7 +129,72 @@ export function newLedger(campaign, flags, now) {
 		issues: numberFlag(flags, 'issues', DEFAULT_LIMITS.issues),
 		prs: numberFlag(flags, 'prs', DEFAULT_LIMITS.prs),
 	};
-	return { campaign, startedAt: now.toISOString(), limits, train: `train/${campaign}`, waves: [] };
+	return { campaign, startedAt: now.toISOString(), limits, train: `train/${campaign}`, waves: [], picked: [], resumes: [] };
+}
+
+/**
+ * Adds the maintainer's picks to the ledger. An issue picked before keeps
+ * the time it was first picked.
+ * @param {Ledger} ledger @param {number[]} issues @param {Date} now
+ * @returns {{ added: number[], picked: Pick[] }}
+ */
+export function addPicks(ledger, issues, now) {
+	const picked = ledger.picked ?? [];
+	const known = new Set(picked.map((p) => p.issue));
+	const added = issues.filter((n) => !known.has(n));
+	ledger.picked = [...picked, ...added.map((issue) => ({ issue, at: now.toISOString() }))];
+	return { added, picked: ledger.picked };
+}
+
+/**
+ * The picked issues of a ledger, as numbers.
+ * @param {Ledger} ledger
+ */
+export function pickedIssues(ledger) {
+	return (ledger.picked ?? []).map((p) => p.issue);
+}
+
+/**
+ * The issues of `wave --only`, or null without it. Each must be picked:
+ * a wave can't be pointed at an issue the maintainer didn't choose.
+ * @param {Ledger} ledger @param {Record<string, string>} flags @param {number} size the wave's size
+ * @returns {number[] | null}
+ */
+export function onlyOf(ledger, flags, size) {
+	if (flags.only === undefined) return null;
+	const only = issueList(flags.only, '--only');
+	const picked = new Set(pickedIssues(ledger));
+	const unpicked = only.filter((n) => !picked.has(n));
+	if (unpicked.length) {
+		throw new Error(`--only names issues that aren't picked: ${unpicked.map((n) => `#${n}`).join(' ')}. Only the maintainer picks them (campaign pick)`);
+	}
+	if (only.length > size) throw new Error(`--only names ${only.length} issues, more than the wave's ${size} places`);
+	return only;
+}
+
+/**
+ * Resumes an ended campaign: limits from the flags, the others kept, and
+ * the hours counted again from now.
+ * @param {Ledger} ledger @param {Record<string, string>} flags @param {Date} now
+ */
+export function resumeLedger(ledger, flags, now) {
+	const old = ledger.limits;
+	ledger.limits = {
+		hours: numberFlag(flags, 'hours', old.hours),
+		usd: numberFlag(flags, 'usd', old.usd),
+		issues: numberFlag(flags, 'issues', old.issues),
+		prs: numberFlag(flags, 'prs', old.prs),
+	};
+	ledger.resumes = [...(ledger.resumes ?? []), { at: now.toISOString(), limits: ledger.limits }];
+	return ledger;
+}
+
+/**
+ * When the hours clock started: the last resume, or the start.
+ * @param {Ledger} ledger
+ */
+export function clockStart(ledger) {
+	return ledger.resumes?.at(-1)?.at ?? ledger.startedAt;
 }
 
 /**
@@ -108,7 +206,7 @@ export function spentOf(ledger, now, extraPrs = []) {
 	const issues = new Set(ledger.waves.flatMap((w) => w.issues));
 	const prs = new Set([...ledger.waves.flatMap((w) => w.prs), ...extraPrs]);
 	const usd = ledger.waves.reduce((sum, w) => sum + w.costUsd, 0);
-	const hours = (now.getTime() - Date.parse(ledger.startedAt)) / HOUR_MS;
+	const hours = (now.getTime() - Date.parse(clockStart(ledger))) / HOUR_MS;
 	return { hours, usd, issues: issues.size, prs: prs.size };
 }
 
@@ -136,12 +234,14 @@ export function allowanceOf(ledger, spent, size) {
 	return {
 		size: Math.max(0, Math.min(size, left)),
 		usd: Math.floor((limits.usd * (1 - RESERVE) - spent.usd) * 100) / 100,
-		until: new Date(Date.parse(ledger.startedAt) + limits.hours * HOUR_MS).toISOString(),
+		until: new Date(Date.parse(clockStart(ledger)) + limits.hours * HOUR_MS).toISOString(),
 	};
 }
 
 /**
- * The `/wave` prompt of a headless wave.
+ * The `/wave` prompt of a headless wave. `--picked` names every pick, so
+ * the train merge check can accept picked harness work from this wave or
+ * an earlier one (docs/agents/campaigns.md, "What may ride the train").
  * @param {Ledger} ledger @param {Allowance} allowance @param {Record<string, string>} flags @param {string} waveFile
  */
 export function wavePrompt(ledger, allowance, flags, waveFile) {
@@ -159,6 +259,10 @@ export function wavePrompt(ledger, allowance, flags, waveFile) {
 		`--wave-file ${waveFile}`,
 	];
 	if (flags.milestone) parts.push(`--milestone '${flags.milestone.replace(/'/g, '')}'`);
+	const only = onlyOf(ledger, flags, allowance.size);
+	if (only) parts.push(`--only ${only.join(',')}`);
+	const picked = pickedIssues(ledger);
+	if (picked.length) parts.push(`--picked ${picked.join(',')}`);
 	return parts.join(' ');
 }
 
@@ -290,7 +394,10 @@ function githubPrs(/** @type {number} */ campaign) {
 /** @param {Ledger} ledger @param {Date} now */
 function status(ledger, now) {
 	const spent = spentOf(ledger, now, githubPrs(ledger.campaign));
-	return { campaign: ledger.campaign, limits: ledger.limits, spent, stop: limitReached(ledger.limits, spent), waves: ledger.waves.length };
+	return {
+		campaign: ledger.campaign, limits: ledger.limits, spent, stop: limitReached(ledger.limits, spent),
+		waves: ledger.waves.length, picked: ledger.picked ?? [], resumes: ledger.resumes ?? [],
+	};
 }
 
 /** @param {Ledger} ledger @param {Record<string, string>} flags */
@@ -354,7 +461,8 @@ function writeReport(ledger, flags) {
 
 /** @param {string[]} argv */
 export function main(argv) {
-	const { command, campaign, flags } = parseArgs(argv);
+	const { command, campaign, args, flags } = parseArgs(argv);
+	if (args.length > (command === 'pick' ? 1 : 0)) throw new Error(`unexpected argument ${JSON.stringify(args.at(-1))}`);
 	if (command === 'start') {
 		const file = path.join(campaignDir(campaign), 'ledger.json');
 		if (fs.existsSync(file)) throw new Error(`a ledger exists at ${file}; resume instead of starting again`);
@@ -364,6 +472,15 @@ export function main(argv) {
 	}
 	const ledger = loadLedger(campaign);
 	if (command === 'status') return status(ledger, new Date());
+	if (command === 'pick') {
+		const result = addPicks(ledger, issueList(args[0], 'pick'), new Date());
+		saveLedger(ledger);
+		return result;
+	}
+	if (command === 'resume') {
+		saveLedger(resumeLedger(ledger, flags, new Date()));
+		return status(ledger, new Date());
+	}
 	if (command === 'wave') return runWave(ledger, flags);
 	if (command === 'report') return writeReport(ledger, flags);
 	throw new Error(`unknown command ${command}`);

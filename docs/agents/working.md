@@ -67,7 +67,9 @@ in `planning.md`, and spikes in `spikes.md`.
    `Released: <branch>` with what is left, and unassign.
 4. **Branch.** `<type>/<n>-<slug>` from `origin/<base>`. The base is
    `main`, or in a campaign its train (`campaigns.md`), and a change to a
-   harness path always goes against `main`. `<type>` is
+   harness path goes against `main`, unless the maintainer picked the
+   issue for the campaign and the change leaves the agents' own
+   controls alone (`campaigns.md`, "What may ride the train"). `<type>` is
    the Conventional Commits type (`feat/14-netd-dhcp`,
    `fix/21-relay-resize`, `docs/30-spec-007-dns`). Spikes use
    `spike/x<k>-<slug>` (`spikes.md`).

@@ -3,18 +3,25 @@
 // functions only: nothing runs claude or gh. Run with
 // `mise run scripts:test`.
 import { describe, expect, test } from 'bun:test';
-import { closes, escape, firstApproved, placeOf, renderReport, roundsOf, specsOf } from './campaign-report.mjs';
+import { closes, escape, firstApproved, harnessFilesOf, placeOf, renderReport, roundsOf, specsOf } from './campaign-report.mjs';
 import {
+	addPicks,
 	allowanceOf,
 	campaignPrs,
 	claudeArgs,
+	clockStart,
 	DEFAULT_LIMITS,
+	issueList,
 	limitReached,
+	main,
 	newLedger,
 	numberFlag,
+	onlyOf,
 	parseArgs,
+	pickedIssues,
 	readSession,
 	readWaveFile,
+	resumeLedger,
 	spentOf,
 	waveEnv,
 	wavePrompt,
@@ -46,8 +53,12 @@ describe('parseArgs', () => {
 		expect(parseArgs(['wave', '602', '--size', '5', '--lane', 'mac'])).toEqual({
 			command: 'wave',
 			campaign: 602,
+			args: [],
 			flags: { size: '5', lane: 'mac' },
 		});
+	});
+	test('reads arguments before the flags', () => {
+		expect(parseArgs(['pick', '954', '815,961'])).toEqual({ command: 'pick', campaign: 954, args: ['815,961'], flags: {} });
 	});
 	test('refuses a missing or bad campaign number', () => {
 		expect(() => parseArgs(['wave'])).toThrow(/usage/);
@@ -56,7 +67,11 @@ describe('parseArgs', () => {
 	});
 	test('refuses a flag without a value', () => {
 		expect(() => parseArgs(['wave', '602', '--size'])).toThrow(/bad flag/);
-		expect(() => parseArgs(['wave', '602', 'size', '4'])).toThrow(/bad flag/);
+		expect(() => parseArgs(['pick', '602', '--size', '4', '815'])).toThrow(/bad flag/);
+	});
+	test('only pick takes an argument, and only one', () => {
+		expect(() => main(['wave', '602', 'size', '4'])).toThrow(/unexpected argument/);
+		expect(() => main(['pick', '602', '815', '961'])).toThrow(/unexpected argument/);
 	});
 });
 
@@ -88,6 +103,100 @@ describe('limits', () => {
 		const spent = { hours: 1, usd: 0, issues: 0, prs: 0 };
 		expect(limitReached(limits, { ...spent, usd: 226.9 })).toBeNull();
 		expect(limitReached(limits, { ...spent, usd: 227.1 })).toMatch(/^dollars/);
+	});
+});
+
+describe('picks', () => {
+	test('issueList reads comma-separated issue numbers once each', () => {
+		expect(issueList('815, 961,815', 'pick')).toEqual([815, 961]);
+	});
+	test('issueList refuses anything else', () => {
+		for (const bad of [undefined, '', '815,', '#815', '0', '-3', '8.5', '815 961']) {
+			expect(() => issueList(bad, 'pick')).toThrow(/issue numbers/);
+		}
+	});
+	test('pick adds issues with the time, and keeps the first time of a repeat', () => {
+		const ledger = newLedger(954, {}, start);
+		expect(addPicks(ledger, [815, 961], start).added).toEqual([815, 961]);
+		const again = addPicks(ledger, [961, 970], hoursLater(1));
+		expect(again.added).toEqual([970]);
+		expect(ledger.picked).toEqual([
+			{ issue: 815, at: start.toISOString() },
+			{ issue: 961, at: start.toISOString() },
+			{ issue: 970, at: hoursLater(1).toISOString() },
+		]);
+		expect(pickedIssues(ledger)).toEqual([815, 961, 970]);
+	});
+	test('a ledger from before picks has none, and takes them', () => {
+		const old = /** @type {any} */ ({ campaign: 954, startedAt: start.toISOString(), limits: { ...DEFAULT_LIMITS }, train: 'train/954', waves: [] });
+		expect(pickedIssues(old)).toEqual([]);
+		addPicks(old, [972], start);
+		expect(pickedIssues(old)).toEqual([972]);
+	});
+});
+
+describe('wave --only', () => {
+	const ledger = newLedger(954, {}, start);
+	addPicks(ledger, [815, 961, 970], start);
+	test('without --only, the wave picks as before', () => {
+		expect(onlyOf(ledger, {}, 5)).toBeNull();
+	});
+	test('takes picked issues', () => {
+		expect(onlyOf(ledger, { only: '970,815' }, 5)).toEqual([970, 815]);
+	});
+	test('refuses an issue that is not picked, and names it', () => {
+		expect(() => onlyOf(ledger, { only: '970,999' }, 5)).toThrow(/aren't picked: #999\b/);
+		expect(() => onlyOf(newLedger(954, {}, start), { only: '815' }, 5)).toThrow(/aren't picked: #815/);
+	});
+	test('refuses more issues than the wave has places', () => {
+		expect(() => onlyOf(ledger, { only: '815,961,970' }, 2)).toThrow(/more than the wave's 2 places/);
+	});
+	test('the prompt carries --only and every pick, which exempts them from the cutoff', () => {
+		const allowance = { size: 5, usd: 100, until: hoursLater(12).toISOString() };
+		const prompt = wavePrompt(ledger, allowance, { lane: 'mac', 'vm-slots': '2', only: '970,815' }, '/w/wave-3.json');
+		expect(prompt).toBe(
+			`/wave 5 --campaign 954 --train train/954 --lane mac --vm-slots 2 --until ${allowance.until} --wave-file /w/wave-3.json --only 970,815 --picked 815,961,970`,
+		);
+		// 970 is numbered above the campaign issue: the dispatcher takes it
+		// because it is on --picked (the wave skill, "Campaign mode").
+		expect(prompt).toContain('--only 970,815');
+	});
+	test('a prompt with picks but no --only still names the picks for the merge check', () => {
+		const allowance = { size: 4, usd: 100, until: hoursLater(12).toISOString() };
+		const prompt = wavePrompt(ledger, allowance, {}, 'f');
+		expect(prompt).not.toContain('--only');
+		expect(prompt.endsWith('--picked 815,961,970')).toBe(true);
+	});
+	test('a refused --only starts no wave', () => {
+		const allowance = { size: 4, usd: 100, until: hoursLater(12).toISOString() };
+		expect(() => wavePrompt(ledger, allowance, { only: '962' }, 'f')).toThrow(/aren't picked: #962/);
+	});
+});
+
+describe('resume', () => {
+	test('an ended campaign past its hours resumes with the hours counted again', () => {
+		const ledger = newLedger(954, { hours: '10', usd: '300' }, start);
+		ledger.waves.push(wave({ issues: [1, 2], prs: [10], costUsd: 112.84 }));
+		const resumedAt = hoursLater(14);
+		expect(limitReached(ledger.limits, spentOf(ledger, resumedAt))).toMatch(/^hours/);
+		resumeLedger(ledger, { hours: '6' }, resumedAt);
+		expect(clockStart(ledger)).toBe(resumedAt.toISOString());
+		expect(ledger.limits).toEqual({ hours: 6, usd: 300, issues: 50, prs: 50 });
+		const spent = spentOf(ledger, hoursLater(15));
+		expect(spent).toMatchObject({ hours: 1, usd: 112.84, issues: 2, prs: 1 });
+		expect(limitReached(ledger.limits, spent)).toBeNull();
+		expect(allowanceOf(ledger, spent, 5).until).toBe(hoursLater(20).toISOString());
+	});
+	test('a resume keeps the limits it is not given, and each resume is recorded', () => {
+		const ledger = newLedger(954, { hours: '10' }, start);
+		resumeLedger(ledger, {}, hoursLater(11));
+		resumeLedger(ledger, { usd: '400' }, hoursLater(12));
+		expect(ledger.resumes?.map((r) => r.limits.usd)).toEqual([240, 400]);
+		expect(clockStart(ledger)).toBe(hoursLater(12).toISOString());
+		expect(() => resumeLedger(ledger, { hours: '0' }, hoursLater(13))).toThrow(/positive/);
+	});
+	test('a ledger never resumed counts from its start', () => {
+		expect(clockStart(newLedger(954, {}, start))).toBe(start.toISOString());
 	});
 });
 
@@ -190,6 +299,29 @@ describe('report helpers', () => {
 		expect(firstApproved(pr({ reviews }))).toBe(false);
 		expect(firstApproved(pr({}))).toBeNull();
 	});
+	test('harnessFilesOf names harness paths, and not the Vale vocabulary', () => {
+		const files = [
+			{ path: '.claude/agents/builder.md' },
+			{ path: 'AGENTS.md' },
+			{ path: '.github/workflows/ci.yml' },
+			{ path: '.mise.toml' },
+			{ path: 'scripts/campaign.mjs' },
+			{ path: 'spikes/vm.entitlements' },
+			{ path: '.vale/styles/ai-tells/Dash.yml' },
+			{ path: '.vale/styles/config/vocabularies/wraithbox/accept.txt' },
+			{ path: 'packages/wraithbox-go/scripts/x.go' },
+			{ path: 'docs/agents/campaigns.md' },
+		];
+		expect(harnessFilesOf(pr({ files }))).toEqual([
+			'.claude/agents/builder.md',
+			'AGENTS.md',
+			'.github/workflows/ci.yml',
+			'.mise.toml',
+			'scripts/campaign.mjs',
+			'spikes/vm.entitlements',
+			'.vale/styles/ai-tells/Dash.yml',
+		]);
+	});
 	test('specsOf names spec pages by bare ID and contracts by file', () => {
 		const files = [
 			{ path: 'docs/spec/S07-egress-gateway/S07-15-allowed-streams.md' },
@@ -256,6 +388,35 @@ describe('renderReport', () => {
 		expect(ended).toContain('| PR7 | I5 |');
 		expect(ended).not.toContain('## Choices to veto');
 		expect(ended.trimEnd().endsWith('</details>')).toBe(true);
+	});
+	test('lists no picks and no harness changes when there are none', () => {
+		expect(page).toContain('## Picks and harness changes\n\nIssues the maintainer picked for this campaign: none.');
+		expect(page).toContain('Pull requests on the train that change a harness path:\n\nNone.');
+	});
+	test('lists the picks and each pull request on the train that changes a harness path', () => {
+		const picked = newLedger(602, {}, start);
+		addPicks(picked, [969, 971], hoursLater(1));
+		const harnessPrs = [
+			...prs,
+			{ number: 8, title: 'ci: windows leg', state: 'MERGED', baseRefName: 'train/602', body: 'Closes #971', files: [{ path: '.github/workflows/ci.yml' }, { path: 'docs/spec/S02.md' }], reviews: [] },
+			{ number: 9, title: 'ci: lint', state: 'OPEN', baseRefName: 'train/602', body: 'Closes #969', files: [{ path: '.mise.toml' }], reviews: [] },
+			{ number: 10, title: 'agents', state: 'OPEN', baseRefName: 'main', body: 'Closes #973', files: [{ path: '.claude/skills/x.md' }], reviews: [] },
+			{ number: 11, title: 'gone', state: 'CLOSED', baseRefName: 'train/602', body: 'Closes #12', files: [{ path: 'scripts/x.mjs' }], reviews: [] },
+		];
+		const spent = spentOf(picked, hoursLater(2));
+		for (const body of [null, '## In short\n\nx\n']) {
+			const out = renderReport({ ledger: picked, narrative, prs: harnessPrs, spent, now: hoursLater(2), body });
+			expect(out).toContain('Issues the maintainer picked for this campaign: I969 (2026-11-08 09:00 UTC), I971 (2026-11-08 09:00 UTC).');
+			expect(out).toContain('- PR8 (on the train, closes I971): `.github/workflows/ci.yml`\n- PR9 (open, closes I969): `.mise.toml`\n\n');
+			expect(out).not.toContain('- PR10 ');
+			expect(out).not.toContain('- PR11 ');
+		}
+	});
+	test('after a resume, the hours row says when the clock restarted', () => {
+		const resumed = newLedger(602, {}, start);
+		resumeLedger(resumed, {}, hoursLater(14));
+		const out = renderReport({ ledger: resumed, narrative, prs, spent: spentOf(resumed, hoursLater(15)), now: hoursLater(15) });
+		expect(out).toContain('| Hours since resumed 2026-11-08 22:00 UTC | 1.0 | 12 |');
 	});
 	test('an empty body keeps the running layout', () => {
 		const page2 = renderReport({ ledger, narrative, prs, spent: spentOf(ledger, hoursLater(2)), now: hoursLater(2), body: '  ' });
