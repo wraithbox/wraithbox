@@ -343,6 +343,15 @@ jobs:
         if: ${{ !(needs.changes.result == 'success' && needs.changes.outputs.swift == 'false') }}
         run: mise run swift:test
 
+      # wb-vmd with the compile condition WB_TEST_DATA_ROOT, in its own
+      # scratch directory .build/test-data-root, so the code only the
+      # needs-vm go:test-vm used to build compiles on every Swift change
+      # (S06-05-disks, "Test data root", #969). It doesn't read a Go file,
+      # so a change to the Go module alone (`bundle`) skips it.
+      - name: Build wb-vmd with the test data root
+        if: ${{ !(needs.changes.result == 'success' && needs.changes.outputs.swift == 'false') }}
+        run: mise run swift:build-test-data-root
+
       - name: Build
         run: mise run swift:build
 
@@ -381,7 +390,11 @@ jobs:
       # image every week or so adds an entry. The old one, no longer
       # restored, is the first that GitHub's least recently used eviction
       # removes under the repository's 10 GB limit, before the bun and
-      # mise caches that every run restores.
+      # mise caches that every run restores. .build/test-data-root holds a
+      # second debug build of the dependencies, compiled with
+      # WB_TEST_DATA_ROOT (#969), and its own checkouts: 1.2 GB
+      # uncompressed after the trim, on a Mac. It adds to the entry
+      # rather than costing each run a build from source.
       - name: Trim Swift build cache
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true' }}
         working-directory: packages/wraithbox-swift/.build
@@ -396,6 +409,8 @@ jobs:
           rm -rf -- app-work signed "Wraith Box.app"
           rm -rf -- out/Products/*/*.dSYM out/Products/*/*.xctest out/v5
           rm -f -- out/Products/*/wb-vmd out/Products/*/wb-dev-bundle
+          rm -rf -- test-data-root/out/Products/*/*.dSYM test-data-root/out/v5
+          rm -f -- test-data-root/out/Products/*/wb-vmd
           du -sh .
 
       # Only a push to main saves, and only when no cache had this exact
