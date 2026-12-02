@@ -221,8 +221,8 @@ Each stream's socket is bounded in time where it can stall:
 - Each write of a raw, pass or WebSocket relay upstream has a deadline in code. When it passes,
   `wb-proxyd` resets the stream and closes upstream (`upstream-write-timeout`), with `wb-netd`'s end open or closed (I980).
 
-A stream isn't bounded in time while neither side sends, and holds its place under
-S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
+A stream isn't bounded in time while neither side sends, and holds its place under S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
+An inspected TLS 1.3 upstream can still hold one: `crypto/tls` answers its KeyUpdate inside a read of a response body, with no bound on that write (I1005).
 
 ### Audit
 
