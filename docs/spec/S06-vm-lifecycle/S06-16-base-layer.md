@@ -182,4 +182,15 @@ the request (I565).
   triage, which no measurement used.
 - **Decided:** I150 (B150-named-images).
 
+### npm's audit off, not a registry exception
+
+- **Why:** the `registry-publish` deny refuses npm's bulk advisory
+  `POST`, which `npm install` sends unless audit is off. A `POST` body
+  sends guest data to the registry, and an exception would need a list
+  of read-only `POST` paths for each registry.
+- **Rejected:** a named read-like `POST` path for each registry, held
+  in every mode (S07-11-http-policy, "package registries").
+- **Cost:** `npm audit` can't run in a session.
+- **Decided:** I565, maintainer's decision of 2026-11-10.
+
 **Status:** Draft

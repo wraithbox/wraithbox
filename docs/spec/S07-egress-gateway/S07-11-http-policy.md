@@ -24,8 +24,7 @@ The boundary check sees a host and port in `audit` as the whole host
 on that port, every method and path. So it passes only when the
 boundary allows every one (S09-01-policy-files, "Audit as the whole host").
 
-The built-in profiles are git hosting, model API and package
-registries.
+The built-in profiles are git hosting, model API and package registries.
 
 #### Covered hosts
 
@@ -84,8 +83,7 @@ denies with `git-create-denied` (S07-19-request-decisions).
 GraphQL mutations are denied unless the operation name is allowlisted.
 This operation filter applies to every request to the GraphQL endpoint
 of a built-in host, whatever the source of the rule that allows it. A
-user or repository rule on that endpoint is a load error
-(S09-02-precedence).
+user or repository rule on that endpoint is a load error (S09-02-precedence).
 
 The prover can't model GraphQL rules. The boundary check sees each one
 as `POST` to its GraphQL path on its host. The boundary then limits
@@ -170,8 +168,7 @@ No policy file can allow a `POST` to a path that starts with the string
 - *Methods.* X01-model-credential recorded paths, not methods.
   `/v1/messages` and `/api/eval/` are allowed for `POST`, the others for
   `GET` and `HEAD`.
-- *Parts.* The profile has one part, `model`, with every allow rule
-  above.
+- *Parts.* The profile has one part, `model`, with every allow rule above.
 
 #### package registries
 
@@ -190,18 +187,11 @@ Metadata and downloads only. Publish and upload endpoints are denied.
   - `formulae.brew.sh` read-only.
 
 Every method other than `GET`, `HEAD` and `OPTIONS` on a registry host
-is refused with `registry-publish`, whatever rule allows it. A request
-to `ghcr.io/token` is refused with `registry-token`.
-
-The `registry-publish` deny goes by method, not by path, so it also
-refuses a `POST` that only reads. npm's bulk advisory request,
-`POST registry.npmjs.org/-/npm/v1/security/advisories/bulk`, is
-refused on purpose. That is the request `npm audit` sends, and
-`npm install` sends it too unless audit is off. The guest's npm
-configuration turns audit off (S06-16-base-layer, "The npm
-configuration"), so an install doesn't print the refusal's warning. A
-project user who turns audit back on gets the refusal, and the install
-still completes.
+is refused with `registry-publish`, whatever rule allows it. A `POST`
+that only reads, such as npm's bulk advisory request, is refused on
+purpose, because its body sends guest data out (I565). The guest turns
+npm's audit off instead (S06-16-base-layer, "The npm configuration").
+A request to `ghcr.io/token` is refused with `registry-token`.
 
 ### Deciding a request
 
@@ -298,20 +288,6 @@ The model API profile lists the paths Claude Code reached in
 X01-model-credential.
 
 - **Decided:** I60 (B60-model-credential).
-
-### No read-like `POST` on a registry
-
-The `registry-publish` deny has no exception for a `POST` that only
-reads, such as npm's bulk advisory request.
-
-- **Why:** a `POST` body sends data from the guest to the registry,
-  and a list of read-only `POST` paths would have to be kept for each
-  registry. A method rule doesn't need either.
-- **Rejected:** a named read-like `POST` path for each registry, held
-  in every mode.
-- **Cost:** `npm audit` can't run in a session. The guest turns npm's
-  audit off instead (S06-16-base-layer, "The npm configuration").
-- **Decided:** I565, maintainer's decision of 2026-11-10.
 
 ### Profile parts
 
