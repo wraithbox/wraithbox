@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -485,6 +486,67 @@ func TestC02HTTP1WebSocket(t *testing.T) {
 	}
 	_ = g.conn.Close()
 	g.wantEnd("close")
+}
+
+// TestC02HTTP1WebSocketUpstreamNotReading is I980 on an inspected host:
+// after the 101, the guest fills the WebSocket relay toward an origin
+// that doesn't read, so the relay blocks in its write upstream. Whether
+// the guest's side then closes, as wb-netd's close of the stream's
+// socket does, or stays open, the write's bound passes, the stream is
+// reset and gives its place back, and the refusal is logged with
+// upstream-write-timeout (S07-20-handoff-sockets, "Stream bounds";
+// SEC13-bounded-resources).
+func TestC02HTTP1WebSocketUpstreamNotReading(t *testing.T) {
+	for _, guestCloses := range []bool{true, false} {
+		t.Run("guest closes "+strconv.FormatBool(guestCloses), func(t *testing.T) {
+			release := make(chan struct{})
+			o := newOrigin(t, func(w http.ResponseWriter, _ *http.Request) {
+				hj, ok := w.(http.Hijacker)
+				if !ok {
+					return
+				}
+				c, rw, err := hj.Hijack()
+				if err != nil {
+					return
+				}
+				defer c.Close()
+				_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+				_ = rw.Flush()
+				<-release
+			})
+			defer close(release)
+			e := newEnv(t, o)
+			e.h.writeTimeout = time.Second
+			g := e.start(stream.ModeInspect)
+			g.send(wsRequest)
+			if resp := g.response(); resp.StatusCode != http.StatusSwitchingProtocols {
+				t.Fatalf("got %d", resp.StatusCode)
+			}
+			fillUntilStalled(t, g.conn)
+			if guestCloses {
+				_ = g.conn.Close()
+			}
+			g.wantEnd("reset")
+			e.wantLog("rule="+RuleUpstreamWriteTimeout+" decision="+decisionReset, "check=write-deadline",
+				"how="+RuleUpstreamWriteTimeout)
+		})
+	}
+}
+
+// fillUntilStalled writes to c until a write makes no progress for a
+// while, or fails: every buffer between c and an upstream that doesn't
+// read is full, and the relay's write upstream blocks.
+func fillUntilStalled(t *testing.T, c net.Conn) {
+	t.Helper()
+	chunk := make([]byte, 64<<10)
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); {
+		_ = c.SetWriteDeadline(time.Now().Add(200 * time.Millisecond))
+		if _, err := c.Write(chunk); err != nil {
+			_ = c.SetWriteDeadline(time.Time{})
+			return
+		}
+	}
+	t.Fatal("the writes to the stream never stalled")
 }
 
 // TestC02HTTP1Unexpected101: an upstream 101 to a request that wasn't

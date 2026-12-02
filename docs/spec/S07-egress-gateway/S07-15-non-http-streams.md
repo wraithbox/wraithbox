@@ -140,6 +140,7 @@ These bounds are fixed in code (SEC13-bounded-resources):
 | Each pause inside a request body | 30 s | reset, `http-body-timeout` |
 | The first write upstream on plain HTTP, the first request head | 5 s | `502`, `upstream-request-failed` |
 | Each later write upstream | 30 s | `502`, `upstream-request-failed` |
+| Each write upstream in a WebSocket relay | 30 s | reset, `upstream-write-timeout` (S07-20-handoff-sockets, "Stream bounds") |
 | From a request's end to its response head | 10 min | `502`, `upstream-request-failed` |
 | Each pause inside a response body | 5 min | reset, `upstream-request-failed` |
 

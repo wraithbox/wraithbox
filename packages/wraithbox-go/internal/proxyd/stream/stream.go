@@ -73,6 +73,13 @@ const (
 	// outside the list of tlsparse.KnownExtension
 	// (S07-16-tls-and-tunnels, "Pass").
 	RuleExtensionUnknown = "tls-extension-unknown"
+	// RuleUpstreamWriteTimeout: a relay's write upstream didn't finish
+	// within its bound, because upstream stopped reading while the guest
+	// sent. The stream is reset and its upstream connection closed
+	// (S07-20-handoff-sockets, "Stream bounds"). The raw and pass relays
+	// bound each write by RelayWriteTimeout, and an inspected host's
+	// WebSocket relay by internal/proxyd/http1's UpstreamWriteTimeout.
+	RuleUpstreamWriteTimeout = "upstream-write-timeout"
 	// RuleClientAlert: an alert from a pass relay's client before the
 	// ServerHello. The relay closes both ways and relays nothing
 	// (S07-16-tls-and-tunnels, "Pass").
@@ -136,6 +143,13 @@ const (
 	// for that write: it closes the upstream connection, which ends the
 	// write at once (Control.CloseOnEnd).
 	FirstSendTimeout = 5 * time.Second
+	// RelayWriteTimeout bounds each write of a raw or pass relay
+	// upstream, after the ClientHello (S07-20-handoff-sockets, "Stream
+	// bounds"; SEC13-bounded-resources). It bounds the whole write, as
+	// handoff.StreamWriteTimeout bounds a write to the stream's socket,
+	// and has its value: a relay doesn't know the protocol it carries, so
+	// it gives an upstream that pauses as long as it gives wb-netd.
+	RelayWriteTimeout = handoff.StreamWriteTimeout
 )
 
 // Mode is the mode a stream is handled in.
@@ -279,6 +293,7 @@ type Handler struct {
 	firstBytesCap     int
 	serverFlightCap   int
 	firstSendTimeout  time.Duration
+	relayWriteTimeout time.Duration
 }
 
 // New returns a Handler.
@@ -304,6 +319,7 @@ func New(cfg Config) (*Handler, error) {
 		firstBytesCap:     FirstBytesCap,
 		serverFlightCap:   ServerFlightCap,
 		firstSendTimeout:  FirstSendTimeout,
+		relayWriteTimeout: RelayWriteTimeout,
 	}, nil
 }
 

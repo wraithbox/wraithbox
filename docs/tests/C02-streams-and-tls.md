@@ -233,7 +233,13 @@ looked like, and reaches the audit hook.
   the wait returned (`TestStreamEndWaitsForWait`), and a raw relay holds
   `DescriptorsPerStream` descriptors (`TestDescriptorsPerStream`). A
   failed wait resets the stream with `stream-hangup-wait-failed`
-  (`TestC02HangUpWaitFailedRaw`), and on Windows the wait refuses
+  (`TestC02HangUpWaitFailedRaw`). Fill a raw relay toward an upstream
+  that doesn't read, after upstream ended and with `wb-netd`'s end
+  closed, or with it open, and see the write's bound reset the stream
+  with `upstream-write-timeout` and close upstream
+  (`TestC02UpstreamNotReadingRaw`, `TestC02UpstreamNotReadingNetdOpenRaw`). An inspected host's WebSocket
+  relay does the same (`TestC02HTTP1WebSocketUpstreamNotReading`).
+  On Windows the wait refuses
   (`TestWaitUnsupported`). A reset on the socket reads
   as `ErrPeerClosed` too (`TestHangUpReset`), and the hang-up check
   answers under a deny-all Seatbelt profile (`TestHungUpConfined`).
