@@ -163,7 +163,10 @@ func newManager(t *testing.T, log *slog.Logger, sessions func(vm.Slot) []vm.Sess
 func serve(t *testing.T, s *hostservice.Server) hostdv1.HostServiceClient {
 	t.Helper()
 	lis := bufconn.Listen(1 << 16)
-	srv := grpc.NewServer()
+	// WaitForHandlers: Stop returns only once every handler has returned,
+	// so no handler still writes the state database while the test's
+	// later cleanups close it and remove its directory (#972).
+	srv := grpc.NewServer(grpc.WaitForHandlers(true))
 	hostdv1.RegisterHostServiceServer(srv, s)
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(srv.Stop)

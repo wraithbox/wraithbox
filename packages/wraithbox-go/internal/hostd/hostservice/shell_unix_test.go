@@ -177,7 +177,10 @@ func newShellsPlaced(t *testing.T, placement hostdv1.Placement, edit func(*hosts
 func dialBuf(t *testing.T, register func(*grpc.Server)) *grpc.ClientConn {
 	t.Helper()
 	lis := bufconn.Listen(1 << 20)
-	srv := grpc.NewServer()
+	// WaitForHandlers: Stop returns only once every handler has returned,
+	// so no handler still writes the state database while the test's
+	// later cleanups close it and remove its directory (#972).
+	srv := grpc.NewServer(grpc.WaitForHandlers(true))
 	register(srv)
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(srv.Stop)
