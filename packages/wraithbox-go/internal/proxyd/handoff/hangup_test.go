@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"syscall"
 	"testing"
 )
 
@@ -96,5 +97,28 @@ func TestHangUpPassesReads(t *testing.T) {
 	_ = a.Close()
 	if _, err := c.Read(buf); !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatalf("Read after our close = %v, want io.ErrClosedPipe", err)
+	}
+}
+
+// resetConn is a connection whose reads fail with a reset.
+type resetConn struct{ net.Conn }
+
+func (resetConn) Read([]byte) (int, error) {
+	return 0, &net.OpError{Op: "read", Net: "unix", Err: syscall.ECONNRESET}
+}
+
+// TestHangUpReset: a reset on the stream's socket is ErrPeerClosed,
+// naming the reset, even after our end shut down its writes, and the
+// check doesn't run for it.
+func TestHangUpReset(t *testing.T) {
+	a, b := net.Pipe()
+	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
+	c := &hangUpConn{Conn: resetConn{a}, check: func() (bool, error) {
+		t.Error("the check ran for a reset")
+		return false, nil
+	}}
+	_ = c.CloseWrite()
+	if _, err := c.Read(make([]byte, 1)); !errors.Is(err, ErrPeerClosed) || !errors.Is(err, syscall.ECONNRESET) {
+		t.Fatalf("Read = %v, want ErrPeerClosed naming ECONNRESET", err)
 	}
 }

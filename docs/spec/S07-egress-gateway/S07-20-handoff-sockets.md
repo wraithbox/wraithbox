@@ -36,7 +36,8 @@ nothing meant for the old one reaches it.
 ### Messages
 
 These are messages of `proto/wraithbox/egress/v1/control.proto`. The
-last column says which ones I728 adds, with the socket number in each.
+last column says which ones I728 adds, with the socket number in each,
+and S07-21-vm-end has the last two.
 
 | Message | From | Means | Added by |
 |---|---|---|---|
@@ -46,8 +47,6 @@ last column says which ones I728 adds, with the socket number in each.
 | `HandoffSocketClosed` | `wb-proxyd` | it closed the socket it names, with a rule and a check | the number and two rules |
 | `HandoffSocketEnd` | `wb-hostd` | close the VM's sockets up to a number, and whether the VM stops | I728 |
 | `HandoffSocketEnded` | `wb-proxyd` | it closed them, and at a stop its last event record | I728 |
-
-S07-21-vm-end has the last two.
 
 ### States
 
@@ -215,12 +214,13 @@ Each stream's socket is bounded in time where it can stall:
   code, longer than `wb-netd`'s guest bound. When it passes, it resets
   the stream and closes its upstream connection
   (`stream-write-timeout`). That covers a `wb-netd` that stops reading.
-- When a stream's socket ends, `wb-proxyd` closes the upstream connection.
-  A half-close, the guest's FIN, half-closes it (S12-01-platform-interfaces, "Socket hang-up").
+- At the first end of a stream's socket, `wb-proxyd` closes upstream, or
+  half-closes it for the guest's FIN (S12-01-platform-interfaces, "Socket hang-up").
 
-A stream on which neither side sends isn't bounded in time. It holds
-its place under the caps of S07-05-stream-hand-off ("Caps") and
-S07-02-packet-path ("Per-VM caps").
+A stream isn't bounded in time when neither side sends, or when
+`wb-netd` closes it while upstream doesn't read or, after a half-close,
+is silent (I962). It holds its place under the caps of
+S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
 
 ### Audit
 
@@ -242,8 +242,8 @@ go only to the daemon log of the process that logs them, because they
 decide nothing about a guest's traffic. `wb-hostd` logs
 `handoff-notice-stale` and `handoff-stop-end-skipped`. `wb-netd` logs
 `stream-hold-expired` and `stream-reset-unknown`. `wb-proxyd` logs
-`handoff-socket-end`, `vm-fresh-start`, `active-period-start` and
-`wildcard-name-rewritten`. `proxyd-descriptor-limit` is a start check
+`handoff-socket-end`, `vm-fresh-start`, `active-period-start`,
+`stream-peer-closed` and `wildcard-name-rewritten`. `proxyd-descriptor-limit` is a start check
 of `wb-proxyd`. Its log line reaches `wb-hostd` on the log pipe, and
 the exit counts toward the restart limit.
 

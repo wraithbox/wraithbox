@@ -216,9 +216,13 @@ looked like, and reaches the audit hook.
   (`TestC02NetdClosedRaw`, `TestC02NetdClosedPass`). Half-close it
   instead, and see upstream half-closed and the server's later answer
   reach the guest (`TestC02NetdHalfClosedRaw`). On the receiver's
-  sockets, a half-closed stream keeps its place under the stream cap,
-  and a closed one frees it once the relay closes it
-  (`TestStreamPeerClosed`).
+  sockets, a read sees a half-close as an end of file and a later
+  close as `ErrPeerClosed`. The stream keeps its place under the stream
+  cap until it's closed (`TestStreamPeerClosed`). This test reads the
+  socket itself. A relay reads only to the first end of file, so it
+  doesn't see that later close yet (I962). A reset on the socket reads
+  as `ErrPeerClosed` too (`TestHangUpReset`), and the hang-up check
+  answers under a deny-all Seatbelt profile (`TestHungUpConfined`).
 - `tlsparse` refuses each malformed record and ClientHello with its
   check (`TestReadClientHelloRefuses`), and reads a server's records
   only to its ServerHello (`TestServerFlight`).
