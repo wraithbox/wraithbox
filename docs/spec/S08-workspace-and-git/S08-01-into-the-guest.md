@@ -107,7 +107,7 @@ any of it on (SEC04-no-guest-secrets):
   the index and its version in the working tree. It also scans each
   untracked file. It uses the secret scanner of the image seal
   (S06-18-secret-scanner), with the file's path in the
-  repository, and asks it to refuse archives.
+  repository. The scanner refuses archives by default.
 - It scans the content, not the diff text, which for a binary file is
   compressed.
 - A file `wb` can't read, or that the scanner can't decode, is skipped.

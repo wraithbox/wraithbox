@@ -54,10 +54,10 @@ such as `github` or `aws`.
   the top level, such as `targetRules`; a `regexTarget` or `condition`
   value the matcher doesn't know; and an override for a rule whose
   upstream pattern compiles.
-- With archives refused, a zip, a tar, and a gzip, bzip2, xz, zstd,
+- By default, a zip, a tar, and a gzip, bzip2, xz, zstd,
   7z and RAR file each give `secret-scan-archive` under a name without
-  their extension, and a text file named `.zip` is scanned. Without,
-  each is scanned as raw bytes.
+  their extension, and a text file named `.zip` is scanned. With the
+  seal's opt-out, each is scanned as raw bytes.
 - `wb-hostd`'s reader of the seal's answer, fed hostile answers: one
   finding over the bound, a path of 1025 bytes, a path of escape
   sequences within the bound, a rule that isn't the seal's, and a
@@ -235,7 +235,9 @@ the summary, the logs or the audit records:
   session start at `HEAD` with no carry-in, and the summary say why.
 - Put a generated token in a file of `~/.claude/skills/<name>/`. See
   that skill absent from the guest and listed with the rule ID. With
-  the short deadline, see none of the configuration sent.
+  the short deadline, see none of the configuration sent. Put a
+  zip file that holds a token in another skill's folder, and see that
+  skill absent and listed with `secret-scan-archive`.
 - Build an image with a generated token left in a dotfile of
   `wbadmin`'s home, in `/private/etc`, in `/private/tmp`, in
   `/private/var/tmp` and in the toolchain prefix, and one build with a
