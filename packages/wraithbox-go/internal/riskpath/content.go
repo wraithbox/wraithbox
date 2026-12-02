@@ -7,40 +7,54 @@ import (
 	"strings"
 )
 
+// contentRule returns the rule and the diff of the manifest a path in
+// key form is named as, if any.
+func contentRule(k string) (Rule, func(old, cur []byte) (string, bool), bool) {
+	switch k[strings.LastIndexByte(k, '/')+1:] {
+	case "package.json":
+		return RulePackageScripts, packageDiff, true
+	case "go.mod":
+		return RuleToolchain, goModDiff, true
+	}
+	return "", nil, false
+}
+
 // content flags what only a file's content shows (S08-09-risky-changes,
 // "How the flagger reads a change"): the `scripts` and `bin` of a
-// package.json, and the `go` and `toolchain` lines of a go.mod. A side
-// that can't be read or parsed is flagged, never taken as unchanged.
-func (c *checker) content(ch Change, add func(Rule, string)) {
-	k := key(ch.Path)
-	base := k[strings.LastIndexByte(k, '/')+1:]
-	var rule Rule
-	var diff func(old, cur []byte) (string, bool)
-	switch base {
-	case "package.json":
-		rule, diff = RulePackageScripts, packageDiff
-	case "go.mod":
-		rule, diff = RuleToolchain, goModDiff
-	default:
-		return
+// package.json, and the `go` and `toolchain` lines of a go.mod. It
+// looks at the file under its own name and each name a link makes it
+// visible at. A side that can't be read or parsed is flagged, never
+// taken as unchanged.
+func (c *checker) content(ch Change, k string, as []alias, add func(Rule, string)) {
+	done := map[Rule]bool{}
+	for _, a := range append([]alias{{key: k}}, as...) {
+		rule, diff, ok := contentRule(a.key)
+		if !ok || done[rule] {
+			continue
+		}
+		done[rule] = true
+		if d, changed := c.manifestDiff(ch, diff); changed {
+			add(rule, d+throughLink(a.via))
+		}
 	}
+}
+
+// manifestDiff reads both sides of a manifest and compares them, or
+// returns why a side can't be read.
+func (c *checker) manifestDiff(ch Change, diff func(old, cur []byte) (string, bool)) (string, bool) {
 	var old []byte
 	if ch.OldMode == ModeFile || ch.OldMode == ModeExec {
 		b, problem := c.blob(ch.OldID, MaxManifest)
 		if problem != "" {
-			add(rule, "old content "+problem)
-			return
+			return "old content " + problem, true
 		}
 		old = b
 	}
 	cur, problem := c.blob(ch.NewID, MaxManifest)
 	if problem != "" {
-		add(rule, "content "+problem)
-		return
+		return "content " + problem, true
 	}
-	if d, changed := diff(old, cur); changed {
-		add(rule, d)
-	}
+	return diff(old, cur)
 }
 
 // packageDiff names the changed `scripts` keys and a changed `bin`.

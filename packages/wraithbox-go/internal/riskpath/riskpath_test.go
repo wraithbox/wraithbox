@@ -136,7 +136,7 @@ func TestRuleGroups(t *testing.T) {
 		}
 	}
 	for _, p := range []string{"README.md", "src/main.go", ".github/README.md", "docs/makefile.md"} {
-		if g := Check(Input{Changes: []Change{added(p)}}); len(g) != 0 {
+		if g := Check(Input{Changes: []Change{added(p)}, Tree: []Entry{}}); len(g) != 0 {
 			t.Errorf("%q flagged: %v", p, g)
 		}
 	}
@@ -195,7 +195,7 @@ func TestModes(t *testing.T) {
 			}
 		})
 	}
-	g := Check(Input{Changes: []Change{{Path: "bin/x", OldMode: ModeExec, NewMode: ModeExec, OldID: "o", NewID: "n"}}})
+	g := Check(Input{Changes: []Change{{Path: "bin/x", OldMode: ModeExec, NewMode: ModeExec, OldID: "o", NewID: "n"}}, Tree: []Entry{}})
 	if len(g) != 0 {
 		t.Errorf("unchanged executable flagged: %v", g)
 	}
@@ -273,7 +273,7 @@ func TestLinks(t *testing.T) {
 			changes: []Change{addedLink("a", "t1")},
 			tree:    []Entry{{Path: "b", Mode: ModeLink, ID: "t2"}},
 			blobs:   blobs{"t1": "b", "t2": "a"},
-			path:    "a", rule: RuleLinkTarget, detail: fmt.Sprintf("target takes more than %d links to resolve", maxAliases),
+			path:    "a", rule: RuleLinkTarget, detail: "target loops through link a",
 		},
 		{
 			name:    "absolute target",
@@ -336,7 +336,7 @@ func TestLinks(t *testing.T) {
 }
 
 func TestHarmlessLink(t *testing.T) {
-	g := Check(Input{Changes: []Change{addedLink("docs/latest", "t")}, Read: blobs{"t": "v2"}.read})
+	g := Check(Input{Changes: []Change{addedLink("docs/latest", "t")}, Tree: []Entry{}, Read: blobs{"t": "v2"}.read})
 	if len(g) != 0 {
 		t.Errorf("in-tree link to a plain directory flagged: %v", g)
 	}
@@ -472,7 +472,7 @@ func TestReaderOverLimit(t *testing.T) {
 }
 
 func TestGroupOrder(t *testing.T) {
-	g := Check(Input{Changes: []Change{added("go.sum"), added("Makefile"), added(".husky/x"), added("b/Makefile")}})
+	g := Check(Input{Changes: []Change{added("go.sum"), added("Makefile"), added(".husky/x"), added("b/Makefile")}, Tree: []Entry{}})
 	var got []string
 	for _, gr := range g {
 		for _, f := range gr.Flags {
