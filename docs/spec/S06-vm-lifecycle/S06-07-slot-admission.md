@@ -154,7 +154,9 @@ Each refusal names the rule, what holds the slots, and how to free one
 - any start or restore of the isolated VM while its slot is lent ("The
   lent slot is reserved"), with `vm-slot-lent`. The refusal names the
   maintenance VM, and says that the start works once the lend ends. A
-  session isn't queued.
+  session isn't queued;
+- a maintenance VM, while `wb-hostd` can't list the isolated VM's sessions or
+  admin connections, with `slot-lend-unchecked`.
 
 ### Other software
 
