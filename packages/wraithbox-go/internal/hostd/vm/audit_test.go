@@ -226,6 +226,29 @@ func TestAuditForceStopDuringBoot(t *testing.T) {
 	checkRecord(t, h, "vm stopped", audit.RuleWriteFailed, statusFailure)
 }
 
+// A run's stop record is accepted before its slot reads stopped, so a
+// start that follows the unexpected stop at once comes after it in the
+// log (I815).
+func TestAuditStopRecordedBeforeSlotStopped(t *testing.T) {
+	h := newHarness(t)
+	m := h.manager()
+	if err := m.Start(t.Context(), vm.SlotWork); err != nil {
+		t.Fatal(err)
+	}
+	h.provider.Last().Publish(1, vmdv1.State_STATE_STOPPED, nil)
+	waitStopped(t, m, vm.SlotWork)
+	if len(h.audit.Find("vm stopped")) != 1 {
+		t.Fatalf("the slot reads stopped before its stop record (records %q)", h.audit.Messages())
+	}
+	if err := m.Start(t.Context(), vm.SlotWork); err != nil {
+		t.Fatalf("start after the stop: %v", err)
+	}
+	want := []string{"data disk made", "vm start", "vm running", "vm stopped", "vm start", "vm running"}
+	if got := h.audit.Messages(); !slices.Equal(got, want) {
+		t.Errorf("records = %q, want %q", got, want)
+	}
+}
+
 // A start whose provider can't open an instance, after its start record
 // is written, gets a failed stop record.
 func TestAuditOpenFailedRecorded(t *testing.T) {
