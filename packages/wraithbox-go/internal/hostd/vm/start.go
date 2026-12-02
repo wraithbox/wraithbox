@@ -16,7 +16,8 @@ import (
 //  1. refused in refusing mode, with its rule;
 //  2. the audit writer's check, refused with audit-free-space or
 //     audit-write-failed (S09-11-audit);
-//  3. refused with vm-running while the slot is starting, running or
+//  3. refused with vm-slot-lent while a maintenance VM holds the slot,
+//     and with vm-running while the slot is starting, running or
 //     stopping;
 //  4. the bundle directory, created when it is missing;
 //  5. the data disk checks, and a new data disk when the slot has none
@@ -68,6 +69,13 @@ func (m *Manager) reserve(slot Slot) *Refusal {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec := m.slots[slot]
+	// The lend is checked first, so a start while the lend stops the
+	// isolated VM names the maintenance VM (S06-07-slot-admission, "The
+	// lent slot is reserved"). Every start goes through here: a
+	// session's, a debug shell's, a recovery's and `wb vm start`'s.
+	if rec.lease != nil {
+		return slotLentRefusal(rec, rec.lease)
+	}
 	if rec.phase != PhaseStopped {
 		return &Refusal{
 			Rule: RuleRunning, Slot: slot, Phase: rec.phase, Generation: rec.generation,
@@ -454,7 +462,7 @@ func (m *Manager) startFailed(ctx context.Context, r *run, ref *Refusal) *Refusa
 		rec.lastErr = cloneVMError(ref.VMError)
 	}
 	if ref.VMError.GetCode() == vzErrorVirtualMachineLimitExceeded {
-		ref = limitRefusal(ref, m.runningLocked(r.slot))
+		ref = limitRefusal(ref, m.runningLocked(r.slot), fmt.Sprintf("the %s VM", r.slot))
 	}
 	if r.rule == "" {
 		r.rule = ref.Rule

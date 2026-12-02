@@ -3,7 +3,8 @@
 // runs, refuses a start or a stop that its rules don't allow, and runs
 // the steps before every cold start: the bundle directory, the data
 // disk checks, the guest tools disk, and a new generation. It also holds
-// a slot's start lock while its data disk is reset.
+// a slot's start lock while its data disk is reset, and lends the
+// isolated VM's slot to a maintenance VM (S06-07-slot-admission).
 //
 // It drives each VM run through a Provider, a new Instance per run
 // (S04-04-vm-processes, "One `wb-vmd` per VM"). When the VM stops, on
@@ -35,9 +36,9 @@ import (
 // wb-vmd (S04-04-vm-processes, "The slot").
 type Slot string
 
-// The slots. M2 has no maintenance VM and no slot lending, so at most
-// two macOS VMs run, one per slot (NFR05-two-macos-vms,
-// S06-07-slot-admission).
+// The slots. At most two macOS VMs run, one per slot
+// (NFR05-two-macos-vms). A maintenance VM runs only in the isolated
+// VM's slot, while a Lease holds it (S06-07-slot-admission).
 const (
 	SlotWork     Slot = vmbundle.SlotWork
 	SlotIsolated Slot = vmbundle.SlotIsolated
@@ -126,10 +127,15 @@ type Config struct {
 	// mode.
 	Audit Audit
 	// Sessions lists the slot's sessions that are starting, running,
-	// paused or ending. nil means none. Stop calls it before the slot
-	// moves to stopping, so session admission must refuse a VM whose
+	// paused or ending. nil means none. Stop and Lend call it before the
+	// slot moves to stopping, so session admission must refuse a VM whose
 	// Status isn't running: then no session starts in a VM that stops.
 	Sessions func(Slot) []Session
+	// AdminConnections lists the slot's open `wb vm admin` connections
+	// (S15-05-admin-path). nil means none. Lend calls it as it calls
+	// Sessions: an open connection blocks a lend as a session does
+	// (S06-07-slot-admission, "Lending the isolated slot").
+	AdminConnections func(Slot) []AdminConnection
 	// OnRunning, when set, is called once for each run that reaches
 	// running, with the slot, the run's generation, and a channel that is
 	// closed once the run has ended: its instance closed and the slot
@@ -207,6 +213,10 @@ type slotRecord struct {
 	// such as `wb vm reset-data work`, or "". A start is refused while
 	// one does.
 	resetting string
+	// lease is the lend of the slot to a maintenance VM, nil when there
+	// is none. Only the isolated slot is lent. A start is refused while
+	// one is held (S06-07-slot-admission, "The lent slot is reserved").
+	lease *Lease
 }
 
 // New returns a manager with every slot stopped. It starts no VM.
