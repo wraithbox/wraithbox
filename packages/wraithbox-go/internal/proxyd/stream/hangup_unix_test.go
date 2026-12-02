@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -296,6 +297,73 @@ func TestC02HangUpWaitFailedRaw(t *testing.T) {
 	x.watched = proxydEnd
 	x.startOn(testPolicy(t), rawHost, rawPort, netdEnd, proxydEnd, handoff.WatchHangUp(proxydEnd))
 	x.wantRefused("reset", handoff.RuleHangUpWaitFailed, handoff.CheckHangUpWait, "")
+}
+
+// TestC02UpstreamNotReadingRaw is I980: the guest fills a raw relay
+// toward an upstream that ended its way first and doesn't read, so the
+// relay half-closed the stream's socket, its wait for wb-netd's close
+// has stopped, and it blocks in its write upstream. Then wb-netd closes
+// the socket. The write's bound passes, the stream is reset and gives
+// its place back, upstream is closed, and the refusal is logged with
+// upstream-write-timeout (S07-20-handoff-sockets, "Stream bounds";
+// SEC13-bounded-resources).
+func TestC02UpstreamNotReadingRaw(t *testing.T) {
+	upstreamNotReading(t, true)
+}
+
+// TestC02UpstreamNotReadingNetdOpenRaw: the same with upstream still
+// open and wb-netd's end of the socket open. Here the wait still runs,
+// but nothing ends the stream but the write's bound.
+func TestC02UpstreamNotReadingNetdOpenRaw(t *testing.T) {
+	upstreamNotReading(t, false)
+}
+
+// upstreamNotReading fills a raw relay toward an upstream that doesn't
+// read, and sees the relay reset with upstream-write-timeout once the
+// write's bound passes and upstream closed. With upstreamEnds, upstream
+// half-closes first, and wb-netd closes its end once the relay blocks.
+func upstreamNotReading(t *testing.T, upstreamEnds bool) {
+	t.Helper()
+	probe := make(chan struct{})
+	closed := make(chan bool, 1)
+	srv := newServer(t, func(_ *server, c net.Conn) {
+		if tcp, ok := c.(*net.TCPConn); ok && upstreamEnds {
+			_ = tcp.CloseWrite()
+		}
+		<-probe
+		closed <- upstreamClosed(c)
+	})
+	x := newHarness(t, srv.addr())
+	x.h.relayWriteTimeout = time.Second
+	netdEnd := x.startUnix(testPolicy(t), rawHost, rawPort)
+	if upstreamEnds {
+		waitHalfClosed(t, netdEnd)
+	}
+	fillUntilStalled(t, netdEnd)
+	if upstreamEnds {
+		if err := netdEnd.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x.wantRefused("reset", RuleUpstreamWriteTimeout, handoff.CheckWriteDeadline, "")
+	close(probe)
+	if logs := x.logs.String(); !strings.Contains(logs, "end="+RuleUpstreamWriteTimeout) {
+		t.Errorf("the relay's end record lacks end=%s:\n%s", RuleUpstreamWriteTimeout, logs)
+	}
+	if !<-closed {
+		t.Error("the upstream connection stayed open")
+	}
+}
+
+// waitHalfClosed reads c, wb-netd's end of a stream's socket, until the
+// relay's half-close for upstream's end reaches it.
+func waitHalfClosed(t *testing.T, c *net.UnixConn) {
+	t.Helper()
+	_ = c.SetReadDeadline(time.Now().Add(waitLong))
+	if b, err := io.ReadAll(c); err != nil || len(b) != 0 {
+		t.Fatalf("read %q, %v before the half-close", b, err)
+	}
+	_ = c.SetReadDeadline(time.Time{})
 }
 
 // TestDescriptorsPerStream counts the descriptors a raw relay holds

@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"os"
 	"sync/atomic"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
@@ -34,10 +35,10 @@ func (h *Handler) raw(st *stream) {
 		_ = up.Close()
 		return
 	}
-	r := &relay{h: h, st: st, up: up}
+	r := h.newRelay(st, up)
 	r.run(
-		func() error { return r.pipe(up, st.conn, &r.toUpstream) },
-		func() error { return r.pipe(st.conn, up, &r.toGuest) },
+		func() error { return r.pipe(r.up, st.conn, &r.toUpstream) },
+		func() error { return r.pipe(st.conn, r.up, &r.toGuest) },
 	)
 }
 
@@ -69,13 +70,34 @@ const endedByHandoff = "hand-off"
 type relay struct {
 	h  *Handler
 	st *stream
+	// up is the upstream connection with each write bounded by
+	// Handler.relayWriteTimeout (newRelay).
 	up net.Conn
 
 	toUpstream atomic.Int64
 	toGuest    atomic.Int64
+	// upStalled is set when a write upstream didn't finish within
+	// Handler.relayWriteTimeout, before that write returns its error.
+	upStalled atomic.Bool
 	// endErr is the error stop logs with the relay's end, set by run's
 	// goroutine only.
 	endErr error
+}
+
+// newRelay returns the relay of st to up. Each write upstream is
+// bounded by Handler.relayWriteTimeout, so an upstream that stops
+// reading while the guest sends can't pin the stream's place under the
+// caps: the write fails, and stop resets the stream with
+// upstream-write-timeout (S07-20-handoff-sockets, "Stream bounds";
+// SEC13-bounded-resources; I980). That holds whether or not wb-netd
+// closed the stream's socket, and after the relay half-closed it, when
+// the wait for wb-netd's close has stopped. A caller's earlier write
+// deadline, such as sendHello's, still ends a write first and doesn't
+// count as a stall.
+func (h *Handler) newRelay(st *stream, up net.Conn) *relay {
+	r := &relay{h: h, st: st}
+	r.up = handoff.BoundWrites(up, h.relayWriteTimeout, func() { r.upStalled.Store(true) })
+	return r
 }
 
 // direction copies one way until its source ends, which returns nil, or
@@ -134,7 +156,8 @@ func (r *relay) run(toUpstream, toGuest direction) {
 // the relay ended with handoff.RulePeerClosed (S07-20-handoff-sockets,
 // "Stream bounds").
 // A failed wait for that close is a refusal with
-// handoff.RuleHangUpWaitFailed, and the stream is reset.
+// handoff.RuleHangUpWaitFailed, and a write upstream that passed its
+// bound one with RuleUpstreamWriteTimeout. Both reset the stream.
 func (r *relay) stop(err error) string {
 	if errors.Is(err, handoff.ErrPeerClosed) {
 		if !r.endStream(true) {
@@ -150,6 +173,15 @@ func (r *relay) stop(err error) string {
 		err = &refusal{
 			rule: handoff.RuleHangUpWaitFailed, check: handoff.CheckHangUpWait,
 			attrs: []slog.Attr{slog.String("error", err.Error())},
+		}
+	}
+	if r.upStalled.Load() && errors.Is(err, os.ErrDeadlineExceeded) {
+		// Upstream took no write within the bound. The stream is reset
+		// and upstream closed, and the refusal names the rule (fail
+		// closed; S07-20-handoff-sockets, "Stream bounds" and "Audit").
+		err = &refusal{
+			rule: RuleUpstreamWriteTimeout, check: handoff.CheckWriteDeadline,
+			attrs: []slog.Attr{slog.Duration("bound", r.h.relayWriteTimeout)},
 		}
 	}
 	ref, isRefusal := errors.AsType[*refusal](err)

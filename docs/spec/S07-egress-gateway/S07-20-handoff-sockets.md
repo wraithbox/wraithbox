@@ -218,10 +218,15 @@ Each stream's socket is bounded in time where it can stall:
   half-closes it for the guest's FIN. A raw or pass relay also waits for `wb-netd`'s
   close while it doesn't read the socket, and drops the bytes not yet relayed
   (S12-01-platform-interfaces, "Socket hang-up"). When the wait fails, it resets the stream.
+- `wb-proxyd` bounds each write of a relay upstream with a deadline in
+  code: a raw or pass relay's, and an inspected host's WebSocket
+  relay's. When it passes, it resets the stream and closes its upstream
+  connection (`upstream-write-timeout`). That covers an upstream that
+  stops reading while the guest sends, with `wb-netd`'s end of the
+  stream's socket closed or open. It also covers a close after upstream
+  ended, when a raw or pass relay no longer waits for it (I980).
 
-A stream isn't bounded in time while neither side sends, or while a raw or pass relay's
-write blocks after upstream ended. Inspected streams have their own timeouts, but an
-inspected host's WebSocket relay has no write bound upstream (I980). Such a stream holds
+A stream isn't bounded in time while neither side sends. Such a stream holds
 its place under S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
 
 ### Audit
@@ -236,7 +241,7 @@ is queued before the bytes it allows are forwarded.
 | Process | Rules it records |
 |---|---|
 | `wb-netd` | `handoff-send-failed`, `handoff-unavailable`, `handoff-socket-refused`, `stream-refused`, `stream-reset`, `guest-write-timeout`, `guest-write-failed`, `proxyd-stream-read-failed`, `handoff-socket-ended`, `proxyd-message-refused` |
-| `wb-proxyd` | `handoff-socket-refused`, `name-report-refused`, `stream-handoff-refused`, `fdchan-fd-table-full`, `address-conflict`, `stream-write-timeout`, `stream-hangup-wait-failed`, `stream-end-unrecorded`, and each rule of "Closing a socket" |
+| `wb-proxyd` | `handoff-socket-refused`, `name-report-refused`, `stream-handoff-refused`, `fdchan-fd-table-full`, `address-conflict`, `stream-write-timeout`, `upstream-write-timeout`, `stream-hangup-wait-failed`, `stream-end-unrecorded`, and each rule of "Closing a socket" |
 | `wb-hostd` | `proxyd-setup-failed`, `handoff-netd-ended`, `handoff-proxyd-ended`, `handoff-end-timeout`, `handoff-end-read-timeout`, `proxyd-records-lost` |
 
 `wb-hostd` writes its own decisions to the audit log itself. Some rules go only to the

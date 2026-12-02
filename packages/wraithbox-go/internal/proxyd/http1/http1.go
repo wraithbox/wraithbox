@@ -77,6 +77,10 @@ const (
 	// upgrade the steps allowed (S07-15-non-http-streams, "Protocol
 	// switches").
 	RuleTunnel = httpreq.RuleTunnel
+	// RuleUpstreamWriteTimeout: a write upstream in a WebSocket relay
+	// didn't finish within UpstreamWriteTimeout. The stream is reset
+	// (S07-20-handoff-sockets, "Stream bounds").
+	RuleUpstreamWriteTimeout = stream.RuleUpstreamWriteTimeout
 )
 
 // checkOpenCheckMissing is the check that fails when the policy step's
@@ -112,7 +116,8 @@ const (
 	BodyPause = 30 * time.Second
 	// UpstreamWriteTimeout bounds each write upstream but the first on
 	// plain HTTP, which inspect.Terminator.Upstream bounds by
-	// stream.FirstSendTimeout.
+	// stream.FirstSendTimeout. It bounds each write of a WebSocket relay
+	// upstream too (relay).
 	UpstreamWriteTimeout = 30 * time.Second
 	// ResponseHeadTimeout bounds the wait from a request's end to its
 	// response head. A model's answer can take minutes before its head.
