@@ -15,9 +15,12 @@ import (
 // POLLIN, and POLLIN would report it for a half-close too: its read
 // filter's end of file. Asked for POLLOUT, it reports POLLHUP when the
 // socket can't send any more, which on an AF_UNIX socket means the peer
-// closed or this end shut down its writes. Linux reports POLLHUP whatever the events, when both
-// directions are shut down, which the peer's close does and its
-// shutdown of writes doesn't. POLLNVAL means fd isn't open.
+// closed or this end shut down its writes. Linux reports POLLHUP
+// whatever the events, when both directions are shut down, which the peer's close does and its
+// shutdown of writes doesn't. POLLERR, an error pending on the socket,
+// counts as a hang-up too: an end that can't be told from a close is
+// taken as one (S12-01-platform-interfaces, "Socket hang-up"). POLLNVAL
+// means fd isn't open.
 func hungUp(fd uintptr) (bool, error) {
 	if fd > math.MaxInt32 {
 		return false, fmt.Errorf("descriptor %d doesn't fit poll's int32", fd)
@@ -36,5 +39,5 @@ func hungUp(fd uintptr) (bool, error) {
 	if fds[0].Revents&unix.POLLNVAL != 0 {
 		return false, errors.New("poll: the descriptor isn't open")
 	}
-	return fds[0].Revents&unix.POLLHUP != 0, nil
+	return fds[0].Revents&(unix.POLLHUP|unix.POLLERR) != 0, nil
 }

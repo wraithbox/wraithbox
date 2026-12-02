@@ -56,12 +56,17 @@ type hangUpConn struct {
 
 // Read reads from the socket. At end of file it returns ErrPeerClosed
 // when wb-netd closed its end, and io.EOF when it only half-closed it.
+// A reset, which wb-netd's close can give when it left bytes unread, is
+// ErrPeerClosed too, wrapping the reset, whatever our end did.
 func (c *hangUpConn) Read(b []byte) (int, error) {
 	n, err := c.Conn.Read(b)
-	if !errors.Is(err, io.EOF) {
-		return n, err
+	switch {
+	case errors.Is(err, syscall.ECONNRESET):
+		return n, fmt.Errorf("%w (%w)", ErrPeerClosed, err)
+	case errors.Is(err, io.EOF):
+		return n, c.endOfFile()
 	}
-	return n, c.endOfFile()
+	return n, err
 }
 
 // endOfFile asks whether wb-netd hung up, and then whether our own end
