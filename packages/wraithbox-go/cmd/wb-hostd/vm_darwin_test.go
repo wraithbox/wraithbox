@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -20,7 +19,6 @@ import (
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/appbundle"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/guestconn"
-	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/state"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/vm"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/paths"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/version"
@@ -35,10 +33,11 @@ const (
 	// the fixture each Mac makes in its spike cache
 	// (docs/agents/host-work.md, "Fixture").
 	bundleVar = "WB_VM_TEST_BUNDLE"
-	// appVar is the built Wraith Box.app, whose wb-vmd, wb-diskfmt and
-	// guest tools disk the child uses.
+	// appVar is the built Wraith Box.app. The test runs a clone of it
+	// whose wb-vmd and wb-diskfmt are test builds (testApp).
 	appVar = "WB_VM_TEST_APP"
-	// scratchVar is the directory of the child's <config> and <logs>.
+	// scratchVar is the directory of the child's <config> and <logs>, and
+	// of the test bundle.
 	scratchVar = "WB_VM_TEST_SCRATCH"
 )
 
@@ -48,8 +47,8 @@ const (
 // one. tools.img is wb-hostd's.
 var fixtureFiles = []string{"hw.bin", "mid.bin", "aux.wbstore", "sys.wbdisk"}
 
-// vmRun is wb-hostd with the real <data>, the test's <config> and
-// <logs>, and the built bundle, run as a child process of the test.
+// vmRun is wb-hostd with the test's <config>, <logs> and test data
+// root, and the test bundle, run as a child process of the test.
 type vmRun struct {
 	t       *testing.T
 	paths   paths.Paths
@@ -67,9 +66,10 @@ type vmRun struct {
 // wb-hostd and the built bundle, and checks the guest link of
 // S06-11-reconnect-and-recovery and the time of
 // S06-06-devices-and-warm-start, "When the host sends the time". It is
-// needs-vm and needs-host: wb-vmd boots only the slot bundle under the
-// real <data> (S06-05-disks), so the test refuses to run when <data>
-// exists, and removes it at its end. It logs every measurement with
+// needs-vm. wb-vmd boots only the slot bundle under <data>
+// (S06-05-disks), so the test runs a wb-vmd and a wb-diskfmt built with
+// a test data root of its own, and leaves the real <data> untouched
+// (S06-05-disks, "Test data root"). It logs every measurement with
 // "measure:". Run it with `mise run go:test-vm`.
 func TestC11HostdVM(t *testing.T) {
 	r := newVMRun(t)
@@ -99,20 +99,16 @@ func newVMRun(t *testing.T) *vmRun {
 	if version.Build() == "" {
 		t.Fatal("the test binary is unstamped: run `mise run go:test-vm`, which stamps it with build/version")
 	}
-	p, err := paths.Current(slog.New(slog.DiscardHandler))
+	user, err := paths.Current(slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &vmRun{t: t, paths: p, scratch: scratch, app: app, started: time.Now()}
-	// The test claims <data> by making it, so it never runs on a <data>
-	// it didn't make.
-	if err := os.Mkdir(p.Data, 0o700); errors.Is(err, fs.ErrExist) {
-		t.Fatalf("%s exists: this test makes <data> and removes it at its end, so it runs only without one. "+
-			"It may be left by an earlier run of this test: stop any wb-hostd it left (pgrep -fl wb-hostd.test, then kill <pid>), "+
-			"check that nothing else of Wraith Box uses it, and remove it", p.Data)
-	} else if err != nil {
-		t.Fatal(err)
-	}
+	r := &vmRun{t: t, scratch: scratch, started: time.Now()}
+	// Registered first, so it runs last, after the child and its wb-vmd
+	// have stopped.
+	keepUntouched(t, user.Data)
+	r.paths.Data = testDataRoot(t)
+	r.paths.Run = filepath.Join(r.paths.Data, "run")
 	// Registered before stopChild, so it runs after the child stops.
 	t.Cleanup(r.removeData)
 	r.paths.Config = filepath.Join(scratch, "config")
@@ -125,41 +121,60 @@ func newVMRun(t *testing.T) *vmRun {
 			t.Fatal(err)
 		}
 	}
+	r.app = r.testApp(app)
 	t.Cleanup(r.stopChild)
 	return r
 }
 
-// dataNames are the names in <data> that wb-hostd makes for the work VM:
-// the run directory, the slot bundles' directory, and state.db with its
-// journal and backups. vmsNames are those in <data>/vms.
-var (
-	dataNames = []string{"run", "vms", state.FileName}
-	vmsNames  = []string{filepath.Base(vmbundle.Rel(vmbundle.SlotWork))}
-)
-
-// foreign returns the names in dir that aren't one of names or start
-// with one of them.
-func foreign(dir string, names []string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
+// testDataRoot makes the test data root: a new user-only directory under
+// the system's temporary directory, by its real path, since wb-vmd
+// compares real paths with it (S04-04-vm-processes, "Slot checks").
+// Not t.TempDir or the scratch directory: <data>/run/<endpoint>.sock
+// must fit in sun_path's 104 bytes, and their paths are too long.
+func testDataRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "wbvm") //nolint:usetesting // t.TempDir's path holds the test name, which pushes run/<name>.sock past sun_path's 104 bytes
 	if err != nil {
-		return nil, err
+		t.Fatal(err)
 	}
-	var out []string
-	for _, e := range entries {
-		if !slices.ContainsFunc(names, func(n string) bool { return ownName(e.Name(), n) }) {
-			out = append(out, e.Name())
-		}
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return out, nil
+	return resolved
 }
 
-// ownName reports whether name is n, or n with a suffix after a dot or a
-// hyphen, such as state.db-wal and state.db.bak.
-func ownName(name, n string) bool {
-	return name == n || strings.HasPrefix(name, n+".") || strings.HasPrefix(name, n+"-")
+// keepUntouched fails the test when the real <data> at path is made,
+// removed or changed during it. The test has a data root of its own, so
+// nothing it runs may touch the real one.
+func keepUntouched(t *testing.T, path string) {
+	t.Helper()
+	before := statOf(t, path)
+	t.Cleanup(func() {
+		if after := statOf(t, path); after != before {
+			t.Errorf("the real <data> %s changed during the test: %+v before, %+v after", path, before, after)
+		}
+	})
+}
+
+// dirStat is what keepUntouched compares: whether the directory exists,
+// its inode, and the time its entries last changed.
+type dirStat struct {
+	Exists bool
+	Ino    uint64
+	Mod    time.Time
+}
+
+func statOf(t *testing.T, path string) dirStat {
+	t.Helper()
+	fi, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return dirStat{}
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dirStat{Exists: true, Ino: inode(t, path), Mod: fi.ModTime()}
 }
 
 // cloneFixture clones the test bundle's files into the work slot's
@@ -380,7 +395,7 @@ func (r *vmRun) startChild(exe string) {
 	defer func() { _ = out.Close() }()
 	// Not t.Context: the test stops the child itself, with SIGTERM.
 	cmd := exec.CommandContext(context.WithoutCancel(t.Context()), os.Args[0], "-test.run=^$")
-	cmd.Env = append(os.Environ(), childVar+"="+exe, configVar+"="+r.paths.Config, logsVar+"="+r.paths.Logs)
+	cmd.Env = append(os.Environ(), childVar+"="+exe, configVar+"="+r.paths.Config, logsVar+"="+r.paths.Logs, dataVar+"="+r.paths.Data)
 	cmd.Env = append(cmd.Env, r.childEnv...)
 	cmd.Stdout, cmd.Stderr = out, out
 	if err := cmd.Start(); err != nil {
@@ -422,10 +437,8 @@ func (r *vmRun) stopChild() {
 	}
 }
 
-// removeData removes the <data> the test made, once every wb-vmd it
-// started has exited. It leaves a <data> that holds anything wb-hostd
-// doesn't make for the work VM, which something else put there during
-// the run.
+// removeData removes the test data root once every wb-vmd the test
+// started has exited.
 func (r *vmRun) removeData() {
 	t := r.t
 	for _, pid := range r.vmdPIDs() {
@@ -433,18 +446,8 @@ func (r *vmRun) removeData() {
 			waitExit(t, pid, time.Minute)
 		}
 	}
-	top, err := foreign(r.paths.Data, dataNames)
-	if err == nil {
-		var vms []string
-		vms, err = foreign(filepath.Join(r.paths.Data, "vms"), vmsNames)
-		top = append(top, vms...)
-	}
-	if err != nil || len(top) > 0 {
-		t.Errorf("%s holds %v that this test didn't make (%v), so it is left: check what made it, and remove <data> by hand", r.paths.Data, top, err)
-		return
-	}
 	if err := os.RemoveAll(r.paths.Data); err != nil {
-		t.Errorf("remove %s: %v: remove it by hand", r.paths.Data, err)
+		t.Errorf("remove the test data root %s: %v", r.paths.Data, err)
 	}
 }
 
@@ -457,7 +460,7 @@ func (r *vmRun) wb(args ...string) (int, string) {
 
 func (r *vmRun) wbQuiet(args ...string) (int, string) {
 	var out bytes.Buffer
-	env := vmcmd.SystemEnv(slog.New(slog.DiscardHandler))
+	env := vmcmd.PathsEnv(slog.New(slog.DiscardHandler), r.paths)
 	env.Stdout, env.Stderr = &out, &out
 	code := vmcmd.Run(r.t.Context(), env, args)
 	return code, out.String()

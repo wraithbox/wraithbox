@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 )
 
 // raw relays a raw TCP entry's stream: no first-byte check, a dial
@@ -72,6 +73,9 @@ type relay struct {
 
 	toUpstream atomic.Int64
 	toGuest    atomic.Int64
+	// endErr is the error stop logs with the relay's end, set by run's
+	// goroutine only.
+	endErr error
 }
 
 // direction copies one way until its source ends, which returns nil, or
@@ -85,15 +89,33 @@ type direction func() error
 // it when it asks for a close, and is logged with its rule. Otherwise
 // the stream is closed once both directions are done. A stream that the
 // hand-off ended first isn't logged as refused.
+//
+// A third goroutine waits for wb-netd's close of the stream's socket
+// (Control.WaitPeerClosed), and its handoff.ErrPeerClosed ends the
+// relay as a direction's would. A failed wait resets the stream with
+// handoff.RuleHangUpWaitFailed. It sees the close that no direction's
+// read does: after wb-netd's half-close while upstream is silent, or
+// while the write upstream blocks (S07-20-handoff-sockets, "Stream
+// bounds"; SEC13-bounded-resources; I962). The stream ends before run
+// returns, and the wait ends with it, so no goroutine or descriptor
+// outlives the relay.
 func (r *relay) run(toUpstream, toGuest direction) {
 	results := make(chan error, 2)
 	for _, d := range []direction{toUpstream, toGuest} {
 		go func() { results <- d() }()
 	}
+	hangUp := make(chan error, 1)
+	go func() { hangUp <- r.st.ctl.WaitPeerClosed() }()
 	how := "closed"
 	ended := false
-	for range 2 {
-		err := <-results
+	for pending := 2; pending > 0; {
+		var err error
+		select {
+		case err = <-results:
+			pending--
+		case err = <-hangUp:
+			hangUp = nil
+		}
 		if ended || err == nil {
 			continue
 		}
@@ -103,12 +125,33 @@ func (r *relay) run(toUpstream, toGuest direction) {
 	if !ended && !r.endStream(true) {
 		how = endedByHandoff
 	}
-	r.h.ended(r.st, how, r.toUpstream.Load(), r.toGuest.Load())
+	r.h.ended(r.st, how, r.toUpstream.Load(), r.toGuest.Load(), r.endErr)
 }
 
 // stop ends the stream on a direction's error, logs a refusal, and
-// returns how the relay ended.
+// returns how the relay ended. When wb-netd closed the stream's socket
+// outright, the stream closes and its upstream connection with it, and
+// the relay ended with handoff.RulePeerClosed (S07-20-handoff-sockets,
+// "Stream bounds").
+// A failed wait for that close is a refusal with
+// handoff.RuleHangUpWaitFailed, and the stream is reset.
 func (r *relay) stop(err error) string {
+	if errors.Is(err, handoff.ErrPeerClosed) {
+		if !r.endStream(true) {
+			return endedByHandoff
+		}
+		r.endErr = err
+		return handoff.RulePeerClosed
+	}
+	if errors.Is(err, handoff.ErrHangUpWaitFailed) {
+		// Neither side ended the stream, so it is reset, not closed, and
+		// recorded as a refusal with its own rule (fail closed;
+		// S07-20-handoff-sockets, "Audit").
+		err = &refusal{
+			rule: handoff.RuleHangUpWaitFailed, check: handoff.CheckHangUpWait,
+			attrs: []slog.Attr{slog.String("error", err.Error())},
+		}
+	}
 	ref, isRefusal := errors.AsType[*refusal](err)
 	if !isRefusal {
 		if !r.endStream(false) {
@@ -137,7 +180,9 @@ func (r *relay) endStream(closeIt bool) bool {
 }
 
 // pipe copies src to dst unchanged until src ends, and then half-closes
-// dst, so its reader sees the end. It returns nil at src's end.
+// dst, so its reader sees the end. It returns nil at src's end. An end
+// of the stream's socket that is wb-netd's close, handoff.ErrPeerClosed,
+// isn't io.EOF to io.Copy, so pipe returns it and doesn't half-close.
 func (r *relay) pipe(dst, src net.Conn, count *atomic.Int64) error {
 	n, err := io.Copy(dst, src)
 	count.Add(n)

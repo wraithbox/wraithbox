@@ -36,15 +36,15 @@ and active period and gives back in `ProxydStart` (S07-06-name-mapping). They al
 clock's accepted calibration point, each new verified tree head, and a `go-sumdb-inconsistent` finding.
 `wb-hostd` checks each of those, stamps it with its receipt time, keeps it in `state.db`, and passes it back at start (S07-13-publish-time, "Persisted state").
 
-They aren't audit events. Nothing rate-limits, suppresses or drops
-them.
+They aren't audit events. Nothing rate-limits, suppresses or drops them, with one exception: the read after `wb-netd` exits is
+bounded, and records past the bound are refused unread (S07-06-name-mapping, "Kept by `wb-hostd`").
 
 - `wb-netd` writes one before any drop or suppression decision about
   the event that goes with it, and before it sends the DNS answer.
 - A write that fails, or that blocks for more than 100 ms, counts as
   failed. The lookup is then refused (S07-03-dns).
 - `wb-hostd` reads what is left in the socket after `wb-netd` exits,
-  before it starts a new one.
+  before it starts a new one, until the socket is empty or the read reaches the bound above.
 
 ### Mapping entries are checked
 
@@ -221,7 +221,7 @@ its limits before it merges.
 | Approval requests | `wb-netd`, `wb-hostd`, `wb-prover` | 16 pending requests and 10 new requests a minute per VM, one open request per name, prover runs at once | S09-10-approval-flow, and S09-09-approvals |
 | Native notifications | `wb-hostd` and the notification helper | one per pending approval request, one per daemon outage | S04-07-supervision, "Restarting a daemon", and S09-09-approvals |
 | Audit events | `wb-hostd` | a budget per class and per VM, refusals of new work instead of lost records, a byte budget per VM per day, a cap of 4096 records the audit writer holds, queued or not yet synced, and no read of an event channel while the writer holds its cap. While a VM is over a budget, each sender's records of it are counted on their own, and a sender that passes the margin of 8192 records a minute, or over the byte budget also 32 MiB of log lines a day, has the VM stopped with `event-budget-ignored`. After that decision the VM's `wb-netd` channel is held until its stop begins, and `wb-proxyd`'s records of the VM are late. So the writer holds at most the cap, plus one record per channel, plus one stop allowance for each stop read in progress. Once a VM's stop begins, its `wb-netd` channel is read past the hold for at most 8192 records, one sender queue and as many again for the socket's buffer. `wb-proxyd`'s channel is read the same way up to the record its end names, with room for the records the closes of every VM's sockets may queue past the cap (S07-21-vm-end). The records past that are left unread, logged with `event-stop-allowance`. Late `wb-proxyd` records of a VM whose events ended, or whose stop is decided, are written up to 8192 per end of its slot, and dropped past that with `event-vm-ended`, their count written as one record. These are the two exceptions to no lost record | S09-13-event-senders |
-| Accounting and event records | `wb-hostd` | 4 KiB per record, fixed format, a malformed record ends the sender | "Accounting and event channels" |
+| Accounting and event records | `wb-hostd` | 4 KiB per record, fixed format, a malformed record ends the sender, and the read of an accounting channel after `wb-netd` exits is bounded at more records than its socket's buffer holds | "Accounting and event channels" |
 | Daemon log lines | `wb-hostd` | 100 lines per second per process, 4 KiB per line | "Logs and health" |
 
 ### Clock lookup limits

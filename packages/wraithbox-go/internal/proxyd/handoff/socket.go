@@ -494,7 +494,11 @@ func (s *socket) stream(msg egressmsg.NetdMessage, f *os.File) {
 		policy: s.vm.policy,
 	}
 	bound := s.r.cfg.streamWriteTimeout
-	st.Conn = BoundWrites(conn, bound, func() { st.writeTimedOut(bound) })
+	// A read's end tells a close of wb-netd's end from its half-close
+	// (S07-20-handoff-sockets, "Stream bounds"), and WaitPeerClosed sees
+	// a close that comes while no read runs.
+	st.watched = WatchHangUp(conn)
+	st.Conn = BoundWrites(st.watched, bound, func() { st.writeTimedOut(bound) })
 	s.streams[st] = struct{}{}
 	s.r.mu.Unlock()
 	s.r.cfg.Handler.HandleStream(st)

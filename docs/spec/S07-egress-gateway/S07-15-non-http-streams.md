@@ -188,14 +188,14 @@ server's close no longer ends the stream at once: the request's
 handling does, and a refusal keeps its answer and its record.
 
 Before a later request goes upstream, pipelined or not, `wb-proxyd` reads
-the connection once more for at most 1 ms, which the request waits when
-the server didn't send a byte. Bytes in the socket that the read sees get
-the request a `502` with `upstream-request-failed`, and it doesn't go
-upstream. A read that began with too little of its time left is made
-again, a bounded number of times, and then the request gets that `502`.
-Bytes that reach the socket after the read, such as a TLS record's rest,
-or that it missed as `wb-proxyd` waited to run after it began, are read as
-the start of the response: nothing tells them apart.
+the connection once more for at most 1 ms. A read that times out may not
+have reached the socket, so `wb-proxyd` then counts the socket's unread
+bytes (S12-01-platform-interfaces, "Socket receive queue"), and reads
+again a bounded number of times while there are some. Bytes a read sees,
+or a count that stays above zero or fails, get the request a `502` with
+`upstream-request-failed`. A close with no data counts zero, and the
+request ends as `upstream-idle-close`. Bytes reaching the socket after
+the count, or a TLS record's rest, are read as the response's start.
 
 The response goes to the guest with HTTP/1.1, the reason phrase of its
 status code, the server's fields without the hop-by-hop ones, through

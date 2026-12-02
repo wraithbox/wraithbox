@@ -45,6 +45,11 @@ public enum VMDaemon {
         let slotValue = getenv(SlotResolution.variable).map { String(cString: $0) }
         let home = SlotResolution.homeDirectory()
         let resolved = try SlotResolution.resolve(slotValue: slotValue, home: home)
+        #if WB_TEST_DATA_ROOT
+            // S06-05-disks, "Test data root": said in the log, so a run of
+            // a test build is never mistaken for a release one.
+            log.info("test-data-root", ["bundle": .string(resolved.realBundle)])
+        #endif
         // SEC12-least-privilege: confined to the slot's one bundle, and only
         // the build slot gets the install rules.
         try Confinement.apply(resolved, cache: cache)

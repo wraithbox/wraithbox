@@ -22,9 +22,8 @@ import (
 // "Creation"). wb-hostd only logs the guest's answer, so the test reads
 // "guest user ensured" for each UID. Whether a user was made, kept or
 // completed is in the guest's log, which the host doesn't read: the
-// in-guest checks are conformance/guestusers. It is needs-vm and
-// needs-host, like TestC11HostdVM, and it claims and removes <data> the
-// same way. It runs with the variables and the `go test` command of
+// in-guest checks are conformance/guestusers. It is needs-vm, like
+// TestC11HostdVM, and it runs under a test data root the same way. It runs with the variables and the `go test` command of
 // `mise run go:test-vm`, with `-run '^TestC09GuestUsersVM$'` in place of
 // that task's own.
 func TestC09GuestUsersVM(t *testing.T) {

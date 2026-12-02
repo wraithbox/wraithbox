@@ -74,9 +74,9 @@ Each package has a lane, which says where it can be built and tested
 
 A VM package holds only integration and conformance code. Its logic
 goes in an `any` or `mac` package, which runs in parallel, so the
-`vm` lane stays short. Until #413 gives VM tests a bundle root of
-their own, a `wb-hostd` VM test needs the real `<data>` directory, so
-it runs on the maintainer's Mac.
+`vm` lane stays short. A `wb-hostd` VM test runs under a test data
+root of its own (#413), so it needs a VM and not the real `<data>`
+directory of the maintainer's Mac.
 
 ## How work is cut
 

@@ -50,6 +50,9 @@ and exits:
 - on a macOS older than 27 (`vmd-host-unsupported`, S02-05-swift-contracts-dotnet);
 - when the variable is missing (`vmd-slot-missing`);
 - when it holds any other value (`vmd-slot-unknown`);
+- in a test build, when the test data root linked into it is
+  missing or not an absolute path (`vmd-test-data-invalid`,
+  S06-05-disks, "Test data root");
 - when its bundle path isn't a directory (`vmd-bundle-missing`);
 - when the real path of that bundle isn't that slot's bundle under the
   real path of `<data>` (`vmd-slot-bundle-mismatch`). An example is a

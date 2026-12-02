@@ -96,6 +96,17 @@ const (
 	stampSection = "__wb_version"
 )
 
+// The marks of a test build with the test data root (S06-05-disks,
+// "Test data root"). A Swift program built with the compile condition
+// WB_TEST_DATA_ROOT has the marker section, and the needs-vm test links
+// the root into the data section. A Go program built with the tag has
+// the tag in its build information.
+const (
+	testBuildSection = "__wb_test_build"
+	TestDataSection  = "__wb_test_data"
+	TestDataRootTag  = "wbtestdataroot"
+)
+
 // Linked is what the build linked into a program.
 type Linked struct {
 	// Stamp is the build version, or "" when it has none. A stamp outside
@@ -104,6 +115,9 @@ type Linked struct {
 	// GoMain is the import path of a Go program's main package, from its
 	// build information, or "" for a program that isn't Go.
 	GoMain string
+	// TestBuild says why the program is a test build with the test data
+	// root, or is "" for a program that isn't one (testBuild).
+	TestBuild string
 }
 
 // ReadLinked reads the build version and, for a Go program, the main
@@ -130,13 +144,47 @@ func ReadLinked(path string) (Linked, error) {
 	}
 	// A program without the section and without Go build information has
 	// no stamp: that is the answer, and the check refuses it.
-	if info, err := buildinfo.ReadFile(path); err == nil {
+	info, err := buildinfo.ReadFile(path)
+	if err == nil {
 		linked.GoMain = info.Path
 		if !hasSection {
 			linked.Stamp = validOrNone(goStamp(info))
 		}
+	} else {
+		info = nil
 	}
+	linked.TestBuild = testBuild(sectionNames(f), info)
 	return linked, nil
+}
+
+func sectionNames(f *macho.File) []string {
+	names := make([]string, 0, len(f.Sections))
+	for _, s := range f.Sections {
+		names = append(names, s.Name)
+	}
+	return names
+}
+
+// testBuild says why a program with these section names and this Go
+// build information, nil for a program that isn't Go, is a test build
+// with the test data root. It returns "" for a program that isn't one.
+// A section counts in any segment, so a program that moved it still
+// fails the check (S17-01-bundle, "The entitlement check").
+func testBuild(sections []string, info *buildinfo.BuildInfo) string {
+	for _, name := range sections {
+		if name == testBuildSection || name == TestDataSection {
+			return "has the section " + name + " of a test build"
+		}
+	}
+	if info == nil {
+		return ""
+	}
+	for _, s := range info.Settings {
+		if s.Key == "-tags" && slices.Contains(strings.Split(s.Value, ","), TestDataRootTag) {
+			return "is built with the tag " + TestDataRootTag
+		}
+	}
+	return ""
 }
 
 // goStamp returns the value the build's -ldflags gave version.StampVar.

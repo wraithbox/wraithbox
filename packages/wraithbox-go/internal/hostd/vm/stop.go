@@ -162,6 +162,15 @@ func (m *Manager) beginStop(slot Slot, sessions []Session) (*run, uint64, *Refus
 	if rec.phase != PhaseRunning {
 		return nil, 0, phaseRefusal(slot, rec, "stop")
 	}
+	if rec.run != nil && rec.run.finishing {
+		// The run is ending on its own: its instance is closing and its
+		// stop record may be written already. The slot reads stopped once
+		// finish is done, so a stop now has nothing to stop.
+		return nil, 0, &Refusal{
+			Slot: slot, Phase: rec.phase, Generation: rec.generation, Rule: RuleStopping,
+			Message: fmt.Sprintf("can't stop the %s VM: its run is ending already", slot),
+		}
+	}
 	if r := checkGeneration(slot, rec.generation); r != nil {
 		r.Phase = rec.phase
 		return nil, 0, r

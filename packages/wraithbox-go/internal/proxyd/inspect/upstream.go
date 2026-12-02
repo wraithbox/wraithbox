@@ -4,13 +4,16 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"os"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guesttext"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/sockunread"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/stream"
 )
@@ -62,6 +65,11 @@ func (r *Refusal) Unwrap() error { return r.err }
 // streams"; SEC05-default-deny). Each call registers one connection
 // that the stream keeps until it ends, so the handler calls Upstream
 // once per stream.
+//
+// Either connection has a method Unread() (int, error), which returns
+// the bytes in the dialed socket's kernel receive queue, for the HTTP
+// handler's check of a kept connection (S07-15-non-http-streams,
+// "Upstream failures").
 func (t *Terminator) Upstream(ctx context.Context, s *Stream) (net.Conn, error) {
 	host := s.Inspected.Name.String()
 	raw, err := t.dialer.Dial(ctx, host, s.Inspected.Port)
@@ -106,7 +114,7 @@ func (t *Terminator) Upstream(ctx context.Context, s *Stream) (net.Conn, error) 
 		}
 		return nil, t.upstreamRefused(s.Inspected, upstreamRule(err, asked.Load()), err)
 	}
-	return &upstreamConn{Conn: conn, t: t, s: s.Inspected, asked: asked.Load()}, nil
+	return &upstreamConn{Conn: conn, raw: raw, t: t, s: s.Inspected, asked: asked.Load()}, nil
 }
 
 // ended reports whether ctx is done or the stream has ended
@@ -141,6 +149,21 @@ func (c *firstSend) Write(b []byte) (int, error) {
 		return err
 	})
 	return n, err
+}
+
+// Unread returns the bytes in the kernel receive queue of the dialed
+// socket.
+func (c *firstSend) Unread() (int, error) { return unread(c.Conn) }
+
+// unread returns the bytes in the kernel receive queue of raw, the
+// dialed connection (sockunread). A connection that isn't a socket is an
+// error, so the caller fails closed.
+func unread(raw net.Conn) (int, error) {
+	sc, ok := raw.(syscall.Conn)
+	if !ok {
+		return 0, fmt.Errorf("inspect: the upstream connection is a %T, not a socket", raw)
+	}
+	return sockunread.Unread(sc)
 }
 
 // upstreamRule classifies an upstream handshake error. asked reports
@@ -201,6 +224,7 @@ func (t *Terminator) upstreamRefused(s *stream.Inspected, rule string, err error
 // is upstream-tls-failed, and a timeout is returned as it is.
 type upstreamConn struct {
 	*tls.Conn
+	raw   net.Conn // the dialed connection below TLS
 	t     *Terminator
 	s     *stream.Inspected
 	asked bool
@@ -220,3 +244,8 @@ func (c *upstreamConn) Read(b []byte) (int, error) {
 	}
 	return 0, c.t.upstreamRefused(c.s, rule, err)
 }
+
+// Unread returns the bytes in the kernel receive queue of the dialed
+// socket below TLS. Bytes that crypto/tls has read from the socket and
+// not returned aren't counted.
+func (c *upstreamConn) Unread() (int, error) { return unread(c.raw) }

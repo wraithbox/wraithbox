@@ -8,8 +8,10 @@
 // A HandoffAck comes from wb-hostd, but it is still checked as input: a
 // record of the wrong form, or one for a descriptor wb-vmd doesn't keep,
 // is refused and logged with its rule, and the wait it might have ended
-// goes on to the deadline. wb-vmd never reads or writes the descriptor it
-// keeps (SEC12-least-privilege).
+// goes on to the deadline. One bad acknowledgment, or one failed receive,
+// never stops the reader (S04-12-descriptor-passing, "Acknowledgments are
+// input"). wb-vmd never reads or writes the descriptor it keeps
+// (SEC12-least-privilege).
 import Darwin
 import Dispatch
 import SwiftProtobuf
@@ -26,8 +28,13 @@ public enum HandoffAckRule: String, Sendable, CaseIterable {
     /// No HandoffAck came for a kept descriptor within the deadline. It
     /// is closed all the same.
     case timeout = "handoff-ack-timeout"
-    /// The channel can't be read any more. Every kept descriptor is
-    /// closed at its deadline.
+    /// A receive failed with an error from recvmsg. It is skipped, and
+    /// the reader reads on until the run of failures in a row reaches
+    /// HandoffKeeper.maxFailedReceives.
+    case receiveFailed = "handoff-ack-receive-failed"
+    /// The reader stopped: wb-hostd closed its end, control data was cut
+    /// off, or maxFailedReceives receives in a row failed. Every kept
+    /// descriptor is closed at its deadline.
     case channelEnded = "handoff-ack-channel-ended"
 }
 
@@ -60,6 +67,15 @@ public final class HandoffKeeper {
     /// "Hand-off on macOS").
     public nonisolated static let defaultDeadline = GuestConnector.defaultTimeout
 
+    /// How many receives in a row may fail with an error from recvmsg
+    /// before the reader ends (S04-12-descriptor-passing, "Acknowledgments
+    /// are input"). A receive that doesn't fail, EAGAIN included, resets
+    /// the count. drain retries a failed receive at once, so the bound
+    /// counts back-to-back failures within one wake: an error that never
+    /// clears ends the reader in that wake instead of failing forever,
+    /// and a failure followed by any other result is skipped.
+    nonisolated static let maxFailedReceives = 16
+
     /// What an acknowledgment names: the kind, request ID and generation
     /// of the record it answers.
     struct Key: Hashable {
@@ -79,6 +95,8 @@ public final class HandoffKeeper {
     private let log: EventLog
     private let deadline: Duration
     private let reader: any DispatchSourceRead
+    /// One receive on the channel: channel.receive, or a test's script.
+    private let receive: @MainActor () -> HandoffChannel.Received
     /// The kept descriptors by key, oldest first: wb-hostd answers the
     /// records in the order they came, so an acknowledgment closes the
     /// oldest of its key.
@@ -88,6 +106,10 @@ public final class HandoffKeeper {
     /// Whether the read source's cancel handler has run, so dispatch no
     /// longer watches the channel's descriptor and it can be closed.
     private var readerStopped = false
+    /// Whether end() has run, so drain reads no more.
+    private var readerEnded = false
+    /// How many receives in a row failed with an error from recvmsg.
+    private var failedInARow = 0
 
     /// How many descriptors wb-vmd keeps now.
     public var keptCount: Int {
@@ -97,12 +119,22 @@ public final class HandoffKeeper {
     /// Makes the keeper of `channel`, and starts reading acknowledgments
     /// on the main queue. The keeper owns the channel's descriptor from
     /// here on, and close() closes it.
-    public init(
+    public convenience init(
         channel: HandoffChannel, log: EventLog, deadline: Duration = HandoffKeeper.defaultDeadline
+    ) {
+        self.init(channel: channel, log: log, deadline: deadline) { channel.receive() }
+    }
+
+    /// Makes the keeper of `channel`, which reads with `receive`: a test
+    /// scripts what a receive returns with it.
+    init(
+        channel: HandoffChannel, log: EventLog, deadline: Duration,
+        receive: @escaping @MainActor () -> HandoffChannel.Received
     ) {
         self.channel = channel
         self.log = log
         self.deadline = deadline
+        self.receive = receive
         reader = DispatchSource.makeReadSource(fileDescriptor: channel.fd, queue: .main)
         reader.setEventHandler { [weak self] in
             MainActor.assumeIsolated { self?.drain() }
@@ -205,11 +237,20 @@ public final class HandoffKeeper {
             Self.fields(key).merging(["deadline": .string("\(deadline)")]) { $1 })
     }
 
-    /// Reads every queued record.
+    /// Reads every queued record. A bad record or a failed receive is
+    /// logged and skipped. The reader ends only as S04-12-descriptor-passing
+    /// ("Acknowledgments are input") says: wb-hostd closed its end, control
+    /// data was cut off, or maxFailedReceives receives in a row failed.
     private func drain() {
         var read = 0
-        while true {
-            switch channel.receive() {
+        while !readerEnded {
+            let received = receive()
+            if received.isFailure {
+                failedInARow += 1
+            } else {
+                failedInARow = 0
+            }
+            switch received {
             case .none:
                 if read == 0, channel.peerClosed() {
                     // A wake with nothing to read, from a peer that is
@@ -223,18 +264,42 @@ public final class HandoffKeeper {
                 log.refusal(
                     "handoff-ack-refused", rule: HandoffAckRule.malformed.rawValue,
                     ["detail": .string(detail)])
+            case .failed(let detail):
+                skipFailed(detail)
             case .ended(let detail):
+                // Cut control data ends the reader: darwin installs the
+                // descriptors it cut off, so reading on could leak
+                // descriptors without bound (S04-12-descriptor-passing).
                 end(detail)
-                return
             }
             read += 1
         }
+    }
+
+    /// Skips a receive that failed with `detail`, or ends the reader when
+    /// wb-hostd closed its end or the run of failures in a row reached
+    /// maxFailedReceives.
+    private func skipFailed(_ detail: String) {
+        if channel.peerClosed() {
+            // darwin fails the receive after the close of wb-hostd's end,
+            // with ECONNRESET.
+            end("wb-hostd closed its end, \(detail)")
+            return
+        }
+        guard failedInARow < Self.maxFailedReceives else {
+            end("\(failedInARow) receives in a row failed, the last \(detail)")
+            return
+        }
+        log.error(
+            "handoff-ack-receive-failed", rule: HandoffAckRule.receiveFailed.rawValue,
+            ["detail": .string(detail), "in_a_row": .int(Int64(failedInARow))])
     }
 
     /// Stops reading the channel. Every kept descriptor is closed at its
     /// deadline. The channel's descriptor stays open, and send still uses
     /// it, until close().
     private func end(_ detail: String) {
+        readerEnded = true
         reader.cancel()
         log.error(
             "handoff-ack-channel-ended", rule: HandoffAckRule.channelEnded.rawValue,

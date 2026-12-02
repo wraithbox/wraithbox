@@ -48,7 +48,7 @@ func TestReaderKeepsRecords(t *testing.T) {
 	if entries, debited, _ := s.Kept("work"); len(entries) != 1 || len(debited) != 1 {
 		t.Fatalf("kept %v and %v", entries, names(debited))
 	}
-	expectLog(t, buf, "accounting channel closed by its sender", `"records":2`)
+	expectLog(t, buf, "accounting channel closed by its sender", `"rule":"`+RuleSenderGone+`"`, `"decision":"stop"`, `"records":2`)
 	if !conn.isClosed() {
 		t.Fatal("the reader didn't close the channel")
 	}

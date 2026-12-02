@@ -29,9 +29,16 @@ type Stream struct {
 	Addr netip.Addr
 	Port uint16
 	// Conn is the stream's socket, from wb-netd. Each write to it is
-	// bounded by StreamWriteTimeout (S07-20-handoff-sockets, "Stream
-	// bounds").
+	// bounded by StreamWriteTimeout, and a read ends with ErrPeerClosed
+	// when wb-netd closed its end outright (S07-20-handoff-sockets,
+	// "Stream bounds").
 	Conn net.Conn
+	// watched is the stream's socket as WatchHangUp returned it, inside
+	// Conn, which WaitPeerClosed waits on.
+	watched net.Conn
+	// waits counts the WaitPeerClosed calls running, which end waits
+	// for before the stream leaves its place.
+	waits sync.WaitGroup
 
 	sock *socket
 	// endMu guards ended's change and closers. It is held only for those
@@ -132,6 +139,30 @@ func (s *Stream) doneChan() chan struct{} {
 	return s.done
 }
 
+// WaitPeerClosed blocks until wb-netd closes its end of the stream's
+// socket outright, and then returns ErrPeerClosed, or until the stream
+// ends, and then returns nil (the package function WaitPeerClosed). A
+// failed wait returns ErrHangUpWaitFailed. A relay runs it once, beside
+// its two directions, so a close that no read sees still ends the
+// stream and frees its place under the cap (S07-20-handoff-sockets,
+// "Stream bounds"; SEC13-bounded-resources). The stream's end waits for
+// it to return before the stream leaves its place, so the duplicate
+// descriptor it holds never outlives the place (DescriptorsPerStream).
+// It returns nil at once on a stream that has ended.
+func (s *Stream) WaitPeerClosed() error {
+	s.endMu.Lock()
+	if s.ended.Load() {
+		s.endMu.Unlock()
+		return nil
+	}
+	// Add under endMu, before the end is marked, so end's Wait never
+	// runs beside an Add.
+	s.waits.Add(1)
+	s.endMu.Unlock()
+	defer s.waits.Done()
+	return WaitPeerClosed(s.watched, s.Done())
+}
+
 // ErrEnded is SendWhileOpen's error when the stream had ended.
 var ErrEnded = errors.New("handoff: the stream has ended")
 
@@ -192,7 +223,9 @@ func (s *Stream) SendWhileOpen(record func(), send func() error) error {
 // sends the StreamReset before Conn closes. It holds endMu only to mark
 // the end and take the closers, so it never waits on a write: closing
 // a connection ends the write in progress on it with an error at once
-// (S07-20-handoff-sockets, "`wb-proxyd`'s end").
+// (S07-20-handoff-sockets, "`wb-proxyd`'s end"). After Done closes, it
+// waits for a running WaitPeerClosed, which Done ends, and then frees
+// the stream's place.
 func (s *Stream) end(reset bool) bool {
 	s.endMu.Lock()
 	did := s.ended.CompareAndSwap(false, true)
@@ -206,6 +239,10 @@ func (s *Stream) end(reset bool) bool {
 		_ = c.Close()
 	}
 	close(s.doneChan())
+	// A WaitPeerClosed returns once done closes, with no peer's help.
+	// Its duplicate of the socket is closed before the place is freed
+	// (DescriptorsPerStream; SEC13-bounded-resources).
+	s.waits.Wait()
 	s.sock.remove(s)
 	if reset {
 		s.sock.sendReset(s.ID)

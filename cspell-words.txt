@@ -219,6 +219,8 @@ nlink
 wbdisk
 wbstore
 wbstorehost
+wbtestdataroot
+testroot
 VZNAT
 VZUSB
 VZMAC
@@ -287,6 +289,7 @@ cmsg
 ctrunc
 cloexec
 firsthdr
+FIONREAD
 nxthdr
 namelen
 iovlen

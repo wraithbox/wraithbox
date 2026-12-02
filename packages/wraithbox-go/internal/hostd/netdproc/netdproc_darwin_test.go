@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime/pprof"
 	"slices"
 	"strconv"
 	"strings"
@@ -111,8 +113,9 @@ func build(pkg, name string, set ...string) (string, error) {
 // buildIgnoreStop flood-netd in the mode that ignores the stop,
 // buildStrayHeld flood-netd in the mode that sends a stray
 // HandoffSocketHeld, buildStrayBuild in the mode that sends a stray
-// BuildConnectFailed, and buildCloseControl flood-netd in the mode that
-// closes its control channel, once per test binary.
+// BuildConnectFailed, buildCloseControl flood-netd in the mode that
+// closes its control channel, and buildInFlight in the mode that sends
+// its accounting end away, once per test binary.
 var (
 	buildNetd       = sync.OnceValues(func() (string, error) { return build("../../../cmd/wb-netd", "wb-netd") })
 	buildFlood      = sync.OnceValues(func() (string, error) { return build("./testdata/flood-netd", "flood-netd") })
@@ -127,6 +130,9 @@ var (
 	})
 	buildCloseControl = sync.OnceValues(func() (string, error) {
 		return build("./testdata/flood-netd", "flood-netd-close-control", "main.mode=close-control")
+	})
+	buildInFlight = sync.OnceValues(func() (string, error) {
+		return build("./testdata/flood-netd", "flood-netd-accounting-in-flight", "main.mode=accounting-in-flight")
 	})
 )
 
@@ -485,8 +491,11 @@ func TestStopReadsPastAFullQueue(t *testing.T) {
 // outcome doesn't depend on how fast it writes: TestNetdStopTimeoutKills
 // covers the stop's kill.
 func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
-	// The stop's own kill must not come first. The wait for the sender
-	// fails the test before it does.
+	// No kill but the test's may come first. The wait for the sender
+	// fails the test before the stop's own kill at StopTimeout, and
+	// flood-netd sends its version record on the accounting channel, so
+	// the accounting reader doesn't end it with peer-version-timeout
+	// (#874).
 	const stopTimeout, waitSender = 2 * time.Minute, time.Minute
 	// The allowance is events.stopAllowance. The slack is the records
 	// read before the hold began, as flood-netd's pastAllowance counts.
@@ -527,7 +536,14 @@ func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
 	}()
 	// What it wrote and the receiver didn't read stays in the socket
 	// after the kill, so the drain finds a record past the allowance.
-	waitWithin(t, s.netdLog, "flood-netd wrote past the allowance", waitSender)
+	s.waitPastAllowance(t, run, pid, waitSender)
+	// Once it has exited it is reaped, and its pid may belong to another
+	// process, so only a running one is killed.
+	select {
+	case <-run.Exited():
+		s.dumpAndFail(t, pid, run, "flood-netd exited before the test killed it")
+	default:
+	}
 	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
 	}
@@ -541,6 +557,120 @@ func TestStopBoundsASenderThatIgnoresIt(t *testing.T) {
 	}
 	if n := len(rec.Records()); n > allowance+slack {
 		t.Errorf("%d records read, more than the allowance of %d", n, allowance)
+	}
+}
+
+// waitPastAllowance waits until flood-netd logs that it wrote past the
+// stop allowance. It fails the test with both sides' state when
+// flood-netd exits first, as it does when wb-hostd ends it, or when d
+// passes first (#874). Nothing but the test may end flood-netd, so an
+// exit fails the test even after the line.
+func (s *setup) waitPastAllowance(t *testing.T, run vm.NetworkRun, pid int, d time.Duration) {
+	t.Helper()
+	const want = "flood-netd wrote past the allowance"
+	deadline := time.After(d)
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for !strings.Contains(s.netdLog.String(), want) {
+		select {
+		case <-run.Exited():
+			s.dumpAndFail(t, pid, run, "flood-netd exited before the test killed it")
+		case <-deadline:
+			s.dumpAndFail(t, pid, run, fmt.Sprintf("no %q within %s", want, d))
+		case <-tick.C:
+		}
+	}
+}
+
+// dumpAndFail fails the test with why and what each side was doing:
+// wb-hostd's goroutines, which run in this test binary, flood-netd's,
+// which SIGQUIT writes to its log as it exits, and both logs. A
+// flood-netd that has exited gets no signal: it is reaped, and its pid
+// may belong to another process. Its exit doesn't wait for the copy of
+// its log, so the log is printed once it has settled.
+func (s *setup) dumpAndFail(t *testing.T, pid int, run vm.NetworkRun, why string) {
+	t.Helper()
+	var hostd bytes.Buffer
+	_ = pprof.Lookup("goroutine").WriteTo(&hostd, 2)
+	select {
+	case <-run.Exited():
+	default:
+		if err := syscall.Kill(pid, syscall.SIGQUIT); err == nil {
+			select {
+			case <-run.Exited():
+			case <-time.After(10 * time.Second):
+			}
+		}
+	}
+	settle(s.netdLog)
+	t.Fatalf("%s\n--- wb-hostd log\n%s\n--- wb-hostd goroutines\n%s\n--- flood-netd log\n%s", why, s.log, hostd.String(), s.netdLog)
+}
+
+// settle waits until b has not grown for 200 ms, or for 2 s at most.
+func settle(b *syncBuffer) {
+	const quiet, most = 200 * time.Millisecond, 2 * time.Second
+	n, since := len(b.String()), time.Now()
+	for deadline := time.Now().Add(most); time.Now().Before(deadline) && time.Since(since) < quiet; {
+		time.Sleep(10 * time.Millisecond)
+		if m := len(b.String()); m != n {
+			n, since = m, time.Now()
+		}
+	}
+}
+
+// TestStopWithAccountingEndInFlight: a wb-netd that sent a copy of its
+// end of the accounting channel over a socket whose other end stays
+// open and unread, here its packet transport, and then exited, doesn't
+// hold the stop: Stop returns within its bound while the copy is still
+// in flight, and the reader logs its stop with accounting-sender-gone
+// (#968; S04-08-records-and-bounds, "Accounting records";
+// SEC13-bounded-resources).
+func TestStopWithAccountingEndInFlight(t *testing.T) {
+	program, err := buildInFlight()
+	if err != nil {
+		t.Fatalf("build flood-netd: %v", err)
+	}
+	s := newSetup(t, program)
+	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
+	if err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
+	}
+	pid := s.pid(t)
+	waitFor(t, s.netdLog, "flood-netd sent its accounting end away")
+	stopped := make(chan struct{})
+	go func() {
+		_ = run.Stop()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(netdproc.DefaultStopTimeout + 5*time.Second):
+		s.dumpAndFail(t, pid, run, "Stop didn't return with the accounting end in flight")
+	}
+	if !strings.Contains(s.log.String(), `"rule":"accounting-sender-gone","decision":"stop"`) {
+		t.Errorf("the reader's stop isn't logged\n%s", s.log)
+	}
+	// The copy was still in flight: it is queued at the end the test
+	// holds.
+	oob := make([]byte, syscall.CmsgSpace(4))
+	_, oobn, _, _, err := syscall.Recvmsg(int(s.guest.Fd()), make([]byte, 1), oob, syscall.MSG_DONTWAIT)
+	if err != nil {
+		t.Fatalf("read the end in flight: %v", err)
+	}
+	msgs, err := syscall.ParseSocketControlMessage(oob[:oobn])
+	if err != nil || len(msgs) != 1 {
+		t.Fatalf("no descriptor in flight: %v", err)
+	}
+	fds, err := syscall.ParseUnixRights(&msgs[0])
+	if err != nil || len(fds) != 1 {
+		t.Fatalf("no descriptor in flight: %v", err)
+	}
+	// wb-hostd closed its end after the drain, so a record written on
+	// the copy now is refused unread.
+	err = syscall.Sendmsg(fds[0], []byte("a record"), nil, nil, 0)
+	_ = syscall.Close(fds[0])
+	if err == nil {
+		t.Fatal("a write on wb-netd's accounting end went through after the stop")
 	}
 }
 

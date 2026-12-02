@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 815" role="img" aria-label="The components the train touches. On the host, wb-proxyd changed in code: it sees wb-netd's close of a stream's socket at any time, and counts a kept upstream connection's unread bytes below TLS. wb-hostd changed in code: the VM stop writes its record before the slot reads stopped, and the read of wb-netd's accounting channel is bounded once wb-netd exits. wb-vmd changed in code: a failed hand-off ack receive is skipped, and test builds get a test data root, as wb-diskfmt's do. wb-netd changed in tests only. Defects were found in wb-proxyd's relays, which miss a close while a write upstream blocks, and in wb-hostd's stop and shutdown records. The risky-path flagger is open beside the train. In build and CI, the workflow runs the Windows leg on train pull requests and compiles the test builds, the bundle check refuses a test build, and the app:bundle tools disk check is open against main. In the guest, wb-guestd changed in tests only. Upstream hosts on the internet are unchanged.">
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; }
+.box { fill: #ffffff; stroke: #77767b; stroke-width: 1.5; }
+.change-code { fill: #fde7c4; stroke: #c64600; stroke-width: 2.5; }
+.change-open { fill: #f6f5f4; stroke: #77767b; stroke-width: 2; stroke-dasharray: 3 3; }
+.change-bug { fill: #fbe3e4; stroke: #c01c28; stroke-width: 2.5; }
+.region { fill: none; stroke: #9a9996; stroke-width: 1.5; }
+.boundary { fill: none; stroke: #c01c28; stroke-width: 2; stroke-dasharray: 6 4; }
+.edge { fill: none; stroke: #5e5c64; stroke-width: 1.5; }
+.arrow { fill: #5e5c64; }
+.label { fill: #242428; font-weight: 600; }
+.note { fill: #3d3846; font-size: 12.5px; }
+.region-label { fill: #5e5c64; font-size: 13px; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+.box { fill: #343437; stroke: #9a9996; }
+.change-code { fill: #4a3214; stroke: #ffa348; }
+.change-open { fill: #2e2e31; stroke: #9a9996; }
+.change-bug { fill: #4a1e22; stroke: #ff7b7b; }
+.region { stroke: #77767b; }
+.boundary { stroke: #ff7b7b; }
+.edge { stroke: #c0bfbc; }
+.arrow { fill: #c0bfbc; }
+.label { fill: #ffffff; }
+.note { fill: #deddda; }
+.region-label { fill: #c0bfbc; }
+}
+</style>
+<defs>
+<marker id="w954-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z" /></marker>
+</defs>
+<rect class="region" x="15" y="30" width="725" height="530" rx="10" />
+<text class="region-label" x="30" y="52">host, runs as the user</text>
+<rect class="region" x="760" y="30" width="225" height="170" rx="10" />
+<text class="region-label" x="775" y="52">internet</text>
+<rect class="region" x="760" y="220" width="225" height="340" rx="10" />
+<text class="region-label" x="775" y="242">build and CI</text>
+<rect class="boundary" x="15" y="595" width="725" height="140" rx="10" />
+<text class="region-label" x="30" y="616">macOS guest VM</text>
+<rect class="change-code" x="30" y="66" width="210" height="112" rx="6" />
+<text class="label" x="45" y="90">wb-hostd</text>
+<text class="note" x="45" y="110">stop records its end first,</text>
+<text class="note" x="45" y="126">accounting read bounded</text>
+<text class="note" x="45" y="142">once wb-netd exits,</text>
+<text class="note" x="45" y="158">1,034 lines with tests</text>
+<rect class="change-code" x="272" y="66" width="210" height="112" rx="6" />
+<text class="label" x="287" y="90">wb-netd</text>
+<text class="note" x="287" y="110">tests only: two tests wait</text>
+<text class="note" x="287" y="126">for the child's message</text>
+<text class="note" x="287" y="142">and the running try,</text>
+<text class="note" x="287" y="158">123 lines</text>
+<rect class="change-code" x="515" y="66" width="210" height="112" rx="6" />
+<text class="label" x="530" y="90">wb-proxyd</text>
+<text class="note" x="530" y="110">sees wb-netd's close of a</text>
+<text class="note" x="530" y="126">stream, counts unread</text>
+<text class="note" x="530" y="142">bytes below TLS,</text>
+<text class="note" x="530" y="158">2,834 lines with tests</text>
+<rect class="change-code" x="30" y="250" width="210" height="104" rx="6" />
+<text class="label" x="45" y="274">wb-vmd</text>
+<text class="note" x="45" y="294">a failed ack receive is</text>
+<text class="note" x="45" y="310">skipped, test builds get</text>
+<text class="note" x="45" y="326">a test data root,</text>
+<text class="note" x="45" y="342">468 lines with tests</text>
+<rect class="change-code" x="272" y="250" width="210" height="104" rx="6" />
+<text class="label" x="287" y="274">wb-diskfmt</text>
+<text class="note" x="287" y="294">test builds get a test</text>
+<text class="note" x="287" y="310">data root, its Windows</text>
+<text class="note" x="287" y="326">test fixed (I970),</text>
+<text class="note" x="287" y="342">100 lines with tests</text>
+<rect class="change-bug" x="515" y="250" width="210" height="104" rx="6" />
+<text class="label" x="530" y="274">wb-proxyd relays</text>
+<text class="note" x="530" y="294">found: a write upstream</text>
+<text class="note" x="530" y="310">that blocks, or a WebSocket</text>
+<text class="note" x="530" y="326">relay, misses the close</text>
+<text class="note" x="530" y="342">(I980)</text>
+<rect class="change-bug" x="30" y="420" width="210" height="104" rx="6" />
+<text class="label" x="45" y="444">wb-hostd records</text>
+<text class="note" x="45" y="464">found: a stop record can</text>
+<text class="note" x="45" y="480">follow the next start</text>
+<text class="note" x="45" y="496">(I983), a hard stop leaves</text>
+<text class="note" x="45" y="512">a session row live (I700)</text>
+<rect class="change-open" x="272" y="420" width="210" height="104" rx="6" />
+<text class="label" x="287" y="444">risky-path flagger</text>
+<text class="note" x="287" y="464">new package for wb diff,</text>
+<text class="note" x="287" y="480">not merged: its limits</text>
+<text class="note" x="287" y="496">don't hold yet,</text>
+<text class="note" x="287" y="512">2,352 lines with tests</text>
+<rect class="change-code" x="30" y="625" width="210" height="96" rx="6" />
+<text class="label" x="45" y="649">wb-guestd</text>
+<text class="note" x="45" y="669">tests only: the kill-self</text>
+<text class="note" x="45" y="685">program waits for its</text>
+<text class="note" x="45" y="701">own signal, 43 lines</text>
+<rect class="box" x="272" y="625" width="210" height="96" rx="6" />
+<text class="label" x="287" y="649">returned commits</text>
+<text class="note" x="287" y="669">unchanged: what the</text>
+<text class="note" x="287" y="685">flagger is to read for</text>
+<text class="note" x="287" y="701">wb diff (I697)</text>
+<rect class="box" x="515" y="625" width="210" height="96" rx="6" />
+<text class="label" x="530" y="649">guest TCP streams</text>
+<text class="note" x="530" y="669">unchanged: their close</text>
+<text class="note" x="530" y="685">now frees the stream's</text>
+<text class="note" x="530" y="701">place under the cap</text>
+<rect class="box" x="775" y="66" width="195" height="112" rx="6" />
+<text class="label" x="790" y="90">upstream hosts</text>
+<text class="note" x="790" y="110">unchanged: stale bytes on</text>
+<text class="note" x="790" y="126">a kept connection get</text>
+<text class="note" x="790" y="142">the next request a 502</text>
+<rect class="change-open" x="775" y="255" width="195" height="84" rx="6" />
+<text class="label" x="790" y="279">app:bundle</text>
+<text class="note" x="790" y="299">against main, not merged:</text>
+<text class="note" x="790" y="315">reads the tools disk back,</text>
+<text class="note" x="790" y="331">110 lines with tests</text>
+<rect class="change-code" x="775" y="365" width="195" height="84" rx="6" />
+<text class="label" x="790" y="389">bundle check</text>
+<text class="note" x="790" y="409">refuses a test build with</text>
+<text class="note" x="790" y="425">the rule test-build,</text>
+<text class="note" x="790" y="441">130 lines with tests</text>
+<rect class="change-code" x="775" y="465" width="195" height="84" rx="6" />
+<text class="label" x="790" y="489">CI and mise tasks</text>
+<text class="note" x="790" y="509">Windows leg on train pull</text>
+<text class="note" x="790" y="525">requests, test builds</text>
+<text class="note" x="790" y="541">compiled, 224 lines</text>
+<path class="edge" d="M100,180 L100,248" marker-end="url(#w954-arrow)" />
+<text class="note" x="110" y="220">hand-off acks</text>
+<path class="edge" d="M300,180 L300,206 L215,206 L215,182" marker-end="url(#w954-arrow)" />
+<text class="note" x="222" y="226">accounting</text>
+<path class="edge" d="M482,122 L513,122" marker-end="url(#w954-arrow)" />
+<path class="edge" d="M725,122 L773,122" marker-start="url(#w954-arrow)" marker-end="url(#w954-arrow)" />
+<path class="edge" d="M513,670 L498,670 L498,215 L440,215 L440,180" marker-end="url(#w954-arrow)" />
+<text class="note" x="506" y="582">guest streams</text>
+<path class="edge" d="M377,623 L377,526" marker-end="url(#w954-arrow)" />
+<text class="note" x="387" y="582">git changes</text>
+<path class="edge" d="M872,339 L872,363" marker-end="url(#w954-arrow)" />
+<rect class="change-code" x="20" y="752" width="22" height="16" rx="3" />
+<text class="note" x="50" y="765">code changed on the train</text>
+<rect class="change-open" x="250" y="752" width="22" height="16" rx="3" />
+<text class="note" x="280" y="765">open beside the train</text>
+<rect class="change-bug" x="480" y="752" width="22" height="16" rx="3" />
+<text class="note" x="510" y="765">defect found</text>
+<rect class="box" x="730" y="752" width="22" height="16" rx="3" />
+<text class="note" x="760" y="765">unchanged, for context</text>
+<path class="edge" d="M20,790 L42,790" marker-end="url(#w954-arrow)" />
+<text class="note" x="50" y="795">a flow the changes touch</text>
+</svg>

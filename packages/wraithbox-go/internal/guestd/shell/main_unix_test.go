@@ -87,13 +87,9 @@ func testProgram(mode string) int {
 	case "signals":
 		return programSignals()
 	case "stop":
-		fmt.Println("stopping")
-		_ = syscall.Kill(os.Getpid(), syscall.SIGSTOP)
-		fmt.Println("continued")
-		return 0
+		return programStop()
 	case "kill-self":
-		fmt.Println("bye")
-		_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		return programKillSelf()
 	case "ignore-hup":
 		signal.Ignore(syscall.SIGHUP)
 		fmt.Println("ready")
@@ -124,6 +120,41 @@ func testProgram(mode string) int {
 		return 0
 	}
 	return 2
+}
+
+// killSelfWait bounds how long programKillSelf waits for its SIGKILL to
+// end it. It is shorter than the harness's wait for the shell's end, so
+// a signal that never came shows as exit code 4, not as a timeout.
+const killSelfWait = 10 * time.Second
+
+// programKillSelf sends itself SIGKILL. kill(2) on the program's own
+// PID can return before the process ends: the signal goes to the
+// process, and the kernel may act on it in another of the Go runtime's
+// threads. So the program waits for it, and ends only by the signal.
+// Without the wait it went on to exit 2 on a loaded runner (#951).
+func programKillSelf() int {
+	fmt.Println("bye")
+	if err := syscall.Kill(os.Getpid(), syscall.SIGKILL); err != nil {
+		return 3
+	}
+	time.Sleep(killSelfWait)
+	return 4
+}
+
+// programStop stops itself with SIGSTOP, and prints "continued" once
+// SIGCONT comes. As in programKillSelf, kill(2) can return before the
+// stop takes effect, so the program waits for the SIGCONT that only a
+// resume after the stop sends.
+func programStop() int {
+	cont := make(chan os.Signal, 1)
+	signal.Notify(cont, syscall.SIGCONT)
+	fmt.Println("stopping")
+	if err := syscall.Kill(os.Getpid(), syscall.SIGSTOP); err != nil {
+		return 3
+	}
+	<-cont
+	fmt.Println("continued")
+	return 0
 }
 
 func programInfo() int {

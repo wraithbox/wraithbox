@@ -133,7 +133,7 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
   `connect-cap` until then.
 - **Hand-off acknowledgment** (S04-02-vm-provider, "Hand-off on macOS";
   S04-12-descriptor-passing, "Acknowledgments are input";
-  `HandoffKeeperTests`). A sent
+  `HandoffKeeperTests`, `HandoffReaderTests`). A sent
   connection and a sent packet transport are kept until their
   `HandoffAck`, accepted or refused, and closed at a short deadline
   without one, logged with `handoff-ack-timeout`. An acknowledgment that
@@ -194,15 +194,19 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
   logged with `measure:`. The test deletes the bundle, the clone, and
   the directories it made. The install calls Apple's signing server
   over the host's network (X30-installer-trust).
-- **`wb-hostd` on a VM** (`TestC11HostdVM` in `cmd/wb-hostd`, needs-vm
-  and needs-host). With `WB_VM_TEST_BUNDLE` naming a provisioned test
-  bundle, `mise run go:test-vm` builds the bundle and runs the test
-  binary as `wb-hostd` from it, with `<config>` and `<logs>` in
-  `.scratch/go-test-vm`. `wb-vmd` boots only the slot bundle under the
-  real `<data>`. Nothing else may use Wraith Box on the Mac during the
-  run. The test makes `<data>`, and refuses to run when it exists. At
-  its end it removes `<data>`, unless `<data>` holds something it
-  didn't make. Through `wb vm` it checks:
+- **`wb-hostd` on a VM** (`TestC11HostdVM` in `cmd/wb-hostd`,
+  needs-vm). With `WB_VM_TEST_BUNDLE` naming a provisioned test bundle,
+  `mise run go:test-vm` builds the bundle. The test clones it into
+  `.scratch/go-test-vm/test-app` with a `wb-vmd` and a `wb-diskfmt`
+  built with a test data root of its own (S06-05-disks, "Test data
+  root"), and runs the test binary as `wb-hostd` from the clone, with
+  `<config>` and `<logs>` in `.scratch/go-test-vm`. The test data root
+  is a new directory under the system's temporary directory, which the
+  test removes at its end. The test fails when the real `<data>`
+  exists at the end and didn't at the start, or the other way round,
+  or when its inode or modification time changed. A file made or
+  removed directly in `<data>` changes the modification time, and one
+  deeper down doesn't. Through `wb vm` it checks:
   - `start` links, `status` shows the guest's version equal to the
     build's and the generation, `tools.img` has a new inode, and the
     boot's time call took under 1 s;
@@ -362,7 +366,9 @@ cloner of `internal/hostd/vm/vmtest`:
   the framework's limit of running VMs is refused with
   `vm-limit-other-software`, naming the running VM, with no retry.
 - A VM that stops on its own reaches stopped with its error kept, and
-  is logged with `vm-stopped-unexpectedly`.
+  is logged with `vm-stopped-unexpectedly`. Its stop record comes
+  before the slot reads stopped, and a stop while the run ends is
+  refused with `vm-stopping`.
 - A request stop that doesn't finish in time goes to a force stop. A
   provider that never answers a stop still ends the run, with the
   instance closed once, and one that never opens or never answers a start
@@ -524,7 +530,16 @@ Spec: S04-architecture.
   sender for another version record, one with a descriptor, none
   within the version timeout, and one that can't be sent.
   `TestRecvErrorsEndSender` ends it with `fdchan`'s rule as the check,
-  or `accounting-channel-failed`.
+  or `accounting-channel-failed`. Once the sender is gone, over a
+  channel whose sender's end never closes, `TestSenderGoneDrains` and
+  `TestSenderGoneWakesRecv` keep what is queued and stop, logged with
+  `accounting-sender-gone`, and `TestSenderGoneRefusedRecord` still
+  ends the sender for a refused record. `TestSenderGoneDrainBound`
+  stops a drain that never empties after `DrainMax` records, logs the
+  rest as refused, and closes the channel. In `internal/hostd/netdproc`,
+  `TestStopWithAccountingEndInFlight` sees `Stop` return within its
+  bound while a copy of `wb-netd`'s accounting end is in flight in an
+  unread socket, and a write on that copy after the stop fails.
 - **`wb-proxyd`'s control channel** (S07-05-stream-hand-off, "One
   hand-off socket per VM", S04-architecture, "Control channels"). In
   `internal/hostd/egress`, over a fake channel, `TestHandoffAfterAck`

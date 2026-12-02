@@ -115,7 +115,7 @@ depends = ["go:test", "go:fuzz", "swift:test", "scripts:test"]
 # succeed.
 [tasks.build]
 description = "Build all buildable targets"
-depends = ["go:build", "swift:build", "swift:sign", "app:bundle", "doc:build"]
+depends = ["go:build", "swift:build", "swift:build-test-data-root", "swift:sign", "app:bundle", "doc:build"]
 
 [tasks.ci]
 description = "Full CI gate: lint + typecheck + test + build (+ Go cross-OS check)"
@@ -212,6 +212,11 @@ run = "go run ./internal/tools/worksum check"
 # `go tool -n covdata` builds it once, before the tests, and prints its
 # path.
 #
+# The test data root (S06-05-disks, "Test data root"): the second
+# command tests wb-diskfmt again with the tag wbtestdataroot, as
+# go:test-vm builds it, so testroot.go compiles and its init runs in
+# every ci. .golangci.yml lints with the tag.
+#
 # The last command builds the secret store and the hardware key store
 # without cgo, as go:cross builds darwin from Linux. It sees the store
 # refuse every call with store-shim-missing (TestNoShim,
@@ -223,9 +228,10 @@ dir = "packages/wraithbox-go"
 run = [
   "go tool -n covdata",
   "go test -race -cover ./...",
+  "go test -race -count=1 -tags wbtestdataroot ./cmd/wb-diskfmt",
   "CGO_ENABLED=0 go test -count=1 -run '^(TestNoShim|TestUnsupported)$' ./internal/platform/secretstore ./internal/platform/hwkey",
 ]
-run_windows = ["go tool -n covdata", "go test -cover ./..."]
+run_windows = ["go tool -n covdata", "go test -cover ./...", "go test -count=1 -tags wbtestdataroot ./cmd/wb-diskfmt"]
 
 # Fuzzes every Go fuzz target for a share of 60s, the fuzz smoke run of
 # S11-verification-and-spikes. internal/tools/fuzzsmoke finds the targets
@@ -451,6 +457,26 @@ for p in packages/*-swift; do
 done
 """
 
+# Compiles wb-vmd with the compile condition WB_TEST_DATA_ROOT, as
+# go:test-vm builds it (S06-05-disks, "Test data root"), so the code
+# under the condition builds in every ci and not only on a VM run. The
+# flag applies to every target, dependencies included, so it builds in
+# its own scratch directory, .build/test-data-root, and doesn't make
+# swift:build compile everything again. Debug, without the section of
+# the root: the program is never run, and app:bundle never takes it.
+# Under `ci` it waits for swift:test, as swift:build does, so the Swift
+# steps start in the order of the CI workflow's Swift job.
+[tasks."swift:build-test-data-root"]
+description = "Compile wb-vmd with WB_TEST_DATA_ROOT into .build/test-data-root (macOS)"
+wait_for = ["swift:test"]
+run_windows = "echo swift:build-test-data-root: Swift builds need macOS; skipped on Windows"
+run = """
+set -e
+if [ "$(uname -s)" != Darwin ]; then echo "swift:build-test-data-root: Swift builds need macOS; skipped on $(uname -s)"; exit 0; fi
+p=packages/wraithbox-swift
+swift build --package-path "$p" --force-resolved-versions --scratch-path "$p/.build/test-data-root" --product wb-vmd -Xswiftc -DWB_TEST_DATA_ROOT
+"""
+
 # A copy of wb-vmd in .build/signed, ad-hoc signed with the hardened
 # runtime and exactly the entitlement in wb-vmd.entitlements
 # (S15-01-rights, "Hardening and entitlements"). A copy, so a later build
@@ -552,19 +578,18 @@ test -n "$WB_VM_TEST_BUNDLE$WB_VM_TEST_RESTORE_IMAGE" || { echo "set WB_VM_TEST_
 swift test --package-path packages/wraithbox-swift --force-resolved-versions --filter 'VMBootTests|VMInstallTests'
 """
 
-# needs-vm and needs-host, attended (docs/agents/host-work.md): runs
-# wb-hostd with the bundle app:bundle built on a clone of the bundle
-# WB_VM_TEST_BUNDLE names, in the work slot under the real <data>, the
-# only bundle wb-vmd boots. Nothing else may use Wraith Box on the Mac
-# during the run. The test refuses to run when <data> exists, which may
-# be left by an earlier run: stop its wb-hostd (`pgrep -fl
-# wb-hostd.test`, then kill the pid), and remove <data>. The test
-# removes <data> at its end, unless it holds something the test didn't
-# make. <config>, <logs> and the child's output go
-# to .scratch/go-test-vm. The test binary is stamped with this run's
-# build/version, so it matches the bundle (TestC11HostdVM).
+# needs-vm (docs/agents/host-work.md): runs wb-hostd with the bundle
+# app:bundle built on a clone of the bundle WB_VM_TEST_BUNDLE names. The clone has a wb-vmd and a wb-diskfmt built with a test data
+# root of the test's own, a new directory under the system's temporary
+# directory, which the test removes at its end (S06-05-disks, "Test
+# data root"). The test leaves the real <data> untouched, and fails when
+# it changed during the run (C11-host-daemons, TestC11HostdVM). <config>,
+# <logs> and the child's output go to .scratch/go-test-vm. The test
+# binary is stamped with this run's build/version, so it matches the
+# bundle. ci builds the test data root code of both programs without a
+# VM: swift:build-test-data-root and the tag run of go:test.
 [tasks."go:test-vm"]
-description = "Run wb-hostd with the built bundle on a clone of WB_VM_TEST_BUNDLE (needs-vm, needs-host, macOS)"
+description = "Run wb-hostd with the built bundle on a clone of WB_VM_TEST_BUNDLE, under a test data root (needs-vm, macOS)"
 depends = ["app:bundle"]
 dir = "packages/wraithbox-go"
 run = """

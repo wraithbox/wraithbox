@@ -71,10 +71,14 @@ func testPolicy(t testing.TB) *policy.Policy {
 // the stream's connection wraps it with handoff.BoundWrites, as the
 // hand-off wraps a stream's socket.
 type fakeCtl struct {
-	conn  net.Conn
-	ended chan string
-	done  chan struct{}
-	once  sync.Once
+	conn net.Conn
+	// watched, when set, is the stream's socket as handoff.WatchHangUp
+	// returned it, which WaitPeerClosed waits on as a handoff.Stream does.
+	// Otherwise WaitPeerClosed waits for the end.
+	watched net.Conn
+	ended   chan string
+	done    chan struct{}
+	once    sync.Once
 
 	endMu   sync.Mutex
 	isEnded bool
@@ -117,6 +121,14 @@ func (c *fakeCtl) end(how string) bool {
 func (c *fakeCtl) Reset() bool           { return c.end("reset") }
 func (c *fakeCtl) Close() bool           { return c.end("close") }
 func (c *fakeCtl) Done() <-chan struct{} { return c.done }
+
+func (c *fakeCtl) WaitPeerClosed() error {
+	if c.watched != nil {
+		return handoff.WaitPeerClosed(c.watched, c.done)
+	}
+	<-c.done
+	return nil
+}
 
 func (c *fakeCtl) CloseOnEnd(cl io.Closer) bool {
 	c.endMu.Lock()
@@ -269,6 +281,8 @@ type harness struct {
 	// beforeSend, when set, is the next stream's fakeCtl.beforeSend, set
 	// before the handler runs.
 	beforeSend func(*fakeCtl)
+	// watched, when set, is the next stream's fakeCtl.watched.
+	watched net.Conn
 	// guest is the guest's end of the stream.
 	guest net.Conn
 	done  chan struct{}
@@ -300,15 +314,23 @@ func newHarness(t *testing.T, addr string) *harness {
 func (x *harness) start(p *policy.Policy, host string, port uint16) {
 	x.t.Helper()
 	guest, proxy := tcpPair(x.t)
+	x.startOn(p, host, port, guest, proxy, proxy)
+}
+
+// startOn is start on a pair the test made: guest is the guest's end,
+// proxy the stream's socket, and conn what the stream reads it through
+// before handoff.BoundWrites.
+func (x *harness) startOn(p *policy.Policy, host string, port uint16, guest, proxy, conn net.Conn) {
+	x.t.Helper()
 	x.guest = guest
-	x.ctl = &fakeCtl{conn: proxy, ended: make(chan string, 1), done: make(chan struct{}), p: p}
+	x.ctl = &fakeCtl{conn: proxy, watched: x.watched, ended: make(chan string, 1), done: make(chan struct{}), p: p}
 	ctl := x.ctl
 	if x.beforeSend != nil {
 		ctl.beforeSend = func() { x.beforeSend(ctl) }
 	}
 	st := &stream{
 		vm: "vm-1", gen: 3, id: 7, name: mustName(x.t, host), port: port,
-		conn: handoff.BoundWrites(proxy, handoff.StreamWriteTimeout, func() { ctl.Reset() }),
+		conn: handoff.BoundWrites(conn, handoff.StreamWriteTimeout, func() { ctl.Reset() }),
 		ctl:  ctl, began: time.Now(),
 	}
 	go func() {

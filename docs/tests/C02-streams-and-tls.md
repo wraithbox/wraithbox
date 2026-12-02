@@ -210,6 +210,33 @@ looked like, and reaches the audit hook.
   at its deadline, the relay end with `first-send-timeout`, and a
   hand-off reset during the write wait no longer than that
   (`TestC02FirstSendTimeout`).
+- Close `wb-netd`'s end of a raw and a pass relay's socket while
+  upstream sends nothing. See the stream and the upstream connection
+  close, with `stream-peer-closed` in the relay's end record
+  (`TestC02NetdClosedRaw`, `TestC02NetdClosedPass`). Half-close it
+  instead, and see upstream half-closed and the server's later answer
+  reach the guest (`TestC02NetdHalfClosedRaw`). On the receiver's
+  sockets, a read sees a half-close as an end of file and a later
+  close as `ErrPeerClosed`. The stream keeps its place under the stream
+  cap until it's closed (`TestStreamPeerClosed`). A relay reads only to
+  the first end of file, so it waits for the later close instead.
+  `wb-netd` closes its end after its half-close while upstream is
+  silent (`TestC02NetdClosedAfterHalfCloseRaw`), or once the relay
+  blocks toward an upstream that doesn't read
+  (`TestC02NetdClosedUpstreamNotReading`). The stream and upstream
+  close with `stream-peer-closed`. On the receiver's sockets the
+  wait sees the close with no read, and the closed stream frees its
+  place under the cap (`TestStreamWaitPeerClosed`). The wait ends with
+  the stream and once `wb-proxyd`'s own end shut down its writes
+  (`TestStreamWaitEnds`), and doesn't leave a descriptor or goroutine behind
+  (`TestWaitLeavesNothing`). The stream's end frees its place only once
+  the wait returned (`TestStreamEndWaitsForWait`), and a raw relay holds
+  `DescriptorsPerStream` descriptors (`TestDescriptorsPerStream`). A
+  failed wait resets the stream with `stream-hangup-wait-failed`
+  (`TestC02HangUpWaitFailedRaw`), and on Windows the wait refuses
+  (`TestWaitUnsupported`). A reset on the socket reads
+  as `ErrPeerClosed` too (`TestHangUpReset`), and the hang-up check
+  answers under a deny-all Seatbelt profile (`TestHungUpConfined`).
 - `tlsparse` refuses each malformed record and ClientHello with its
   check (`TestReadClientHelloRefuses`), and reads a server's records
   only to its ServerHello (`TestServerFlight`).
@@ -257,7 +284,9 @@ stream's control and the HTTP handler. Each refusal is checked in
   `http/1.1` only, and that it doesn't get a client certificate when it asks for one
   (`TestC02UpstreamTLS`). A plain HTTP stream gets the dialed
   connection (`TestC02UpstreamPlain`), and a dialer's refusal comes
-  back with its rule (`TestC02UpstreamDialRefused`).
+  back with its rule (`TestC02UpstreamDialRefused`). Both connections
+  count the bytes unread in the dialed socket
+  (`TestC02UpstreamUnread`).
 - An upstream that requires a client certificate gives
   `tls-client-cert-unsupported`, with TLS 1.2 in the handshake and
   with TLS 1.3 on the first read (`TestC02UpstreamClientCert`). One
@@ -539,9 +568,9 @@ a temporary directory, unless named otherwise.
 
 ### Guest trust on a VM (needs-vm)
 
-`TestC02GuestTrustVM` in `cmd/wb-hostd`, needs-vm and needs-host, as
-`TestC11HostdVM` in C11-host-daemons: it claims and removes the real
-`<data>` the same way. It runs with the variables and the `go test`
+`TestC02GuestTrustVM` in `cmd/wb-hostd`, needs-vm, as
+`TestC11HostdVM` in C11-host-daemons: it runs under a test data root
+the same way. It runs with the variables and the `go test`
 command of `mise run go:test-vm`, with `-run '^TestC02GuestTrustVM$'`.
 wb-proxyd doesn't run. The child `wb-hostd` gets a fake wb-proxyd end
 of the control channel, wb-proxyd's CA authority over the fake secret
@@ -796,8 +825,12 @@ the host, and its log record names the rule:
   (`TestC02HTTP1UpstreamJunkAfterResponse`,
   `TestC02HTTP1UnsolicitedResponse`,
   `TestC02HTTP1LateUnsolicitedResponse`,
-  `TestC02HTTP1PipelinedLateBytes`). The last read before a request is redone when it began late
-  (`TestC02HTTP1ProbeLate`).
+  `TestC02HTTP1PipelinedLateBytes`). A last read before a request that
+  stalled past its deadline with bytes in the socket is made again, and
+  the request gets that `502` when each try stalls
+  (`TestC02HTTP1ProbeStall`). Bytes the next read takes without data
+  pass (`TestC02HTTP1ProbeRecordWithoutData`), and a failed count of
+  the socket's bytes fails closed (`TestC02HTTP1ProbeUnreadFails`).
   A response head past its
   bound gets a `502`, and a response body that pauses past its bound
   resets (`TestC02HTTP1ResponseTimeouts`). A stream reset while it

@@ -13,20 +13,27 @@
 // and runs until it is killed, so wb-hostd's next send on the channel
 // fails. Built with -X main.mode=stray-build, it sends a
 // BuildConnectFailed that answers no BuildConnect, after it
-// acknowledged its first policy.
+// acknowledged its first policy. Built with -X
+// main.mode=accounting-in-flight, it first sends a copy of its end of
+// the accounting channel over its packet transport, and then runs as
+// without a mode.
 package main
 
 import (
 	"context"
 	"log/slog"
 	"os"
+	"os/signal"
+	"runtime/pprof"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/eventchan"
 	auditv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/audit/v1"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/hostlink"
 	nt "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd/netdtest"
@@ -47,7 +54,7 @@ const network = auditv1.EventClass_EVENT_CLASS_NETWORK_ACTIVITY
 const pastAllowance = 2*eventchan.DefaultQueueCap + 2 + 1
 
 // mode is set by the linker: "ignore-stop", "stray-held",
-// "stray-build", "close-control", or empty.
+// "stray-build", "close-control", "accounting-in-flight", or empty.
 var mode string
 
 // strayDelay is how long after the first policy a stray-held flood-netd
@@ -112,15 +119,49 @@ func (periods) NewActivePeriod() {}
 
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	dumpOnQuit()
 	if err := run(log); err != nil {
 		log.Error("flood-netd failed", "error", err.Error())
 		os.Exit(1)
 	}
 }
 
+// dumpOnQuit writes the goroutines, grouped by stack, to stderr at a
+// SIGQUIT and exits with status 2. wb-hostd's log pipe keeps at most
+// 100 lines a second, and the runtime's own SIGQUIT traceback, one
+// stack per goroutine, runs past that and loses most of its lines
+// (#874). The grouped dump fits.
+func dumpOnQuit() {
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGQUIT)
+	go func() {
+		<-quit
+		_ = pprof.Lookup("goroutine").WriteTo(os.Stderr, 1)
+		os.Exit(2)
+	}()
+}
+
 func run(log *slog.Logger) error {
 	control, err := fdchan.New(os.NewFile(3, "control"), egressmsg.MaxRecord)
 	if err != nil {
+		return err
+	}
+	// wb-hostd's accounting reader ends a wb-netd whose version record
+	// doesn't come within hostversion.Timeout, as cmd/wb-netd sends it
+	// (hostlink.NewAccounting). Without it, a run slower than that was
+	// killed in silence (#874). The deferred close keeps the channel
+	// from being collected and closed while flood-netd runs.
+	if mode == "accounting-in-flight" {
+		if err := sendAccountingAway(log); err != nil {
+			return err
+		}
+	}
+	accounting, err := fdchan.New(os.NewFile(5, "accounting"), egressmsg.MaxRecord)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = accounting.Close() }()
+	if err := accounting.Send(hostversion.Record(nt.Own), nil); err != nil {
 		return err
 	}
 	events, err := fdchan.New(os.NewFile(6, "events"), eventchan.MaxRecord)
@@ -169,17 +210,39 @@ func run(log *slog.Logger) error {
 	return sender.Close(ctx)
 }
 
+// sendAccountingAway sends a copy of its end of the accounting channel,
+// descriptor 5, as SCM_RIGHTS over the packet transport, descriptor 4,
+// whose other end the test holds and doesn't read. The copy in flight
+// keeps the channel connected after flood-netd exits (#968).
+func sendAccountingAway(log *slog.Logger) error {
+	if err := syscall.Sendmsg(4, []byte{0}, syscall.UnixRights(5), nil, 0); err != nil {
+		return err
+	}
+	log.Info("flood-netd sent its accounting end away")
+	return nil
+}
+
 // ignoreStop keeps the sender's queue full until the process is killed,
 // so every write the receiver lets through is taken at once. sent is
 // the records queued so far. It logs once the records written reach
-// pastAllowance, so a test kills it only then.
+// pastAllowance, so a test kills it only then. It also logs the counts
+// once a second, so a log that ends early shows whether flood-netd
+// still ran and whether its writes went through (#874).
 func ignoreStop(log *slog.Logger, sender *eventchan.Sender, vm eventchan.VM, sent int) {
 	logged := false
+	progress := time.NewTicker(time.Second)
+	defer progress.Stop()
 	for {
 		queued := sender.Queued()
-		if written := sent - queued; !logged && written >= pastAllowance {
+		written := sent - queued
+		if !logged && written >= pastAllowance {
 			log.Info("flood-netd wrote past the allowance", "written", written)
 			logged = true
+		}
+		select {
+		case <-progress.C:
+			log.Info("flood-netd still sending", "written", written, "queued", queued)
+		default:
 		}
 		if queued < eventchan.DefaultQueueCap {
 			sender.Emit(vm, event())

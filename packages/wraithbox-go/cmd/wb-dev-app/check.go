@@ -164,7 +164,7 @@ func readPrograms(ctx context.Context, root string, paths []string) ([]appbundle
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
-		f.Stamp, f.GoMain = linked.Stamp, linked.GoMain
+		f.Stamp, f.GoMain, f.TestBuild = linked.Stamp, linked.GoMain, linked.TestBuild
 		found = append(found, f)
 	}
 	return found, nil

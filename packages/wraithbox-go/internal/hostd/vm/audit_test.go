@@ -5,11 +5,13 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	vmdv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/vmd/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/audit"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/audit/audittest"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/vm"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/vm/vmtest"
 )
@@ -224,6 +226,73 @@ func TestAuditForceStopDuringBoot(t *testing.T) {
 	}
 	waitStopRecord(t, h)
 	checkRecord(t, h, "vm stopped", audit.RuleWriteFailed, statusFailure)
+}
+
+// heldStopAudit keeps every record, and holds the Record call of the
+// first stop record until release is closed.
+type heldStopAudit struct {
+	*audittest.Recorder
+	once    sync.Once
+	held    chan struct{}
+	release chan struct{}
+}
+
+func (a *heldStopAudit) Record(r audit.Record) {
+	a.Recorder.Record(r)
+	if r.Message() != "vm stopped" {
+		return
+	}
+	a.once.Do(func() {
+		close(a.held)
+		<-a.release
+	})
+}
+
+// A run's stop record is accepted before its slot reads stopped and its
+// ended channel closes, so a start that follows the unexpected stop at
+// once comes after it in the log. While the run ends, a stop is refused
+// with vm-stopping and records nothing (I815).
+func TestAuditStopRecordedBeforeSlotStopped(t *testing.T) {
+	h := newHarness(t)
+	held := &heldStopAudit{Recorder: h.audit, held: make(chan struct{}), release: make(chan struct{})}
+	release := sync.OnceFunc(func() { close(held.release) })
+	t.Cleanup(release)
+	h.cfg.Audit = held
+	ended := make(chan (<-chan struct{}), 1)
+	h.cfg.OnRunning = func(_ vm.Slot, _ uint64, e <-chan struct{}) { ended <- e }
+	m := h.manager()
+	if err := m.Start(t.Context(), vm.SlotWork); err != nil {
+		t.Fatal(err)
+	}
+	runEnded := <-ended
+	h.provider.Last().Publish(1, vmdv1.State_STATE_STOPPED, nil)
+	select {
+	case <-held.held:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("no stop record (records %q)", h.audit.Messages())
+	}
+	if s := m.Status(vm.SlotWork); s.Phase == vm.PhaseStopped {
+		t.Error("the slot reads stopped while its stop record is being accepted")
+	}
+	select {
+	case <-runEnded:
+		t.Error("the run's ended channel closed while its stop record is being accepted")
+	default:
+	}
+	refusal(t, m.Stop(t.Context(), vm.SlotWork), vm.RuleStopping)
+	if n := len(h.audit.Find("vm stop")); n != 0 {
+		t.Errorf("%d vm stop records for a run that is ending", n)
+	}
+	release()
+	waitStopped(t, m, vm.SlotWork)
+	<-runEnded
+	if err := m.Start(t.Context(), vm.SlotWork); err != nil {
+		t.Fatalf("start after the stop: %v", err)
+	}
+	want := []string{"data disk made", "vm start", "vm running", "vm stopped", "vm start", "vm running"}
+	if got := h.audit.Messages(); !slices.Equal(got, want) {
+		t.Errorf("records = %q, want %q", got, want)
+	}
 }
 
 // A start whose provider can't open an instance, after its start record

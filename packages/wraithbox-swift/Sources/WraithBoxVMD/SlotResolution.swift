@@ -2,7 +2,8 @@
 // "`wb-vmd` before it confines itself"): it reads its slot from
 // WB_VMD_SLOT, looks up the home directory in the user database, and
 // resolves its slot's bundle with realpath, to get its profile
-// parameter. The slot checks of S04-04-vm-processes ("Slot checks")
+// parameter. A test build takes `<data>` from its test data root instead
+// of the home directory (TestDataRoot.swift). The slot checks of S04-04-vm-processes ("Slot checks")
 // keep it from confining itself to a bundle its slot doesn't own
 // (SEC08-proj-isolation). Nothing here reads anything from the guest or
 // wb-hostd.
@@ -36,6 +37,9 @@ public enum StartupRule: String, Sendable, Equatable, CaseIterable {
     case cacheDirectory = "vmd-cache-dir"
     /// A sandbox parameter value is empty or holds a NUL byte.
     case sandboxParameter = "vmd-sandbox-param-invalid"
+    /// A test build's test data root is missing or isn't an absolute
+    /// path (S06-05-disks, "Test data root").
+    case testDataInvalid = "vmd-test-data-invalid"
     /// `sandbox_init_with_parameters` failed.
     case sandboxInit = "vmd-sandbox-init"
     /// An operation the profile denies succeeded after confinement.
@@ -113,7 +117,7 @@ public enum SlotResolution {
         guard !home.isEmpty, home.hasPrefix("/") else {
             throw StartupRefusal(.homeInvalid, "home directory \"\(home)\" is not absolute")
         }
-        let data = HostPaths.data(home: home)
+        let data = try dataDirectory(home: home)
         let relative = HostPaths.bundle(of: slot)
         let bundlePath = data + "/" + relative
         var info = stat()
@@ -134,6 +138,17 @@ public enum SlotResolution {
         return ResolvedSlot(
             slot: slot, bundlePath: bundlePath, realBundle: realBundle,
             realRestoreImage: realRestoreImage)
+    }
+
+    /// `<data>`: the home directory's, or in a test build the test data
+    /// root it was linked with (S06-05-disks, "Test data root"). Only a
+    /// build with the compile condition WB_TEST_DATA_ROOT has the second.
+    static func dataDirectory(home: String) throws(StartupRefusal) -> String {
+        #if WB_TEST_DATA_ROOT
+            return try TestDataRoot.data()
+        #else
+            return HostPaths.data(home: home)
+        #endif
     }
 
     /// The restore image check of S04-10-vmd-install, "The restore

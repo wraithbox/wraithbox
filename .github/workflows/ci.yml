@@ -39,11 +39,13 @@ jobs:
   # the head commit of the newest passed ci.yml run on main against the
   # pushed one. A push runs everything when that run can't be listed or
   # its commit isn't an ancestor in the checkout, and so does
-  # workflow_dispatch. Its `full` output
-  # decides the fuzz smoke and the Windows Go leg, which a pull request
-  # skips unless it is a train's pull request into main (#753). When this
-  # job fails, the others run as if every file changed and `full` were
-  # true, and `CI result` fails.
+  # workflow_dispatch. Its `full` output decides the fuzz smoke, which a
+  # pull request skips unless it is a train's pull request into main
+  # (#753). Its `windows` output decides the Windows Go leg, which a pull
+  # request into main skips unless it is a train's (#753). A pull request
+  # into a train runs it (#971). When this job fails, the others run as if
+  # every file changed and `full` and `windows` were true, and `CI result`
+  # fails.
   changes:
     name: Detect changes
     runs-on: ubuntu-26.04
@@ -62,6 +64,7 @@ jobs:
       vuln: ${{ steps.detect.outputs.vuln }}
       scripts: ${{ steps.detect.outputs.scripts }}
       full: ${{ steps.detect.outputs.full }}
+      windows: ${{ steps.detect.outputs.windows }}
     steps:
       # Depth 2: a pull request checks out its merge commit, and the diff
       # is against the merge commit's first parent, the base branch. A push
@@ -104,11 +107,13 @@ jobs:
     #
     # Skipped only when detection succeeded and found no Go input changed.
     #
-    # A pull request drops the Windows leg unless it is a train's pull
-    # request into main (`full`, #753). `go:cross` in the local `mise run
-    # ci` gate vets, lints and builds for windows before each push, so only
-    # a test that fails on Windows alone waits for the push to main. The
-    # exclude names no leg when `full` is true or detection failed.
+    # A pull request into main drops the Windows leg unless it is a train's
+    # (`windows`, #753). `go:cross` in the local `mise run ci` gate vets,
+    # lints and builds for windows before each push, so only a test that
+    # fails on Windows alone waits for the push to main. A pull request
+    # into a train runs the leg, because a red train ends its campaign
+    # (#971). The exclude names no leg when `windows` is true or detection
+    # failed.
     needs: changes
     if: ${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.go == 'false') }}
     strategy:
@@ -116,7 +121,7 @@ jobs:
       matrix:
         os: [xcode-27, ubuntu-26.04, windows-2025]
         exclude:
-          - os: ${{ (needs.changes.result == 'success' && needs.changes.outputs.full == 'false') && 'windows-2025' || '' }}
+          - os: ${{ (needs.changes.result == 'success' && needs.changes.outputs.windows == 'false') && 'windows-2025' || '' }}
     runs-on: ${{ matrix.os }}
     # Longest run 9 minutes, on xcode-27.
     timeout-minutes: 25
@@ -308,12 +313,15 @@ jobs:
       # (restore-keys). Restored on every run, saved only by a push to main
       # (the save step below), so a pull request never writes a cache that
       # main restores. A miss or a stale cache only costs time: SwiftPM
-      # rebuilds what changed, and tests always run.
+      # rebuilds what changed, and tests always run. The prefix starts with
+      # a layout version, v2 since .build/test-data-root joined the cache
+      # (#969). Change it when what the cache holds changes, so the next
+      # push to main misses, builds and saves the new layout.
       - name: Swift build cache key
         id: swift-cache-key
         run: |
           xcode=$(xcodebuild -version | shasum -a 256 | cut -c 1-16)
-          echo "prefix=swift-build-${ImageOS}-${ImageVersion}-${RUNNER_ARCH}-xcode-${xcode}-" >>"$GITHUB_OUTPUT"
+          echo "prefix=swift-build-v2-${ImageOS}-${ImageVersion}-${RUNNER_ARCH}-xcode-${xcode}-" >>"$GITHUB_OUTPUT"
 
       - name: Restore Swift build cache
         id: swift-cache
@@ -337,6 +345,17 @@ jobs:
       - name: Test
         if: ${{ !(needs.changes.result == 'success' && needs.changes.outputs.swift == 'false') }}
         run: mise run swift:test
+
+      # wb-vmd with the compile condition WB_TEST_DATA_ROOT, in its own
+      # scratch directory .build/test-data-root, so the code only the
+      # needs-vm go:test-vm used to build compiles on every Swift change
+      # (S06-05-disks, "Test data root", #969). It doesn't read a Go file,
+      # so a change to the Go module alone (`bundle`) skips it, unless the
+      # run saves the cache: a push to main that missed it builds
+      # test-data-root too, so every saved entry holds it.
+      - name: Build wb-vmd with the test data root
+        if: ${{ !(needs.changes.result == 'success' && needs.changes.outputs.swift == 'false') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true') }}
+        run: mise run swift:build-test-data-root
 
       - name: Build
         run: mise run swift:build
@@ -376,13 +395,17 @@ jobs:
       # image every week or so adds an entry. The old one, no longer
       # restored, is the first that GitHub's least recently used eviction
       # removes under the repository's 10 GB limit, before the bun and
-      # mise caches that every run restores.
+      # mise caches that every run restores. .build/test-data-root holds a
+      # second debug build of the dependencies, compiled with
+      # WB_TEST_DATA_ROOT (#969), and its own checkouts: 1.2 GB
+      # uncompressed after the trim, on a Mac. It adds to the entry
+      # rather than costing each run a build from source.
       - name: Trim Swift build cache
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true' }}
         working-directory: packages/wraithbox-swift/.build
         run: |
           shopt -s nullglob
-          for config in out/Products/Debug out/Products/Release; do
+          for config in out/Products/Debug out/Products/Release test-data-root/out/Products/Debug; do
             if [ ! -d "$config" ]; then
               echo "Trim: expected $config in .build, found none; the build layout changed, so update this step" >&2
               exit 1
@@ -391,6 +414,8 @@ jobs:
           rm -rf -- app-work signed "Wraith Box.app"
           rm -rf -- out/Products/*/*.dSYM out/Products/*/*.xctest out/v5
           rm -f -- out/Products/*/wb-vmd out/Products/*/wb-dev-bundle
+          rm -rf -- test-data-root/out/Products/*/*.dSYM test-data-root/out/v5
+          rm -f -- test-data-root/out/Products/*/wb-vmd
           du -sh .
 
       # Only a push to main saves, and only when no cache had this exact

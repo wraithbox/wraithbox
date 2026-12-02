@@ -263,6 +263,12 @@ func TestC05BuildCheck(t *testing.T) {
 		{"an app with another bundle identifier", "", func(_ *testing.T, b *Bundle) {
 			b.Plists[InfoPlistPath].Keys[keyIdentifier] = "nl.example.other"
 		}, "wb-notify", RuleInfoPlist},
+		{"a wb-vmd built with the test data root", "", func(t *testing.T, b *Bundle) {
+			program(t, b, "wb-vmd").TestBuild = "has the section __wb_test_build of a test build"
+		}, "wb-vmd", RuleTestBuild},
+		{"a wb-diskfmt built with the test data root, in a team build", testTeam, func(t *testing.T, b *Bundle) {
+			program(t, b, "wb-diskfmt").TestBuild = "is built with the tag wbtestdataroot"
+		}, "wb-diskfmt", RuleTestBuild},
 		{"an unsigned program", "", func(t *testing.T, b *Bundle) {
 			program(t, b, "wb-hostd").Signed = false
 		}, "wb-hostd", RuleSigned},
