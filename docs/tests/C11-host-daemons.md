@@ -347,7 +347,7 @@ Spec: S04-07-supervision.
 
 ### VM manager
 
-Spec: S04-04-vm-processes, S06-07-slot-admission ("Other software"),
+Spec: S04-04-vm-processes, S06-07-slot-admission,
 S06-12-guest-agent ("Guest tools disk"), S05-03-management-commands
 ("`wb vm`"). Tests in `internal/hostd/vm`, with the fake provider and
 cloner of `internal/hostd/vm/vmtest`:
@@ -400,6 +400,23 @@ cloner of `internal/hostd/vm/vmtest`:
   manager holds it in has `Close` and no other method.
 - A stop with a fake session is refused with `vm-live-sessions`, and
   the refusal lists it.
+- **Lending the isolated slot** (S06-07-slot-admission). A lend with
+  the isolated VM stopped starts and stops nothing
+  (`TestC11LendWithIsolatedStopped`). A lend with it running and no
+  session stops it cold before `Lend` returns
+  (`TestC11LendStopsIdleIsolatedCold`). `Return` leaves it stopped,
+  and the lend doesn't stop or start the work VM
+  (`TestC11LendReturnLeavesIsolatedStopped`). A lend with a session, a
+  debug shell and an admin connection is refused with
+  `maintenance-vm-sessions`, which lists them
+  (`TestC11LendRefusedWithSessions`). A second lend is refused with
+  `maintenance-vm-running`, every start of the isolated VM during a
+  lend with `vm-slot-lent`, a start of the work VM isn't, and the
+  isolated VM starts after `Return` (`TestC11LentSlotIsReserved`).
+  Concurrent lends and isolated starts never leave both running
+  (`TestC11LendRacesIsolatedStarts`, with the race detector). A
+  maintenance VM's start on the framework's limit is refused with
+  `vm-limit-other-software` (`TestC11MaintenanceStartOnLimit`).
 - **Tools disk**, in a temporary directory with a cloner that copies:
   `tools.img` is replaced before each start. A symbolic link at
   `tools.img` to a file outside the bundle is replaced, with the target
