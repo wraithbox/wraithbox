@@ -280,10 +280,12 @@ func forcedRefusal(slot Slot, generation uint64, cause string) *Refusal {
 }
 
 // abortStart ends a start that has its start record but no run: the
-// slot is stopped again, and the stop record says why, as a failure.
+// stop record says why, as a failure, and the slot is stopped again.
+// The record comes first, as in finish, so a start that follows at once
+// can't put its start record before this stop record (I983).
 func (m *Manager) abortStart(ctx context.Context, slot Slot, generation uint64, ref *Refusal) error {
-	m.unreserve(slot)
 	m.cfg.Audit.Record(audit.VMStopped(string(slot), generation, string(ref.Rule), "start failed", true))
+	m.unreserve(slot)
 	return m.refuse(ctx, "start", ref)
 }
 
@@ -436,11 +438,14 @@ func (m *Manager) watchNetwork(ctx context.Context, r *run, nr NetworkRun) {
 		// A run still starting stays starting: started sees it finishing.
 		rec.phase = PhaseStopping
 	}
+	// The stop record is accepted under m.mu, as in forceLocked: the VM
+	// may stop by itself once the lock is free, and its stop record must
+	// come after this one (I983).
+	m.cfg.Audit.Record(audit.VMStopping(string(r.slot), r.generation, string(RuleNetdExited), "wb-netd exited"))
 	m.mu.Unlock()
 	m.log.LogAttrs(ctx, slog.LevelWarn, "vm stop",
 		slog.String("rule", string(RuleNetdExited)), slog.String("decision", "stop-vm"),
 		slog.String("slot", string(r.slot)), slog.Uint64("generation", r.generation), slog.String("mode", "close"))
-	m.cfg.Audit.Record(audit.VMStopping(string(r.slot), r.generation, string(RuleNetdExited), "wb-netd exited"))
 	m.finish(ctx, r, endNetdExited)
 }
 
