@@ -96,8 +96,9 @@ is MIT.
 - **Never edited:** the vendored file is byte-equal to the pinned
   upstream file. A refresh is a plain copy. A rewrite of a rule
   that Go's `regexp` can't compile goes in a file of Wraith Box's own
-  next to it, `overrides.toml`, keyed by rule ID (S06-18-secret-scanner,
-  "Rules and features").
+  next to it, `overrides.toml`, keyed by rule ID. An override for a
+  rule whose upstream pattern compiles fails loading
+  (S06-18-secret-scanner, "Rules and features").
 - **The pin:** `gitleaks.pin` holds three lines: the release tag, the
   full commit hash, and the SHA-256 of `gitleaks.toml` at that commit.
   The rules were measured at `v8.30.1`, commit
