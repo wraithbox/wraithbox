@@ -203,9 +203,10 @@ func (m *Manager) finish(ctx context.Context, r *run, why ending) {
 	// the host end releases it (S04-07-supervision, "A new `wb-netd`").
 	closeTransport(transport)
 	// The stop is logged and its record accepted before the slot reads
-	// stopped and ended is closed. A caller that sees the slot stopped,
-	// as Stop does and a new Start must, comes after the run's stop
-	// record, so the old run's records never follow the new run's (I815).
+	// stopped and before ended is closed. Both follow the record: a new
+	// Start needs the stopped phase and Stop returns on ended, so neither
+	// can put a record before the run's stop record (I815). Until then
+	// the run is finishing, and beginStop refuses a stop of it.
 	m.logEnd(ctx, r, why, lastErr, closeErr)
 	if rule == "" {
 		rule = why.rule()

@@ -366,7 +366,9 @@ cloner of `internal/hostd/vm/vmtest`:
   the framework's limit of running VMs is refused with
   `vm-limit-other-software`, naming the running VM, with no retry.
 - A VM that stops on its own reaches stopped with its error kept, and
-  is logged with `vm-stopped-unexpectedly`.
+  is logged with `vm-stopped-unexpectedly`. Its stop record comes
+  before the slot reads stopped, and a stop while the run ends is
+  refused with `vm-stopping`.
 - A request stop that doesn't finish in time goes to a force stop. A
   provider that never answers a stop still ends the run, with the
   instance closed once, and one that never opens or never answers a start
