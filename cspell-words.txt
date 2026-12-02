@@ -287,13 +287,13 @@ cmsg
 ctrunc
 cloexec
 firsthdr
+FIONREAD
 nxthdr
 namelen
 iovlen
 controllen
 getsockopt
 maxdgram
-FIONREAD
 socketpairs
 adddup
 clonefile
