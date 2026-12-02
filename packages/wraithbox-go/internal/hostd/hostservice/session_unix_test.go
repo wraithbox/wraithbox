@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -383,7 +384,13 @@ func TestSessionClientClose(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newSessions(t, nil)
-			f.guest.hold = make(chan struct{})
+			hold := make(chan struct{})
+			f.guest.hold = hold
+			// release runs as a cleanup too, before the servers' Stop
+			// cleanups, so a t.Fatal before the release can't leave the
+			// guest's handler waiting on hold while Stop waits for it.
+			release := sync.OnceFunc(func() { close(hold) })
+			t.Cleanup(release)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			stream, id := f.started(ctx, t)
@@ -392,7 +399,7 @@ func TestSessionClientClose(t *testing.T) {
 			if got := f.reg.Sessions(vm.SlotWork); len(got) != 1 || got[0].State != vm.SessionEnding {
 				t.Fatalf("registry = %+v", got)
 			}
-			close(f.guest.hold)
+			release()
 			f.waitRow(t, id, state.SessionEnded)
 			f.wantRow(t, "ended", id, "ended 5 signal=1 wip=none rule=")
 			if !strings.Contains(f.logs.String(), `"rule":"session-hangup"`) {
