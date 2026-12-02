@@ -8,16 +8,19 @@
 //   mise run campaign start <n> [--hours 12] [--usd 240] [--issues 50] [--prs 50]
 //   mise run campaign status <n>
 //   mise run campaign pick <n> <N,N,...>
+//   mise run campaign unpick <n> <N,N,...>
 //   mise run campaign resume <n> [--hours H] [--usd D] [--issues N] [--prs N]
 //   mise run campaign wave <n> [--size 4] [--lane any|mac] [--vm-slots 1] [--milestone <m>] [--only N,N,...]
 //   mise run campaign report <n> --out <checkout of the train>
 //
-// `pick` adds issues the maintainer chose to the ledger's `picked` list.
-// The manager runs it only with numbers the maintainer typed in the
-// session, never with numbers read from GitHub (docs/agents/campaigns.md,
-// "Picks"). `wave --only` hands the wave only picked issues. `resume`
-// continues an ended campaign: it may raise the limits, and restarts
-// the hours clock.
+// `pick` adds issues the maintainer chose to the ledger's `picked` list,
+// and `unpick` removes them. The manager runs `pick` only with numbers
+// the maintainer typed in the session, never with numbers read from
+// GitHub, and an `ask` rule in .claude/settings.json puts each `pick` in
+// front of the maintainer (docs/agents/campaigns.md, "Picks"). `wave
+// --only` hands the wave only picked issues. `resume` continues an
+// ended campaign, behind an `ask` rule too: it may change the limits,
+// and restarts the hours clock. It refuses while a wave runs.
 //
 // The ledger is `.scratch/campaign/<n>/ledger.json` in the checkout it
 // runs in. Every command prints one JSON object on stdout, so the manager
@@ -57,7 +60,7 @@ const HOUR_MS = 60 * 60 * 1000;
  * @property {number[]} prs
  * @property {string} result the session's final text, cut short
  * @typedef {{ issue: number, at: string }} Pick
- * @typedef {{ at: string, limits: Limits }} Resume
+ * @typedef {{ at: string, from: Limits, limits: Limits }} Resume
  * @typedef {object} Ledger
  * @property {number} campaign
  * @property {string} startedAt
@@ -65,8 +68,23 @@ const HOUR_MS = 60 * 60 * 1000;
  * @property {string} train
  * @property {Wave[]} waves
  * @property {Pick[]} [picked] the issues the maintainer picked, absent in a ledger from before picks
- * @property {Resume[]} [resumes] each time the campaign was resumed, with the limits from then on
+ * @property {Resume[]} [resumes] each time the campaign was resumed, with the limits before and after
  */
+
+/** The flags each command takes. Any other flag is refused. */
+export const COMMAND_FLAGS = Object.freeze({
+	start: ['hours', 'usd', 'issues', 'prs'],
+	status: [],
+	pick: [],
+	unpick: [],
+	resume: ['hours', 'usd', 'issues', 'prs'],
+	wave: ['size', 'lane', 'vm-slots', 'milestone', 'only'],
+	report: ['out'],
+});
+/** Commands that take one argument, an issue list. */
+const LIST_COMMANDS = ['pick', 'unpick'];
+/** A milestone name as the version pages write them (docs/agents/planning.md, "Milestones"). */
+const MILESTONE = /^(V[0-9]+-M[0-9]+-[a-z0-9]+(-[a-z0-9]+)*|post-V[0-9]+)$/;
 
 /**
  * Parses `<command> <n> [argument]... [--flag value]...`.
@@ -76,9 +94,11 @@ const HOUR_MS = 60 * 60 * 1000;
 export function parseArgs(argv) {
 	const [command, number, ...rest] = argv;
 	const campaign = Number(number);
-	if (!command || !Number.isInteger(campaign) || campaign <= 0) {
-		throw new Error('usage: campaign <start|status|pick|resume|wave|report> <campaign issue> [argument]... [--flag value]...');
+	if (!command || !Number.isSafeInteger(campaign) || campaign <= 0) {
+		throw new Error(`usage: campaign <${Object.keys(COMMAND_FLAGS).join('|')}> <campaign issue> [argument]... [--flag value]...`);
 	}
+	if (!Object.hasOwn(COMMAND_FLAGS, command)) throw new Error(`unknown command ${JSON.stringify(command)}`);
+	const known = COMMAND_FLAGS[/** @type {keyof typeof COMMAND_FLAGS} */ (command)];
 	const firstFlag = rest.findIndex((word) => word.startsWith('--'));
 	const args = firstFlag === -1 ? rest : rest.slice(0, firstFlag);
 	/** @type {Record<string, string>} */
@@ -87,7 +107,13 @@ export function parseArgs(argv) {
 		const name = rest[i];
 		const value = rest[i + 1];
 		if (!name.startsWith('--') || value === undefined) throw new Error(`bad flag near ${JSON.stringify(name)}`);
-		flags[name.slice(2)] = value;
+		const flag = name.slice(2);
+		if (!known.includes(flag)) throw new Error(`${command} takes no flag ${JSON.stringify(name)}`);
+		if (Object.hasOwn(flags, flag)) throw new Error(`${name} is given twice`);
+		flags[flag] = value;
+	}
+	if (args.length !== (LIST_COMMANDS.includes(command) ? 1 : 0)) {
+		throw new Error(LIST_COMMANDS.includes(command) ? `${command} takes one list of issues, as in 815,961` : `unexpected argument ${JSON.stringify(args[0])}`);
 	}
 	return { command, campaign, args, flags };
 }
@@ -99,7 +125,7 @@ export function parseArgs(argv) {
  */
 export function issueList(text, what) {
 	const words = String(text ?? '').split(',').map((w) => w.trim());
-	if (words.some((w) => !/^[1-9][0-9]*$/.test(w))) {
+	if (words.some((w) => !/^[1-9][0-9]*$/.test(w) || !Number.isSafeInteger(Number(w)))) {
 		throw new Error(`${what} must be issue numbers separated by commas, got ${JSON.stringify(text ?? '')}`);
 	}
 	return [...new Set(words.map(Number))];
@@ -173,8 +199,34 @@ export function onlyOf(ledger, flags, size) {
 }
 
 /**
+ * Removes picks, as when the maintainer vetoes a picked issue's pull
+ * request (docs/agents/campaigns.md, "Vetoes").
+ * @param {Ledger} ledger @param {number[]} issues
+ * @returns {{ removed: number[], picked: Pick[] }}
+ */
+export function removePicks(ledger, issues) {
+	const drop = new Set(issues);
+	const picked = ledger.picked ?? [];
+	ledger.picked = picked.filter((p) => !drop.has(p.issue));
+	return { removed: picked.filter((p) => drop.has(p.issue)).map((p) => p.issue), picked: ledger.picked };
+}
+
+/**
+ * Why a campaign can't be resumed now, or null. A resume while a wave
+ * runs would change the limits under it, and a resume of a campaign
+ * still within its limits and not ended would only stretch its clock.
+ * @param {{ running: boolean, stop: string | null, ended: string | null }} state
+ */
+export function resumeRefusal({ running, stop, ended }) {
+	if (running) return 'a wave is running; resume after it ends';
+	if (!stop && !ended) return 'the campaign has not ended and no limit is reached';
+	return null;
+}
+
+/**
  * Resumes an ended campaign: limits from the flags, the others kept, and
- * the hours counted again from now.
+ * the hours counted again from now. The entry keeps the limits before and
+ * after, and the report shows both.
  * @param {Ledger} ledger @param {Record<string, string>} flags @param {Date} now
  */
 export function resumeLedger(ledger, flags, now) {
@@ -185,8 +237,43 @@ export function resumeLedger(ledger, flags, now) {
 		issues: numberFlag(flags, 'issues', old.issues),
 		prs: numberFlag(flags, 'prs', old.prs),
 	};
-	ledger.resumes = [...(ledger.resumes ?? []), { at: now.toISOString(), limits: ledger.limits }];
+	ledger.resumes = [...(ledger.resumes ?? []), { at: now.toISOString(), from: old, limits: ledger.limits }];
 	return ledger;
+}
+
+/** @param {unknown} v */
+const positive = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+/** @param {unknown} v */
+const issueNumber = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+/** @param {unknown} v */
+const time = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+/** @param {any} l */
+const limitsOk = (l) => !!l && ['hours', 'usd', 'issues', 'prs'].every((k) => positive(l[k]));
+
+/**
+ * Checks a ledger read from disk before any of it reaches a wave prompt
+ * or the report: the campaign and train match the command line, and the
+ * picks are issue numbers. A ledger that fails is refused, not repaired.
+ * @param {any} data @param {number} campaign
+ * @returns {Ledger}
+ */
+export function checkLedger(data, campaign) {
+	const problems = [];
+	if (data?.campaign !== campaign) problems.push(`campaign is not ${campaign}`);
+	if (data?.train !== `train/${campaign}`) problems.push(`train is not train/${campaign}`);
+	if (!time(data?.startedAt)) problems.push('startedAt is not a time');
+	if (!limitsOk(data?.limits)) problems.push('limits are not positive numbers');
+	if (!Array.isArray(data?.waves)) problems.push('waves is not a list');
+	const picked = data?.picked ?? [];
+	if (!Array.isArray(picked) || !picked.every((/** @type {any} */ p) => issueNumber(p?.issue) && time(p?.at))) {
+		problems.push('picked holds an entry that is not an issue number with a time');
+	}
+	const resumes = data?.resumes ?? [];
+	if (!Array.isArray(resumes) || !resumes.every((/** @type {any} */ r) => time(r?.at) && limitsOk(r?.limits) && (r.from === undefined || limitsOk(r.from)))) {
+		problems.push('resumes holds an entry without a time and limits');
+	}
+	if (problems.length) throw new Error(`the ledger of campaign ${campaign} is refused: ${problems.join('; ')}`);
+	return data;
 }
 
 /**
@@ -258,7 +345,10 @@ export function wavePrompt(ledger, allowance, flags, waveFile) {
 		`--until ${allowance.until}`,
 		`--wave-file ${waveFile}`,
 	];
-	if (flags.milestone) parts.push(`--milestone '${flags.milestone.replace(/'/g, '')}'`);
+	if (flags.milestone !== undefined) {
+		if (!MILESTONE.test(flags.milestone)) throw new Error(`--milestone must be a milestone name such as V1-M3-network-floor, got ${JSON.stringify(flags.milestone)}`);
+		parts.push(`--milestone ${flags.milestone}`);
+	}
 	const only = onlyOf(ledger, flags, allowance.size);
 	if (only) parts.push(`--only ${only.join(',')}`);
 	const picked = pickedIssues(ledger);
@@ -341,14 +431,23 @@ export function readWaveFile(text) {
 	}
 }
 
+/** The accounts the agents and the maintainer post as (docs/agents/working.md). */
+export const TRUSTED_AUTHORS = Object.freeze(['lsimons', 'lsimons-bot']);
+
 /**
  * The pull requests of a campaign: those whose body has the line
- * `Campaign: #<n>`.
- * @param {{ number: number, body: string }[]} prs @param {number} campaign
+ * `Campaign: #<n>`, from a branch of this repository, by a trusted
+ * author. Anyone can write the line in a pull request from a fork, and
+ * its file names and title then reach the report.
+ * @param {{ number: number, body: string, isCrossRepository?: boolean, author?: { login: string } }[]} prs
+ * @param {number} campaign
  */
 export function campaignPrs(prs, campaign) {
 	const line = new RegExp(`^Campaign: #${campaign}\\s*$`, 'm');
-	return prs.filter((pr) => line.test(pr.body ?? '')).map((pr) => pr.number);
+	return prs
+		.filter((pr) => pr.isCrossRepository === false && TRUSTED_AUTHORS.includes(pr.author?.login ?? ''))
+		.filter((pr) => line.test(pr.body ?? ''))
+		.map((pr) => pr.number);
 }
 
 // ---- input and output ---------------------------------------------------
@@ -362,7 +461,30 @@ function campaignDir(campaign) {
 function loadLedger(campaign) {
 	const file = path.join(campaignDir(campaign), 'ledger.json');
 	if (!fs.existsSync(file)) throw new Error(`no ledger at ${file}: run "campaign start ${campaign}" first`);
-	return JSON.parse(fs.readFileSync(file, 'utf8'));
+	return checkLedger(JSON.parse(fs.readFileSync(file, 'utf8')), campaign);
+}
+
+/**
+ * The lock a running wave holds, so `resume` and a second `wave` refuse
+ * while it runs. A lock whose process is gone is stale and ignored.
+ * @param {number} campaign
+ */
+function waveLock(campaign) {
+	return path.join(campaignDir(campaign), 'wave.lock');
+}
+
+/** @param {number} campaign */
+function waveRunning(campaign) {
+	const file = waveLock(campaign);
+	if (!fs.existsSync(file)) return false;
+	const pid = Number(fs.readFileSync(file, 'utf8').trim());
+	if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 /** @param {Ledger} ledger */
@@ -377,15 +499,34 @@ function saveLedger(ledger) {
  * @param {string[]} args
  */
 function gh(args) {
+	return JSON.parse(ghText(args));
+}
+
+/** @param {string[]} args */
+function ghText(args) {
 	const run = spawnSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 	if (run.status !== 0) throw new Error(`gh ${args.join(' ')}: ${run.stderr.trim()}`);
-	return JSON.parse(run.stdout);
+	return run.stdout;
+}
+
+/**
+ * Every file a pull request changes, with the old path of a rename.
+ * `gh pr view --json files` stops at 100 files, and the REST list pages.
+ * @param {number} pr
+ * @returns {import('./campaign-report.mjs').PrFile[]}
+ */
+function prFiles(pr) {
+	const out = ghText([
+		'api', '--paginate', `repos/{owner}/{repo}/pulls/${pr}/files`,
+		'--jq', '.[] | {path: .filename, previous: (.previous_filename // null)}',
+	]);
+	return out.split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line));
 }
 
 /** The campaign's pull requests on GitHub, in any state and against any base. */
 function githubPrs(/** @type {number} */ campaign) {
 	const found = gh([
-		'pr', 'list', '--state', 'all', '--limit', '200', '--json', 'number,body',
+		'pr', 'list', '--state', 'all', '--limit', '200', '--json', 'number,body,author,isCrossRepository',
 		'--search', `"Campaign: #${campaign}" in:body`,
 	]);
 	return campaignPrs(found, campaign);
@@ -402,6 +543,7 @@ function status(ledger, now) {
 
 /** @param {Ledger} ledger @param {Record<string, string>} flags */
 function runWave(ledger, flags) {
+	if (waveRunning(ledger.campaign)) throw new Error(`a wave of campaign ${ledger.campaign} is running`);
 	const now = new Date();
 	const before = status(ledger, now);
 	if (before.stop) return { started: false, stop: before.stop };
@@ -412,13 +554,20 @@ function runWave(ledger, flags) {
 	const sessionId = randomUUID();
 	const prompt = wavePrompt(ledger, allowance, flags, waveFile);
 	const timeout = Math.max(60_000, Date.parse(allowance.until) + GRACE_MS - now.getTime());
-	const run = spawnSync('claude', claudeArgs(prompt, allowance, sessionId), {
-		encoding: 'utf8',
-		maxBuffer: 64 * 1024 * 1024,
-		timeout,
-		env: waveEnv(process.env),
-		stdio: ['ignore', 'pipe', 'inherit'],
-	});
+	fs.mkdirSync(campaignDir(ledger.campaign), { recursive: true });
+	fs.writeFileSync(waveLock(ledger.campaign), `${process.pid}\n`);
+	let run;
+	try {
+		run = spawnSync('claude', claudeArgs(prompt, allowance, sessionId), {
+			encoding: 'utf8',
+			maxBuffer: 64 * 1024 * 1024,
+			timeout,
+			env: waveEnv(process.env),
+			stdio: ['ignore', 'pipe', 'inherit'],
+		});
+	} finally {
+		fs.rmSync(waveLock(ledger.campaign), { force: true });
+	}
 	// spawnSync ends the session with SIGTERM at the timeout and sets
 	// error.code to ETIMEDOUT. Any signal counts as ended.
 	const timedOut = /** @type {NodeJS.ErrnoException | undefined} */ (run.error)?.code === 'ETIMEDOUT' || run.signal !== null;
@@ -430,9 +579,12 @@ function runWave(ledger, flags) {
 		costUsd: session.costUsd, costEstimated: session.costEstimated, ended: session.ended,
 		issues: made.issues, prs: made.prs, result: session.result,
 	};
-	ledger.waves.push(wave);
-	saveLedger(ledger);
-	const after = status(ledger, new Date());
+	// Read the ledger again: a `pick` or `unpick` during the wave changed
+	// it, and saving the copy from before the wave would undo that.
+	const fresh = loadLedger(ledger.campaign);
+	fresh.waves.push(wave);
+	saveLedger(fresh);
+	const after = status(fresh, new Date());
 	return { started: true, wave: { ...wave, waveFileMissing: made.missing }, spent: after.spent, stop: after.stop };
 }
 
@@ -444,12 +596,14 @@ function writeReport(ledger, flags) {
 	if (!fs.existsSync(narrativeFile)) throw new Error(`no narrative at ${narrativeFile}`);
 	const narrative = JSON.parse(fs.readFileSync(narrativeFile, 'utf8'));
 	const numbers = [...new Set([...ledger.waves.flatMap((w) => w.prs), ...githubPrs(ledger.campaign)])].sort((a, b) => a - b);
-	const prs = numbers.map((n) =>
-		gh(['pr', 'view', String(n), '--json', 'number,title,state,baseRefName,body,files,reviews']),
-	);
+	const prs = numbers.map((n) => ({
+		...gh(['pr', 'view', String(n), '--json', 'number,title,state,baseRefName,body,reviews']),
+		files: prFiles(n),
+	}));
 	const now = new Date();
 	// The train reporter's body, once the campaign has ended
-	// (docs/agents/campaigns.md, "The report").
+	// (docs/agents/campaigns.md, "The report"). renderReport ignores it
+	// while `ended` is null, as after a resume.
 	const bodyFile = path.join(dir, 'report-body.md');
 	const body = fs.existsSync(bodyFile) ? fs.readFileSync(bodyFile, 'utf8') : null;
 	const page = renderReport({ ledger, narrative, prs, spent: spentOf(ledger, now, numbers), now, body });
@@ -459,10 +613,30 @@ function writeReport(ledger, flags) {
 	return { written: path.relative(flags.out, file) };
 }
 
+/**
+ * What ended the campaign, from the narrative, or null.
+ * @param {number} campaign
+ * @returns {string | null}
+ */
+function endedOf(campaign) {
+	const file = path.join(campaignDir(campaign), 'narrative.json');
+	if (!fs.existsSync(file)) return null;
+	const ended = JSON.parse(fs.readFileSync(file, 'utf8')).ended;
+	return typeof ended === 'string' && ended.trim() ? ended : null;
+}
+
+/** @param {Ledger} ledger @param {Record<string, string>} flags */
+function resume(ledger, flags) {
+	const now = new Date();
+	const refusal = resumeRefusal({ running: waveRunning(ledger.campaign), stop: status(ledger, now).stop, ended: endedOf(ledger.campaign) });
+	if (refusal) throw new Error(`resume refused: ${refusal}`);
+	saveLedger(resumeLedger(ledger, flags, now));
+	return status(ledger, now);
+}
+
 /** @param {string[]} argv */
 export function main(argv) {
 	const { command, campaign, args, flags } = parseArgs(argv);
-	if (args.length > (command === 'pick' ? 1 : 0)) throw new Error(`unexpected argument ${JSON.stringify(args.at(-1))}`);
 	if (command === 'start') {
 		const file = path.join(campaignDir(campaign), 'ledger.json');
 		if (fs.existsSync(file)) throw new Error(`a ledger exists at ${file}; resume instead of starting again`);
@@ -477,10 +651,12 @@ export function main(argv) {
 		saveLedger(ledger);
 		return result;
 	}
-	if (command === 'resume') {
-		saveLedger(resumeLedger(ledger, flags, new Date()));
-		return status(ledger, new Date());
+	if (command === 'unpick') {
+		const result = removePicks(ledger, issueList(args[0], 'unpick'));
+		saveLedger(ledger);
+		return result;
 	}
+	if (command === 'resume') return resume(ledger, flags);
 	if (command === 'wave') return runWave(ledger, flags);
 	if (command === 'report') return writeReport(ledger, flags);
 	throw new Error(`unknown command ${command}`);

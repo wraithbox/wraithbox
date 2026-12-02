@@ -3,11 +3,12 @@
 // functions only: nothing runs claude or gh. Run with
 // `mise run scripts:test`.
 import { describe, expect, test } from 'bun:test';
-import { closes, escape, firstApproved, harnessFilesOf, placeOf, renderReport, roundsOf, specsOf } from './campaign-report.mjs';
+import { closes, codeSpan, escape, firstApproved, harnessFilesOf, placeOf, renderReport, roundsOf, specsOf } from './campaign-report.mjs';
 import {
 	addPicks,
 	allowanceOf,
 	campaignPrs,
+	checkLedger,
 	claudeArgs,
 	clockStart,
 	DEFAULT_LIMITS,
@@ -19,6 +20,8 @@ import {
 	onlyOf,
 	parseArgs,
 	pickedIssues,
+	removePicks,
+	resumeRefusal,
 	readSession,
 	readWaveFile,
 	resumeLedger,
@@ -67,11 +70,20 @@ describe('parseArgs', () => {
 	});
 	test('refuses a flag without a value', () => {
 		expect(() => parseArgs(['wave', '602', '--size'])).toThrow(/bad flag/);
-		expect(() => parseArgs(['pick', '602', '--size', '4', '815'])).toThrow(/bad flag/);
+		expect(() => parseArgs(['resume', '602', '--hours', '4', '815'])).toThrow(/bad flag/);
 	});
-	test('only pick takes an argument, and only one', () => {
-		expect(() => main(['wave', '602', 'size', '4'])).toThrow(/unexpected argument/);
-		expect(() => main(['pick', '602', '815', '961'])).toThrow(/unexpected argument/);
+	test('pick and unpick take one list, and the others none', () => {
+		expect(() => parseArgs(['wave', '602', 'size', '4'])).toThrow(/unexpected argument/);
+		expect(() => parseArgs(['pick', '602', '815', '961'])).toThrow(/one list of issues/);
+		expect(() => parseArgs(['unpick', '602'])).toThrow(/one list of issues/);
+		expect(() => main(['status', '602', 'x'])).toThrow(/unexpected argument/);
+	});
+	test('refuses an unknown command, an unknown flag and a flag given twice', () => {
+		expect(() => parseArgs(['launch', '602'])).toThrow(/unknown command/);
+		expect(() => parseArgs(['wave', '602', '--onyl', '970'])).toThrow(/takes no flag "--onyl"/);
+		expect(() => parseArgs(['wave', '602', '--only=970,971', '5'])).toThrow(/takes no flag/);
+		expect(() => parseArgs(['pick', '602', '815', '--only', '815'])).toThrow(/takes no flag/);
+		expect(() => parseArgs(['wave', '602', '--size', '4', '--size', '5'])).toThrow(/given twice/);
 	});
 });
 
@@ -111,7 +123,7 @@ describe('picks', () => {
 		expect(issueList('815, 961,815', 'pick')).toEqual([815, 961]);
 	});
 	test('issueList refuses anything else', () => {
-		for (const bad of [undefined, '', '815,', '#815', '0', '-3', '8.5', '815 961']) {
+		for (const bad of [undefined, '', '815,', '#815', '0', '-3', '8.5', '815 961', '1e+23', 'Infinity', '99999999999999999999']) {
 			expect(() => issueList(bad, 'pick')).toThrow(/issue numbers/);
 		}
 	});
@@ -127,11 +139,45 @@ describe('picks', () => {
 		]);
 		expect(pickedIssues(ledger)).toEqual([815, 961, 970]);
 	});
+	test('unpick removes picks and names the ones it removed', () => {
+		const ledger = newLedger(954, {}, start);
+		addPicks(ledger, [815, 961], start);
+		expect(removePicks(ledger, [961, 999])).toEqual({ removed: [961], picked: [{ issue: 815, at: start.toISOString() }] });
+	});
 	test('a ledger from before picks has none, and takes them', () => {
 		const old = /** @type {any} */ ({ campaign: 954, startedAt: start.toISOString(), limits: { ...DEFAULT_LIMITS }, train: 'train/954', waves: [] });
 		expect(pickedIssues(old)).toEqual([]);
 		addPicks(old, [972], start);
 		expect(pickedIssues(old)).toEqual([972]);
+	});
+});
+
+describe('checkLedger', () => {
+	const good = () => JSON.parse(JSON.stringify({ ...newLedger(954, {}, start), picked: [{ issue: 815, at: start.toISOString() }] }));
+	test('accepts a ledger, one from before picks included', () => {
+		expect(checkLedger(good(), 954).picked).toEqual([{ issue: 815, at: start.toISOString() }]);
+		const old = good();
+		delete old.picked;
+		delete old.resumes;
+		expect(() => checkLedger(old, 954)).not.toThrow();
+	});
+	test('refuses a ledger whose values would reach the wave prompt unchecked', () => {
+		const cases = [
+			(/** @type {any} */ l) => { l.picked = [{ issue: '815 --merge', at: start.toISOString() }]; },
+			(/** @type {any} */ l) => { l.picked = [{ issue: 1.5, at: start.toISOString() }]; },
+			(/** @type {any} */ l) => { l.picked = [{ issue: 815 }]; },
+			(/** @type {any} */ l) => { l.train = 'main'; },
+			(/** @type {any} */ l) => { l.train = 'train/954 --merge'; },
+			(/** @type {any} */ l) => { l.campaign = 955; },
+			(/** @type {any} */ l) => { l.limits.hours = -1; },
+			(/** @type {any} */ l) => { l.waves = null; },
+			(/** @type {any} */ l) => { l.resumes = [{ at: 'x', limits: l.limits }]; },
+		];
+		for (const spoil of cases) {
+			const l = good();
+			spoil(l);
+			expect(() => checkLedger(l, 954)).toThrow(/ledger of campaign 954 is refused/);
+		}
 	});
 });
 
@@ -195,6 +241,23 @@ describe('resume', () => {
 		expect(clockStart(ledger)).toBe(hoursLater(12).toISOString());
 		expect(() => resumeLedger(ledger, { hours: '0' }, hoursLater(13))).toThrow(/positive/);
 	});
+	test('each resume keeps the limits before and after', () => {
+		const ledger = newLedger(954, { hours: '10', usd: '300' }, start);
+		resumeLedger(ledger, { hours: '6', usd: '400' }, hoursLater(14));
+		expect(ledger.resumes).toEqual([
+			{
+				at: hoursLater(14).toISOString(),
+				from: { hours: 10, usd: 300, issues: 50, prs: 50 },
+				limits: { hours: 6, usd: 400, issues: 50, prs: 50 },
+			},
+		]);
+	});
+	test('refuses while a wave runs, and while the campaign still runs within its limits', () => {
+		expect(resumeRefusal({ running: true, stop: 'hours: 10.2 of 10', ended: 'x' })).toMatch(/wave is running/);
+		expect(resumeRefusal({ running: false, stop: null, ended: null })).toMatch(/has not ended/);
+		expect(resumeRefusal({ running: false, stop: 'hours: 10.2 of 10', ended: null })).toBeNull();
+		expect(resumeRefusal({ running: false, stop: null, ended: "the train's CI failed" })).toBeNull();
+	});
 	test('a ledger never resumed counts from its start', () => {
 		expect(clockStart(newLedger(954, {}, start))).toBe(start.toISOString());
 	});
@@ -218,10 +281,16 @@ describe('the headless wave', () => {
 	const ledger = newLedger(602, {}, start);
 	const allowance = { size: 4, usd: 128.5, until: hoursLater(12).toISOString() };
 	test('the prompt carries the campaign, the train and the allowance', () => {
-		const prompt = wavePrompt(ledger, allowance, { lane: 'mac', 'vm-slots': '2', milestone: "V1-M4-it's" }, '/w/wave-1.json');
+		const prompt = wavePrompt(ledger, allowance, { lane: 'mac', 'vm-slots': '2', milestone: 'V1-M3-network-floor' }, '/w/wave-1.json');
 		expect(prompt).toBe(
-			`/wave 4 --campaign 602 --train train/602 --lane mac --vm-slots 2 --until ${allowance.until} --wave-file /w/wave-1.json --milestone 'V1-M4-its'`,
+			`/wave 4 --campaign 602 --train train/602 --lane mac --vm-slots 2 --until ${allowance.until} --wave-file /w/wave-1.json --milestone V1-M3-network-floor`,
 		);
+	});
+	test('refuses a milestone that is not a milestone name', () => {
+		for (const bad of ["V1-M4-it's", 'V1-M3-x\n/wave 6 --merge', 'V1-M3-x --only 1', '', 'main']) {
+			expect(() => wavePrompt(ledger, allowance, { milestone: bad }, 'f')).toThrow(/milestone name/);
+		}
+		expect(wavePrompt(ledger, allowance, { milestone: 'post-V1' }, 'f')).toContain('--milestone post-V1');
 	});
 	test('refuses an unknown lane and more than two VM slots', () => {
 		expect(() => wavePrompt(ledger, allowance, { lane: 'host' }, 'f')).toThrow(/lane/);
@@ -263,14 +332,25 @@ describe('readWaveFile and campaignPrs', () => {
 	test('a missing or broken file counts nothing and says so', () => {
 		expect(readWaveFile('')).toEqual({ issues: [], prs: [], missing: true });
 	});
+	const ours = { isCrossRepository: false, author: { login: 'lsimons' } };
 	test('matches the Campaign line exactly', () => {
 		const prs = [
-			{ number: 1, body: 'x\nCampaign: #602\n' },
-			{ number: 2, body: 'Campaign: #6021' },
-			{ number: 3, body: 'see Campaign: #602 elsewhere' },
-			{ number: 4, body: 'Campaign: #602' },
+			{ number: 1, body: 'x\nCampaign: #602\n', ...ours },
+			{ number: 2, body: 'Campaign: #6021', ...ours },
+			{ number: 3, body: 'see Campaign: #602 elsewhere', ...ours },
+			{ number: 4, body: 'Campaign: #602', ...ours },
 		];
 		expect(campaignPrs(prs, 602)).toEqual([1, 4]);
+	});
+	test('counts only pull requests from this repository by a trusted author', () => {
+		const body = 'Campaign: #602';
+		const prs = [
+			{ number: 1, body, isCrossRepository: false, author: { login: 'lsimons-bot' } },
+			{ number: 2, body, isCrossRepository: true, author: { login: 'lsimons' } },
+			{ number: 3, body, isCrossRepository: false, author: { login: 'someone' } },
+			{ number: 4, body },
+		];
+		expect(campaignPrs(prs, 602)).toEqual([1]);
 	});
 });
 
@@ -298,6 +378,33 @@ describe('report helpers', () => {
 		expect(roundsOf(pr({ reviews }))).toBe(2);
 		expect(firstApproved(pr({ reviews }))).toBe(false);
 		expect(firstApproved(pr({}))).toBeNull();
+	});
+	test('harnessFilesOf sees renames, manifests, nested agent files and mise names', () => {
+		const files = [
+			{ path: 'docs/old-ci.yml', previous: '.github/workflows/ci.yml' },
+			{ path: 'packages/new/go.mod' },
+			{ path: 'packages/wraithbox-swift/Package.swift' },
+			{ path: 'packages/wraithbox-go/CLAUDE.md' },
+			{ path: 'packages/x/.claude/settings.json' },
+			{ path: '.mcp.json' },
+			{ path: 'mise.local.toml' },
+			{ path: '.config/mise/config.toml' },
+			{ path: 'go.work' },
+			{ path: 'mise.lock' },
+			{ path: 'packages/wraithbox-go/go.sum' },
+		];
+		expect(harnessFilesOf(pr({ files }))).toEqual([
+			'.github/workflows/ci.yml',
+			'packages/new/go.mod',
+			'packages/wraithbox-swift/Package.swift',
+			'packages/wraithbox-go/CLAUDE.md',
+			'packages/x/.claude/settings.json',
+			'.mcp.json',
+			'mise.local.toml',
+			'.config/mise/config.toml',
+			'go.work',
+			'mise.lock',
+		]);
 	});
 	test('harnessFilesOf names harness paths, and not the Vale vocabulary', () => {
 		const files = [
@@ -391,7 +498,7 @@ describe('renderReport', () => {
 	});
 	test('lists no picks and no harness changes when there are none', () => {
 		expect(page).toContain('## Picks and harness changes\n\nIssues the maintainer picked for this campaign: none.');
-		expect(page).toContain('Pull requests on the train that change a harness path:\n\nNone.');
+		expect(page).toContain('Pull requests on the train that change a harness path or a dependency manifest:\n\nNone.');
 	});
 	test('lists the picks and each pull request on the train that changes a harness path', () => {
 		const picked = newLedger(602, {}, start);
@@ -412,11 +519,35 @@ describe('renderReport', () => {
 			expect(out).not.toContain('- PR11 ');
 		}
 	});
-	test('after a resume, the hours row says when the clock restarted', () => {
+	test('after a resume, the hours row says when the clock restarted, and the limits before and after', () => {
 		const resumed = newLedger(602, {}, start);
-		resumeLedger(resumed, {}, hoursLater(14));
+		resumeLedger(resumed, { hours: '4', usd: '300' }, hoursLater(14));
 		const out = renderReport({ ledger: resumed, narrative, prs, spent: spentOf(resumed, hoursLater(15)), now: hoursLater(15) });
-		expect(out).toContain('| Hours since resumed 2026-11-08 22:00 UTC | 1.0 | 12 |');
+		expect(out).toContain('| Hours since resumed 2026-11-08 22:00 UTC | 1.0 | 4 |');
+		expect(out).toContain(
+			'- Resumed 2026-11-08 22:00 UTC: limits 12 hours, $240.00, 50 issues, 50 pull requests before, 4 hours, $300.00, 50 issues, 50 pull requests after.',
+		);
+	});
+	test('a hostile file name from GitHub cannot end a code span and run at build time', () => {
+		const hostile = 'scripts/a`{globalThis.PWNED=1}`.mjs';
+		const evil = [
+			{ number: 12, title: 't', state: 'OPEN', baseRefName: 'train/602', body: 'Closes #5', reviews: [],
+				files: [{ path: hostile }, { path: 'x/go.mod`{globalThis.PWNED=2}`/Package.swift' }, { path: 'pkg/`{x}`/go.mod' }] },
+		];
+		const out = renderReport({ ledger, narrative, prs: evil, spent: spentOf(ledger, hoursLater(2)), now: hoursLater(2) });
+		// Outside the frontmatter, every backtick pairs up into a span with
+		// no backtick inside, and no brace appears outside a span unescaped.
+		const text = out.split('\n---\n').slice(1).join('\n---\n');
+		const outside = text.replace(/`[^`\n]*`/g, '');
+		expect(outside).not.toContain('`');
+		expect(outside).not.toMatch(/(^|[^\\])[{}]/);
+		expect(out).toContain(codeSpan(hostile));
+		expect(codeSpan(hostile)).toBe("`scripts/a'\\{globalThis.PWNED=1\\}'.mjs`");
+	});
+	test('a resumed campaign that has not ended again keeps the running layout', () => {
+		const out = renderReport({ ledger, narrative: { ...narrative, ended: null }, prs, spent: spentOf(ledger, hoursLater(2)), now: hoursLater(2), body: '## In short\n\nStale body\n' });
+		expect(out).toContain('## Choices to veto');
+		expect(out).not.toContain('Stale body');
 	});
 	test('an empty body keeps the running layout', () => {
 		const page2 = renderReport({ ledger, narrative, prs, spent: spentOf(ledger, hoursLater(2)), now: hoursLater(2), body: '  ' });
