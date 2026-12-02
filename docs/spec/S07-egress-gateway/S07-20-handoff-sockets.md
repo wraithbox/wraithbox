@@ -217,9 +217,9 @@ Each stream's socket is bounded in time where it can stall:
 - At the first end of a stream's socket, `wb-proxyd` closes upstream, or
   half-closes it for the guest's FIN (S12-01-platform-interfaces, "Socket hang-up").
 
-A stream isn't bounded in time when neither side sends, or when
-`wb-netd` closes it while upstream doesn't read or, after a half-close,
-is silent (I962). It holds its place under the caps of
+A stream isn't bounded in time while neither side sends. A close by
+`wb-netd` isn't seen while upstream doesn't read, or after a half-close
+while upstream is silent (I962). Such a stream holds its place under
 S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
 
 ### Audit
