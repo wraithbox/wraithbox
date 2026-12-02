@@ -211,13 +211,13 @@ func removeRecorded(h http.Header) {
 
 // methodOverrides are the header fields that some servers and
 // frameworks read as the request's method in place of the request
-// line's, folded by foldFieldName (S07-16-tls-and-tunnels, "Method
+// line's, folded by FoldFieldName (S07-16-tls-and-tunnels, "Method
 // overrides").
 var methodOverrides = []string{"x-http-method-override", "x-http-method", "x-method-override"}
 
 // checkMethodOverride refuses a request that carries a method-override
 // field, with any value, an empty one included. It compares each name
-// folded by foldFieldName, so a name in another case, or with another
+// folded by FoldFieldName, so a name in another case, or with another
 // separator such as `X.HTTP.Method.Override` that a server maps to the
 // same variable, matches too. An upstream that honors the field would
 // turn a `POST` the method rules allowed into a `DELETE` on the same
@@ -229,7 +229,7 @@ var methodOverrides = []string{"x-http-method-override", "x-http-method", "x-met
 // hide it, and Steps.Run runs it again for a request from any reader.
 func checkMethodOverride(h http.Header) *Refusal {
 	for name := range h {
-		folded := foldFieldName(name)
+		folded := FoldFieldName(name)
 		for _, override := range methodOverrides {
 			if folded == override {
 				// The detail names the entry of the list above, never
@@ -241,12 +241,13 @@ func checkMethodOverride(h http.Header) *Refusal {
 	return nil
 }
 
-// foldFieldName lowers each ASCII letter of name and maps every byte
+// FoldFieldName lowers each ASCII letter of name and maps every byte
 // that isn't a letter or a digit to `-`, as servers that pass fields to
 // an application as variables do: lighttpd maps each such byte to `_`
 // for CGI, FastCGI and SCGI (S07-16-tls-and-tunnels, "Method
-// overrides").
-func foldFieldName(name string) string {
+// overrides"). The credential removal step (internal/proxyd/credstrip)
+// matches credential header names folded the same way.
+func FoldFieldName(name string) string {
 	b := []byte(name)
 	for i, c := range b {
 		switch c = lower(c); {

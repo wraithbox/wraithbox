@@ -189,8 +189,7 @@ func (e *guestWriteError) Error() string { return "http1: guest write: " + e.err
 func (e *guestWriteError) Unwrap() error { return e.err }
 
 // toGuest writes the head and the body to the guest, chunked again when
-// guestChunked says so. Each wait for the body's next bytes is bounded
-// by ResponsePause (SEC13-bounded-resources).
+// guestChunked says so.
 func (c *conn) toGuest(head []byte, req *httpreq.Request, resp *http.Response) error {
 	if _, err := c.s.Conn.Write(head); err != nil {
 		return &guestWriteError{err: err}
@@ -199,6 +198,29 @@ func (c *conn) toGuest(head []byte, req *httpreq.Request, resp *http.Response) e
 		return nil
 	}
 	chunked := guestChunked(req, resp)
+	if err := c.copyBody(resp, chunked); err != nil {
+		return err
+	}
+	// No trailer goes to the guest: the last chunk is sent without one.
+	// The response step still sees them before it, so it logs each
+	// credential field it would remove (S07-08-requests-and-credentials,
+	// "Credential headers in responses").
+	if len(resp.Trailer) > 0 && c.steps != nil && c.steps.Response != nil {
+		c.steps.Response.Trailer(req, resp.Trailer.Clone())
+	}
+	if chunked {
+		if _, err := io.WriteString(c.s.Conn, "0\r\n\r\n"); err != nil {
+			return &guestWriteError{err: err}
+		}
+	}
+	return nil
+}
+
+// copyBody copies the response's body to the guest up to its end, in
+// chunks when chunked is set, and leaves the last chunk to the caller.
+// Each wait for the body's next bytes is bounded by ResponsePause
+// (SEC13-bounded-resources).
+func (c *conn) copyBody(resp *http.Response, chunked bool) error {
 	defer func() { _ = c.up.SetReadDeadline(time.Time{}) }()
 	buf := make([]byte, 32<<10)
 	for {
@@ -210,18 +232,12 @@ func (c *conn) toGuest(head []byte, req *httpreq.Request, resp *http.Response) e
 			}
 		}
 		if errors.Is(err, io.EOF) {
-			break
+			return nil
 		}
 		if err != nil {
 			return err
 		}
 	}
-	if chunked {
-		if _, err := io.WriteString(c.s.Conn, "0\r\n\r\n"); err != nil {
-			return &guestWriteError{err: err}
-		}
-	}
-	return nil
 }
 
 // responseFailed ends a stream whose response broke after its head went

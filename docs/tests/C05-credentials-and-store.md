@@ -214,6 +214,35 @@ Spec: S12-03-host-prerequisites, "Development builds on macOS".
   `Contents/Helpers/<name>.app/Contents/MacOS/<name>` in the installed
   bundle, and still refuse one under `<data>`.
 
+### Credential removal
+
+Spec: S07-08-requests-and-credentials, "Credential replacement".
+
+The conformance cases that run without a VM, a VM's binding, or the
+parameter scan go through the HTTP/1.1 request steps with a test
+upstream, in `internal/proxyd/http1`. A fake gives each host its
+profile, and another its binding. Each test checks that the log
+doesn't hold a value.
+
+- `TestC05TokenOnGetRemoved`: a token on a `GET` is removed and
+  logged as a finding with its scheme and header name.
+- `TestC05HeadersRemoved`: `Proxy-Authorization` and `Cookie` are
+  removed on a host with no profile, `x-api-key` and `X.Api.Key` on the
+  model API host, and `Authorization` on a GitHub host.
+- `TestC05KnownValueNoFinding` and `TestC05FindingsRateLimited`: a
+  value the known-values fake holds is no finding, and findings past
+  the rate limit aren't logged one by one.
+- `TestC05ParameterProfileRefused`: until the parameter scan (I895), a
+  request to a GitLab, Gitea or kindless git host is refused with
+  `http-step-missing`.
+- `TestC05BoundHostResponse` and `TestC05UnboundHostSetCookie`: with a
+  binding, `Set-Cookie` and the OAuth headers don't reach the guest,
+  whether sent as headers or as trailers, with a record per name.
+  Without one, `Set-Cookie` passes.
+
+The tables and parts of the step are tested in
+`internal/proxyd/credstrip`.
+
 ### Host tests
 
 Spec: S15-02-secret-store, "Keychain" and "The group of each call";
@@ -298,6 +327,8 @@ team build. Each passed:
 
 - The credential parameter scan of query strings and of form and JSON
   bodies (X22-no-guest-credentials).
+- The credential removal step on any request or response field:
+  `FuzzCredentialHeaders` in `internal/proxyd/credstrip`.
 - Item names, which the CA removal list gets from `wb-hostd`
   (T16-hostd-landing): `FuzzItemName` in `internal/storeitem`.
 
