@@ -107,10 +107,12 @@ any of it on (SEC04-no-guest-secrets):
   the index and its version in the working tree. It also scans each
   untracked file. It uses the secret scanner of the image seal
   (S06-18-secret-scanner), with the file's path in the
-  repository.
+  repository, and asks it to refuse archives.
 - It scans the content, not the diff text, which for a binary file is
   compressed.
 - A file `wb` can't read, or that the scanner can't decode, is skipped.
+- An archive or a compressed file is skipped (`secret-scan-archive`).
+  Its compressed bytes would hide a secret from the scan.
 
 A skipped file is skipped whole. The guest doesn't get an untracked
 file, and a tracked file keeps its `HEAD` version in the guest.
@@ -122,9 +124,10 @@ file, and a tracked file keeps its `HEAD` version in the guest.
   (SEC10-audit).
 
 `wb` sends none of the carry-in when the scanner fails or times out:
-on any scanner error other than `secret-scan-undecodable`, such as
-`secret-scan-timeout` or `secret-scan-rules-invalid`. The session then
-starts at its `HEAD` without the carry-in, and says why.
+on any scanner error other than `secret-scan-undecodable` and
+`secret-scan-archive`, such as `secret-scan-timeout` or
+`secret-scan-rules-invalid`. The session then starts at its `HEAD`
+without the carry-in, and says why.
 
 Committed content isn't scanned. Committing a file on a selected
 branch is the user's choice to send it.

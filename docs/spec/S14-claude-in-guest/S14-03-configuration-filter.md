@@ -75,15 +75,17 @@ none (S14-claude-in-guest, "Out of scope").
 `wb` scans each file it would send, the filtered `settings.json`
 included. It uses the secret scanner of the image seal
 (S06-18-secret-scanner), with the file's path under
-`~/.claude/`, as it does for the working tree carry-in
-(S08-01-into-the-guest, "Carry-in scan").
+`~/.claude/`, and refuses archives, as it does for the working tree
+carry-in (S08-01-into-the-guest, "Carry-in scan").
 
 - A match skips its unit.
 - A file the scanner can't decode skips its unit.
+- An archive or a compressed file skips its unit
+  (`secret-scan-archive`).
 
 When the scanner fails or times out, `wb` sends none of the
-configuration: any scanner error other than `secret-scan-undecodable`,
-such as `secret-scan-timeout` or `secret-scan-rules-invalid`. The
+configuration: any scanner error other than `secret-scan-undecodable`
+and `secret-scan-archive`, such as `secret-scan-timeout` or `secret-scan-rules-invalid`. The
 session then starts without it and says why (SEC04-no-guest-secrets).
 
 ### Total cap
