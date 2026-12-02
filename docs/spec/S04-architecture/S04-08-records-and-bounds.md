@@ -44,15 +44,7 @@ them.
 - A write that fails, or that blocks for more than 100 ms, counts as
   failed. The lookup is then refused (S07-03-dns).
 - `wb-hostd` reads what is left in the socket after `wb-netd` exits,
-  before it starts a new one. The read stops once the socket is empty.
-  A copy of `wb-netd`'s end that is still open doesn't keep it going,
-  such as one `wb-netd` sent over another socket that nobody reads. Each
-  record it reads counts as one read before the exit. It reads at most
-  131,072 records after the exit, more than the socket's buffer holds,
-  so only a writer other than the exited `wb-netd` can reach that
-  bound. The records past it, and every write after the stop, are
-  refused unread, and the stop is logged with `accounting-sender-gone`
-  (SEC13-bounded-resources).
+  before it starts a new one, until the socket is empty (S07-06-name-mapping, "Kept by `wb-hostd`").
 
 ### Mapping entries are checked
 
