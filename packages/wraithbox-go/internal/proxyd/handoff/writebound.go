@@ -71,7 +71,16 @@ func (c *boundedConn) Write(b []byte) (int, error) {
 	c.mu.Lock()
 	ownFirst := c.ownFirstLocked()
 	c.own = time.Time{}
+	// The socket gets the caller's deadline back, zero for none, so the
+	// bound's deadline doesn't outlive the write. A write the connection
+	// makes on its own, such as the answer to a TLS KeyUpdate that
+	// crypto/tls writes inside a read, would otherwise fail once the
+	// bound passed (I980).
+	restoreErr := c.applyLocked()
 	c.mu.Unlock()
+	if err == nil && restoreErr != nil {
+		err = restoreErr
+	}
 	if err != nil && ownFirst && errors.Is(err, os.ErrDeadlineExceeded) && c.timedOut != nil {
 		c.timedOut()
 	}

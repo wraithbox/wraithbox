@@ -20,12 +20,18 @@ import (
 // block the copy toward it, and the relay would see neither wb-netd's
 // close of the stream's socket nor the guest's end, so the stream would
 // hold its place under the caps (S07-20-handoff-sockets, "Stream
-// bounds"; SEC13-bounded-resources; I980). A write past the bound
-// resets the stream with upstream-write-timeout instead of closing it.
+// bounds"; SEC13-bounded-resources; I980). When the bound passes, its
+// callback resets the stream with upstream-write-timeout, as
+// handoff.Stream does for a write to the stream's socket, so the reset
+// doesn't depend on which way of the relay ends first.
 func (c *conn) relay() {
 	var toUpstream, toGuest atomic.Int64
 	var stalled atomic.Bool
-	up := handoff.BoundWrites(c.up, c.h.writeTimeout, func() { stalled.Store(true) })
+	up := handoff.BoundWrites(c.up, c.h.writeTimeout, func() {
+		if c.writeTimedOut() {
+			stalled.Store(true)
+		}
+	})
 	done := make(chan struct{}, 2)
 	pipe := func(dst io.Writer, src io.Reader, count *atomic.Int64) {
 		n, _ := io.Copy(dst, src)
@@ -35,8 +41,15 @@ func (c *conn) relay() {
 	go pipe(up, c.gr, &toUpstream)
 	go pipe(c.s.Conn, c.ur, &toGuest)
 	<-done
-	how := c.endRelay(stalled.Load())
+	closed := c.ctl.Close()
 	<-done
+	how := relayClosed
+	switch {
+	case stalled.Load():
+		how = RuleUpstreamWriteTimeout
+	case !closed:
+		how = relayHandoff
+	}
 	c.h.relayed(c.s.Inspected, how, toUpstream.Load(), toGuest.Load())
 }
 
@@ -47,24 +60,16 @@ const (
 	relayHandoff = "ended by the hand-off"
 )
 
-// endRelay ends the stream once one way of the relay ended, and returns
-// how the relay ended. stalled says that way was a write upstream past
-// the bound, which resets the stream and is logged as a refusal with
-// its rule (fail closed; S07-20-handoff-sockets, "Stream bounds").
-// Otherwise the stream closes. A stream the hand-off ended first logs no
-// refusal.
-func (c *conn) endRelay(stalled bool) string {
-	if !stalled {
-		if !c.ctl.Close() {
-			return relayHandoff
-		}
-		return relayClosed
-	}
+// writeTimedOut resets the stream whose write upstream passed the
+// bound, logs the refusal with its rule (fail closed;
+// S07-20-handoff-sockets, "Stream bounds"), and reports whether this
+// call ended the stream. A stream that had ended logs nothing more.
+func (c *conn) writeTimedOut() bool {
 	if !c.ctl.Reset() {
-		return relayHandoff
+		return false
 	}
 	c.h.refused(c.s.Inspected, decisionReset, RuleUpstreamWriteTimeout, handoff.CheckWriteDeadline,
 		slog.Duration("bound", c.h.writeTimeout),
 		slog.String("detail", "a write upstream in the WebSocket relay did not finish within the bound"))
-	return RuleUpstreamWriteTimeout
+	return true
 }
