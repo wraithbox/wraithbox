@@ -218,16 +218,11 @@ Each stream's socket is bounded in time where it can stall:
   half-closes it for the guest's FIN. A raw or pass relay also waits for `wb-netd`'s
   close while it doesn't read the socket, and drops the bytes not yet relayed
   (S12-01-platform-interfaces, "Socket hang-up"). When the wait fails, it resets the stream.
-- `wb-proxyd` bounds each write of a relay upstream with a deadline in
-  code: a raw or pass relay's, and an inspected host's WebSocket
-  relay's. When it passes, it resets the stream and closes its upstream
-  connection (`upstream-write-timeout`). That covers an upstream that
-  stops reading while the guest sends, with `wb-netd`'s end of the
-  stream's socket closed or open. It also covers a close after upstream
-  ended, when a raw or pass relay no longer waits for it (I980).
+- Each write of a raw, pass or WebSocket relay upstream has a deadline in code. When it passes,
+  `wb-proxyd` resets the stream and closes upstream (`upstream-write-timeout`), with `wb-netd`'s end open or closed (I980).
 
-A stream isn't bounded in time while neither side sends. Such a stream holds
-its place under S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
+A stream isn't bounded in time while neither side sends, and holds its place under
+S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
 
 ### Audit
 
