@@ -147,6 +147,7 @@ readall
 localaccounts
 mkdirat
 fread
+FIONREAD
 tcflush
 iokit
 IOBSD

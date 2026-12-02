@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/appbundle"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/setup"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/version"
 )
 
@@ -15,7 +16,8 @@ import (
 // and returns the clone (S06-05-disks, "Test data root"). wb-hostd starts
 // both from its own Contents/MacOS. The bundle check refuses the clone
 // (appbundle.RuleTestBuild), and the clone's seal is broken, which
-// neither wb-hostd nor wb-vmd checks.
+// neither wb-hostd nor wb-vmd checks. The test fails unless the check
+// reads both programs as test builds.
 func (r *vmRun) testApp(built string) string {
 	t := r.t
 	dir := filepath.Join(r.scratch, "test-app")
@@ -28,8 +30,19 @@ func (r *vmRun) testApp(built string) string {
 	}
 	r.command("cp", "-Rc", built, app)
 	macos := filepath.Join(app, "Contents", "MacOS")
-	r.buildTestVMD(dir, filepath.Join(macos, "wb-vmd"))
-	r.buildTestDiskfmt(filepath.Join(macos, "wb-diskfmt"))
+	vmd, diskfmt := filepath.Join(macos, "wb-vmd"), filepath.Join(macos, "wb-diskfmt")
+	r.buildTestVMD(dir, vmd)
+	r.buildTestDiskfmt(diskfmt)
+	for _, program := range []string{vmd, diskfmt} {
+		linked, err := appbundle.ReadLinked(program)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if linked.TestBuild == "" {
+			t.Fatalf("%s is not a test build, so it would take <data> from the user database", program)
+		}
+		t.Logf("%s %s", filepath.Base(program), linked.TestBuild)
+	}
 	return app
 }
 
@@ -43,10 +56,11 @@ func (r *vmRun) repoRoot() string {
 	return root
 }
 
-// buildTestVMD builds wb-vmd with the compile condition WB_TEST_DATA_ROOT
-// into its own SwiftPM scratch directory under dir, links the stamp and
-// the test data root into it as `mise run swift:build` links the stamp,
-// and signs it to out as app:bundle signs wb-vmd. SwiftPM doesn't track
+// buildTestVMD builds wb-vmd as step 3 of scripts/app-bundle.sh builds
+// it, in release for the bundle's macOS target, with the compile
+// condition WB_TEST_DATA_ROOT and the test data root linked in as well.
+// It builds into its own SwiftPM scratch directory under dir, and signs
+// the program to out as app:bundle signs wb-vmd. SwiftPM doesn't track
 // what is in a linked file, so the test removes the program first to
 // make SwiftPM link it again with this run's data root.
 func (r *vmRun) buildTestVMD(dir, out string) {
@@ -61,14 +75,15 @@ func (r *vmRun) buildTestVMD(dir, out string) {
 	}
 	swift := []string{
 		"build", "--package-path", filepath.Join(root, "packages", "wraithbox-swift"),
-		"--force-resolved-versions", "--scratch-path", filepath.Join(dir, "swift-build"),
+		"-c", "release", "--force-resolved-versions", "--scratch-path", filepath.Join(dir, "swift-build"),
 	}
 	bin := r.output("swift", append(swift, "--show-bin-path")...)
 	program := filepath.Join(bin, "wb-vmd")
 	if err := os.RemoveAll(program); err != nil {
 		t.Fatal(err)
 	}
-	r.command("swift", append(swift, "--product", "wb-vmd", "-Xswiftc", "-DWB_TEST_DATA_ROOT",
+	target := "arm64-apple-macos" + appbundle.MinSystemVersion(setup.MinMacOS)
+	r.command("swift", append(swift, "--product", "wb-vmd", "-Xswiftc", "-target", "-Xswiftc", target, "-Xswiftc", "-DWB_TEST_DATA_ROOT",
 		"-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__wb_version", "-Xlinker", stamp,
 		"-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", appbundle.TestDataSection, "-Xlinker", data)...)
 	// A new file, not one written over the clone's signed wb-vmd: the

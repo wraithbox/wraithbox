@@ -112,8 +112,10 @@ root:
 The root is fixed when the program is linked. `wb-hostd` gives
 `wb-vmd` only its slot variable (S04-04-vm-processes, "The slot"), so
 neither program takes the root from its environment or from a
-request. `wb-hostd` is the same program in a test as in a release, and
-nothing the guest sends can move the root. Everything else is the
+request, and nothing the guest sends can move the root. The shipped
+`wb-hostd` takes `<data>` only from the user database. In a test,
+`wb-hostd` runs as the Go test binary, which takes `<data>` from a
+variable that only test code reads. Everything else is the
 same as in a release build: the slot checks, the real-path checks of
 the bundle and its files above, and the sandbox each program confines
 itself to (S04-03-self-sandboxing). The host shares no directory with the
