@@ -6,6 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"sync/atomic"
+	"syscall"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -46,4 +50,62 @@ func answer(revents int16) (bool, error) {
 		return false, errors.New("poll: the descriptor isn't open")
 	}
 	return revents&(unix.POLLHUP|unix.POLLERR) != 0, nil
+}
+
+// wait duplicates rc's descriptor, close-on-exec, and waits on the
+// duplicate in Go's network poller, so no thread blocks and rc's own
+// reads and writes don't wait for it. Each time the poller reports the
+// duplicate readable, wait polls it as hungUp does. The duplicate shares
+// the socket's non-blocking flag, so os.NewFile adds it to the poller.
+// When stop closes, a read deadline in the past ends the wait.
+func wait(rc syscall.RawConn, stop <-chan struct{}) (bool, error) {
+	dup := -1
+	var dupErr error
+	if err := rc.Control(func(fd uintptr) { dup, dupErr = unix.FcntlInt(fd, unix.F_DUPFD_CLOEXEC, 0) }); err != nil {
+		return false, err
+	}
+	if dupErr != nil {
+		return false, fmt.Errorf("duplicate the descriptor: %w", dupErr)
+	}
+	f := os.NewFile(uintptr(dup), "sockhangup")
+	defer func() { _ = f.Close() }()
+	frc, err := f.SyscallConn()
+	if err != nil {
+		return false, err
+	}
+
+	// The waker ends before wait returns: finished closes first, and
+	// wait takes wakerDone.
+	finished := make(chan struct{})
+	wakerDone := make(chan struct{})
+	var stopped atomic.Bool
+	go func() {
+		defer close(wakerDone)
+		select {
+		case <-stop:
+			stopped.Store(true)
+			_ = f.SetReadDeadline(time.Unix(1, 0))
+		case <-finished:
+		}
+	}()
+
+	var hup bool
+	var opErr error
+	err = frc.Read(func(fd uintptr) bool {
+		hup, opErr = hungUp(fd)
+		return hup || opErr != nil
+	})
+	close(finished)
+	<-wakerDone
+	switch {
+	case opErr != nil:
+		return false, opErr
+	case hup:
+		return true, nil
+	case stopped.Load():
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("wait on the duplicate: %w", err)
+	}
+	return false, errors.New("the wait ended with no answer")
 }

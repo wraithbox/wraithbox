@@ -218,9 +218,18 @@ looked like, and reaches the audit hook.
   reach the guest (`TestC02NetdHalfClosedRaw`). On the receiver's
   sockets, a read sees a half-close as an end of file and a later
   close as `ErrPeerClosed`. The stream keeps its place under the stream
-  cap until it's closed (`TestStreamPeerClosed`). This test reads the
-  socket itself. A relay reads only to the first end of file, so it
-  doesn't see that later close yet (I962). A reset on the socket reads
+  cap until it's closed (`TestStreamPeerClosed`). A relay reads only to
+  the first end of file, so it waits for the later close instead.
+  `wb-netd` closes its end after its half-close while upstream is
+  silent (`TestC02NetdClosedAfterHalfCloseRaw`), or once the relay
+  blocks toward an upstream that doesn't read
+  (`TestC02NetdClosedUpstreamNotReading`). The stream and upstream
+  close with `stream-peer-closed`. On the receiver's sockets the
+  wait sees the close with no read, and the closed stream frees its
+  place under the cap (`TestStreamWaitPeerClosed`). The wait ends with
+  the stream and once `wb-proxyd`'s own end shut down its writes
+  (`TestStreamWaitEnds`), and doesn't leave a descriptor or goroutine behind
+  (`TestWaitLeavesNothing`). A reset on the socket reads
   as `ErrPeerClosed` too (`TestHangUpReset`), and the hang-up check
   answers under a deny-all Seatbelt profile (`TestHungUpConfined`).
 - `tlsparse` refuses each malformed record and ClientHello with its

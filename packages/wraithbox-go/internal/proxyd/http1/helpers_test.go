@@ -89,6 +89,13 @@ func (c *fakeCtl) end(how string) bool {
 func (c *fakeCtl) Reset() bool           { return c.end("reset") }
 func (c *fakeCtl) Close() bool           { return c.end("close") }
 func (c *fakeCtl) Done() <-chan struct{} { return c.done }
+
+// WaitPeerClosed waits for the end: no relay runs here.
+func (c *fakeCtl) WaitPeerClosed() error {
+	<-c.done
+	return nil
+}
+
 func (c *fakeCtl) Policy() *policy.Policy {
 	return c.policy.Load()
 }

@@ -80,6 +80,28 @@ func TestHangUpNotSocket(t *testing.T) {
 	}
 }
 
+// TestWaitPeerClosedFailsClosed: a connection WatchHangUp didn't return,
+// or one that isn't a socket, can't be waited on, so the wait returns
+// ErrPeerClosed naming why, and the relay closes the stream (fail
+// closed, I962).
+func TestWaitPeerClosedFailsClosed(t *testing.T) {
+	a, b := net.Pipe()
+	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
+	open := make(chan struct{})
+	for _, tc := range []struct {
+		name string
+		c    net.Conn
+		want error
+	}{
+		{"not watched", a, errNotWatched},
+		{"not a socket", WatchHangUp(a), errNotSocket},
+	} {
+		if err := WaitPeerClosed(tc.c, open); !errors.Is(err, ErrPeerClosed) || !errors.Is(err, tc.want) {
+			t.Errorf("%s: WaitPeerClosed = %v, want ErrPeerClosed naming %v", tc.name, err, tc.want)
+		}
+	}
+}
+
 // TestHangUpPassesReads: bytes and errors other than an end of file
 // pass unchanged, and the check doesn't run for them.
 func TestHangUpPassesReads(t *testing.T) {
