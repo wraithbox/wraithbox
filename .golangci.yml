@@ -16,9 +16,14 @@ run:
   # The host tests of the secret store, and the attribute read-back
   # only they use, are behind wbstorehost (C05-credentials-and-store,
   # "Host tests").
+  # wb-diskfmt's test data root (cmd/wb-diskfmt/testroot.go) is behind
+  # wbtestdataroot (S06-05-disks, "Test data root"). No file needs the
+  # tag to be absent, so linting with it covers every file of the
+  # package.
   build-tags:
     - conformance
     - wbstorehost
+    - wbtestdataroot
 
 linters:
   default: standard
