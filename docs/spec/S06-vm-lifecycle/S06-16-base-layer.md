@@ -22,7 +22,8 @@ The base layer is minimal (I150):
 - `wb-guestd` and `wb-guestroot`;
 - the Xcode Command Line Tools: `clang`, `make`, `git` and the SDK
   headers;
-- the toolchain user, and its empty tool prefix ("The toolchain user").
+- the toolchain user, and its empty tool prefix ("The toolchain user");
+- npm's global configuration file ("The npm configuration").
 
 It doesn't hold third-party code. Homebrew comes from the built-in
 `homebrew` recipe (S06-17-named-images), and full Xcode from a named
@@ -140,6 +141,26 @@ So the base, and every image built on it, has one user that may write
 the prefix. That is what SEC08-proj-isolation rests on for the
 toolchain: project users only read it (S06-01-image-layers, "Toolchain
 prefix").
+
+### The npm configuration
+
+The base holds `/usr/local/etc/npmrc`, which belongs to root, has mode
+644, and holds the one line `audit=false`. The session's environment
+sets `NPM_CONFIG_GLOBALCONFIG` to that path.
+
+npm reads its global configuration from `<prefix>/etc/npmrc` by
+default, and `wb-guestd` points `NPM_CONFIG_PREFIX` into each project
+user's home (S06-01-image-layers, "The session's `PATH`"). npm would
+never read a file in the tool prefix. The session names the file
+instead. The fallback, for an npm that ignores
+`NPM_CONFIG_GLOBALCONFIG`, is `NPM_CONFIG_AUDIT=false` in the
+session's environment in place of the file.
+
+With audit off, `npm install` doesn't send the bulk advisory `POST`
+that the `registry-publish` deny refuses (S07-11-http-policy, "package
+registries"). The setting isn't a control. When a project user turns
+audit back on, as `npm install --audit` does, the deny still refuses
+the request (I565).
 
 ## Decisions
 

@@ -247,7 +247,9 @@ project's manifest. It doesn't have the shared `bin`. A project can add
 the shared `bin` back, so this is for reproducible sessions only.
 
 `wb-guestd` sets `NPM_CONFIG_PREFIX` to a folder in the home, because
-`npm -g` writes to the prefix by default.
+`npm -g` writes to the prefix by default. The session also names npm's
+global configuration file, which turns npm's audit off
+(S06-16-base-layer, "The npm configuration").
 
 #### Conflicts
 
