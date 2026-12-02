@@ -111,7 +111,6 @@ func (m *Manager) Lend(ctx context.Context, owner string) (*Lease, error) {
 		slog.String("decision", "accept"), slog.String("rule", string(RuleSlotLend)),
 		slog.String("slot", string(SlotIsolated)), slog.String("owner", owner), slog.String("case", string(l.cause)))
 	if stop != nil {
-		m.cfg.Audit.Record(audit.VMStopping(string(SlotIsolated), stop.generation, string(RuleSlotLend), "slot lent to "+owner))
 		// A caller that goes away doesn't leave the VM half stopped, as
 		// in Stop. The deadlines bound each step.
 		m.stopRun(context.WithoutCancel(ctx), stop, stop.generation)
@@ -129,7 +128,7 @@ func (m *Manager) Lend(ctx context.Context, owner string) (*Lease, error) {
 }
 
 // beginLend takes the isolated slot for l. It returns the run to stop
-// cold, or the channel of a run that is already ending, or neither when
+// cold, with its stop record accepted, or the channel of a run that is already ending, or neither when
 // the VM is stopped.
 func (m *Manager) beginLend(l *Lease) (*run, <-chan struct{}, *Refusal) {
 	m.mu.Lock()
@@ -172,6 +171,10 @@ func (m *Manager) beginLend(l *Lease) (*run, <-chan struct{}, *Refusal) {
 	// The run's stop record names the lend, as forceLocked's names its
 	// cause.
 	rec.run.rule = RuleSlotLend
+	// The stop record is accepted under m.mu, as in beginStop: the VM may
+	// stop by itself once the lock is free, and its stop record must come
+	// after this one (I983).
+	m.cfg.Audit.Record(audit.VMStopping(string(SlotIsolated), rec.generation, string(RuleSlotLend), "slot lent to "+l.owner))
 	return rec.run, nil, nil
 }
 

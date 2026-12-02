@@ -143,7 +143,11 @@ type DataDisks interface {
 // Audit is the audit writer as the manager sees it. *audit.Writer
 // implements it (S09-11-audit). The manager never sees the file.
 type Audit interface {
-	// Record queues a record and returns at once.
+	// Record queues a record and returns at once. The manager calls it
+	// while it holds its lock, so that a run's stop record is accepted
+	// before the run can end (I983). The lock order is the manager's lock,
+	// then the writer's: Record must not call the manager, and the writer
+	// calls ForceStop without its own lock held.
 	Record(r audit.Record)
 	// Write queues a record and returns once it is written, or the
 	// writer's refusal.
