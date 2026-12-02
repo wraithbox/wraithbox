@@ -12,30 +12,29 @@
 // (S08-09-risky-changes, "How paths are matched"), follows the tree's
 // symbolic links, and flags two paths that the host would see as one.
 //
-// One Check works in three parts, and each has its own bound
-// (SEC13-bounded-resources; S08-09-risky-changes, "Limits"):
+// A limit takes work away in a fixed order, and never the flag of a
+// changed file (SEC13-bounded-resources; S08-09-risky-changes,
+// "Limits"):
 //
 //   - Each change is checked on its own: its path, its name and its
-//     modes. The cost is a fixed number of steps for each byte of the
-//     changed paths, and nothing else in the input changes it. Folding
-//     the components outside ASCII is the costly step of it, and has
-//     the budget MaxFoldSteps.
-//   - The tip's tree and its links are checked within MaxTreeSteps:
-//     the names a link makes a change visible at, the target of a
-//     changed link, and collisions.
+//     modes. This reads each byte of the changed paths a fixed number
+//     of times and has no budget, so no limit takes one of these flags
+//     away.
+//   - The links are followed within MaxLinkSteps and MaxLinks: the
+//     names a link makes a change visible at, and the target of a
+//     changed link. Only the links spend that budget, and the changed
+//     paths where they walk the index of the links. Over a limit, each
+//     link of the tree at a name of a rule is flagged by that rule as
+//     not followed.
+//   - Collisions are checked within MaxCollisionSteps, MaxChanges and
+//     MaxTree. Over a limit, collisions aren't checked, and nothing
+//     else is lost.
 //   - The package.json and go.mod files are compared within
-//     MaxManifestSteps.
+//     MaxManifestSteps. Over it, each is flagged by its rule as not
+//     compared.
 //
-// A step is a byte hashed, compared, copied or read, and budget.go has
-// the other costs. Over MaxFoldSteps, a change whose path has a byte
-// outside ASCII is flagged with RuleUnchecked in place of its name
-// rules. The second part is dropped as a whole when it runs out of
-// steps or the input is over a count limit or MaxFoldSteps, and the
-// third when it runs out of steps. A dropped part is flagged with
-// RuleUnchecked, and the first part's flags are always returned, so a
-// limit never takes away the flag of a changed file. The sort of the
-// result is the one cost outside the steps. It compares the flags, and
-// their number is bounded by the changes and the links.
+// A part that is over a limit is also flagged with RuleUnchecked.
+// budget.go says what a step is and which work has no budget.
 //
 // The package is pure: it doesn't read git, log or escape. The caller
 // gets the changes from git, logs each flag with its rule, and passes
@@ -46,6 +45,7 @@ package riskpath
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -130,12 +130,13 @@ type Group struct {
 }
 
 // The count limits of one Check (S08-09-risky-changes, "Limits"). Over
-// one of the first three, the tree and its links aren't checked: Check
-// returns one RuleUnchecked flag that says which limit, and still
-// checks each change on its own. A changed path or a link over one of
-// the last two is flagged with RuleUnchecked and left out of the tree
-// part. The flagger also doesn't build a path longer than these two
-// when it follows links, and flags the change or link instead.
+// MaxLinks, the links aren't followed. Over MaxChanges or MaxTree,
+// collisions aren't checked. Check then returns one RuleUnchecked flag
+// that says which limit, and still checks each change on its own. A
+// changed path or a link over MaxPath or MaxDepth is flagged with
+// RuleUnchecked and left out of the links and the collisions. The
+// flagger also doesn't build a path longer than these two when it
+// follows links, and flags the change or link instead.
 const (
 	MaxChanges = 100_000
 	MaxTree    = 1_000_000
@@ -146,13 +147,13 @@ const (
 
 // limits are the limits of one check. Tests lower them.
 type limits struct {
-	changes, tree, links                int
-	foldSteps, treeSteps, manifestSteps int64
+	changes, tree, links                     int
+	linkSteps, collisionSteps, manifestSteps int64
 }
 
 var defaultLimits = limits{
 	changes: MaxChanges, tree: MaxTree, links: MaxLinks,
-	foldSteps: MaxFoldSteps, treeSteps: MaxTreeSteps, manifestSteps: MaxManifestSteps,
+	linkSteps: MaxLinkSteps, collisionSteps: MaxCollisionSteps, manifestSteps: MaxManifestSteps,
 }
 
 // Check returns the flags of in, grouped by rule in the order of Rules.
@@ -168,12 +169,13 @@ func check(in Input, lim limits) ([]Group, steps) {
 		return nil, steps{}
 	}
 	c := &checker{read: in.Read, lim: lim}
-	flags, own := c.alone(in.Changes)
+	flags, own := alone(in.Changes)
 	if in.Tree == nil {
 		flags = append(flags, Flag{Rule: RuleUnchecked, Detail: "no tree given: links and collisions with unchanged paths not checked"})
 	}
-	found := c.inTree(in, own)
+	found := c.links(in, own)
 	flags = append(flags, found.flags...)
+	flags = append(flags, c.collisions(in, own)...)
 	flags = append(flags, c.manifests(append(ownManifests(own), found.manifests...))...)
 	return group(flags), c.steps
 }
@@ -189,19 +191,23 @@ func pathLimit(p string) string {
 	return ""
 }
 
-// group sorts flags, drops the duplicates and groups them by rule.
+// group sorts flags, drops the duplicates and groups them by rule. It
+// sorts the distinct paths once and then the flags by the rank of
+// their path, so the long paths of many flags aren't compared again
+// for each flag.
 func group(flags []Flag) []Group {
-	rank := map[Rule]int{}
+	rule := map[Rule]int{}
 	for i, r := range Rules {
-		rank[r] = i
+		rule[r] = i
 	}
+	rank := pathRanks(flags)
 	sort.Slice(flags, func(i, j int) bool {
 		a, b := flags[i], flags[j]
 		if a.Rule != b.Rule {
-			return rank[a.Rule] < rank[b.Rule]
+			return rule[a.Rule] < rule[b.Rule]
 		}
-		if a.Path != b.Path {
-			return a.Path < b.Path
+		if ra, rb := rank[a.Path], rank[b.Path]; ra != rb {
+			return ra < rb
 		}
 		return a.Detail < b.Detail
 	})
@@ -217,4 +223,21 @@ func group(flags []Flag) []Group {
 		g.Flags = append(g.Flags, f)
 	}
 	return out
+}
+
+// pathRanks returns the place of each path of flags in sorted order.
+func pathRanks(flags []Flag) map[string]int {
+	rank := map[string]int{}
+	var paths []string
+	for _, f := range flags {
+		if _, ok := rank[f.Path]; !ok {
+			rank[f.Path] = 0
+			paths = append(paths, f.Path)
+		}
+	}
+	slices.Sort(paths)
+	for i, p := range paths {
+		rank[p] = i
+	}
+	return rank
 }

@@ -23,10 +23,14 @@ func (b blobs) read(id string, limit int) ([]byte, error) {
 	return []byte(s), nil
 }
 
-// keyOf is key without its cost.
-func keyOf(p string) string {
-	k, _ := key(p)
-	return k
+// key returns the key of p with every component folded in full. It is
+// the reference that the tests hold nameKey and the folder to.
+func key(p string) string {
+	comps := strings.Split(p, "/")
+	for i, c := range comps {
+		comps[i] = foldComp(c)
+	}
+	return strings.Join(comps, "/")
 }
 
 func added(p string) Change { return Change{Path: p, NewMode: ModeFile, NewID: "n"} }
@@ -49,6 +53,18 @@ func flagged(groups []Group, p string, r Rule) bool {
 	return slices.Contains(rulesOf(groups, p), r)
 }
 
+// hasFlag reports whether groups have the flag of rule r on path p with
+// the detail given.
+func hasFlag(groups []Group, p string, r Rule, detail string) bool {
+	for _, g := range groups {
+		if slices.Contains(g.Flags, Flag{Path: p, Rule: r, Detail: detail}) {
+			return true
+		}
+	}
+	return false
+}
+
+// detailOf returns the detail of the first flag of rule r on path p.
 func detailOf(groups []Group, p string, r Rule) string {
 	for _, g := range groups {
 		for _, f := range g.Flags {
@@ -151,7 +167,7 @@ func TestRuleGroups(t *testing.T) {
 func TestNormalizationVariants(t *testing.T) {
 	// U+00E9 (NFC) and e + U+0301 (NFD) name one file on APFS.
 	nfc, nfd := "caf\u00e9/.envrc", "cafe\u0301/.ENVRC"
-	if a, b := keyOf(nfc), keyOf(nfd); a != b {
+	if a, b := key(nfc), key(nfd); a != b {
 		t.Fatalf("key(%q) = %q, key(%q) = %q", nfc, a, nfd, b)
 	}
 	g := Check(Input{Changes: []Change{added(nfd)}})

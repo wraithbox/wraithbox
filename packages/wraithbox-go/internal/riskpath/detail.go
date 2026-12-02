@@ -80,3 +80,9 @@ func throughLink(via string) string {
 	}
 	return " through link " + clip(via, maxVia)
 }
+
+// onTheWay is the end of a detail for a link whose target passes
+// through the changed link.
+func onTheWay(via string) string {
+	return " on the way to the target of link " + clip(via, maxVia)
+}

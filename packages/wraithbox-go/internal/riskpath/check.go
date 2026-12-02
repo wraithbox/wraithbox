@@ -3,6 +3,7 @@ package riskpath
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -11,107 +12,69 @@ type checker struct {
 	read  Reader
 	lim   limits
 	steps steps
-	// unfolded is whether the changed paths are over lim.foldSteps.
-	unfolded bool
 }
 
 // owned is a change and what the flagger found from its path alone.
 type owned struct {
 	ch Change
-	// key is the path in key form, or "" for a change that is unkeyed.
-	key string
+	// name is the path in the form the rules match (nameKey).
+	name string
 	// rules are the name rules its own path matches.
 	rules []Rule
-	// over is whether the path is over MaxPath or MaxDepth, or unkeyed.
-	// Such a change is left out of the tree part.
+	// over is whether the path is over MaxPath or MaxDepth, or has a
+	// component that is a longName. Such a path can't be opened on a
+	// host, and is left out of the links and the collisions.
 	over bool
 }
 
-// uncheckedName is the detail of a change whose path has bytes outside
-// ASCII in a check that is over MaxFoldSteps.
-const uncheckedName = "name not matched: the changed paths outside ASCII cost more than %d steps"
-
 // alone flags each change by what its own path and modes show, with no
-// look at the tree, at a link or at a blob. It runs on every change
-// whatever the count limits say, so a named file is flagged in any
-// input (S08-09-risky-changes, "Limits").
-//
-// Its cost is in proportion to the bytes of the changed paths, and the
-// part of it that folds the components outside ASCII has the budget
-// lim.foldSteps. Over it, no component is folded: each change whose
-// path has a byte outside ASCII is flagged with RuleUnchecked in place
-// of its name rules, and c.unfolded is set. The cost is added up before
-// any work, so the order of the changes doesn't decide who is flagged.
-func (c *checker) alone(changes []Change) ([]Flag, []owned) {
-	var fold int64
-	for _, ch := range changes {
-		fold += foldCost(ch.Path)
-	}
-	c.steps.own += int64(len(changes))
-	c.unfolded = fold > c.lim.foldSteps
+// look at the tree, at a link or at a blob. It reads each byte of a
+// path a fixed number of times and folds nothing, so it needs no
+// budget, and no limit on the rest of the input takes one of its flags
+// away (S08-09-risky-changes, "Limits").
+func alone(changes []Change) ([]Flag, []owned) {
 	var flags []Flag
 	own := make([]owned, len(changes))
 	for i, ch := range changes {
 		add := func(r Rule, detail string) {
 			flags = append(flags, newFlag(ch.Path, r, detail))
 		}
-		if c.unfolded && !isASCII(ch.Path) {
-			own[i] = c.unkeyed(ch, add)
-		} else {
-			own[i] = c.keyed(ch, add)
-		}
+		own[i] = byName(ch, add)
 		modes(ch, add)
 	}
 	return flags, own
 }
 
-// foldCost returns the steps that key takes to fold the components of p
-// that aren't ASCII.
-func foldCost(p string) int64 {
-	if isASCII(p) {
-		return 0
-	}
-	var cost int64
-	for c := range strings.SplitSeq(p, "/") {
-		if !isASCII(c) {
-			cost += stepsPerFoldByte * int64(len(c))
-		}
-	}
-	return cost
-}
-
-// keyed flags a change by its path.
-func (c *checker) keyed(ch Change, add func(Rule, string)) owned {
-	k, cost := key(ch.Path)
-	c.steps.own += cost + int64(len(ch.Path)+len(k)) + stepsPerItem
-	o := owned{ch: ch, key: k, rules: matchKey(k)}
+// byName flags a change by its path.
+func byName(ch Change, add func(Rule, string)) owned {
+	name := nameKey(ch.Path)
+	o := owned{ch: ch, name: name, rules: matchKey(name)}
 	if limit := pathLimit(ch.Path); limit != "" {
 		o.over = true
 		add(RuleUnchecked, limit+": its links and collisions not checked")
 	}
-	if p := pathProblem(ch.Path, k); p != "" {
+	if hasLongName(ch.Path) {
+		o.over = true
+		add(RuleUnparseablePath, "path has "+longNameProblem)
+	}
+	if p := pathProblem(ch.Path, name); p != "" {
 		add(RuleUnparseablePath, p)
 	}
 	for _, r := range o.rules {
 		add(r, status(ch))
 	}
-	if ch.NewMode == ModeLink {
-		for _, n := range linkNames(k) {
+	if isLink(ch) {
+		for _, n := range linkNames(name) {
 			add(n.rule, n.detail)
 		}
 	}
 	return o
 }
 
-// unkeyed flags a change whose path the check doesn't fold. The path
-// problems that need no key are still flagged.
-func (c *checker) unkeyed(ch Change, add func(Rule, string)) owned {
-	c.steps.own += int64(len(ch.Path)) + stepsPerItem
-	add(RuleUnchecked, fmt.Sprintf(uncheckedName, c.lim.foldSteps))
-	if p := pathProblem(ch.Path, ch.Path); p != "" {
-		add(RuleUnparseablePath, p)
-	}
-	return owned{ch: ch, over: true}
+// isLink reports whether a side of a change is a link. A link that is
+// deleted or replaced changes what its name shows as much as a new one.
+func isLink(ch Change) bool {
+	return ch.OldMode == ModeLink || ch.NewMode == ModeLink
 }
 
 func status(ch Change) string {
@@ -150,23 +113,36 @@ func modes(ch Change, add func(Rule, string)) {
 	}
 }
 
-// named is a rule and the detail of a link at a name the rule knows.
-type named struct {
+// linkName is a rule and the detail of a link at a name the rule knows.
+type linkName struct {
 	rule   Rule
 	detail string
 }
 
-// linkNames returns what a link at a path in key form exposes by its
-// name: a manifest's name, or the leading part of a name of more than
-// one component, such as .github, whose target then supplies the rest
-// of the name (S08-09-risky-changes, "Symbolic links").
-func linkNames(k string) []named {
-	var out []named
+// linkNames returns what a link at a path, in key form or in the form
+// of nameKey, exposes by its name: a manifest's name, or the leading
+// part of a name of more than one component, such as .github, whose
+// target then supplies the rest of the name (S08-09-risky-changes,
+// "Symbolic links").
+func linkNames(k string) []linkName {
+	var out []linkName
 	for _, l := range leadingRules(k) {
-		out = append(out, named{l.rule, "link at the directory of " + strings.Join(l.names, ", ")})
+		out = append(out, linkName{l.rule, "link at the directory of " + strings.Join(l.names, ", ")})
 	}
 	if r, ok := manifestRule(k); ok {
-		out = append(out, named{r, "link at a manifest's name"})
+		out = append(out, linkName{r, "link at a manifest's name"})
+	}
+	return out
+}
+
+// linkRules returns every rule that a link at a path names: the rules
+// its path matches and those of linkNames, each once.
+func linkRules(k string) []Rule {
+	out := matchKey(k)
+	for _, n := range linkNames(k) {
+		if !slices.Contains(out, n.rule) {
+			out = append(out, n.rule)
+		}
 	}
 	return out
 }

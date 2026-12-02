@@ -107,6 +107,11 @@ func variant(p string, sel uint64) string {
 	return norm.NFC.String(s)
 }
 
+// rec is one record of fuzzInput.
+func rec(m0, m1 byte, fields ...string) []byte {
+	return append([]byte{m0, m1}, []byte(strings.Join(fields, "\x00")+"\x00")...)
+}
+
 // fuzzLimits picks the limits of a fuzzed check from sel. Half of the
 // checks have the limits of Check. The others have small ones, so the
 // fuzzer reaches each way a check runs out.
@@ -116,13 +121,13 @@ func fuzzLimits(sel uint64) limits {
 		return lim
 	}
 	if sel>>62&1 == 1 {
-		lim.treeSteps = int64(sel >> 44 & 0xfff)
+		lim.linkSteps = int64(sel >> 44 & 0xfff)
 	}
 	if sel>>61&1 == 1 {
 		lim.manifestSteps = int64(sel >> 44 & 0xff)
 	}
 	if sel>>60&1 == 1 {
-		lim.foldSteps = int64(sel >> 44 & 0x3ff)
+		lim.collisionSteps = int64(sel >> 44 & 0x7ff)
 	}
 	if sel>>59&1 == 1 {
 		lim.changes, lim.tree, lim.links = int(sel>>56&3)+1, int(sel>>54&3)+1, int(sel>>52&3)
@@ -148,8 +153,8 @@ func fuzzLimits(sel uint64) limits {
 //   - a case, ligature or normalization variant of a flagged path gets
 //     the same rules.
 func FuzzRiskPath(f *testing.F) {
-	rec := func(m0, m1 byte, fields ...string) []byte {
-		return append([]byte{m0, m1}, []byte(strings.Join(fields, "\x00")+"\x00")...)
+	for _, seed := range bypassSeeds() {
+		f.Add(seed, uint64(0), uint8(1))
 	}
 	f.Add(rec(2, 1, "Makefile", "", "a"), uint64(1), uint8(0))
 	f.Add(rec(0, 3, ".claude", "", "cfg"), uint64(0x5555), uint8(1))
@@ -179,7 +184,7 @@ func FuzzRiskPath(f *testing.F) {
 			t.Fatal(msg)
 		}
 		failClosed(t, in, got, r.failed)
-		ownFlagsKept(t, in, lim, got)
+		ownFlagsKept(t, in, got)
 		sameForOrder(t, in, lim, got, rot)
 		if len(in.Changes) == 0 {
 			return
@@ -206,7 +211,7 @@ func failClosed(t *testing.T, in Input, got []Group, failed bool) {
 // ownFlagsKept checks that the result has every flag that the changes
 // get from their own paths and modes: no limit on the rest of the input
 // takes one away.
-func ownFlagsKept(t *testing.T, in Input, lim limits, got []Group) {
+func ownFlagsKept(t *testing.T, in Input, got []Group) {
 	t.Helper()
 	have := map[Flag]bool{}
 	for _, g := range got {
@@ -214,8 +219,7 @@ func ownFlagsKept(t *testing.T, in Input, lim limits, got []Group) {
 			have[f] = true
 		}
 	}
-	c := &checker{lim: lim}
-	own, _ := c.alone(in.Changes)
+	own, _ := alone(in.Changes)
 	for _, f := range own {
 		if !have[f] {
 			t.Fatalf("the flag %v of a change on its own is not in the result: %v", f, got)
@@ -237,14 +241,17 @@ func sameForOrder(t *testing.T, in Input, lim limits, got []Group, rot uint8) {
 
 // degraded reports whether a result says that the check stopped early:
 // a part of it was dropped, which is a RuleUnchecked flag with no path,
-// or following links hit a cap or a path limit.
+// or a link target leads to too many paths or to one over a path limit.
+// A change that is visible at more than maxAliases paths doesn't count:
+// it keeps the rules of the links (tooMany), so moreTree holds it to
+// them.
 func degraded(got []Group) bool {
 	for _, g := range got {
 		for _, f := range g.Flags {
 			if f.Rule == RuleUnchecked && f.Path == "" {
 				return true
 			}
-			if strings.Contains(f.Detail, "more than") || strings.Contains(f.Detail, "over the path limits") {
+			if strings.Contains(f.Detail, "target leads to more than") || strings.Contains(f.Detail, "over the path limits") {
 				return true
 			}
 		}
@@ -282,6 +289,11 @@ func sameForVariant(t *testing.T, ch Change, sel uint64, read Reader) {
 	want := rulesOf(Check(one), ch.Path)
 	v := variant(ch.Path, sel)
 	if len(want) == 0 || len(ch.Path) > MaxPath/2 || len(v) > MaxPath/2 {
+		return
+	}
+	// A variant may be longer than the path in UTF-16 units, and then
+	// one of the two has a flag for a component over MaxName.
+	if hasLongName(ch.Path) != hasLongName(v) {
 		return
 	}
 	one.Changes[0].Path = v

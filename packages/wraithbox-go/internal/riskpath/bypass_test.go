@@ -104,8 +104,8 @@ func TestManifestThroughLink(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			g := Check(Input{Changes: tt.changes, Tree: tt.tree, Read: tt.blobs.read})
-			if d := detailOf(g, tt.path, tt.rule); d != tt.detail {
-				t.Errorf("%s detail %q, want %q (all: %v)", tt.rule, d, tt.detail, g)
+			if !hasFlag(g, tt.path, tt.rule, tt.detail) {
+				t.Errorf("no %s flag on %s with detail %q: %v", tt.rule, tt.path, tt.detail, g)
 			}
 		})
 	}

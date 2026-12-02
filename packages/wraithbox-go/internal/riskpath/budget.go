@@ -1,53 +1,65 @@
 package riskpath
 
+import "strings"
+
 // The budgets of one Check, in steps (SEC13-bounded-resources;
-// S08-09-risky-changes, "Limits"). A step is one byte hashed, compared,
-// copied or read. The costs below are what the flagger charges for work
-// that isn't a byte, so that the steps follow the time whatever the
-// shape of the input.
+// S08-09-risky-changes, "Limits"). The flagger does two kinds of work.
+// Work that reads each byte of the input a fixed number of times, such
+// as matching a name or looking one up, has no budget: its cost is in
+// proportion to the input, which the caller caps. Work that can cost
+// more than that is counted in steps and has a budget: folding a
+// component that isn't ASCII, following links, and what the flagger
+// keeps in memory.
 const (
-	// MaxFoldSteps is the budget for folding the components of the
-	// changed paths that aren't ASCII. Over it, the changes with such a
-	// path are flagged with RuleUnchecked, and the tree part is dropped.
-	MaxFoldSteps = 1 << 28
-	// MaxTreeSteps is the budget of the part of a Check that looks at
-	// the tip's tree and its links. Over it, that part is dropped as a
-	// whole and flagged with RuleUnchecked.
-	MaxTreeSteps = 1 << 29
+	// MaxLinkSteps is the budget of the part of a Check that follows
+	// the links. Only the links spend it, and the changed paths where
+	// they walk the index of the links. Over it, the links aren't
+	// followed, and each link at a name of a rule is flagged instead.
+	MaxLinkSteps = 1 << 28
+	// MaxCollisionSteps is the budget of the collision check. Over it,
+	// collisions aren't checked, and nothing else is lost.
+	MaxCollisionSteps = 1 << 29
 	// MaxManifestSteps is the budget of the package.json and go.mod
-	// reads, in bytes read. Over it, every manifest is flagged as not
+	// reads. Over it, every manifest is flagged by its rule as not
 	// compared.
 	MaxManifestSteps = 64 << 20
 )
 
+// The costs in steps. A step is about the time of one byte hashed,
+// compared or copied.
 const (
-	// stepsPerFoldByte is the cost of a byte of a path component that
-	// isn't ASCII: it is decomposed, case folded and composed again.
+	// stepsPerFoldByte is the cost of a byte that foldComp folds: it is
+	// decomposed, case folded and composed again.
 	stepsPerFoldByte = 64
 	// stepsPerName is the fixed cost of a lookup of one name, on top of
 	// its bytes.
 	stepsPerName = 16
-	// stepsPerItem is the cost of a flag, an alias or a spelling that
-	// is kept.
+	// stepsPerItem is the cost of a flag, a link, an alias, a spelling
+	// or a folded component that is kept.
 	stepsPerItem = 64
-	// stepsPerNode is the cost of a new node of the index.
-	stepsPerNode = 256
+	// stepsPerNode is the cost of a new node of an index, which is
+	// more than the few hundred bytes it takes with its map.
+	stepsPerNode = 1024
+	// stepsPerRead is the fixed cost of a read of a blob, on top of its
+	// bytes.
+	stepsPerRead = 1024
 )
 
 // steps are the steps a check took, by part.
 type steps struct {
-	// own is the part that checks each change on its own. It is at
-	// most MaxFoldSteps and a fixed number of steps for each byte of the
-	// changed paths and for each change.
-	own int64
-	// tree is at most MaxTreeSteps.
-	tree int64
-	// manifest is over MaxManifestSteps by less than two blobs of
-	// MaxManifest.
+	// link is at most MaxLinkSteps, and collision at most
+	// MaxCollisionSteps.
+	link, collision int64
+	// manifest is over MaxManifestSteps by less than two reads of
+	// MaxManifest bytes and their fixed cost.
 	manifest int64
+	// folded is the bytes that foldComp folded. Each of them was paid
+	// for before it was folded, so stepsPerFoldByte times folded is at
+	// most the steps of the two parts that fold.
+	folded int64
 }
 
-// budget is the steps the tree part may still take.
+// budget is the steps a part may still take.
 type budget struct {
 	limit int64
 	spent *int64
@@ -58,10 +70,8 @@ type overBudget struct{}
 
 // spend takes n steps. When that is more than the budget has left, it
 // panics with overBudget, which run recovers, and the count stays at the
-// limit: the steps that didn't fit aren't worked. Every loop of the
-// tree part spends before it works, so none of them needs its own way
-// out. The one cost charged after its work is the read of a link
-// target, which is MaxLinkTarget bytes at most.
+// limit: the steps that didn't fit aren't worked. Every piece of counted
+// work spends before it works.
 func (b *budget) spend(n int) {
 	if int64(n) > b.limit-*b.spent {
 		*b.spent = b.limit
@@ -85,4 +95,52 @@ func (b *budget) run(f func()) (ok bool) {
 	}()
 	f()
 	return true
+}
+
+// folder returns keys of components and paths within a budget. It keeps
+// the key of each component it folded, so a directory name that many
+// paths share is folded once.
+type folder struct {
+	b      *budget
+	memo   map[string]string
+	folded *int64
+}
+
+func newFolder(b *budget, folded *int64) *folder {
+	return &folder{b: b, memo: map[string]string{}, folded: folded}
+}
+
+// comp returns the key of component c, which the caller has checked
+// with longName. A component that folds to ASCII costs no steps.
+func (f *folder) comp(c string) string {
+	if k, exact := nameComp(c); exact {
+		return k
+	}
+	if k, ok := f.memo[c]; ok {
+		return k
+	}
+	f.b.spend(stepsPerFoldByte*len(c) + stepsPerItem)
+	k := f.fold(c)
+	f.memo[c] = k
+	return k
+}
+
+// fold is foldComp, and counts the bytes it folds. It is the one caller
+// of foldComp, so the count is of every fold of a check, paid for or
+// not (TestFoldsArePaidFor).
+func (f *folder) fold(c string) string {
+	*f.folded += int64(len(c))
+	return foldComp(c)
+}
+
+// path returns the key of p, which has no longName.
+func (f *folder) path(p string) string {
+	if isPlain(p) {
+		return p
+	}
+	comps := strings.Split(p, "/")
+	for i, c := range comps {
+		comps[i] = f.comp(c)
+	}
+	return strings.Join(comps, "/")
 }
