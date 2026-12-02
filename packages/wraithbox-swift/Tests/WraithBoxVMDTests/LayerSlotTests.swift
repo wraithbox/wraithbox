@@ -73,8 +73,9 @@ struct LayerSlotTests {
     // The test process can't confine itself, and Swift refuses fork, so
     // sandbox-exec applies the layer profile with the layer slot's
     // parameters, then tries to start a program. The profile denies
-    // that, as it denies every operation it doesn't allow. The in-process
-    // deny probe of a running wb-vmd-layer needs a VM run (IMG.7e, #680).
+    // that, as it denies every operation it doesn't allow. This test
+    // doesn't cover the probe a running wb-vmd-layer makes on itself after
+    // it confines itself (S04-03-self-sandboxing).
     @Test("confined by the layer profile, a process is denied what the profile doesn't allow")
     func confinedDenies() throws {
         let fixture = try BundleFixture(slot: .layer, files: [])
@@ -95,8 +96,11 @@ struct LayerSlotTests {
         let text = String(decoding: output, as: UTF8.self)
         // 71 is EX_OSERR: the profile compiled with these parameters and
         // was applied, and then execvp failed with EPERM. A profile that
-        // doesn't compile exits 65 instead.
+        // doesn't compile exits 65 instead. A failed sandbox_apply also
+        // exits 71, so the message must name execvp and not sandbox_apply.
         #expect(process.terminationStatus == 71, "sandbox-exec: \(text)")
+        #expect(text.contains("execvp()"), "sandbox-exec: \(text)")
+        #expect(!text.contains("sandbox_apply"), "sandbox-exec: \(text)")
         #expect(text.contains("Operation not permitted"), "sandbox-exec: \(text)")
     }
 }

@@ -196,13 +196,17 @@ public enum SlotResolution {
         guard let value else {
             throw StartupRefusal(.slotMissing, "\(variable) is not set")
         }
-        // Every slot is served. The layer slot is wb-vmd-layer's: the build
-        // bundle, the session profile and no restore image check
-        // (S04-04-vm-processes, "`wb-vmd-layer`").
         guard let slot = VMSlot(rawValue: value) else {
             throw StartupRefusal(.slotUnknown, "\(variable) is \"\(value)\"")
         }
-        return slot
+        // Each served slot is named, so a slot added to VMSlot isn't
+        // served until it is added here. The layer slot is wb-vmd-layer's:
+        // the build bundle, the session profile and no restore image check
+        // (S04-04-vm-processes, "`wb-vmd-layer`").
+        switch slot {
+        case .work, .isolated, .build, .layer:
+            return slot
+        }
     }
 
     /// The home directory from the user database, never from HOME

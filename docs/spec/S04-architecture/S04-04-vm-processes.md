@@ -62,10 +62,10 @@ So it never confines itself to a bundle its slot doesn't own
 (SEC08-proj-isolation). C11-host-daemons tests each rule.
 
 `wb-vmd-install` serves `build`. It has the install rules and the
-restore image check (S04-10-vmd-install). `wb-vmd-layer` alone serves `layer`. It
-has no install rules and no restore image check, and it uses the build
-bundle too ("`wb-vmd-layer`", below). Until the recipe build is built,
-`wb-vmd` refuses the `recipe` slot as well
+restore image check (S04-10-vmd-install). `wb-vmd-layer` alone serves
+`layer`. It has no install rules and no restore image check, and it
+uses the build bundle too ("`wb-vmd-layer`", below). Until the recipe
+build is built, `wb-vmd` refuses the `recipe` slot
 (`vmd-slot-recipe-unsupported`), and `wb-vmd-recipe` alone serves it.
 
 ### Reaching an instance

@@ -79,6 +79,11 @@ below). `wb-vmd` refuses an address that isn't locally administered
 unicast, and one of another length, with `vmd-mac-invalid`. `wb-netd`
 gets the address from `wb-hostd` (S07-01-per-vm-policy).
 
+The `layer` slot is the exception: its VM has no network device, so it
+has no MAC address. Its `StartRequest` has an empty `mac_address`,
+and `wb-vmd` refuses a non-empty one with `vmd-layer-network-refused`
+(S04-04-vm-processes, "`wb-vmd-layer`").
+
 #### The graphics device
 
 The graphics device, keyboard and pointer stay in the set for now
