@@ -242,18 +242,20 @@ above holds, except:
   gh api --paginate repos/wraithbox/wraithbox/pulls/<n>/files --jq '.[].filename' | wc -l
   gh api --paginate repos/wraithbox/wraithbox/pulls/<n>/files --jq '.[] | .filename, (.previous_filename // empty)' > .scratch/files-<n>.txt
   # own: the agents' own controls
-  grep -E '(^|/)(\.claude/|AGENTS\.md$|CLAUDE\.md$|CLAUDE\.local\.md$|\.mcp\.json$|osv-scanner\.toml$)|\.entitlements$' .scratch/files-<n>.txt
+  grep -E '(^|/)(\.claude(/|$)|AGENTS\.md$|CLAUDE\.md$|CLAUDE\.local\.md$|\.mcp\.json$|osv-scanner\.toml$)|\.entitlements$' .scratch/files-<n>.txt
   # harness: the other harness paths
-  grep -E '^(\.github/|\.golangci\.yml$|\.swiftlint\.yml$|\.vale\.ini$|scripts/|\.config/mise|\.mise/)|(^|/)(\.?mise(\.local)?\.toml|mise\.lock|go\.work)$' .scratch/files-<n>.txt
+  grep -E '^(\.github/|scripts/|\.config/mise)|(^|/)(\.mise|\.?mise-tasks)/|(^|/)(\.golangci\.(ya?ml|toml|json)|\.swiftlint\.yml|\.swift-format|\.vale\.ini|\.?cspell\.json|\.tool-versions|package\.json|bunfig\.toml|\.npmrc|\.?mise(\.[a-z0-9_-]+)?\.(toml|lock)|go\.work)$' .scratch/files-<n>.txt
   grep -E '(^|/)(go\.mod|Package\.swift)$' .scratch/files-<n>.txt | grep -v -x -E 'packages/wraithbox-go/go\.mod|packages/wraithbox-swift/Package\.swift'
   # vale: Vale's rules, its vocabulary aside
   grep -E '^\.vale/' .scratch/files-<n>.txt | grep -v -E '^\.vale/styles/config/vocabularies/wraithbox/accept\.txt$'
   git fetch origin <train> <head>
-  # modules: a new Go module, replace or tool, or Swift package
+  # modules: a new Go module, replace or tool, a go or toolchain change, or a new Swift package
   diff <(git show origin/<train>:packages/wraithbox-go/go.mod | awk '/^\t[a-z]/{print $1} $1=="require" && NF>=3 {print $2}' | sort -u) <(git show <head>:packages/wraithbox-go/go.mod | awk '/^\t[a-z]/{print $1} $1=="require" && NF>=3 {print $2}' | sort -u) | grep '^>'
   git show origin/<train>:packages/wraithbox-go/go.mod > .scratch/go.mod-train-<n>
   git show <head>:packages/wraithbox-go/go.mod > .scratch/go.mod-head-<n>
-  diff <(go mod edit -json .scratch/go.mod-train-<n> | jq -c '[.Replace, .Tool]') <(go mod edit -json .scratch/go.mod-head-<n> | jq -c '[.Replace, .Tool]')
+  go mod edit -json .scratch/go.mod-train-<n> | jq -ce '[.Go, .Toolchain, .Replace, .Tool]' > .scratch/go.mod-train-<n>.json; echo "train: $?"
+  go mod edit -json .scratch/go.mod-head-<n> | jq -ce '[.Go, .Toolchain, .Replace, .Tool]' > .scratch/go.mod-head-<n>.json; echo "head: $?"
+  diff .scratch/go.mod-train-<n>.json .scratch/go.mod-head-<n>.json
   git diff origin/<train>...<head> -- packages/wraithbox-swift/Package.swift | grep -E '^\+.*\.package\('
   ```
 
@@ -265,16 +267,31 @@ above holds, except:
     `needs-vm` issue's pull request body records its VM test run.
   - The `wc -l` count equals `changed`.
   - The `own` grep doesn't print a path, even for a picked issue.
+  - Both `go mod edit` lines print `0`, and both `.json` files hold a
+    line. Otherwise the check fails, since it can't show what the
+    `go.mod` change does.
   - The `harness` greps, the `vale` grep and the `modules` commands
     don't print anything. Or every issue in the `closes` list is on
-    `--picked` and `OPEN`, and `branch` is the one you gave that issue,
-    which matches `^[a-z]+/<issue>-` (`campaigns.md`, "What may ride the
-    train"). A builder writes the `Closes` line. The branch ties the
-    pull request to the picked issue you dispatched it for. Then the
-    pull request may ride, and the report names it.
+    `--picked` and `OPEN`, and has a pick record (below) whose `pr` is
+    `<n>` and whose `branch` equals `branch` (`campaigns.md`, "What may
+    ride the train"). A builder writes the `Closes` line. The record
+    ties the pull request to the picked issue you dispatched it for.
+    Then the pull request may ride, and the report names it.
   - The conditions of "Each wave", step 4 hold. The file list and the
     label conditions are the exceptions. Ignore the `issues` field: GitHub fills it
     only for pull requests into `main`.
+
+  A pick record is the pull request and branch you gave a picked issue.
+  This wave's come from step 5 of "Pick" and the lead's report. Earlier
+  waves' are in the `picks` list of their wave files, beside
+  `--wave-file`:
+
+  ```bash
+  jq -c '.picks[]? | select(.issue == <issue>)' "$(dirname <wave-file>)"/wave-[0-9]*.json
+  ```
+
+  Only these records count. A branch name alone, a pull request body
+  or a comment doesn't.
 
   Then merge with `gh pr merge <n> --rebase --match-head-commit <head>`,
   and for each issue in the `closes` list:
@@ -302,6 +319,7 @@ above holds, except:
     "issues": [<every issue handed to an agent>],
     "prs": [<every pull request opened, against the train or main>],
     "merged": [<pull requests merged into the train>],
+    "picks": [{"issue": 0, "pr": 0, "branch": "<type>/<issue>-<slug>"}],
     "open": [{"pr": 0, "issue": 0, "reason": "..."}],
     "filed": [<follow-up issues filed>],
     "flaky": [<flaky-test issues filed>],
@@ -313,6 +331,12 @@ above holds, except:
     "report": "<the lead's report>"
   }
   ```
+
+  `picks` holds each picked issue of the wave that has a pull request,
+  with the branch from "Pick", step 5, and the number of the pull
+  request the lead reported. In a campaign, list every picked issue's
+  pull request, open ones included. The merge check of a later wave
+  reads them.
 
   `findings` and `reruns` come from the lead's `Findings left` and
   `Reruns` lines. A finding's `issue` is the follow-up filed for it, or

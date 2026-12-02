@@ -58,7 +58,9 @@ The ledger is the record, and only `pick` and `unpick` write its
 `picked` list. A pick stays in the ledger across a resume, unlike a
 `--merge` (`orchestration.md`, "Runs"). After each pick the manager comments on
 the campaign issue with the numbers and the maintainer's message
-quoted. `mise run campaign status <n>` shows the picks, and
+quoted. After each wave the script prints the picks that changed while
+it ran, and the manager puts any change it didn't make on the report's
+waiting list. `mise run campaign status <n>` shows the picks, and
 `mise run campaign unpick <n> <N,N,...>` drops them. The manager drops
 a pick when the maintainer withdraws it, and when a veto reverts the
 pull request of a picked issue ("Vetoes"), so a later wave can't put
@@ -193,16 +195,23 @@ who branch from the train would run under a change to them before the
 maintainer reviews the train. A pull request that changes one of them
 goes against `main`.
 
-The other **harness paths** are `.github/`, `.mise.toml` and the other
-mise config and lock files, `go.work`, `.golangci.yml`,
-`.swiftlint.yml`, `.vale.ini` and `.vale/` except its vocabulary,
-`scripts/`, a new `go.mod` or `Package.swift`, and a new module,
-`replace` or `tool` in `go.mod` or a new package in `Package.swift`. A
+The other **harness paths** are `.github/`, `scripts/`, the mise
+config, lock and task files (`.mise.toml`, `mise.<env>.toml`,
+`mise.lock`, `mise-tasks/`, `.config/mise`), `.tool-versions`,
+`go.work`, the lint and format config (`.golangci.*`, `.swiftlint.yml`,
+`.swift-format`, `cspell.json`, `.vale.ini`, and `.vale/` except its
+vocabulary), and `package.json`, `bunfig.toml` and `.npmrc`, such as
+the docs site's. Apart from `.github/`, `scripts/`, `.config/mise` and
+`.vale/`, which are at the root, these names count at any depth. A new
+`go.mod` or `Package.swift` counts too, and so does a new module,
+`replace` or `tool`, or a changed `go` or `toolchain` line in `go.mod`,
+or a new package in `Package.swift`. A
 harness change can loosen the checks every later change passes. It
 rides the train only for a picked issue. Every issue the pull request
 closes must be picked and open, with its number in the head branch
-(`<type>/<issue>-<slug>`). The report and the body of the train's pull
-request name it. Otherwise the builder opens its pull request against
+(`<type>/<issue>-<slug>`). The dispatcher checks that against the pick
+record it wrote when it gave the issue its branch, kept in each wave
+file. The report and the body of the train's pull request name it. Otherwise the builder opens its pull request against
 `main`, and it waits for the maintainer.
 
 A pull request that fails the check stays open against the train and
