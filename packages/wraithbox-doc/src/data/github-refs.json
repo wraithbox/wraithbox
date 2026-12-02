@@ -2536,7 +2536,7 @@
 	},
 	"413": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-vmd: a test-only bundle root, so needs-vm tests run without the real Wraith Box data",
 		"summary": "wb-vmd boots only bundles under the real ~/Library/Application Support/WraithBox."
 	},
@@ -4912,7 +4912,7 @@
 	},
 	"807": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: close upstream when wb-netd closes a stream's socket outright",
 		"summary": "S07-20-handoff-sockets, \"Stream bounds\", says: when a stream's socket ends, wb-proxyd closes the upstream connection."
 	},
@@ -5322,7 +5322,7 @@
 	},
 	"874": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: TestStopBoundsASenderThatIgnoresIt waits a minute for flood-netd past the allowance, flaky",
 		"summary": "TestStopBoundsASenderThatIgnoresIt (packages/wraithbox-go/internal/hostd/netdproc/netdproc_darwin_test.go) failed twice while building #853 on fix/853-netdproc-stop-flake: once in a local mise run ci while swift:test…"
 	},
@@ -5796,7 +5796,7 @@
 	},
 	"953": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-netd: TestChildHandoffAudit gets no message from the child within 1s on a loaded runner",
 		"summary": "TestChildHandoffAudit (packages/wraithbox-go/cmd/wb-netd/child_darwin_test.go) failed on #886 in the Go (xcode-27) job of run 46746362358 (job 142997246160)."
 	},
@@ -5847,5 +5847,59 @@
 		"state": "open",
 		"title": "wb-hostd: TestRecordsMarginPerMinuteUnderBytes fails once with event-budget-ignored on ubuntu CI",
 		"summary": "TestRecordsMarginPerMinuteUnderBytes in internal/hostd/events failed once on the Go (ubuntu-26.04) leg of PR #957, whose diff changes no Go code (one Swift doc comment on top of the #751 work):"
+	},
+	"962": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: detect wb-netd's close of a stream's socket after its half-close",
+		"summary": "The fix for #807 checks once, at the socket's end of file, whether wb-netd closed a stream's socket outright."
+	},
+	"963": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(proxyd): close upstream when wb-netd closes a stream's socket outright",
+		"summary": "When wb-netd closes a stream's socket outright, for example when it resets the guest's connection, wb-proxyd now closes the upstream connection and frees the stream's place under the stream cap."
+	},
+	"964": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "test(netd): wait for the child's version record, not a fixed second",
+		"summary": "The tests that run wb-netd as a child process gave the child one second to send its first message, and on a busy CI runner it sometimes needed longer."
+	},
+	"965": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "test(hostd): show both sides when the stop allowance test stalls",
+		"summary": "A test proves that a network daemon that ignores its stop gets only a bounded allowance of event records past the hold."
+	},
+	"966": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(go): add the risky-path flagger with its S08-09 matching rules",
+		"summary": "Returned work can change files that the host or CI runs on its own, so wb diff and the session summary will flag those paths for the user to read first."
+	},
+	"967": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(vmd): give the needs-vm tests a test data root of their own",
+		"summary": "The needs-vm tests of wb-hostd used to boot their VM under the real Wraith Box data folder of the Mac they ran on, so they could only run on a Mac with no Wraith Box data, and only with the maintainer present."
+	},
+	"968": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: netdproc Stop waits without a bound for the accounting reader when wb-netd's end is still in flight",
+		"summary": "Follow-up from #874 (security review of #965, F2)."
+	},
+	"969": {
+		"kind": "issue",
+		"state": "open",
+		"title": "ci: build and lint the test data root code of wb-vmd and wb-diskfmt, and update go:test-vm's description",
+		"summary": "Follow-up from #413 (reviews of #967: code F1, F2, F3 and security F2, F5)."
+	},
+	"970": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-diskfmt: TestTestDataDir fails on Windows, /scratch/data is not an absolute path there",
+		"summary": "TestTestDataDir (packages/wraithbox-go/cmd/wb-diskfmt/testrootcheck_test.go), added by #967 (#413), fails on Windows."
 	}
 }
