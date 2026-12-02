@@ -75,7 +75,7 @@ none (S14-claude-in-guest, "Out of scope").
 `wb` scans each file it would send, the filtered `settings.json`
 included. It uses the secret scanner of the image seal
 (S06-18-secret-scanner), with the file's path under
-`~/.claude/`, and refuses archives, as it does for the working tree
+`~/.claude/`, with archives refused, as it does for the working tree
 carry-in (S08-01-into-the-guest, "Carry-in scan").
 
 - A match skips its unit.

@@ -29,7 +29,8 @@ each regular file in:
 
 This covers the paths that S06-17-named-images, "TLS during a recipe
 build", says the seal reads. The rest of the system disk's writable
-volume isn't read ("Seal only where builds write" below). The scan
+volume isn't read ("Seal the homes, the prefix, and the
+temporary folders" below). The scan
 reads one file at a time, and doesn't follow symbolic links. Before it
 opens a file, `lstat` must call it regular. The open follows no link
 and doesn't block, and `fstat` must then call the opened file regular
@@ -52,8 +53,8 @@ Each of these fails the build, with its rule and the path:
 `wb-guestd` has no Full Disk Access, and TCC refuses it some paths
 (X31-admin-channel). A compiled-in list of the TCC-protected paths
 that a fresh macOS install has is skipped, each skip logged with its
-path. Any other unreadable path is `seal-unreadable`. I670 measures
-the list, and S06-02-image-build names it.
+path. Any other unreadable path is `seal-unreadable`. I929 measures
+the list, and S06-02-image-build names it once measured.
 
 ### The seal's answer
 
@@ -103,12 +104,13 @@ The matcher takes one file at a time: its content and its path.
 - The path is only for the rules that match a file by its path, such
   as `pkcs12-file`.
 
-A caller can ask the matcher to refuse archives. The content of a zip
-file (which includes Office documents and JAR files), a tar file, or
-a gzip, bzip2, xz, zstd, 7z or RAR file is then not scanned, and the
-result is `secret-scan-archive`. The format is known by its leading
-bytes, not by the file name. Both carry-ins ask for it, while the
-seal scans an archive as raw bytes, without unpacking it.
+By default the matcher refuses archives. The content of a zip file
+(which includes Office documents and JAR files), a tar file, or a
+gzip, bzip2, xz, zstd, 7z or RAR file isn't scanned, and the result
+is `secret-scan-archive`. The format is known by its content, not by
+the file name. A carry-in caller that doesn't set an option still can't send
+an archive. The seal alone opts out, and scans an archive as raw
+bytes, without unpacking it.
 
 ### Rules and features
 
@@ -171,7 +173,7 @@ and the path, never the matched bytes (SEC10-audit).
 |---|---|
 | `secret-scan-match` | a rule matched. The result names the rule ID, such as `github-pat` |
 | `secret-scan-undecodable` | the content is undecodable ("What it reads") |
-| `secret-scan-archive` | the caller refuses archives, and the content is one ("What it reads") |
+| `secret-scan-archive` | the content is an archive, and the caller didn't opt out ("What it reads") |
 | `secret-scan-too-large` | the content is over the matcher's own cap. It isn't read. The caps of the carry-ins are lower and apply first |
 | `secret-scan-timeout` | the scan's deadline passed |
 | `secret-scan-rules-invalid` | the rules didn't load |
@@ -239,15 +241,18 @@ default rule file vendored.
   (S10-tech-stack).
 - **Decided:** the maintainer, on 2026-10-16 (I306).
 
-### Seal only where builds write
+### Seal the homes, the prefix, and the temporary folders
 
 The seal's scan reads the homes, the prefix, `/private/etc`, the
 temporary folders and, in a named image, what the comparison finds.
 The rest of the writable volume isn't read.
 
-- **Why:** precision and time. The rest of the volume is what macOS
-  ships, and at the measured rate of false matches, a scan of it would
-  fail seals on files no build step wrote. Its time is unmeasured.
+- **Why:** precision and time. The rest of the volume, such as
+  `/Library/Developer`, `/usr/local`, `/private/var/db` and
+  `/private/var/log`, holds what macOS ships, what the build's named
+  operations install from checked input, and logs. At the measured
+  rate of false matches, a scan of it would fail seals on files no
+  build step chose to write. Its time is unmeasured.
 - **Rejected:** a scan of everything the walk covers, which closes the
   open risk above at that cost.
 - **Decided:** open, for the maintainer (I306).
