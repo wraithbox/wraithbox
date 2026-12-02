@@ -290,6 +290,9 @@ type StartRequest struct {
 	// generation (S06-06-devices-and-warm-start, "MAC address").
 	// wb-vmd refuses any other length, and an address that isn't a
 	// locally administered unicast one, with the rule `vmd-mac-invalid`.
+	// The layer slot's VM has no network device, so there it must be
+	// empty, and any address is refused with `vmd-layer-network-refused`
+	// (S04-04-vm-processes, "`wb-vmd-layer`").
 	MacAddress []byte `protobuf:"bytes,4,opt,name=mac_address,json=macAddress,proto3" json:"mac_address,omitempty"`
 	// Asks for a start with the macOS provisioning options, which create
 	// the guest's admin user with the build password (S15-04-guest-admin,

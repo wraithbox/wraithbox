@@ -26,7 +26,6 @@ struct SlotResolutionTests {
             ("", .slotUnknown),
             ("Work", .slotUnknown),
             ("work ", .slotUnknown),
-            ("layer", .slotLayerUnsupported),
         ])
     func refusedSlot(value: String?, rule: StartupRule) throws {
         let fixture = try BundleFixture()
