@@ -45,8 +45,8 @@ func TestConstants(t *testing.T) {
 	if SyntheticRange != netd.DefaultSynthetic {
 		t.Errorf("SyntheticRange = %v, netd.DefaultSynthetic = %v", SyntheticRange, netd.DefaultSynthetic)
 	}
-	if MaxWildcardNames != policy.MaxWildcardBudget {
-		t.Errorf("MaxWildcardNames = %d, policy.MaxWildcardBudget = %d", MaxWildcardNames, policy.MaxWildcardBudget)
+	if MaxWildcardNames != policy.MaxWildcardBudget+1 {
+		t.Errorf("MaxWildcardNames = %d, policy.MaxWildcardBudget = %d, want one more", MaxWildcardNames, policy.MaxWildcardBudget)
 	}
 	if MaxEntries != 1<<(32-SyntheticRange.Bits()) {
 		t.Errorf("MaxEntries = %d, the range has %d addresses", MaxEntries, 1<<(32-SyntheticRange.Bits()))

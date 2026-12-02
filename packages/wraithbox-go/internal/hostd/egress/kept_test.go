@@ -10,6 +10,7 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/dnsname"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy"
 )
 
 // clock is a fake clock that a test moves.
@@ -195,10 +196,11 @@ func TestProxydNamesServedVM(t *testing.T) {
 
 // TestStaleProxydNameDropped: a wb-proxyd name from a VM's previous run,
 // read after a start that cleared the VM's state and before the
-// acknowledgment, is logged and dropped. Kept, it would fill the new
-// run's budget one name early, and wb-proxyd's last name would be
-// refused with wildcard-count, which ends wb-proxyd and every VM
-// (S07-06-name-mapping, "Kept by wb-hostd"; SEC08-proj-isolation).
+// acknowledgment, is logged and dropped. Kept, it would use up the one
+// name of headroom the largest budget leaves (TestOverCountAtMaxBudget).
+// A second over-counted name would then be refused with wildcard-count,
+// which ends wb-proxyd and every VM (S07-06-name-mapping, "Kept by
+// wb-hostd"; SEC08-proj-isolation).
 func TestStaleProxydNameDropped(t *testing.T) {
 	s, _, buf := newState(t)
 	s.maxNames = 1
@@ -211,6 +213,46 @@ func TestStaleProxydNameDropped(t *testing.T) {
 	mustRecord(t, s, ProxydSource(), proxydNameRecord(t, "work", "new.example.com"))
 	if _, _, got := s.Kept("work"); !slices.Equal(names(got), []string{"new.example.com"}) {
 		t.Fatalf("wb-proxyd names %v", names(got))
+	}
+}
+
+// TestOverCountAtMaxBudget: with the wildcard budget at its largest,
+// wb-hostd's set may hold one name more than wb-netd or wb-proxyd
+// counted: a name written across a period start, or one wb-proxyd then
+// refused. The set at the real bound accepts that name, so the reader
+// doesn't end the daemon, and refuses the next one with wildcard-count
+// (S07-06-name-mapping, "Kept by wb-hostd"; SEC13-bounded-resources,
+// SEC08-proj-isolation; #796).
+func TestOverCountAtMaxBudget(t *testing.T) {
+	tests := []struct {
+		name   string
+		src    Source
+		record func(t *testing.T, name string) []byte
+	}{
+		{"wb-netd debit", NetdSource("work"), func(t *testing.T, name string) []byte { t.Helper(); return debitRecord(t, name) }},
+		{"wb-proxyd name", ProxydSource(), func(t *testing.T, name string) []byte {
+			t.Helper()
+			return proxydNameRecord(t, "work", name)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, _, _ := newState(t)
+			s.Start("work", false)
+			s.served("work", 1)
+			over := policy.MaxWildcardBudget + 1
+			for i := range over {
+				mustRecord(t, s, tt.src, tt.record(t, fmt.Sprintf("n%d.example.com", i)))
+			}
+			ref := s.Record(tt.src, tt.record(t, "past.example.com"), false)
+			if ref == nil || ref.Rule != RuleRecordMalformed || ref.Check != CheckWildcardCount {
+				t.Fatalf("refusal %+v, want %s %s", ref, RuleRecordMalformed, CheckWildcardCount)
+			}
+			_, debited, proxydNames := s.Kept("work")
+			if got := len(debited) + len(proxydNames); got != over {
+				t.Fatalf("kept %d names, want %d", got, over)
+			}
+		})
 	}
 }
 

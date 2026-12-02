@@ -884,7 +884,7 @@ type WildcardNames struct {
 	// The VM slot, `work` or `isolated` (S06-04-vms-and-placement).
 	// Another value is refused with the check `vm-slot`.
 	Vm string `protobuf:"bytes,1,opt,name=vm,proto3" json:"vm,omitempty"`
-	// At most 65,535 (the wildcard budget's maximum), each in the
+	// At most 65,535 (one over the wildcard budget's maximum), each in the
 	// canonical name form of NameReport, none twice.
 	Names         []string `protobuf:"bytes,2,rep,name=names,proto3" json:"names,omitempty"`
 	unknownFields protoimpl.UnknownFields

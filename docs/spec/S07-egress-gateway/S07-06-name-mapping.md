@@ -184,11 +184,10 @@ socket the report came on, and the report is dropped: the name is
 neither counted nor mapped.
 
 A name in `wb-hostd`'s set that `wb-proxyd` then refuses fails closed
-for egress: the second layer only admits fewer names. It doesn't for
-availability when the budget is at its maximum, 65,535 names. One such
-name in a full set is then the 65,536th, which `wb-hostd` refuses as a
-malformed record with `wildcard-count` ("Kept by `wb-hostd`"), and that
-ends `wb-proxyd` for every VM.
+for egress: the second layer only admits fewer names. It keeps
+`wb-proxyd` running as well, because the budget is at most 65,534 names,
+one below the 65,535 that `wb-hostd` keeps per VM ("Kept by
+`wb-hostd`"). One such name in a full set still fits.
 
 Refused lookups never reach `wb-proxyd`, so its count is at most
 `wb-netd`'s.
@@ -213,6 +212,16 @@ The other records are malformed (`accounting-record-malformed`) when:
 - a mapping entry comes from `wb-proxyd`;
 - a debit or a `ProxydWildcardName` goes past 65,535 names per VM
   (`wildcard-count`). A repeated one counts once.
+
+The wildcard budget is at most 65,534, one below that bound. A policy
+file with a larger one is refused with `policy-value-invalid`, and an
+effective policy with `policy-bound`. `wb-hostd`'s set
+can hold a name its daemon didn't count: a debit written across a
+period start (S07-03-dns, "Wildcard budget"), or a name `wb-proxyd`
+refused after `wb-hostd` kept it ("Wildcard budget, second layer"). At
+a full budget one such name still fits, so it doesn't end `wb-netd` or
+`wb-proxyd` (SEC13-bounded-resources, SEC08-proj-isolation). A name
+past the bound is still malformed.
 
 `wb-proxyd` can write a `ProxydWildcardName` just before a VM stops or
 restarts, and `wb-hostd` reads it after. Ending `wb-proxyd` for it
