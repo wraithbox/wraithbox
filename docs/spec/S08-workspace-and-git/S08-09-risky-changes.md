@@ -129,16 +129,16 @@ them, and the caller escapes them with its terminal filter.
 
 ### Limits
 
-Every input is guest bytes, so the flagger bounds its time, its memory
+Every input is guest bytes. The flagger bounds its time, its memory,
 and its output by construction (SEC13-bounded-resources). It counts its
 work in steps. A step is one byte hashed, compared, copied or read, and
 work that isn't a byte has a fixed cost in steps. One check has three
 parts, and each part has its own bound. The values are constants of
 `internal/riskpath`.
 
-**Each change on its own.** The flagger checks the path, the name and
-the modes of every change. This part reads no tree, link or blob, and
-it runs whatever limit the rest of the input is over. It costs at most
+**Each change on its own.** The flagger checks every change by its
+path and its modes alone, without the tree, the links, or a blob. It
+does so whatever limit the rest of the input is over. It costs at most
 8 steps for each byte of the changed paths and 66 for each change, plus
 the folding of the path parts outside ASCII. Folding costs 64 steps a
 byte and has a budget of 2^28 steps. A check over that budget folds
@@ -148,9 +148,9 @@ matched as in any check.
 
 **The tree and its links.** Links, the names they make a change visible
 at, and collisions have a budget of 2^29 steps and these count limits:
-100,000 changes, 1,000,000 tree entries and 10,000 links. A link that
+100,000 changes, 1,000,000 tree entries, and 10,000 links. A link that
 is both a change and a tree entry counts once. Over a count limit, the
-fold budget or the step budget, this part is dropped as a whole. The
+fold budget, or the step budget, this part is dropped as a whole. The
 check then returns one `unchecked` flag with no path that names the
 limit, and flags each changed link `link-target`, since nothing looked
 at its target. The flags of the first part stay, so a changed
@@ -163,8 +163,9 @@ Within this part:
   out of this one;
 - a link of the tree over one of those two limits is flagged
   `unchecked` and not followed;
-- any other path of the tree needs no limit and gets no flag. The
-  flagger reads it up to the first part that no changed path shares;
+- any other path of the tree doesn't need a limit and isn't flagged.
+  The flagger reads it up to its first part that the changed paths
+  don't share;
 - a path that following links would build obeys the same two limits.
   The flagger doesn't build a longer one, and flags the change or the
   link `link-target`;
@@ -172,10 +173,10 @@ Within this part:
   more is flagged `link-target`;
 - links with the same name in the matching form, the same target and
   the same problem are followed as one, so they cost one link;
-- each link target blob is read once, however many links share it.
+- each link target blob is read once, even when many links share it.
 
 **Manifests.** Each distinct pair of old and new `package.json` or
-`go.mod` blobs is read and compared once, however many changes share
+`go.mod` blobs is read and compared once, even when many changes share
 it. The reads have a budget of 64 MiB, which they overrun by less than
 two blobs of the 1 MiB cap. Over it, no comparison is kept: every
 manifest is flagged by its rule as not compared, and one `unchecked`
@@ -183,23 +184,23 @@ flag says why.
 
 **Output.** A change gets at most three flags for each rule and 16
 more, a link of the tree gets at most one, and at most four flags have
-no path. A flag's detail is at most 256 bytes. A longer one is cut at a
-code point and ends with the number of bytes left out, and a list ends
-with the number of names left out. A cap shortens a detail and never
-removes a flag.
+no path. A flag's detail is at most 256 bytes. The flagger cuts a longer
+one at a code point and ends it with the number of bytes left out, and
+it ends a list with the number of names left out. Caps shorten details
+and never remove a flag.
 
 The steps of a part are the same for any order of the input, so
 running out of a budget doesn't depend on the order either. The sort of
-the flags is outside the steps, and it is bounded by the number of
-flags.
+the flags is outside the steps, and the number of flags bounds its
+cost.
 
 A check without the tip's tree is flagged `unchecked` too, because it
 can't see the links and collisions of the unchanged paths.
 
 The package's tests hold a check to these bounds by counting steps,
-flags and detail bytes, never time: one test for each input shape that
-a review of PR966 used against it, and a fuzz property
-over the limits of a check and over small ones.
+flags, and detail bytes, never time. One test covers each kind of input
+that a review of PR966 used against the flagger. A fuzz property checks
+the bounds with the limits of a check and with small ones.
 
 The summary groups flags by rule. A project that often changes its CI
 or agent configuration gets many (X07-git-round-trip).
