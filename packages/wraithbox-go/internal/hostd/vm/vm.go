@@ -131,11 +131,16 @@ type Config struct {
 	// it. Stop calls it before the slot moves to stopping, so session
 	// admission must refuse a VM whose Status isn't running: then no
 	// session starts in a VM that stops. Lend calls it under the manager's
-	// lock, so it must not call the manager.
+	// lock, so it must not call the manager and must not block: a hook that
+	// blocks holds the lock and delays ForceStop. Lend's decision relies on
+	// admission registering a session before it reads the VM's phase.
 	Sessions func(Slot) []Session
 	// AdminConnections lists the slot's open `wb vm admin` connections
 	// (S15-05-admin-path). Lend refuses without it, and calls it under
-	// the manager's lock, so it must not call the manager. An open
+	// the manager's lock, so it must not call the manager and must not
+	// block. The admin path must register a connection before it reads
+	// the VM's phase, as session admission does: then a connection is
+	// either listed here or reads stopping and is refused. An open
 	// connection blocks a lend as a session does (S06-07-slot-admission,
 	// "Lending the isolated slot").
 	AdminConnections func(Slot) []AdminConnection
