@@ -69,6 +69,8 @@
       "Bash(mise run * \":::\" *)"
     ],
     "ask": [
+      "Bash(mise run campaign pick *)",
+      "Bash(mise run campaign resume *)",
       "Edit(./osv-scanner.toml)",
       "Edit(./spikes/vm.entitlements)"
     ]

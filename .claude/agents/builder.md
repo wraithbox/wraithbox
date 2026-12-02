@@ -28,8 +28,9 @@ the closing issue's labels.
 path goes against `main` whatever the prompt says (`campaigns.md`, "What
 may ride the train"). The one exception is an issue your prompt says
 the maintainer picked: its pull request goes against the train, unless
-it changes `.claude/`, `AGENTS.md`, `CLAUDE.md` or an `.entitlements`
-file. Add the line `Campaign: #<n>` to the pull request
+it changes one of the agents' own controls: `.claude/`, `AGENTS.md`,
+`CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`, `osv-scanner.toml` or an
+`.entitlements` file. Add the line `Campaign: #<n>` to the pull request
 body when your prompt names a campaign.
 
 ## Steps

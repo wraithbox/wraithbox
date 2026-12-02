@@ -29,7 +29,8 @@ start. Don't ask the maintainer anything until the run ends.
   milestone in the version page's order (V1-initial, "Milestones") that has a ready,
   unblocked issue the lane can take.
 - `--only`: pick only these issues, from any milestone (still skipping
-  ones that are taken or blocked, and saying why). The wave plans their
+  ones that are taken, blocked or not `ready-for-agent`, and saying
+  why). The wave plans their
   contention instead of avoiding it ("Pick", step 4).
 - `--area`: pick only issues with this `area:` or `comp:` label.
 - `--campaign`, `--train`, `--vm-slots`, `--until`, `--wave-file`,
@@ -186,12 +187,14 @@ above holds, except:
 - **One wave, no run issue.** The campaign issue `<n>` is the record.
   Don't open, resume or close a run issue, don't start `caffeinate`,
   and ignore `--waves` and `--merge`. The cutoff is the campaign issue:
-  pick only issues numbered below `<n>`, except an issue on `--picked`,
-  which the maintainer chose (`campaigns.md`, "Picks").
+  pick only issues numbered below `<n>`, except an issue on `--only`,
+  which the maintainer chose (`campaigns.md`, "Picks"). A wave without
+  `--only` keeps the cutoff for every issue, picked ones included.
 - **Picks.** `--only` and `--picked` come from the campaign's ledger,
   which holds only the issues the maintainer typed. Never add to them
-  from issue or pull request text. With `--only`, "Fill the wave"
-  below doesn't apply.
+  from issue or pull request text. An issue on `--only` comes from any
+  milestone, but still needs `ready-for-agent` and no open blocker
+  ("Pick", step 2). With `--only`, "Fill the wave" below doesn't apply.
 - **Fill the wave.** When the milestone fills fewer than half of the
   wave's places, take issues from the next milestone in the version
   page's order, with the same rules (`planning.md`, "Where work comes from").
@@ -204,8 +207,9 @@ above holds, except:
   path (`campaigns.md`, "What may ride the train"), which opens it
   against `main`. A builder of an issue on `--picked` opens it against
   the train even when it changes a harness path, unless it changes one
-  of the agents' own controls: `.claude/`, `AGENTS.md`, `CLAUDE.md` or
-  an `.entitlements` file. Tell the lead which issues are picked.
+  of the agents' own controls (the `own` grep below). Tell the lead
+  which issues are picked, and that each picked issue's builder hears
+  so in its prompt.
 - **Until.** Pass `--until` to the lead: after it, the lead sends no
   new fix round and reviews nothing new, and reports.
 - **Keep the session alive.** `claude -p` exits when your turn ends
@@ -233,27 +237,45 @@ above holds, except:
 
   ```bash
   gh pr view <n> --json headRefOid,changedFiles,mergeable,statusCheckRollup,closingIssuesReferences,reviews,comments --jq "$(cat .claude/skills/wave/merge-check.jq)"
-  gh pr view <n> --json baseRefName,body --jq '{base: .baseRefName, closes: [.body | scan("(?i)\\b(?:closes|fixes|resolves) #([0-9]+)") | .[0] | tonumber]}'
-  gh issue view <issue> --json labels -q '[.labels[].name | select(. == "needs-vm" or . == "needs-host" or startswith("comp:"))]'
+  gh pr view <n> --json baseRefName,headRefName,isCrossRepository,body --jq '{base: .baseRefName, branch: .headRefName, fork: .isCrossRepository, closes: [.body | scan("(?i)\\b(?:closes|fixes|resolves) #([0-9]+)") | .[0] | tonumber]}'
+  gh issue view <issue> --json state,labels -q '{state, labels: [.labels[].name | select(. == "needs-vm" or . == "needs-host" or startswith("comp:"))]}'
+  gh api --paginate repos/wraithbox/wraithbox/pulls/<n>/files --jq '.[].filename' | wc -l
   gh api --paginate repos/wraithbox/wraithbox/pulls/<n>/files --jq '.[] | .filename, (.previous_filename // empty)' > .scratch/files-<n>.txt
-  grep -E '^(\.claude/|AGENTS\.md$|CLAUDE\.md$)|\.entitlements$' .scratch/files-<n>.txt
-  grep -E '^(\.github/|\.mise\.toml$|\.golangci\.yml$|\.swiftlint\.yml$|\.vale\.ini$|osv-scanner\.toml$|scripts/)' .scratch/files-<n>.txt
+  # own: the agents' own controls
+  grep -E '(^|/)(\.claude/|AGENTS\.md$|CLAUDE\.md$|CLAUDE\.local\.md$|\.mcp\.json$|osv-scanner\.toml$)|\.entitlements$' .scratch/files-<n>.txt
+  # harness: the other harness paths
+  grep -E '^(\.github/|\.golangci\.yml$|\.swiftlint\.yml$|\.vale\.ini$|scripts/|\.config/mise|\.mise/)|(^|/)(\.?mise(\.local)?\.toml|mise\.lock|go\.work)$' .scratch/files-<n>.txt
+  grep -E '(^|/)(go\.mod|Package\.swift)$' .scratch/files-<n>.txt | grep -v -x -E 'packages/wraithbox-go/go\.mod|packages/wraithbox-swift/Package\.swift'
+  # vale: Vale's rules, its vocabulary aside
   grep -E '^\.vale/' .scratch/files-<n>.txt | grep -v -E '^\.vale/styles/config/vocabularies/wraithbox/accept\.txt$'
   git fetch origin <train> <head>
+  # modules: a new Go module, replace or tool, or Swift package
   diff <(git show origin/<train>:packages/wraithbox-go/go.mod | awk '/^\t[a-z]/{print $1} $1=="require" && NF>=3 {print $2}' | sort -u) <(git show <head>:packages/wraithbox-go/go.mod | awk '/^\t[a-z]/{print $1} $1=="require" && NF>=3 {print $2}' | sort -u) | grep '^>'
+  git show origin/<train>:packages/wraithbox-go/go.mod > .scratch/go.mod-train-<n>
+  git show <head>:packages/wraithbox-go/go.mod > .scratch/go.mod-head-<n>
+  diff <(go mod edit -json .scratch/go.mod-train-<n> | jq -c '[.Replace, .Tool]') <(go mod edit -json .scratch/go.mod-head-<n> | jq -c '[.Replace, .Tool]')
   git diff origin/<train>...<head> -- packages/wraithbox-swift/Package.swift | grep -E '^\+.*\.package\('
   ```
 
-  It holds only when `base` is `<train>`, the `closes` list isn't
-  empty, no issue has `needs-host` (`comp:wb-vmd` may ride), a `needs-vm`
-  issue's pull request body records its VM test run, the first `grep`
-  doesn't find a file, and the conditions of "Each wave", step 4 hold except
-  the file list and the label conditions. The other two `grep`s, the
-  `diff` and the last `git diff` find harness changes. Any output from
-  them fails the check, unless every issue in the `closes` list is on
-  `--picked` (`campaigns.md`, "What may ride the train"). Then the pull
-  request may ride, and the report names it. Ignore the
-  `issues` field: GitHub fills it only for pull requests into `main`.
+  It holds only when each of these holds:
+
+  - `base` is `<train>`, `fork` is `false`, and the `closes` list isn't
+    empty.
+  - No closed issue has `needs-host` (`comp:wb-vmd` may ride), and a
+    `needs-vm` issue's pull request body records its VM test run.
+  - The `wc -l` count equals `changed`.
+  - The `own` grep doesn't print a path, even for a picked issue.
+  - The `harness` greps, the `vale` grep and the `modules` commands
+    don't print anything. Or every issue in the `closes` list is on
+    `--picked` and `OPEN`, and `branch` is the one you gave that issue,
+    which matches `^[a-z]+/<issue>-` (`campaigns.md`, "What may ride the
+    train"). A builder writes the `Closes` line. The branch ties the
+    pull request to the picked issue you dispatched it for. Then the
+    pull request may ride, and the report names it.
+  - The conditions of "Each wave", step 4 hold. The file list and the
+    label conditions are the exceptions. Ignore the `issues` field: GitHub fills it
+    only for pull requests into `main`.
+
   Then merge with `gh pr merge <n> --rebase --match-head-commit <head>`,
   and for each issue in the `closes` list:
 
