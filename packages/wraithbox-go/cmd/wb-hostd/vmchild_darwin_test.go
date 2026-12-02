@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"testing"
@@ -23,10 +24,13 @@ const (
 	// childVar is the path the child takes as wb-hostd's own: a built
 	// bundle's Contents/MacOS/wb-hostd.
 	childVar = "WB_HOSTD_TEST_CHILD"
-	// configVar and logsVar are the child's <config> and <logs>. Its
-	// <data> is the real one, the only one wb-vmd boots from.
+	// configVar and logsVar are the child's <config> and <logs>.
 	configVar = "WB_HOSTD_TEST_CONFIG"
 	logsVar   = "WB_HOSTD_TEST_LOGS"
+	// dataVar is the child's <data>, the test data root that the test
+	// bundle's wb-vmd and wb-diskfmt were built with (S06-05-disks, "Test
+	// data root").
+	dataVar = "WB_HOSTD_TEST_DATA"
 )
 
 // TestMain runs the wb-hostd child when childVar is set, and the tests
@@ -38,18 +42,22 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// runChild runs wb-hostd as main does, with the test's <config> and
-// <logs>, until SIGTERM. SIGUSR1 closes wb-hostd's end of the last
-// connection to a guest: the test hook of the reconnect.
+// runChild runs wb-hostd as main does, with the test's <config>, <logs>
+// and <data>, until SIGTERM. SIGUSR1 closes wb-hostd's end of the last
+// connection to a guest: the test hook of the reconnect. It refuses to
+// run without each of the three, so a child never falls back to a real
+// directory.
 func runChild(exe string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
-	p, err := paths.Current(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+	var p paths.Paths
+	p.Config, p.Logs, p.Data = os.Getenv(configVar), os.Getenv(logsVar), os.Getenv(dataVar)
+	if p.Config == "" || p.Logs == "" || p.Data == "" {
+		fmt.Fprintf(os.Stderr, "the wb-hostd child needs %s, %s and %s\n", configVar, logsVar, dataVar)
 		return 1
 	}
-	p.Config, p.Logs = os.Getenv(configVar), os.Getenv(logsVar)
+	p.Run = filepath.Join(p.Data, "run")
+	var err error
 	d := &dropper{}
 	usr1 := make(chan os.Signal, 1)
 	signal.Notify(usr1, syscall.SIGUSR1)

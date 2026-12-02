@@ -554,9 +554,9 @@ a temporary directory, unless named otherwise.
 
 ### Guest trust on a VM (needs-vm)
 
-`TestC02GuestTrustVM` in `cmd/wb-hostd`, needs-vm and needs-host, as
-`TestC11HostdVM` in C11-host-daemons: it claims and removes the real
-`<data>` the same way. It runs with the variables and the `go test`
+`TestC02GuestTrustVM` in `cmd/wb-hostd`, needs-vm, as
+`TestC11HostdVM` in C11-host-daemons: it runs under a test data root
+the same way. It runs with the variables and the `go test`
 command of `mise run go:test-vm`, with `-run '^TestC02GuestTrustVM$'`.
 wb-proxyd doesn't run. The child `wb-hostd` gets a fake wb-proxyd end
 of the control channel, wb-proxyd's CA authority over the fake secret
