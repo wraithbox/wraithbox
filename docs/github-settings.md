@@ -198,9 +198,10 @@ to list the jobs the changed files need. The workflow skips `Go`, the
 `Fuzz smoke` shards, `Swift`, `Scripts`, `GitHub Actions`, and the site check and build steps of `Docs` when that list
 leaves them out. A change that only the app bundle reads runs the
 `Swift` job's bundle steps and skips its lint, contract, and test steps. A pull request
-also skips the `Fuzz smoke` shards and the Windows leg of `Go`, whatever
-it changes, unless it is a campaign train's pull request into `main`
-(I753). A push to `main` lists the files it changed the same way, from the last commit whose `ci.yml` run on `main` passed, and runs everything
+also skips the `Fuzz smoke` shards, whatever it changes, unless it comes
+from a campaign train into `main` (I753). It skips the Windows
+leg of `Go` under the same rule, except that a pull request into a
+train runs it (I971). A push to `main` lists the files it changed the same way, from the last commit whose `ci.yml` run on `main` passed, and runs everything
 when it can't (no such run, a force push, an error). `workflow_dispatch` runs everything (I827). A skipped matrix job doesn't report the per-OS `Go (…)` or
 per-shard `Fuzz smoke (…)` check names, so a ruleset that required them would block every pull
 request that skipped Go. A skipped job counts as passed for a required

@@ -134,10 +134,11 @@ A change to a spec adds or changes its cases on the page of their area.
 These run on hosted runners:
 
 - Go unit tests, lint, and vet, natively on macOS, Linux, and Windows,
-  with Windows only on a push to `main` and a train's pull request into
-  `main`;
+  with Windows only on a push to `main`, a pull request from a train
+  into `main`, and a pull request into a train;
 - Swift, on macOS;
-- the fuzz smoke runs, on Linux, as often as the Windows leg;
+- the fuzz smoke, on Linux, on a push to `main` and a pull request
+  from a train into `main`;
 - and once a day, the daily fuzz run, on Linux.
 
 Which jobs run on which event is in S02-02-ci.
