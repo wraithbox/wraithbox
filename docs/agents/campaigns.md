@@ -209,10 +209,16 @@ or a new package in `Package.swift`. A
 harness change can loosen the checks every later change passes. It
 rides the train only for a picked issue. Every issue the pull request
 closes must be picked and open, with its number in the head branch
-(`<type>/<issue>-<slug>`). The dispatcher checks that against the pick
-record it wrote when it gave the issue its branch, kept in each wave
-file. The report and the body of the train's pull request name it. Otherwise the builder opens its pull request against
-`main`, and it waits for the maintainer.
+(`<type>/<issue>-<slug>`). The branch and the pull request must also
+match the pick record of the issue: the branch the dispatcher gave it
+and the pull request the lead reported, which the dispatcher writes in
+its wave file. After the wave, the script checks each record and keeps
+it in the ledger's wave entry while its issue is picked. Later waves get
+the records on their prompt, and the merge check reads them only from
+there. The
+report and the body of the train's pull request name the pull request.
+Otherwise the builder opens its pull request against `main`, and it
+waits for the maintainer.
 
 A pull request that fails the check stays open against the train and
 goes on the report.
