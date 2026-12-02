@@ -43,8 +43,8 @@ const (
 // `wb shell --project P` through wb-hostd, piped, for projects it adds
 // to state.db (C09-guest-and-sessions, "Debug shells in V1-M2"). The
 // checks that need a terminal are attended, and C09 lists them. It is
-// needs-vm and needs-host, like TestC11HostdVM, and it claims and
-// removes <data> the same way. It runs with the variables and the `go
+// needs-vm, like TestC11HostdVM, and it runs under a test data root the
+// same way. It runs with the variables and the `go
 // test` command of `mise run go:test-vm`, with `-run '^TestC09ShellVM$'`
 // in place of that task's own.
 func TestC09ShellVM(t *testing.T) {
@@ -425,8 +425,7 @@ func (r *vmRun) runShell(id string, sio shellIO) shellResult {
 	if lookup == nil {
 		lookup = func(string) (string, bool) { return "", false }
 	}
-	env := projectcmd.SystemEnv(slog.New(slog.DiscardHandler))
-	env.Paths = r.paths
+	env := projectcmd.PathsEnv(slog.New(slog.DiscardHandler), r.paths)
 	env.Stdout, env.Stderr = out, &stderr
 	env.Terminal = func() (relay.Config, func(), error) {
 		return relay.Config{

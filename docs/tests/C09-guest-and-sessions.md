@@ -215,7 +215,7 @@ the data mount check's rule), `TestEnsureUsersRootOnOtherMount`
 `wb-hostd`'s own check of the answer.
 
 With the work VM, `TestC09GuestUsersVM` in `cmd/wb-hostd` (needs-vm,
-needs-host): give the data disk two project users in `state.db`, and
+under a test data root as `TestC11HostdVM`): give the data disk two project users in `state.db`, and
 see `wb-hostd` log both as ensured on a new link, after a reboot, and
 after the system disk is cloned anew while the data disk stays. It logs
 how long the guest took for each request, which the 50 s deadline for
@@ -529,7 +529,7 @@ print `wb-hostd`'s refusal with its rule (`TestParseShell`,
 while the open waits, and see the call cancelled and `wb` exit with 255
 and `shell-open-signal` (`TestShellSignalDuringOpen`).
 
-`TestC09ShellVM` in `cmd/wb-hostd`, needs-vm and needs-host, opens
+`TestC09ShellVM` in `cmd/wb-hostd`, needs-vm, opens
 real shells in the work VM through `wb-hostd`, piped, for two projects
 it adds. It checks:
 

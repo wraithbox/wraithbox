@@ -72,6 +72,10 @@ signed entitlements. The build fails unless:
   program of the table is there;
 - each Go program is built from its own command package, and no other
   program is Go;
+- no program is a test build with a test data root: none has the
+  section `__wb_test_build` or `__wb_test_data` in any segment, and no
+  Go program is built with the tag `wbtestdataroot` (S06-05-disks,
+  "Test data root");
 - neither the bundle nor the disk holds a symbolic link;
 - every program is signed with the hardened runtime, by the build's
   team, or without a team in an ad-hoc build;

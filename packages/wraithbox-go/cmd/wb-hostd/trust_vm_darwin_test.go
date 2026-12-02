@@ -37,8 +37,8 @@ import (
 // starts the VM again with a new CA, and checks that the old leaf is
 // refused, the new one accepted, and no file holds the old CA.
 //
-// It is needs-vm and needs-host, like TestC11HostdVM, and claims and
-// removes <data> the same way. It runs with the variables and the `go
+// It is needs-vm, like TestC11HostdVM, and runs under a test data root
+// the same way. It runs with the variables and the `go
 // test` command of `mise run go:test-vm`, with `-run
 // '^TestC02GuestTrustVM$'` in place of that task's own. It logs each
 // client's outcome with "result:", and a client the fixture image
@@ -183,7 +183,7 @@ func (r *vmRun) resetCA() {
 	t := r.t
 	var out bytes.Buffer
 	term := &answerTerminal{in: strings.NewReader(confirm.Answer + "\n")}
-	env := vmcmd.SystemEnv(slog.New(slog.DiscardHandler))
+	env := vmcmd.PathsEnv(slog.New(slog.DiscardHandler), r.paths)
 	env.Stdout, env.Stderr = &out, &out
 	env.OpenTerminal = func() (io.ReadWriteCloser, error) { return term, nil }
 	code := vmcmd.Run(t.Context(), env, []string{"reset-ca", "work"})

@@ -90,6 +90,41 @@ Before it opens any of them, `wb-vmd` checks each one
 Any other file in the bundle is ignored. Device configuration never
 comes from the bundle.
 
+#### Test data root
+
+`wb-vmd` boots only a bundle under `<data>`, which it takes from the
+user database (S04-04-vm-processes, "Slot checks"). The needs-vm tests
+boot their VMs under a data root of their own, so they never touch the
+real `<data>` of the Mac they run on. Only a test build has a test data
+root:
+
+- `wb-vmd` built with the Swift compile condition `WB_TEST_DATA_ROOT`
+  takes `<data>` from the section `__TEXT,__wb_test_data`, which the
+  test links into it. A missing section is refused with
+  `vmd-test-data-invalid`, and so is one that isn't valid UTF-8, holds
+  a NUL or a newline, isn't an absolute path, or is `PATH_MAX` bytes or
+  longer. A build with the condition also has the marker section
+  `__DATA,__wb_test_build`.
+- `wb-diskfmt` built with the Go build tag `wbtestdataroot` takes
+  `<data>` from `main.testDataRoot`, which the test sets with `-ldflags
+  -X`. It refuses to start without an absolute one.
+
+The root is fixed when the program is linked. `wb-hostd` gives
+`wb-vmd` only its slot variable (S04-04-vm-processes, "The slot"), so
+neither program takes the root from its environment or from a
+request. `wb-hostd` is the same program in a test as in a release, and
+nothing the guest sends can move the root. Everything else is the
+same as in a release build: the slot checks, the real-path checks of
+the bundle and its files above, and the sandbox each program confines
+itself to (S04-03-self-sandboxing). The host shares no directory with the
+guest (SEC02-no-host-fs-share), and it attaches no guest disk
+(SEC15-no-guest-disk-mount).
+
+`app:bundle` never sets the condition or the tag. The bundle check
+refuses a program with either section, in any segment, and a Go
+program whose build information holds the tag (S17-01-bundle, "The
+entitlement check"), so a test build never ships.
+
 #### Names on the host
 
 The system disk, the auxiliary storage, the data disk and the saved

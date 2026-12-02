@@ -23,10 +23,18 @@ import (
 // contracts").
 func SystemEnv(log *slog.Logger) Env {
 	p, err := paths.Current(log)
+	env := PathsEnv(log, p)
+	env.Unavailable = err
+	return env
+}
+
+// PathsEnv is SystemEnv with the paths p in place of the user
+// database's: the needs-vm tests give wb the test data root
+// (S06-05-disks, "Test data root").
+func PathsEnv(log *slog.Logger, p paths.Paths) Env {
 	return Env{
 		Stdout: os.Stdout, Stderr: os.Stderr,
-		Paths:       p,
-		Unavailable: err,
+		Paths: p,
 		Dial: func(context.Context) (Hostd, error) {
 			return dial(log, p.Run)
 		},

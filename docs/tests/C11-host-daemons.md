@@ -194,15 +194,16 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
   logged with `measure:`. The test deletes the bundle, the clone, and
   the directories it made. The install calls Apple's signing server
   over the host's network (X30-installer-trust).
-- **`wb-hostd` on a VM** (`TestC11HostdVM` in `cmd/wb-hostd`, needs-vm
-  and needs-host). With `WB_VM_TEST_BUNDLE` naming a provisioned test
-  bundle, `mise run go:test-vm` builds the bundle and runs the test
-  binary as `wb-hostd` from it, with `<config>` and `<logs>` in
-  `.scratch/go-test-vm`. `wb-vmd` boots only the slot bundle under the
-  real `<data>`. Nothing else may use Wraith Box on the Mac during the
-  run. The test makes `<data>`, and refuses to run when it exists. At
-  its end it removes `<data>`, unless `<data>` holds something it
-  didn't make. Through `wb vm` it checks:
+- **`wb-hostd` on a VM** (`TestC11HostdVM` in `cmd/wb-hostd`,
+  needs-vm). With `WB_VM_TEST_BUNDLE` naming a provisioned test bundle,
+  `mise run go:test-vm` builds the bundle. The test clones it into
+  `.scratch/go-test-vm/test-app` with a `wb-vmd` and a `wb-diskfmt`
+  built with a test data root of its own (S06-05-disks, "Test data
+  root"), and runs the test binary as `wb-hostd` from the clone, with
+  `<config>` and `<logs>` in `.scratch/go-test-vm`. The test data root
+  is a new directory under the system's temporary directory, which the
+  test removes at its end. The test fails when the real `<data>` is
+  made, removed, or changed during the run. Through `wb vm` it checks:
   - `start` links, `status` shows the guest's version equal to the
     build's and the generation, `tools.img` has a new inode, and the
     boot's time call took under 1 s;
