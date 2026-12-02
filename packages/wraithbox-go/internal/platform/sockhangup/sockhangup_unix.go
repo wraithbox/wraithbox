@@ -36,8 +36,14 @@ func hungUp(fd uintptr) (bool, error) {
 		}
 		break
 	}
-	if fds[0].Revents&unix.POLLNVAL != 0 {
+	return answer(fds[0].Revents)
+}
+
+// answer reads poll's revents: POLLNVAL is an error, and POLLHUP or
+// POLLERR is a hang-up.
+func answer(revents int16) (bool, error) {
+	if revents&unix.POLLNVAL != 0 {
 		return false, errors.New("poll: the descriptor isn't open")
 	}
-	return fds[0].Revents&(unix.POLLHUP|unix.POLLERR) != 0, nil
+	return revents&(unix.POLLHUP|unix.POLLERR) != 0, nil
 }

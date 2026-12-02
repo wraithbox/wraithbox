@@ -7,6 +7,8 @@ import (
 	"os"
 	"syscall"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 // unixPair returns the two ends of an AF_UNIX SOCK_STREAM socketpair,
@@ -104,5 +106,31 @@ func mustDo(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestAnswer: POLLHUP and POLLERR, alone or together, are a hang-up, an
+// open socket's POLLOUT isn't, and POLLNVAL is an error whatever else
+// is set, so a caller fails closed.
+func TestAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		revents int16
+		want    bool
+		wantErr bool
+	}{
+		{"neither", unix.POLLOUT, false, false},
+		{"POLLHUP", unix.POLLHUP, true, false},
+		{"POLLERR alone", unix.POLLERR, true, false},
+		{"both", unix.POLLHUP | unix.POLLERR, true, false},
+		{"POLLNVAL", unix.POLLNVAL, false, true},
+		{"POLLNVAL with POLLHUP", unix.POLLNVAL | unix.POLLHUP, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := answer(tc.revents)
+			if got != tc.want || (err != nil) != tc.wantErr {
+				t.Fatalf("answer(%#x) = %v, %v, want %v, error %v", tc.revents, got, err, tc.want, tc.wantErr)
+			}
+		})
 	}
 }
