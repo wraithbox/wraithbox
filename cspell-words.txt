@@ -219,6 +219,8 @@ nlink
 wbdisk
 wbstore
 wbstorehost
+wbtestdataroot
+testroot
 VZNAT
 VZUSB
 VZMAC
