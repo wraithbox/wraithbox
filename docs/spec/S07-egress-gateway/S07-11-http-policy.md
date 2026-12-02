@@ -193,6 +193,16 @@ Every method other than `GET`, `HEAD` and `OPTIONS` on a registry host
 is refused with `registry-publish`, whatever rule allows it. A request
 to `ghcr.io/token` is refused with `registry-token`.
 
+The `registry-publish` deny goes by method, not by path, so it also
+refuses a `POST` that only reads. npm's bulk advisory request,
+`POST registry.npmjs.org/-/npm/v1/security/advisories/bulk`, is
+refused on purpose. That is the request `npm audit` sends, and
+`npm install` sends it too unless audit is off. The guest's npm
+configuration turns audit off (S06-16-base-layer, "The npm
+configuration"), so an install doesn't print the refusal's warning. A
+project user who turns audit back on gets the refusal, and the install
+still completes.
+
 ### Deciding a request
 
 `wb-proxyd` decides each request in the order of
@@ -288,6 +298,20 @@ The model API profile lists the paths Claude Code reached in
 X01-model-credential.
 
 - **Decided:** I60 (B60-model-credential).
+
+### No read-like `POST` on a registry
+
+The `registry-publish` deny has no exception for a `POST` that only
+reads, such as npm's bulk advisory request.
+
+- **Why:** a `POST` body sends data from the guest to the registry,
+  and a list of read-only `POST` paths would have to be kept for each
+  registry. A method rule doesn't need either.
+- **Rejected:** a named read-like `POST` path for each registry, held
+  in every mode.
+- **Cost:** `npm audit` can't run in a session. The guest turns npm's
+  audit off instead (S06-16-base-layer, "The npm configuration").
+- **Decided:** I565, maintainer's decision of 2026-11-10.
 
 ### Profile parts
 
