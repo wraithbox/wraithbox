@@ -50,6 +50,7 @@ Wraith Box works and why.
 | S06-15-xcode-disk | The Xcode Disk | Draft |
 | S06-16-base-layer | The Base Layer | Draft |
 | S06-17-named-images | Named Images and Recipes | Draft |
+| S06-18-secret-scanner | Secret Scanner | Draft |
 | S07-egress-gateway | Egress Gateway | Draft |
 | S07-01-per-vm-policy | Enforced per VM | Draft |
 | S07-02-packet-path | Packet Path | Draft |

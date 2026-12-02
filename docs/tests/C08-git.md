@@ -2,16 +2,57 @@
 
 **Purpose:** The test cases for the git round trip: the transport, the
 pack scanner and the pre-receive check, git's own limits behind them,
-and the data scope of what a session gets from the host repository.
+the data scope of what a session gets from the host repository, and
+the secret scanner that the carry-ins and the image seal share.
 
 **Verifies:** S08-workspace-and-git (the data scope of
 B41-git-data-scope), S08-05-push-limits ("Bounds"),
+S06-18-secret-scanner,
+S14-03-configuration-filter ("Secret scan"), S10-01-libraries
+("Secret scanner rules"),
 X07-git-round-trip, X26-pre-receive-check, X28-git-alloc-limit
 
 ## Unit tests
 
 - The environment builder of `wb-hostd` sets
   `GIT_ALLOC_LIMIT=104857601` for `receive-pack`.
+
+### The secret scanner
+
+Every input that should match is built from parts at run time, and
+the repository doesn't hold a string that the scanner or the secret
+scanning of a forge flags. A family is the first word of a rule ID, such as
+`github` or `aws`.
+
+- One generated secret per rule family matches with its rule ID. A
+  near miss per family doesn't match: one character short, or below
+  the entropy threshold.
+- The same secret in base64, in hex and percent-encoded matches. So
+  does a secret in UTF-16 text with a byte order mark, and one in the
+  middle of binary bytes.
+- A `.p12` path matches `pkcs12-file` with empty content.
+- A secret still matches on a `go.sum` path, on a line that holds
+  `gitleaks:allow`, and for `freemius-secret-key`, which gitleaks
+  scopes to `.php` files, on a `.txt` path. These are the path
+  allowlist, the comment and the path scope that the scanner leaves
+  out.
+- UTF-16 after a byte order mark with an odd length or an unpaired
+  surrogate, and content that starts with the byte order mark of UTF-32,
+  give `secret-scan-undecodable`.
+- Content over the matcher's cap gives `secret-scan-too-large`, and a
+  reader that counts bytes sees none of it read.
+- An expired deadline gives `secret-scan-timeout`.
+- Every scan gives `secret-scan-rules-invalid` when the embedded
+  rules don't parse, hold a pattern RE2 rejects, or are empty.
+- The compile test loads the vendored rules and counts the rules that
+  load. At the pin that count is the 222 that S06-18-secret-scanner
+  records.
+- No result, error text or log line of any case above holds a byte of
+  the generated secret. The test checks every string field.
+- A benchmark scans a file at the matcher's cap, the worst case of the
+  decode passes included, and records the time and the allocations.
+- A run of the scanner over `packages/wraithbox-go` doesn't match
+  outside the test data the test lists.
 
 ## Fuzzing
 
@@ -30,6 +71,14 @@ X07-git-round-trip, X26-pre-receive-check, X28-git-alloc-limit
   Its seeds include REF_DELTA entries, delta chains, empty zlib stored
   blocks, and packs written by zlib-ng at level 1 and with
   `core.compression=0`.
+- The secret scanner, `FuzzScan` in `internal/secretscan`: it reads
+  guest bytes in the image seal (S06-18-secret-scanner). Any content
+  and path give a clean result, a match whose rule ID is in the loaded
+  set, or an error with one of the scanner's rules,
+  and never a panic. Its memory stays under a fixed factor of the
+  input plus the compiled rules. Its seeds include nested base64, hex
+  and percent encodings, UTF-16 with and without a byte order mark,
+  and content just under and over the cap.
 - A differential test passes the scanner's corpus and the generated
   packs to `git index-pack --stdin --strict`. The scanner and git must agree on
   entry boundaries and size fields, and every pack the scanner refuses
@@ -144,5 +193,27 @@ Each refusal with its rule in the audit log:
   starts.
 - Remove a ref from the selection, start a session, and see a fetch of
   that ref's tip commit by ID refused, and the ref not advertised.
+
+### The secret scanner in its callers
+
+Each refusal with its rule in the audit log, and no matched bytes in
+the summary, the logs or the audit records:
+
+- Start a session with an untracked file over the size cap of the carry-in,
+  and one in UTF-16 that doesn't decode. See both absent from the
+  guest and listed with their reasons.
+- Start a session with a test build of `wb` whose scanner deadline is
+  shorter than a scan, and one whose embedded rules don't load. See the
+  session start at `HEAD` with no carry-in, and the summary say why.
+- Put a generated token in a file of `~/.claude/skills/<name>/`. See
+  that skill absent from the guest and listed with the rule ID. With
+  the short deadline, see none of the configuration sent.
+- Build an image with a generated token left in a dotfile of
+  `wbadmin`'s home, in `/private/etc`, and in `/private/tmp`, and one
+  build with a file over the scanner's cap in the toolchain user's
+  home. See each build fail with the rule and the path, and the token
+  in no log.
+- Build the base and the `homebrew` images, and record the seal's scan
+  time and every file it refuses (S06-18-secret-scanner, "Open risks").
 
 **Status:** Draft

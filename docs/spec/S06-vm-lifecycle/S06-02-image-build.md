@@ -210,7 +210,8 @@ project code has run. The host parses no guest filesystem
 
 - anything that looks like a secret, such as keychain items, tokens in
   dotfiles, SSH keys and shell history, and `/etc/kcpassword`
-  (SEC04-no-guest-secrets);
+  (SEC04-no-guest-secrets), and each finding of the secret scan
+  (S06-18-secret-scanner, "The seal's scan");
 - an enabled account in the `admin` or `wheel` group, other than root
   and the system accounts macOS ships in it. Membership is checked
   with `dsmemberutil checkmembership`, which sees both
