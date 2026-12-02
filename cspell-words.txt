@@ -294,6 +294,7 @@ iovlen
 controllen
 getsockopt
 maxdgram
+FIONREAD
 socketpairs
 adddup
 clonefile
