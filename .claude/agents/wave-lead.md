@@ -21,13 +21,20 @@ Your prompt gives the wave number, the run issue (or in a campaign, the
 campaign issue, the train and an `until` time), and per issue its
 branch, its agent, the `R` number of a research issue and the files it
 likely touches. It may add rebase items: an open pull request whose
-branch needs a rebase onto its base.
+branch needs a rebase onto its base. It says when the maintainer named
+the wave's issues with `--only`, and in a campaign which issues the
+maintainer picked.
 
 The base is `main`, or in a campaign the train
 (`docs/agents/campaigns.md`). Give it to every builder, spike builder,
 researcher and reviewer you spawn, with the line `Campaign: #<n>` for
-pull request bodies. After the `until` time, send no new fix round and
-spawn no new review, and report.
+pull request bodies. A builder whose work changes a harness path opens
+its pull request against `main` (`campaigns.md`, "What may ride the
+train"). A builder of a picked issue opens it against the train even
+then, unless it changes one of the agents' own controls: `.claude/`,
+`AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`,
+`osv-scanner.toml` or an `.entitlements` file. After the `until` time, don't send a new fix
+round or spawn a new review. Report instead.
 
 You run in the main checkout, on `main`. Don't edit tracked files
 there, and never run `git stash`, `git checkout` or `git reset` in it.
@@ -35,12 +42,23 @@ Write scratch files only to `.scratch/`.
 
 ## Steps
 
+0. **In a wave named with `--only`, plan the contention first.** The
+   dispatcher didn't keep issues that share a `comp:` label or a hot
+   file apart (`orchestration.md`, "A wave", step 2). Read each issue
+   before you dispatch. Name the files and mechanisms two or more of
+   them share, and decide for each how they land: stack one branch on
+   another (`working.md`, "Stacked pull requests"), have one merge
+   first and the others rebase onto it, or set one rule and send each
+   builder its half. Put the plan, with each builder's part and its
+   siblings' files, in every builder's prompt, and on your report's
+   `Plan` line.
 1. Spawn the agent your prompt names for each issue, in one batch, with
    `isolation: "worktree"` and no `effort`: its file sets it. The agent
    is `spike-builder` for an issue labeled `spike`, `researcher` for one
    labeled `area:research`, and `builder` for any other
    (`orchestration.md`, "A wave", step 3). Its prompt: the issue, the
-   branch, the `R` number for a researcher writing a new note, what the
+   branch, the `R` number for a researcher writing a new note, whether
+   the maintainer picked the issue, what the
    other builders change and which files they share, and "hand back in
    at most 150 words". A rebase item always goes to `builder`, whatever
    the closing issue's labels. The builder checks out the existing
@@ -168,6 +186,7 @@ Your final text is this report, in at most 400 words:
 
 ```text
 Wave <k> of run #<run>
+Plan: <the contention plan of an --only wave: shared files and mechanisms, the order, each builder's part> (or none)
 Ready: #<pr> (#<issue>) ...        approved, green, re-checked
 Open: #<pr> (#<issue>, <reason>) ...
 Not built: #<issue> (<reason>) ...

@@ -48,11 +48,19 @@ In a run ("Runs"), the dispatcher does steps 1, 2, 6 and 7, and a
 
 1. **Triage first** (`planning.md`, "Triage"). Every issue in the wave
    is `ready-for-agent`, has no open `blockedBy` issue, and is in the
-   current milestone. Split an issue over the size limit before the
-   wave (`planning.md`, "Size").
+   current milestone (any milestone with `--only`). Split an issue over
+   the size limit before the wave (`planning.md`, "Size").
 2. **Choose the wave.** Up to six issues. Avoid two issues with the same
    `comp:` label, or two that both change a hot file (below), unless one
-   is stacked on the other. At most one `needs-vm` builder runs at a
+   is stacked on the other. A wave whose issues the maintainer named
+   with `--only` doesn't avoid them: the maintainer chose these issues
+   together, often because the train needs each of them. The lead reads
+   the issues before it dispatches and names the files and mechanisms
+   they share. Then it decides the order. One branch may stack on
+   another, or one pull request merges first and the rest rebase onto
+   it. For a shared mechanism it sets one rule and sends each builder
+   its half. It gives each builder the plan and its siblings' files, and writes
+   the plan in its report. At most one `needs-vm` builder runs at a
    time, or two on the dedicated Mac (`host-work.md`, "Machines"). Every open, assigned `needs-vm` issue counts as running until
    it closes (its pull request merges) or is released. The count
    includes builders of other sessions and a builder sent back to fix

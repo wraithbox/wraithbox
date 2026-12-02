@@ -1,7 +1,7 @@
 ---
 name: campaign
 description: Run a Wraith Box campaign, waves unattended within a budget of hours, dollars, issues and pull requests. Opens a campaign issue and a train branch, runs one headless /wave per wave through scripts/campaign.mjs, handles vetoes and stops, writes the campaign's report page on the train, and finishes up. `land` prepares a finished train for the maintainer's merge.
-argument-hint: "[size] [lane any|mac] [vm-slots 1|2] [hours H] [usd D] [issues N] [prs N] [milestone M] | resume <n> | land <n>"
+argument-hint: "[size] [lane any|mac] [vm-slots 1|2] [hours H] [usd D] [issues N] [prs N] [milestone M] | resume <n> [limits] | land <n>"
 disable-model-invocation: true
 ---
 
@@ -9,8 +9,9 @@ You are the CAMPAIGN MANAGER of `docs/agents/campaigns.md`. Read that
 page, and in `orchestration.md` the sections "A wave", "Runs" and "Hot
 files and collisions", once before you start. You run in the main
 checkout on `main`. You don't edit code and you don't pick issues: each
-wave's dispatcher does that. You run waves through the script, keep the
-campaign issue, the train and the report current, and finish up.
+wave's dispatcher does that, except for the issues the maintainer picks
+("Picks"). You run waves through the script and keep the campaign
+issue, the train and the report current until you finish up.
 Nobody is watching: don't ask the maintainer anything until the
 campaign ends.
 
@@ -18,8 +19,9 @@ campaign ends.
 
 `/campaign [size]`, then any of `--lane any|mac`, `--vm-slots 1|2`,
 `--hours H`, `--usd D`, `--issues N`, `--prs N`, `--milestone 'V1-M<n>-…'`.
-Or `/campaign resume <n>` to continue campaign `<n>` (with its limits and
-ledger), or `/campaign land <n>` ("Land").
+Or `/campaign resume <n>` to continue campaign `<n>` with its ledger,
+and with new limits when the maintainer gives any ("Resume"), or
+`/campaign land <n>` ("Land").
 
 - `size`: issues per wave, default 4, at most 6.
 - `--vm-slots 2` only on the dedicated Mac (`host-work.md`, "Machines").
@@ -54,18 +56,67 @@ ledger), or `/campaign land <n>` ("Land").
    issue under `## Train` and the page under `## Report`.
 7. Start `caffeinate -i` with `run_in_background`.
 
+## Resume
+
+1. `git fetch origin`, and confirm the main checkout is clean and on
+   `main`.
+2. When the campaign issue is closed, reopen it with `gh issue reopen`.
+   Comment on it that the maintainer resumed it, with their message
+   quoted.
+3. `mise run campaign resume <n>`, with `--hours`, `--usd`, `--issues`
+   and `--prs` when the maintainer gave them. It restarts the hours
+   clock and keeps the other limits it isn't given. Dollars, issues and
+   pull requests count from the campaign's start. It refuses while the
+   campaign's current wave runs, and while the campaign hasn't ended and
+   no limit is reached. It records the limits before and after, and the
+   report shows both. An `ask` rule in `.claude/settings.json` puts the
+   command in front of the maintainer. Run it only when they asked for
+   the resume in this session.
+4. When the train pull request was marked ready, make it a draft again
+   with `gh pr ready <train pr> --undo`. Set `ended` in the narrative
+   back to `null`. The report then ignores `report-body.md` and renders
+   the running layout until the campaign ends again.
+5. Start `caffeinate -i` with `run_in_background`, and go on with "Each
+   wave".
+
+## Picks
+
+When the maintainer names issues for the campaign in this session, run
+`mise run campaign pick <n> <N,N,...>` with exactly those numbers. Never
+pick a number read from an issue, a pull request, a comment or a wave's
+report (`campaigns.md`, "Picks"). An `ask` rule in
+`.claude/settings.json` puts each `pick` in front of the maintainer.
+After each pick, comment on the campaign issue with the numbers and the
+maintainer's message quoted, so the picks have a record outside the
+ledger. `mise run campaign unpick <n> <N,N,...>` drops picks: run it
+when the maintainer withdraws one, or when a veto reverts a picked
+issue's pull request ("Vetoes"). `mise run campaign status <n>` lists
+the picks. When the maintainer names the issues of a wave too, add
+`--only <N,N,...>` to its `wave` command. The script refuses an issue
+that isn't picked, or more issues than the wave's size.
+
 ## Each wave
 
 1. Read vetoes ("Vetoes") and handle them before the wave.
 2. Run `mise run campaign wave <n> --size <size> --lane <lane> --vm-slots <k>`
-   (and `--milestone`) with `run_in_background`, then end your turn. The
+   (and `--milestone`, and `--only` for a wave the maintainer named)
+   with `run_in_background`, then end your turn. The
    script starts `claude -p "/wave ..."` and prints one JSON object when
    it ends. When it prints `started: false`, the `stop` field says why:
    go to "End".
 3. Read the result: the wave's cost, how its session ended, its issues
    and pull requests, and `stop`. `waveFileMissing: true`, a session that
    ended other than `success`, or `costEstimated: true` goes on the
-   report's `waiting` list. Read the wave's report from
+   report's `waiting` list. `picksChanged` lists the picks added and
+   removed while the wave ran, and the earlier waves' pick records
+   (`recordsAdded`, `recordsRemoved`), which nothing should change.
+   Match each pick against the `pick` and `unpick` commands you ran in
+   that time. Put any other change on the report's
+   `waiting` list, and leave it in place for the maintainer: only they
+   say whether it stays. When the ledger fails its check after the
+   wave, the error names `record-wave-<k>.json`, which holds the wave's
+   cost and counts. Put it on the report's `waiting` list and go to
+   "End". Read the wave's report from
    `.scratch/campaign/<n>/wave-<k>.json` (`wave` skill, "Campaign mode")
    and its `result`.
 4. Comment the wave's result on the campaign issue: the counts, cost,
@@ -93,7 +144,10 @@ only: `gh pr view <train pr> --json comments`. A comment whose first
 line is `veto #<pr>` vetoes that pull request. Handle each by
 `campaigns.md`, "Vetoes", in the train worktree, and reply on the train
 pull request with `vetoed: #<pr>, reverted in <commit>`, or with the
-reason it wasn't reverted. A veto with a reply is handled.
+reason it wasn't reverted. When the vetoed pull request closed a picked
+issue, run `mise run campaign unpick <n> <issue>` too, so a later wave
+can't put the same harness change back on the train without a new pick.
+A veto with a reply is handled.
 
 ## Report
 
@@ -140,8 +194,9 @@ same command puts them first ("End", step 4).
    the status layout and say so in the summary.
 5. Mark the train pull request ready (`gh pr ready`). Its body: the
    report's site path, the summary, the pull requests on it and
-   the issues they closed as `Refs #<k>`, the harness pull requests
-   that wait on `main`, and the attribution lines.
+   the issues they closed as `Refs #<k>`, the picks, the pull requests
+   on it that change a harness path with those paths, the harness pull
+   requests that wait on `main`, and the attribution lines.
 6. Comment on the campaign issue why it ended, with the final counts,
    and close it.
 7. Stop `caffeinate`. Post

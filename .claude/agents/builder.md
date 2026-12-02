@@ -26,7 +26,11 @@ the closing issue's labels.
 `<base>` is `main`, or in a campaign the train your prompt names
 (`docs/agents/campaigns.md`), and a pull request that changes a harness
 path goes against `main` whatever the prompt says (`campaigns.md`, "What
-may ride the train"). Add the line `Campaign: #<n>` to the pull request
+may ride the train"). The one exception is an issue your prompt says
+the maintainer picked: its pull request goes against the train, unless
+it changes one of the agents' own controls: `.claude/`, `AGENTS.md`,
+`CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`, `osv-scanner.toml` or an
+`.entitlements` file. Add the line `Campaign: #<n>` to the pull request
 body when your prompt names a campaign.
 
 ## Steps

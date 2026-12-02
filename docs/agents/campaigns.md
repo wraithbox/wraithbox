@@ -14,7 +14,7 @@ a campaign. The maintainer decided this way of working in I602.
 | Maintainer | a person | types `/campaign`, reads the report, vetoes, merges the train |
 | Campaign manager | the session that runs the `campaign` skill, in the main checkout on `main` | opens the campaign, runs each wave through the script, handles vetoes, rebases and stops, writes the report, finishes up |
 | Train reporter | the `train-reporter` agent, spawned by the manager when the campaign ends | writes the report's body: what the train changes, by content, with a change map |
-| `scripts/campaign.mjs` | a deterministic script (`mise run campaign`) | keeps the ledger, checks the limits, starts one headless wave with its share of the budget, counts what it cost and made, renders the report |
+| `scripts/campaign.mjs` | a deterministic script (`mise run campaign`) | keeps the ledger and the maintainer's picks, checks the limits, starts one headless wave with its share of the budget, counts what it cost and made, renders the report |
 | Wave | `claude -p "/wave --campaign <n> ..."`, one headless session per wave | the dispatcher of `orchestration.md`, "Runs", for one wave, merging into the train instead of `main` |
 
 Each wave is a new session, so a campaign has no context limit of its
@@ -32,13 +32,63 @@ comment. The issue closes when the campaign ends, with a comment that
 says which limit or condition ended it. Its number is the campaign's
 number: the train is `train/<n>` and the report `W<n>`.
 
+A wave picks only issues numbered below the campaign issue, which keeps
+each campaign to the backlog it started with. Issues the maintainer
+picks are the exception ("Picks").
+
+When the maintainer resumes an ended campaign, the manager reopens the
+issue and comments why, and `mise run campaign resume <n>` restarts the
+hours clock, with new limits when the maintainer gives them. Dollars,
+issues and pull requests count from the start. The script refuses while
+the campaign's current wave runs, and while the campaign hasn't ended
+and no limit is reached. Each resume records the limits before and after, and
+the report shows both. An `ask` rule in `.claude/settings.json` puts
+each `resume` in front of the maintainer.
+
+## Picks
+
+The maintainer can point a campaign at specific issues, such as fixes
+the train needs before it can go on. The manager records them with
+`mise run campaign pick <n> <N,N,...>`, which adds them to the
+ledger's `picked` list with the time. It runs it only with issue
+numbers the maintainer typed in the session, and an `ask` rule in
+`.claude/settings.json` puts each `pick` in front of the maintainer. A
+number read from an issue, a pull request or a comment is never picked.
+The ledger is the record, and only `pick` and `unpick` write its
+`picked` list. A pick stays in the ledger across a resume, unlike a
+`--merge` (`orchestration.md`, "Runs"). After each pick the manager comments on
+the campaign issue with the numbers and the maintainer's message
+quoted. After each wave the script prints the picks that changed while
+it ran, and the manager puts any change it didn't make on the report's
+waiting list. `mise run campaign status <n>` shows the picks, and
+`mise run campaign unpick <n> <N,N,...>` drops them. The manager drops
+a pick when the maintainer withdraws it, and when a veto reverts the
+pull request of a picked issue ("Vetoes"), so a later wave can't put
+the same harness change back without a new pick.
+
+`mise run campaign wave <n> --only <N,N,...>` hands the wave only those
+issues, and the script refuses one that isn't picked. An issue on
+`--only` is exempt from the cutoff of "The campaign issue", and comes
+from any milestone. It still needs `ready-for-agent` and no open
+blocker. In a wave with
+`--only`, the lead plans the contention between the issues instead of
+avoiding it (`orchestration.md`, "A wave", step 2). Without `--only`, a
+wave picks as it always does.
+
+A picked issue's harness work rides the train ("What may ride the
+train"), and takes effect before the maintainer reviews the train.
+Later builders branch from the train, so a picked change to
+`.mise.toml`, `scripts/`, the lint or Vale config, or the workflows
+becomes the gate their work and later train pull requests pass. The
+maintainer picks such an issue knowing that.
+
 ## Budget
 
 A campaign stops at the first limit it reaches:
 
 | Limit | Default | Counted as |
 |---|---|---|
-| Hours | 12 | wall-clock time since the campaign started |
+| Hours | 12 | wall-clock time since the campaign started, or was last resumed |
 | Dollars | 240 | each wave's `total_cost_usd` from `claude -p`, at Anthropic list prices, subagents included |
 | Issues | 50 | distinct issues handed to a builder, spike builder or researcher |
 | Pull requests | 50 | distinct pull requests the campaign opened, against the train or `main` |
@@ -128,21 +178,47 @@ these hold, checked on GitHub (the `wave` skill has the commands):
   them has `needs-host`;
 - an issue with `needs-vm` has its VM test run in the pull request body:
   the command, the guest, and the result;
-- it changes no harness path.
+- it leaves the agents' own controls alone (below);
+- it changes a harness path only when every issue it closes is a
+  picked, open issue named by its head branch (below).
 
 Specs, briefs, contracts, code, tests and the docs site ride the train,
 `wb-vmd` included. Later `needs-vm` builders run what is on the train on
 the dedicated Mac before the maintainer reviews it, and the dedicated
-Mac exists so that this is acceptable. Its entitlements stay a harness
-path.
-The **harness paths** never do: `.claude/`, `AGENTS.md` and `CLAUDE.md`,
-`.github/`, `.mise.toml`, `.golangci.yml`, `.swiftlint.yml`, `.vale.ini`
-and `.vale/` except its vocabulary, `osv-scanner.toml`, `scripts/`, any
-`.entitlements` file, and a new module in `go.mod` or a new package in
-`Package.swift`. A builder whose work changes one of them opens its pull
-request against `main` instead, and it waits for the maintainer. A
-harness change can loosen the controls on the agents themselves, so it
-is never mixed into a train.
+Mac exists so that this is acceptable. Its entitlements are one of the
+agents' own controls.
+
+The **agents' own controls** never ride, even for a picked issue:
+`.claude/`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md` and `.mcp.json`
+at any depth, `osv-scanner.toml`, and any `.entitlements` file. Builders
+who branch from the train would run under a change to them before the
+maintainer reviews the train. A pull request that changes one of them
+goes against `main`.
+
+The other **harness paths** are `.github/`, `scripts/`, the mise
+config, lock and task files (`.mise.toml`, `mise.<env>.toml`,
+`mise.lock`, `mise-tasks/`, `.config/mise`), `.tool-versions`,
+`go.work`, the lint and format config (`.golangci.*`, `.swiftlint.yml`,
+`.swift-format`, `cspell.json`, `.vale.ini`, and `.vale/` except its
+vocabulary), and `package.json`, `bunfig.toml` and `.npmrc`, such as
+the docs site's. Apart from `.github/`, `scripts/`, `.config/mise` and
+`.vale/`, which are at the root, these names count at any depth. A new
+`go.mod` or `Package.swift` counts too, and so does a new module,
+`replace` or `tool`, or a changed `go` or `toolchain` line in `go.mod`,
+or a new package in `Package.swift`. A
+harness change can loosen the checks every later change passes. It
+rides the train only for a picked issue. Every issue the pull request
+closes must be picked and open, with its number in the head branch
+(`<type>/<issue>-<slug>`). The branch and the pull request must also
+match the pick record of the issue: the branch the dispatcher gave it
+and the pull request the lead reported, which the dispatcher writes in
+its wave file. After the wave, the script checks each record and keeps
+it in the ledger's wave entry while its issue is picked. Later waves get
+the records on their prompt, and the merge check reads them only from
+there. The
+report and the body of the train's pull request name the pull request.
+Otherwise the builder opens its pull request against `main`, and it
+waits for the maintainer.
 
 A pull request that fails the check stays open against the train and
 goes on the report.
@@ -170,7 +246,8 @@ has ended. For each veto, the manager:
    `gh pr view <pr> --json mergeCommit,commits` names the last one and
    their count.
 2. Reopens each issue the pull request closed, removes `on-train`, and
-   comments why, quoting the veto.
+   comments why, quoting the veto. It drops each of those issues that
+   was picked with `mise run campaign unpick <n> <issue>`.
 3. When a later pull request on the train builds on the vetoed one (the
    revert conflicts, or one of its issues is blocked by a reopened
    one), it reverts nothing and puts the chain on the report for the
@@ -225,7 +302,9 @@ Top to bottom:
 
 The agent writes items 2 to 7 to `.scratch/campaign/<n>/report-body.md`
 and the map to `docs/campaigns/W<n>-<slug>.svg`. The script puts the
-rest around them (`.claude/agents/train-reporter.md`).
+rest around them (`.claude/agents/train-reporter.md`), and adds the
+picks and the pull requests on the train that change a harness path
+above item 8, as in "While it runs", item 5.
 
 ### While it runs
 
@@ -238,14 +317,18 @@ rest around them (`.claude/agents/train-reporter.md`).
 4. **Pull requests.** One row each: pull request, issue, title, where it
    is (on the train, open, against `main`, closed), review rounds, the
    specs and contracts it changes, files changed.
-5. **Choices to veto.** Two-way decisions the agents made, each with its
+5. **Picks and harness changes.** The issues the maintainer picked, and
+   each pull request against the train that changes a harness path or a
+   dependency manifest, with those paths. The budget section lists each
+   resume with the limits before and after.
+6. **Choices to veto.** Two-way decisions the agents made, each with its
    pull request.
-6. **Waiting for you.** Harness pull requests, `ready-for-human`
+7. **Waiting for you.** Harness pull requests, `ready-for-human`
    decisions with their briefs, pull requests out of rounds, and
    commands the permission system refused.
-7. **Attended queue.** `needs-host` and attended steps, with the
+8. **Attended queue.** `needs-host` and attended steps, with the
    commands.
-8. **Health.** First-review approve rate, rounds per pull request,
+9. **Health.** First-review approve rate, rounds per pull request,
    follow-ups filed, flaky tests filed, and each wave's cost, length and
    how its session ended.
 
@@ -260,8 +343,9 @@ train after a wave, or the maintainer says so. Then it:
    the narrative's `waiting` list.
 3. Spawns the `train-reporter` agent, renders the final report with its
    body, and commits it on the train.
-4. Marks the train pull request ready, with the report's link and the
-   list of issues and pull requests on it.
+4. Marks the train pull request ready, with the report's link, the
+   list of issues and pull requests on it, the picks, and the pull
+   requests on it that change a harness path.
 5. Updates the campaign issue, comments why it ended, and closes it.
 6. Posts a macOS notification and gives the maintainer the report link
    in the session.
