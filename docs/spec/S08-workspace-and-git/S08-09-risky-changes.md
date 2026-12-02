@@ -39,8 +39,8 @@ tree:
 | `link-target` | a symbolic link whose target leaves the repository or can't be resolved, changed or not (below) |
 | `collision` | a path that is the same file as another path of the tree on the host (below) |
 | `mode` | a file mode git doesn't write |
-| `unparseable-path` | a path that git can't store in a tree: empty, not UTF-8, with a NUL byte, or with an empty, `.` or `..` component. Also a name that Windows reads as another name: one with a backslash, a colon, or a tilde before a digit, as in `GITMOD~1` |
-| `unchecked` | a part of the check that a limit or a budget dropped, a path over a limit, and a check without the tip's tree (below) |
+| `unparseable-path` | a path that git can't store in a tree: empty, not UTF-8, with a NUL byte, or with an empty, `.` or `..` component. Also a name that Windows reads as another name: one with a backslash, a colon, or a tilde before a digit, as in `GITMOD~1`. Also a name longer than any host opens (below) |
+| `unchecked` | the links or the collisions when a limit or a budget dropped them, a path over a limit, and a check without the tip's tree (below) |
 
 ### How paths are matched
 
@@ -83,7 +83,16 @@ to `cfg/`:
   its content read as that manifest;
 - a changed link at the first part of a name of two parts, such as
   `.github`, `.cargo`, `.config` or `mise`, gets that name's rule,
-  because its target supplies the rest of the name.
+  because its target supplies the rest of the name;
+- a link that the target of another link passes through is flagged by
+  the rules of that other link's name when the guest adds it, deletes
+  it, or gives it another target. With `.claude` a link to `x/cfg`, a new target for the
+  link `x` is flagged `agent-config`.
+
+The flagger doesn't look below the target of a changed link for the
+names of rules. When the link `tools` is retargeted from `v1` to `v2`,
+`tools/Makefile` shows `v2/Makefile`, and the flagger doesn't flag
+`tools` for it (I989).
 
 A link's target is resolved by its text. A target that is absolute,
 names a Windows drive or separator, climbs out of the repository with
@@ -129,78 +138,115 @@ them, and the caller escapes them with its terminal filter.
 
 ### Limits
 
-Every input is guest bytes. The flagger bounds its time, its memory,
-and its output by construction (SEC13-bounded-resources). It counts its
-work in steps. A step is one byte hashed, compared, copied or read, and
-work that isn't a byte has a fixed cost in steps. One check has three
-parts, and each part has its own bound. The values are constants of
-`internal/riskpath`.
+Every input is guest bytes. The flagger bounds its work, its memory,
+and its output by construction (SEC13-bounded-resources). It counts
+work in steps. A step is one byte folded, hashed, compared, copied or
+read, and work that isn't a byte has a fixed cost in steps. Each limit
+is a constant of `internal/riskpath`, and the code has the values.
 
-**Each change on its own.** The flagger checks every change by its
-path and its modes alone, without the tree, the links, or a blob. It
-does so whatever limit the rest of the input is over. It costs at most
-8 steps for each byte of the changed paths and 66 for each change, plus
-the folding of the path parts outside ASCII. Folding costs 64 steps a
-byte and has a budget of 2^28 steps. A check over that budget folds
-nothing: each change whose path has a byte outside ASCII is flagged
-`unchecked` in place of its name rules, and the paths in ASCII are
-matched as in any check.
+A limit may cost the guest's own files their checks. It never costs
+another file its flag. So a limit takes work away in a fixed order, and
+each line below has a test with the inputs that the reviews of PR966
+used against it.
 
-**The tree and its links.** Links, the names they make a change visible
-at, and collisions have a budget of 2^29 steps and these count limits:
-100,000 changes, 1,000,000 tree entries, and 10,000 links. A link that
-is both a change and a tree entry counts once. Over a count limit, the
-fold budget, or the step budget, this part is dropped as a whole. The
-check then returns one `unchecked` flag with no path that names the
-limit, and flags each changed link `link-target`, since nothing looked
-at its target. The flags of the first part stay, so a changed
-`Makefile` is flagged in an input of any size.
+#### What no limit takes away
 
-Within this part:
+The flagger checks every change by its
+path and its modes alone: the problems of its path, the mode rules, the
+name rules, and the manifest rule at its own name. This has no budget
+and needs none. It reads each byte of the changed paths a fixed number
+of times, so its cost is linear in the size of the changes. The caller
+caps the size of the changes it reads into a check, as part of I697.
 
-- a changed path longer than 4,096 bytes or with more than 128 parts is
-  flagged `unchecked`, keeps the flags of the first part, and is left
-  out of this one;
-- a link of the tree over one of those two limits is flagged
-  `unchecked` and not followed;
-- any other path of the tree doesn't need a limit and isn't flagged.
-  The flagger reads it up to its first part that the changed paths
-  don't share;
-- a path that following links would build obeys the same two limits.
-  The flagger doesn't build a longer one, and flags the change or the
-  link `link-target`;
-- a change is matched at 64 paths through links at most, and one with
-  more is flagged `link-target`;
+Matching a name against the rules doesn't fold it. Every name of a
+rule is ASCII, so one pass over a name decides whether it folds to
+ASCII, and gives that form when it does. A fuzz property holds this
+match to the result that the fully folded path gives.
+
+A name longer than `MaxName` UTF-16 units can't be opened on any host.
+The flagger never folds one. A changed path with such a name is
+flagged `unparseable-path`. The unchanged paths with one that the
+collision check comes across are counted in one `unchecked` flag.
+
+#### Links
+
+Following links has the budget `MaxLinkSteps` and the count limit
+`MaxLinks`. A link that is both a change and a tree entry counts once.
+Only the links spend this budget, and a changed path where a link leads
+to it. A tree entry that isn't a link spends none of it. Neither does a
+change that the links don't lead to.
+
+Over the budget or the count limit, the flagger follows none of the
+links. The check then returns one `unchecked` flag with no path that
+names the limit, and:
+
+- each changed link is flagged `link-target`, since nothing looked at
+  its target;
+- each link of the tree at a name of a rule, at the first part of such
+  a name, or at the name of a manifest is flagged by that rule as not
+  followed. A change below its target wasn't matched there.
+
+Within the limits:
+
+- a changed path longer than `MaxPath` bytes or with more than
+  `MaxDepth` parts is flagged `unchecked`, keeps the flags of its own
+  path and modes, and is left out of the links and the collisions;
+- a link of the tree over one of those limits, or with a name over
+  `MaxName`, is flagged `unchecked` and by the rules of its own name,
+  and isn't followed;
+- a path that following links would build obeys the same limits. The
+  flagger doesn't build a longer one, and flags the change or the link
+  `link-target`;
+- a change is matched at a capped number of paths through links. One
+  that is visible at more is flagged `link-target`, and also by each
+  rule that a link of the tree is at a name of, so links that sort
+  first can't take a rule away;
 - links with the same name in the matching form, the same target and
   the same problem are followed as one, so they cost one link;
 - each link target blob is read once, even when many links share it.
 
-**Manifests.** Each distinct pair of old and new `package.json` or
+#### Collisions
+
+Collisions are checked after the links. They have the budget
+`MaxCollisionSteps` and the count limits `MaxChanges` and `MaxTree`.
+Over one of them, the collisions aren't checked, and one `unchecked`
+flag with no path names the limit. Every other flag stays.
+The flagger folds a name once in a check, and an unchanged path only up
+to its first part that the changed paths don't share. A large tree of
+unchanged files is checked in full.
+
+#### Manifests and output
+
+Each distinct pair of old and new `package.json` or
 `go.mod` blobs is read and compared once, even when many changes share
-it. The reads have a budget of 64 MiB, which they overrun by less than
-two blobs of the 1 MiB cap. Over it, no comparison is kept: every
-manifest is flagged by its rule as not compared, and one `unchecked`
-flag says why.
+it. A deleted manifest is compared with no content. The reads have the
+budget `MaxManifestSteps`, which they overrun by less than two blobs of
+the size cap `MaxManifest` and two reads. Over it, no comparison is
+kept: every manifest is flagged by its rule as not compared, and one
+`unchecked` flag says why.
 
-**Output.** A change gets at most three flags for each rule and 16
-more, a link of the tree gets at most one, and at most four flags have
-no path. A flag's detail is at most 256 bytes. The flagger cuts a longer
-one at a code point and ends it with the number of bytes left out, and
-it ends a list with the number of names left out. Caps shorten details
-and never remove a flag.
+The number of flags is at most a fixed number for each change and each
+link of the tree, plus a fixed number for the check. A flag's detail
+is at most `MaxDetail` bytes. The flagger cuts a longer one at a code
+point and ends it with the number of bytes left out, and it ends a list
+with the number of names left out.
 
-The steps of a part are the same for any order of the input, so
-running out of a budget doesn't depend on the order either. The sort of
-the flags is outside the steps, and the number of flags bounds its
-cost.
+In the links and the collisions, each step is paid for before the work
+it counts, and both stop within their budget. One test counts the bytes
+that were folded against the steps paid for them. The result is the same for any order of the input, also
+when a budget runs out.
 
 A check without the tip's tree is flagged `unchecked` too, because it
 can't see the links and collisions of the unchanged paths.
 
 The package's tests hold a check to these bounds by counting steps,
-flags, and detail bytes, never time. One test covers each kind of input
-that a review of PR966 used against the flagger. A fuzz property checks
-the bounds with the limits of a check and with small ones.
+flags, and detail bytes, never time. A fuzz property checks the bounds
+with the limits of a check and with small ones.
+
+Another fuzz property compares the result with a slow model. The model
+resolves the links of the tree before and after the changes as a
+case-insensitive host does. A path that a rule names and that shows
+another file after the changes must have a flag of that rule.
 
 The summary groups flags by rule. A project that often changes its CI
 or agent configuration gets many (X07-git-round-trip).
