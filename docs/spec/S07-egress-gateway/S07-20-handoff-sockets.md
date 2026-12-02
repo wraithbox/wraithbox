@@ -178,10 +178,10 @@ limit, and never toward a `wb-netd`'s.
 
 `wb-proxyd` raises its descriptor limit at its start to cover every
 descriptor the `wb-netd`s of all VM slots can make it hold at once. Per
-slot that is its hand-off socket, three for each stream, one for each
-message read but not yet decided under S07-05-stream-hand-off ("Caps"),
-and the most one message can carry (S07-05-stream-hand-off, "Message
-form"). A margin in code covers its own. If it can't, it logs `proxyd-descriptor-limit` and
+slot that is its hand-off socket, three for each stream (`DescriptorsPerStream`),
+one for each message read but not yet decided under S07-05-stream-hand-off ("Caps"),
+and the most descriptors one message holds (S07-05-stream-hand-off, "Message form").
+A margin in code covers its own. If it can't, it logs `proxyd-descriptor-limit` and
 exits, as `wb-netd` does for a failed start check (S04-09-netd-start). So
 one VM at its caps can't make the other's records arrive at a full
 descriptor table.
@@ -215,12 +215,14 @@ Each stream's socket is bounded in time where it can stall:
   the stream and closes its upstream connection
   (`stream-write-timeout`). That covers a `wb-netd` that stops reading.
 - At the first end of a stream's socket, `wb-proxyd` closes upstream, or
-  half-closes it for the guest's FIN. A raw or pass relay also waits for
-  `wb-netd`'s close while it doesn't read the socket (S12-01-platform-interfaces, "Socket hang-up").
+  half-closes it for the guest's FIN. A raw or pass relay also waits for `wb-netd`'s
+  close while it doesn't read the socket, and drops the bytes not yet relayed
+  (S12-01-platform-interfaces, "Socket hang-up"). When the wait fails, it resets the stream.
 
-A stream isn't bounded in time while neither side sends. Once upstream
-ended, a close while the write upstream blocks isn't seen, and holds the
-stream's place under S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
+A stream isn't bounded in time while neither side sends, or while a raw or pass relay's
+write blocks after upstream ended. Inspected streams have their own timeouts, but an
+inspected host's WebSocket relay has no write bound upstream (I980). Such a stream holds
+its place under S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
 
 ### Audit
 
@@ -234,18 +236,16 @@ is queued before the bytes it allows are forwarded.
 | Process | Rules it records |
 |---|---|
 | `wb-netd` | `handoff-send-failed`, `handoff-unavailable`, `handoff-socket-refused`, `stream-refused`, `stream-reset`, `guest-write-timeout`, `guest-write-failed`, `proxyd-stream-read-failed`, `handoff-socket-ended`, `proxyd-message-refused` |
-| `wb-proxyd` | `handoff-socket-refused`, `name-report-refused`, `stream-handoff-refused`, `fdchan-fd-table-full`, `address-conflict`, `stream-write-timeout`, `stream-end-unrecorded`, and each rule of "Closing a socket" |
+| `wb-proxyd` | `handoff-socket-refused`, `name-report-refused`, `stream-handoff-refused`, `fdchan-fd-table-full`, `address-conflict`, `stream-write-timeout`, `stream-hangup-wait-failed`, `stream-end-unrecorded`, and each rule of "Closing a socket" |
 | `wb-hostd` | `proxyd-setup-failed`, `handoff-netd-ended`, `handoff-proxyd-ended`, `handoff-end-timeout`, `handoff-end-read-timeout`, `proxyd-records-lost` |
 
-`wb-hostd` writes its own decisions to the audit log itself. Some rules
-go only to the daemon log of the process that logs them, because they
-decide nothing about a guest's traffic. `wb-hostd` logs
-`handoff-notice-stale` and `handoff-stop-end-skipped`. `wb-netd` logs
-`stream-hold-expired` and `stream-reset-unknown`. `wb-proxyd` logs
-`handoff-socket-end`, `vm-fresh-start`, `active-period-start`,
-`stream-peer-closed` and `wildcard-name-rewritten`. `proxyd-descriptor-limit` is a start check
-of `wb-proxyd`. Its log line reaches `wb-hostd` on the log pipe, and
-the exit counts toward the restart limit.
+`wb-hostd` writes its own decisions to the audit log itself. Some rules go only to the
+daemon log of the process that logs them, because they decide nothing about a guest's
+traffic. `wb-hostd` logs `handoff-notice-stale` and `handoff-stop-end-skipped`. `wb-netd`
+logs `stream-hold-expired` and `stream-reset-unknown`. `wb-proxyd` logs
+`handoff-socket-end`, `vm-fresh-start`, `active-period-start`, `stream-peer-closed` and
+`wildcard-name-rewritten`. `proxyd-descriptor-limit` is a start check of `wb-proxyd`. Its
+log line reaches `wb-hostd` on the log pipe, and the exit counts toward the restart limit.
 
 Two processes record `handoff-socket-ended` and
 `handoff-socket-refused`, each with its own meaning. The record's

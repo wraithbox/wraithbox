@@ -86,6 +86,11 @@ const (
 	// rather than half-closing upstream (S07-20-handoff-sockets, "Stream
 	// bounds"). A relay's end record names it.
 	RulePeerClosed = "stream-peer-closed"
+	// RuleHangUpWaitFailed: a relay's wait for wb-netd's close of a
+	// stream's socket failed (ErrHangUpWaitFailed), so the stream is
+	// reset and its upstream connection closed (S07-20-handoff-sockets,
+	// "Stream bounds"). A relay records it as a refusal.
+	RuleHangUpWaitFailed = "stream-hangup-wait-failed"
 	// RuleHandoffSocketEnd: a HandoffSocketEnd from wb-hostd closed the
 	// VM's sockets up to its number, with no HandoffSocketClosed
 	// (S07-21-vm-end, "The end exchange").
@@ -141,6 +146,9 @@ const (
 	// CheckWriteDeadline: a write to a stream's socket passed
 	// StreamWriteTimeout.
 	CheckWriteDeadline egressmsg.Check = "write-deadline"
+	// CheckHangUpWait: the wait for wb-netd's close of a stream's socket
+	// failed.
+	CheckHangUpWait egressmsg.Check = "hangup-wait"
 	// CheckSequence: a PolicyChange whose sequence isn't above the last
 	// one applied for the VM.
 	CheckSequence egressmsg.Check = "sequence"
@@ -173,6 +181,16 @@ type Caps struct {
 func DefaultCaps() Caps {
 	return Caps{Streams: 1024, Pending: 64}
 }
+
+// DescriptorsPerStream is the most descriptors wb-proxyd holds for one
+// open stream: its socket from wb-netd, its upstream connection, and the
+// duplicate a relay's wait for wb-netd's close holds (WaitPeerClosed).
+// Stream.end waits for that wait to return before the stream leaves its
+// place under Caps.Streams, so the duplicate is counted in the place.
+// The descriptor limit counts this many for each stream
+// (S07-20-handoff-sockets, "Who a failure is charged to";
+// SEC13-bounded-resources).
+const DescriptorsPerStream = 3
 
 // Validate checks that each cap is at least one.
 func (c Caps) Validate() error {

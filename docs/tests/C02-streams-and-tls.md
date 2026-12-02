@@ -229,7 +229,12 @@ looked like, and reaches the audit hook.
   place under the cap (`TestStreamWaitPeerClosed`). The wait ends with
   the stream and once `wb-proxyd`'s own end shut down its writes
   (`TestStreamWaitEnds`), and doesn't leave a descriptor or goroutine behind
-  (`TestWaitLeavesNothing`). A reset on the socket reads
+  (`TestWaitLeavesNothing`). The stream's end frees its place only once
+  the wait returned (`TestStreamEndWaitsForWait`), and a raw relay holds
+  `DescriptorsPerStream` descriptors (`TestDescriptorsPerStream`). A
+  failed wait resets the stream with `stream-hangup-wait-failed`
+  (`TestC02HangUpWaitFailedRaw`), and on Windows the wait refuses
+  (`TestWaitUnsupported`). A reset on the socket reads
   as `ErrPeerClosed` too (`TestHangUpReset`), and the hang-up check
   answers under a deny-all Seatbelt profile (`TestHungUpConfined`).
 - `tlsparse` refuses each malformed record and ClientHello with its

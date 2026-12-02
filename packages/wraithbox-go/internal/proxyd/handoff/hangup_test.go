@@ -82,8 +82,8 @@ func TestHangUpNotSocket(t *testing.T) {
 
 // TestWaitPeerClosedFailsClosed: a connection WatchHangUp didn't return,
 // or one that isn't a socket, can't be waited on, so the wait returns
-// ErrPeerClosed naming why, and the relay closes the stream (fail
-// closed, I962).
+// ErrHangUpWaitFailed naming why, and the relay resets the stream (fail
+// closed, I962). It isn't ErrPeerClosed: wb-netd didn't close.
 func TestWaitPeerClosedFailsClosed(t *testing.T) {
 	a, b := net.Pipe()
 	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
@@ -96,8 +96,9 @@ func TestWaitPeerClosedFailsClosed(t *testing.T) {
 		{"not watched", a, errNotWatched},
 		{"not a socket", WatchHangUp(a), errNotSocket},
 	} {
-		if err := WaitPeerClosed(tc.c, open); !errors.Is(err, ErrPeerClosed) || !errors.Is(err, tc.want) {
-			t.Errorf("%s: WaitPeerClosed = %v, want ErrPeerClosed naming %v", tc.name, err, tc.want)
+		err := WaitPeerClosed(tc.c, open)
+		if !errors.Is(err, ErrHangUpWaitFailed) || !errors.Is(err, tc.want) || errors.Is(err, ErrPeerClosed) {
+			t.Errorf("%s: WaitPeerClosed = %v, want ErrHangUpWaitFailed naming %v", tc.name, err, tc.want)
 		}
 	}
 }

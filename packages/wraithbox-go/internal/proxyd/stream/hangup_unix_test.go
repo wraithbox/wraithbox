@@ -281,3 +281,59 @@ func fillUntilStalled(t *testing.T, c *net.UnixConn) {
 	}
 	t.Fatal("the writes to the stream's socket never stalled")
 }
+
+// TestC02HangUpWaitFailedRaw: a raw relay whose wait for wb-netd's
+// close fails, here on a socket WatchHangUp didn't wrap, resets the
+// stream rather than closing it as if wb-netd had, and records the
+// refusal with stream-hangup-wait-failed (fail closed;
+// S07-20-handoff-sockets, "Stream bounds" and "Audit").
+func TestC02HangUpWaitFailedRaw(t *testing.T) {
+	srv := newServer(t, func(s *server, c net.Conn) { s.readRest(c) })
+	x := newHarness(t, srv.addr())
+	netdEnd, proxydEnd := unixPair(t)
+	x.watched = proxydEnd
+	x.startOn(testPolicy(t), rawHost, rawPort, netdEnd, proxydEnd, handoff.WatchHangUp(proxydEnd))
+	x.wantRefused("reset", handoff.RuleHangUpWaitFailed, handoff.CheckHangUpWait, "")
+}
+
+// TestDescriptorsPerStream counts the descriptors a raw relay holds
+// while it waits: its stream's socket, its upstream connection and the
+// wait's duplicate, handoff.DescriptorsPerStream (S07-20-handoff-sockets,
+// "Who a failure is charged to"). wb-netd's end and the server's
+// connection are the test's own, in the same process.
+func TestDescriptorsPerStream(t *testing.T) {
+	accepted := make(chan struct{})
+	srv := newServer(t, func(s *server, c net.Conn) {
+		close(accepted)
+		s.readRest(c)
+	})
+	x := newHarness(t, srv.addr())
+	before := openDescriptors(t)
+	netdEnd := x.startUnix(testPolicy(t), rawHost, rawPort)
+	<-accepted
+	const testsOwn = 2
+	want := before + testsOwn + handoff.DescriptorsPerStream
+	for end := time.Now().Add(waitLong); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if openDescriptors(t) >= want {
+			break
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := openDescriptors(t); got != want {
+		t.Errorf("%d descriptors open during the relay, want %d: %d before, %d the test's and %d the stream's",
+			got, want, before, testsOwn, handoff.DescriptorsPerStream)
+	}
+	_ = netdEnd.Close()
+	_ = x.ended()
+	<-x.done
+}
+
+// openDescriptors counts the process's open descriptors.
+func openDescriptors(t *testing.T) int {
+	t.Helper()
+	entries, err := os.ReadDir("/dev/fd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(entries)
+}

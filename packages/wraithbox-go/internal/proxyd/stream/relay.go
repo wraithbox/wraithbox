@@ -92,7 +92,8 @@ type direction func() error
 //
 // A third goroutine waits for wb-netd's close of the stream's socket
 // (Control.WaitPeerClosed), and its handoff.ErrPeerClosed ends the
-// relay as a direction's would. It sees the close that no direction's
+// relay as a direction's would. A failed wait resets the stream with
+// handoff.RuleHangUpWaitFailed. It sees the close that no direction's
 // read does: after wb-netd's half-close while upstream is silent, or
 // while the write upstream blocks (S07-20-handoff-sockets, "Stream
 // bounds"; SEC13-bounded-resources; I962). The stream ends before run
@@ -132,6 +133,8 @@ func (r *relay) run(toUpstream, toGuest direction) {
 // outright, the stream closes and its upstream connection with it, and
 // the relay ended with handoff.RulePeerClosed (S07-20-handoff-sockets,
 // "Stream bounds").
+// A failed wait for that close is a refusal with
+// handoff.RuleHangUpWaitFailed, and the stream is reset.
 func (r *relay) stop(err error) string {
 	if errors.Is(err, handoff.ErrPeerClosed) {
 		if !r.endStream(true) {
@@ -139,6 +142,15 @@ func (r *relay) stop(err error) string {
 		}
 		r.endErr = err
 		return handoff.RulePeerClosed
+	}
+	if errors.Is(err, handoff.ErrHangUpWaitFailed) {
+		// Neither side ended the stream, so it is reset, not closed, and
+		// recorded as a refusal with its own rule (fail closed;
+		// S07-20-handoff-sockets, "Audit").
+		err = &refusal{
+			rule: handoff.RuleHangUpWaitFailed, check: handoff.CheckHangUpWait,
+			attrs: []slog.Attr{slog.String("error", err.Error())},
+		}
 	}
 	ref, isRefusal := errors.AsType[*refusal](err)
 	if !isRefusal {
