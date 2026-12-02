@@ -88,8 +88,8 @@ B150-named-images, "Evidence", has the package this chain was read
 from. The parser of `pkgutil`'s
 output has a fuzz target. Anything else it reads is refused.
 
-The same check refuses a package in which any file differs from the
-checksum its signed table of contents holds, which `installer` alone
+`pkgutil --check-signature` also refuses a package in which a file
+differs from the checksum its signed table of contents holds, which `installer` alone
 doesn't for every file (S17-06-command-line-tools, "The trust base").
 
 An older product that Apple signed passes this check. The floor and
