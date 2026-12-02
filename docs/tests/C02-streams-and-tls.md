@@ -237,7 +237,8 @@ looked like, and reaches the audit hook.
   that doesn't read, after upstream ended and with `wb-netd`'s end
   closed, or with it open, and see the write's bound reset the stream
   with `upstream-write-timeout` and close upstream
-  (`TestC02UpstreamNotReadingRaw`, `TestC02UpstreamNotReadingNetdOpenRaw`). An inspected host's WebSocket
+  (`TestC02UpstreamNotReadingRaw`, `TestC02UpstreamNotReadingNetdOpenRaw`). A pass relay
+  past the ServerHello does the same (`TestC02UpstreamNotReadingPass`). An inspected host's WebSocket
   relay does the same (`TestC02HTTP1WebSocketUpstreamNotReading`).
   On Windows the wait refuses
   (`TestWaitUnsupported`). A reset on the socket reads
