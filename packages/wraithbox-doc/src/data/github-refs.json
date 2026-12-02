@@ -4960,8 +4960,8 @@
 	},
 	"815": {
 		"kind": "issue",
-		"state": "open",
-		"title": "wb-hostd: TestC11StoppedUnexpectedly misses the stop log on Windows on train/792",
+		"state": "closed",
+		"title": "wb-hostd: TestC11StoppedUnexpectedly reads the log before the stop is logged",
 		"summary": "TestC11StoppedUnexpectedly (packages/wraithbox-go/internal/hostd/vm/vm_test.go:554) failed on train/792 at 0f9b2314, job Go (windows-2025) of run 46213043888:"
 	},
 	"816": {
@@ -5850,7 +5850,7 @@
 	},
 	"962": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: detect wb-netd's close of a stream's socket after its half-close",
 		"summary": "The fix for #807 checks once, at the socket's end of file, whether wb-netd closed a stream's socket outright."
 	},
@@ -5886,7 +5886,7 @@
 	},
 	"968": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: netdproc Stop waits without a bound for the accounting reader when wb-netd's end is still in flight",
 		"summary": "Follow-up from #874 (security review of #965, F2)."
 	},
@@ -5898,8 +5898,86 @@
 	},
 	"970": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-diskfmt: TestTestDataDir fails on Windows, /scratch/data is not an absolute path there",
 		"summary": "TestTestDataDir (packages/wraithbox-go/cmd/wb-diskfmt/testrootcheck_test.go), added by #967 (#413), fails on Windows."
+	},
+	"971": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "ci: run the Windows Go leg on pull requests into a train",
+		"summary": "A builder's pull request into train/ skips the Windows leg of the Go job (#753, S02-02-ci, \"The fuzz smoke and the Windows leg\")."
+	},
+	"972": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: TestPlaceRefusedWithSession fails TempDir cleanup, a fixture goroutine outlives the test",
+		"summary": "TestPlaceRefusedWithSession (packages/wraithbox-go/internal/hostd/hostservice/session_unix_test.go:631) failed once on the Go (ubuntu-26.04) leg of #865 (#676), and a rerun passed:"
+	},
+	"973": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "campaign: the maintainer picks issues for a wave and the train",
+		"summary": "The maintainer can't point a campaign at specific issues."
+	},
+	"974": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(scripts): campaign picks, wave --only, and resume",
+		"summary": "The maintainer can now point a campaign at specific issues."
+	},
+	"975": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Campaign script: refuse ledger wave edits during a wave, and a restart of a campaign with pull requests",
+		"summary": "Two low-severity hardening findings from the round-4 security review of #974 (campaign picks), left out of that pull request by the maintainer's choice (\"good enough for now\"):"
+	},
+	"976": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(diskfmt): take the accepted test data root from t.TempDir",
+		"summary": "The disk formatter's test of its test data root accepted a fixed Unix-style path, which Windows doesn't treat as absolute, so the check refused it there and the Windows test leg failed every time."
+	},
+	"977": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "ci: run the Windows Go leg on pull requests into a train",
+		"summary": "A builder's pull request into a campaign train now runs the Go tests on Windows when it changes Go."
+	},
+	"978": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(hostd): log and record a VM's stop before its slot reads stopped",
+		"summary": "When a VM stopped, the host daemon marked its slot stopped and only afterwards logged the stop and queued the stop's audit record."
+	},
+	"979": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(hostd): bound the accounting drain once wb-netd exits",
+		"summary": "When a VM stops, wb-hostd waits for wb-netd to exit and then for its reader of wb-netd's accounting channel to finish."
+	},
+	"980": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: bound a relay's write upstream once its stream socket's writes are shut",
+		"summary": "In that state, if the guest has filled the relay toward an upstream that doesn't read, the relay blocks in its write upstream, and wb-netd's close of the socket isn't seen."
+	},
+	"981": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(proxyd): wait for wb-netd's close of a stream's socket after its half-close",
+		"summary": "A raw or encrypted pass-through stream reads the guest side's socket only until its first end of file."
+	},
+	"982": {
+		"kind": "issue",
+		"state": "open",
+		"title": "AGENTS.md: say that a pull request into a train runs the Windows Go leg",
+		"summary": "Follow-up of #971 (code review of #977, F1)."
+	},
+	"983": {
+		"kind": "issue",
+		"state": "open",
+		"title": "hostd: record a VM's stop before giving its slot back in abortStart and Stop",
+		"summary": "Two low-severity audit ordering gaps in internal/hostd/vm, found by the security review of #978 (#815)."
 	}
 }

@@ -3,236 +3,30 @@ title: "Campaign 954: network floor, lane mac, third run"
 description: "wb-proxyd counts a kept connection's unread bytes below TLS and closes upstream on wb-netd's close, VM tests get a test data root, wb-vmd's ack reader survives a failed receive, and flaky tests are fixed."
 ---
 
-**Ended 2026-12-02: The train's CI failed after wave 2: TestTestDataDir from PR967 fails on Windows every time (I970).** Train `train/954` in PR955. To veto a pull request on the train, comment `veto #<pr>` on PR955.
+**Running.** Campaign I954, train `train/954` in PR955, started 2026-12-01 21:58 UTC. Rendered by `scripts/campaign.mjs` (docs/agents/campaigns.md).
 
-## In short
+## Summary
 
-The train closes two gaps in `wb-proxyd`: stale bytes on a kept upstream connection, and a stream that `wb-netd` closed but `wb-proxyd` kept open. The VM tests of `wb-hostd` now run without the Mac's real data folder, and `wb-vmd`'s hand-off ack reader keeps reading after a failed receive. Flaky tests of `wb-hostd`, `wb-netd`, and `wb-guestd` are fixed. A Windows test that the train added fails, and the train can't land until I970 fixes it.
+The campaign ran two waves of five on the dedicated Mac, lane mac, two VM slots, on V1-M3-network-floor, and merged eight pull requests into the train, among them a below-TLS probe for kept connections in wb-proxyd (PR959) and the test bundle root of wb-vmd and wb-diskfmt (PR967). The train then failed on Windows in a test PR967 added, so the maintainer resumed the campaign with eight picked bugs that stop or may stop the train. Wave 3 merged five of them: PR976 fixes the Windows failure (I970), PR977 runs the Windows Go leg on pull requests into a train (I971), PR978, PR979 and PR981 fix I815, I968 and I962. The train passes on every leg again, and wave 4 takes the other three picks, I961, I972 and I969. The ledger counts 161 dollars, and the manager session's own spend is not in it.
 
-- **`wb-proxyd` counts a kept upstream connection's unread socket bytes before it sends the next request.** When the 1 ms probe of the connection timed out without reading, stale bytes could become the next request's answer. Now the kernel's count of unread bytes decides, below TLS, and bytes that stay, or a count that fails, get the request a 502. On Windows, a connection that once got a TCP urgent byte is refused from then on. You can veto that.
-- **`wb-proxyd` closes upstream when `wb-netd` closes a stream outright.** Before, any end of the socket read as the guest's half-close, so an upstream that stopped sending held the stream's place under the cap indefinitely. A close that comes after a half-close is still missed (I962).
-- **The VM tests of `wb-hostd` run under a test data root of their own.** Test builds of `wb-vmd` and `wb-diskfmt` have a data folder fixed at link time, and the bundle check refuses any program that is a test build, so one can't ship. The VM test passed on the dedicated Mac. Its new unit test fails on Windows every time, which ended the campaign and blocks the train (I970).
-- **`wb-vmd`'s hand-off ack reader skips a failed receive instead of stopping.** Before, one failed `recvmsg` made every later hand-off hold its descriptor copy and connect-cap place for the full 5 s. The reader now ends only when `wb-hostd` closed its end, on cut control data, or after 16 failures in a row.
-- **A flaky stop test of `wb-hostd` had a broken stand-in, and its review found a real defect.** The stand-in `wb-netd` never sent its version record on the accounting channel, so a slow run got it killed at 5 s. The security review then found that a compromised `wb-netd` can make `wb-hostd`'s stop wait forever (I968).
-- **A `wb-netd` child test waits for the child's first message instead of a fixed second.** It gave the child 1 s, while `wb-hostd` allows 10 s for the same message.
-- **A `wb-guestd` test program waits for its own `SIGKILL` and `SIGSTOP`.** The product reported the exit correctly, and the test program had exited 2 before the signal took effect.
-- **A test of `wb-netd`'s build connect waits for the running connect's try before it counts.** The product refused the second connect correctly, and the test had counted before the first try started.
-
-Not merged: the risky-path flagger (PR966) is out of review rounds against the train, and a check that fails `app:bundle` on a bad tools disk (PR958) waits against `main` for your approval.
-
-## What needs you
-
-- **Fix the Windows test that blocks the train.** The train's Windows Go leg fails `TestTestDataDir` in `cmd/wb-diskfmt`, from PR967, on every run, because `/scratch/data` isn't an absolute path on Windows. The pull request's own checks skipped the Windows leg, which runs only on the way into `main` and on a push to the train. Options: an agent fixes the test on the train, with a root that is absolute on every OS or the test limited to the platforms that build the test variant, or you veto PR967. The issue is ready for an agent at high priority, and the refusal of a relative root stays. Recommended: fix it on the train. Run 46787937826 at 123596fd. (I970, PR967)
-- **A third review round for the risky-path flagger, or a merge without one.** Both reviewers still ask for changes after round 2: the "Limits" section that the pull request wrote into the risky changes spec says the flagger bounds its time and memory, and it doesn't (code F8, security F13 and F14, below). The pull request is green and mergeable, and its worktree is kept. Options: a third round, or merge and file the three findings as a high-priority issue. The wave lead recommends a third round, because the control is false as written. (PR966, I696, S08-09-risky-changes)
-- **Whether the flagger's reviews become issues.** Beyond its issue's scope, the flagger doesn't flag an embedded bare repository, and a git command run inside `vendor/x/` takes `core.fsmonitor` and aliases from its `config` (security F7). Both reviews list things the host runs that the flagger doesn't flag: `binding.gyp`, the `packageManager` and dependency keys of `package.json`, a content change to a file that is already executable, and names such as `Podfile`, `pom.xml` and `requirements.txt` (code F5, security F9). Options: an issue on the risky changes spec for each, one issue for all, or none. (PR966)
-- **Approve PR958 into `main`, or not.** Its change to `scripts/app-bundle.sh`, a harness path, keeps it off the train. The build reads the new tools disk image back and fails unless every file it wrote is there byte for byte, and every attach of the disk fails unless exactly one volume is mounted where asked. It doesn't find the cause. Its body says `Refs`, and merging it leaves I952 open. The code review approved it and its checks passed. Its worktree is kept. (PR958, I952, S17-01-bundle)
-- **Triage the harness follow-up of the test data root.** `mise run ci` never compiles the test-only Swift code of `wb-vmd` or the tagged Go file of `wb-diskfmt`, and the description of `go:test-vm` in `.mise.toml` still says it uses the real data folder. Its harness paths need a pull request against `main`, and the issue has `needs-triage`. (I969)
-- **The Linux and confinement evidence for the unread count.** The Linux fix for a TCP urgent byte is checked against kernel source and passed the ubuntu leg, but nobody has seen `TestUnreadUrgent` fail on Linux without it. The Windows leg of the train's run after wave 1 passed the same test. `wb-proxyd` has no Seatbelt profile yet, so `SO_NREAD` was checked only in a child confined with `(deny default)`. Options: accept these, or ask for a Linux run before Linux hosts are built. (PR959, I950)
-- **A flaky test, and the label for it.** `TestRecordsMarginPerMinuteUnderBytes` in `wb-hostd` failed once on the ubuntu leg of PR957 and passed on a rerun. The campaign filed it as `bug` and `needs-triage`, because the repository has no `flaky` label. The campaign pages assume one. Decide whether to add the label. (I961)
-- **Triage of the other follow-ups.** The close that `wb-proxyd` misses after a half-close, or while upstream doesn't read, is `needs-triage` (I962). The stop wait of `wb-hostd` is ready for an agent at high priority (I968). No issue tracks a test gap in `wb-netd`'s build connect: with the two refusal checks swapped, the tests of `hostlink` and `cmd/wb-netd` pass. PR956's body names the gap for the next issue of that component, and you may want an issue of its own.
-- **For the record, a spell failure on the train.** The report commit after wave 1 failed `prose:spell` on `FIONREAD`, because the manager pushed it without a spell check. The wave 2 pull requests added the word to `cspell-words.txt`, which now holds it once. Nothing to decide.
-
-## What changed where
-
-![The components the train touches. On the host, wb-proxyd changed in code: it counts a kept upstream connection's unread socket bytes below TLS, and closes upstream when wb-netd closes a stream's socket. wb-vmd changed in code: a failed hand-off ack receive is skipped, and test builds get a test data root. wb-diskfmt gets the same test data root, and its new test fails on Windows. The bundle check refuses a test build. wb-hostd and wb-netd changed in tests only, and a defect was found in wb-hostd's stop, which a descriptor held in flight can keep waiting. The risky-path flagger and the app:bundle tools disk check are open beside the train. In the guest, wb-guestd changed in tests only. Upstream hosts on the internet are unchanged.](W954-network-floor-mac-3.svg)
-
-## The changes, largest first
-
-### The risky-path flagger, not merged
-
-*Code and spec, not merged, out of review rounds. Security: every path, link target and manifest returned from the guest, read as adversarial bytes (SEC03-no-host-exec, SEC13-bounded-resources). 1,345 lines of Go and 1,007 of tests. 137 lines of spec.*
-
-**The problem.** `wb diff` and the session summary are to flag returned changes to files the host or CI runs on its own, and the risky changes spec listed the kinds of files without the rules for matching them (I696, S08-09-risky-changes).
-
-**What was built.** A pure Go package, `internal/riskpath`, with no caller yet: `wb diff` adds it later (I697). `Check` takes the changes, the paths of the tip's tree and a capped blob reader, and returns flags grouped by rule. The spec now holds the full table of named files under ten rules, from `hooks` to `lockfile`, and seven rules from modes, links and the tree: `executable`, `submodule`, `link-target`, `collision`, `mode`, `unparseable-path` and `unchecked`. A path is matched in a form at least as broad as APFS, HFS+ and NTFS compare names: fully case folded, so `Makeﬁle` with the ligature is `Makefile`, NFC, without the code points HFS+ ignores, and without trailing dots and spaces. Links are followed, including an unchanged link whose target can't be resolved. `FuzzRiskPath` checks order independence, fail-closed reads, and that one more tree entry never removes a flag.
-
-**Choices made, which you can veto:**
-
-- The input also takes the paths of the tip's tree, because a change below an unchanged link and a collision with an unchanged path can't be seen from the change list. A check without the tree is flagged `unchecked`.
-- NTFS forms, a backslash, a colon or a tilde before a digit as in `GITMOD~1`, are flagged `unparseable-path` rather than mapped to the names they stand for.
-- A link at the first part of a two-part name, such as `.github`, `.cargo`, `.config` or `mise`, gets that name's rule whatever its target holds.
-- Every link of the tree whose target can't be resolved or read is flagged `link-target` in every check, even when it didn't change.
-- Limits, with the values in code: 100,000 changes, 1,000,000 tree entries, 10,000 links, 4,096 path bytes and 128 components. Over a count limit, the check returns one `unchecked` flag and nothing else.
-- `golang.org/x/text` moves from an indirect to a direct dependency.
-
-**Reviews.** Round 1 found 3 must-fix findings in the code review and 6 in the security review, among them a `Rakeﬁle` spelled with a ligature, which `rake` ran as `Rakefile` on this Mac's APFS volume with no flag, and a `postinstall` script reached through a link at `package.json`, also with no flag. All were fixed in round 2. Round 2 then found that the new limits don't bound the work. 2,000 case spellings of one unresolvable link and 2,000 changed links to it gave 4,002,000 flags and 3.2 GB (code F8). Alias keys have no size cap, so one deep link to an ancestor costs 54 to 409 ms per change, 1.5 to 11 hours at the change limit (security F13). Flag details have no size cap, and a manifest is read again for each change (security F14).
-
-**Not covered yet.** The caller, which reads git's output, filters the terminal output of each path and detail, and logs each flag (I697). NTFS and HFS+ volumes weren't tested.
-
-### `wb-proxyd` counts a kept connection's unread bytes below TLS
-
-*Code and spec. Security: `wb-proxyd`'s kept connection to an upstream on the internet, which now fails closed in one more case (SEC05-default-deny). 246 lines of Go changed and 821 of tests. 29 lines of spec and test plan.*
-
-**The problem.** Before a later request goes on a kept upstream connection, `wb-proxyd` reads it for 1 ms to catch bytes the server sent unasked. A goroutine that stalled past that deadline got a timeout without the socket being read, and the stale bytes became the next request's answer. The check on `main` refused a read that began with too little time left, and it still missed a stall after the check (I950, S07-15-non-http-streams).
-
-**What was built.**
-
-- A new platform package, `internal/platform/sockunread`, with one call that counts the bytes waiting to be read from a socket: `getsockopt(SO_NREAD)` on macOS, `ioctl(SIOCINQ)` on Linux and `WSAIoctl(FIONREAD)` on Windows, each behind `RawConn.Control`. The platform interfaces spec has a row for it (S12-01-platform-interfaces).
-- After a probe read times out, `checkIdle` asks for the count. Zero lets the request go. More than zero makes the probe again, 3 tries in all. Bytes left after the last try give a 502 with `upstream-request-failed` and the detail "unread bytes in the kept connection's socket". A failed count, or a connection without the count, gives the same 502 with the OS error text.
-- Both upstream connections of the TLS terminator count the dialed socket, never the stream from `wb-netd`.
-- The timing check from `main` and its test are gone.
-- New tests: `TestC02HTTP1ProbeStall`, plain and TLS, `TestC02HTTP1ProbeRecordWithoutData`, `TestC02HTTP1ProbeUnreadFails`, `TestC02UpstreamUnread`, `TestUnreadUrgent` on each OS, and `TestUnreadConfined` on macOS.
-
-**Choices made, which you can veto:**
-
-- On Linux and Windows the code asks `SIOCATMARK` first and reports 1 when urgent data waits, and only then asks for the count. Linux's count stops at the urgent mark, so a server could hide stale bytes behind one urgent byte. On Windows, Go never reads urgent data, so after one urgent byte every later count is at least 1 and **every later request on that kept connection gets a 502**. That fails closed.
-- A close with no data during a stalled probe counts 0, and the request ends as `upstream-idle-close`, as a close just after the probe does.
-- The stall leaves the list of windows the spec accepts. The 1 ms wait stays.
-- The late TLS session ticket case is tested with a scripted count, because Go's TLS server doesn't send a ticket on demand.
-
-**Reviews.** The code review approved round 1. The security review asked for changes. On Linux, `SIOCINQ` returns 0 when an urgent byte is first in the queue, while a read skips that byte and returns the bytes after it. An origin could still use the stall window that way (F1, from kernel source). The fuzz target's upstream had no count either, and without it no second request went upstream in fuzzing, which undid a fix from PR879 (F2). Both were fixed. Round 2 asked to put `SIOCATMARK` before the count, because the two calls aren't atomic (F4). That fix used the second round.
-
-**Not covered yet.** The rest of a TLS record that `crypto/tls` already holds is still an accepted window. Nobody has seen the Linux test fail without the fix. Windows ran only on the train's own run after wave 1, which passed.
-
-### `wb-proxyd` closes upstream when `wb-netd` closes a stream outright
-
-*Code and spec. Security: the stream sockets from `wb-netd` into `wb-proxyd`, and the stream cap (SEC13-bounded-resources). 253 lines of Go changed and 661 of tests. 34 lines of spec and test plan.*
-
-**The problem.** The hand-off sockets spec says `wb-proxyd` closes upstream when a stream's socket ends. A full close and a half-close both read as end of file, so `wb-proxyd` took every end for the guest's FIN, half-closed upstream and waited for its answer (I807, S07-20-handoff-sockets).
-
-**What was built.** A new platform package, `internal/platform/sockhangup`, polls the stream's socket for `POLLOUT` with no wait at end of file. `POLLHUP` means the peer closed, not only shut down its writes. Of the issue's two fixes, you asked for this one over a change to the hand-off contract. `handoff.ErrPeerClosed` wraps `io.EOF`, so readers that only look for the end keep working, and the raw and pass relays check for it first.
-
-| What `wb-netd` does to the stream's socket | Before | Now |
-|---|---|---|
-| Shuts down its writes, the guest's FIN | half-close upstream, wait for the answer | the same |
-| Closes it outright | half-close upstream, the stream holds its place while upstream is silent | close upstream, free the place, log `stream-peer-closed` |
-| Resets it, or a socket error is pending | half-close upstream | counts as a close |
-| The check fails, the end isn't a socket, or the host is Windows | not asked | counts as a close |
-| Closes it after an earlier half-close | not seen | still not seen (I962) |
-
-**Choices made, which you can veto:**
-
-- The stream ends with a close, and `wb-proxyd` doesn't send a reset message, since `wb-netd` already closed its end.
-- `stream-peer-closed` is the end value in the record that ends the relay, and goes only to the daemon log, not the audit log. The spec's list of such rules now names it.
-- Windows refuses the check with `errors.ErrUnsupported`, which counts as a close, until Windows hosts hand off streams.
-- After `wb-proxyd`'s own `CloseWrite`, an end of file stays a plain end, because macOS reports `POLLHUP` for its own shutdown too.
-
-**Reviews.** The code review's round 1 found that the spec claimed every end closes upstream, while the check runs once, at the first end. The spec now names the gap and I962. The security review found 4 low folds, all fixed. `POLLERR` counts as a close, and a reset reads as `ErrPeerClosed`. `TestHungUpConfined` shows the call works under a deny-all Seatbelt profile, and the audit list names the rule. Round 2 approved.
-
-**Not covered yet.** A close after a half-close while upstream is silent, and a close while the relay is blocked writing to an upstream that stopped reading. Both hold a place under the stream cap, which one VM could already fill with idle streams (I962).
-
-### The VM tests run under a test data root of their own
-
-*Code and spec. Security: where test builds of `wb-vmd` and `wb-diskfmt` take their data folder, and a new rule in the bundle check (S17-01-bundle). SEC02-no-host-fs-share and SEC15-no-guest-disk-mount are unchanged. 221 lines of Go and Swift changed and 447 of tests. 82 lines of spec, test plan, and implementation plan.*
-
-**The problem.** The VM tests of `wb-hostd` booted their VMs under the real data folder of Wraith Box, so they ran only on a Mac where Wraith Box had no data, with the maintainer present (I413).
-
-**What was built.** The disks spec gets a section on the test data root (S06-05-disks).
-
-- A `wb-vmd` built with the Swift condition `WB_TEST_DATA_ROOT` takes its data folder from the section `__TEXT,__wb_test_data`, which the test links in, and has the marker section `__DATA,__wb_test_build`. A missing or malformed root is refused with `vmd-test-data-invalid`.
-- A `wb-diskfmt` built with the Go tag `wbtestdataroot` takes its data folder from `main.testDataRoot`, set with `-ldflags -X`, and refuses to start without an absolute one.
-- The bundle check gets the rule `test-build`, which refuses a program with either section in any segment, and a Go program built with the tag.
-- The test builds both programs into an APFS clone of the built app in `.scratch/go-test-vm/test-app`, signed ad hoc, and fails unless the bundle check reads both back as test builds. It fails if the real data folder appears, goes, or changes its inode or modification time.
-
-A test build stays out of a release because its code is behind the condition and the tag, `app:bundle` sets neither, and the bundle check refuses one built with either. The security review built a release `wb-vmd` with the test section linked in and a root in its environment, and it still opened only the real data folder.
-
-**Choices made, which you can veto:**
-
-- The root is fixed when the program is linked, not passed at run time. `wb-hostd` gives `wb-vmd` only its slot variable, so the shipped `wb-hostd` doesn't need a test path.
-- The root is a fresh `os.MkdirTemp` directory, because the test's own temporary path pushes the socket path past the 104 bytes macOS allows. One `//nolint:usetesting` names that reason.
-- The test builds `wb-vmd` in release for the bundle's target, as `app:bundle` does, so the condition and the data section are the only differences. Its first run compiles the package in a scratch directory for a few minutes.
-
-**VM run.** On the dedicated Mac, with the spike fixture guest: `TestC11HostdVM` passed in 525 s with the release build, the first build included. Start to hello took 26.7 s and the stop 30.7 s. After a `kill -9` of `wb-hostd`, a new start went through after 32.1 s. The real data folder didn't exist before or after.
-
-**Reviews.** Both approved round 1 with folds, all done in one fix round: build the test `wb-vmd` as the bundle does, move `wb-diskfmt`'s decision into an untagged function so CI covers it, check both programs read as test builds, and say in the test plan what the test compares. The untagged test of that function is the one that fails on Windows (I970).
-
-**Not covered yet.** CI never compiles the test-only Swift code or the tagged Go file, and needs a harness change (I969). A run killed with `kill -9` leaves its VM running, and the next run deletes the bundle it runs from, with no issue.
-
-### `wb-vmd`'s hand-off ack reader skips a failed receive
-
-*Code, spec, and contract comments. Security: `wb-vmd` reads `wb-hostd`'s acknowledgments as input, and no control changes. 107 lines of Swift and 24 lines of proto comments changed, and 197 of tests. 12 lines of spec and test plan. 48 lines of generated code left out.*
-
-**The problem.** One failed `recvmsg` ended the reader of hand-off acks until `wb-vmd` restarted. From then on, every hand-off kept `wb-vmd`'s copy of the descriptor and its connect-cap place for the full 5 s deadline (I751, S04-12-descriptor-passing).
-
-**What was built.** A failed receive is logged as `handoff-ack-receive-failed` and skipped. The reader ends with `handoff-ack-channel-ended` only when `wb-hostd`'s end is closed, on cut control data, or after 16 failed receives in a row. A receive that doesn't fail resets the count. `HandoffReaderTests` covers each case on a real socket pair and checks that a kept copy still closes at its deadline. The proto changed in comments only, with no wire change.
-
-**Choices made, which you can veto:** the bound of 16, and `EAGAIN` counting as a receive that doesn't fail. After a failure the reader reads on in the same wake, so an error that never clears reaches the bound at once. The code review noted that a receive error lasting about a millisecond then uses up the 16 tries and ends the reader. The fix round reworded the comment to say so and kept the behavior. No security review ran, since the issue's component, `wb-vmd`, doesn't call for one.
-
-### `wb-hostd`'s stop test had a broken stand-in, and a stop defect was found
-
-*Tests. 123 lines of tests and their stand-in program. Security: the review found a defect in `wb-hostd`'s stop (SEC13-bounded-resources, SEC10-audit).*
-
-`TestStopBoundsASenderThatIgnoresIt` sometimes waited a full minute. Its stand-in `wb-netd` never sent its version record on the accounting channel, so `wb-hostd` killed it 5 s after the start, without a line in the stand-in's log. Runs take 1.5 to 3.5 s, so only a slowed run failed. The stand-in now sends the record, any early exit fails the test at once, and a failure prints a grouped goroutine dump short enough for the rate limit of the log. The bound the test proves is unchanged (I874). The security review found that `wb-hostd`'s stop waits without a bound for the accounting reader. A compromised `wb-netd` that sends its own end of that channel over another socket held open unread keeps `Stop` waiting forever, so the VM's stop record isn't written. The reviewer reproduced it, and the issue has high priority (I968).
-
-### `app:bundle` checks the tools disk it builds, not merged
-
-*Build script and tests, against `main`, not merged. 84 lines of script, 26 of tests, and 6 lines of spec and agent docs.*
-
-A bundle build on CI put a tools disk into the app that the final check found empty, though the log shows both guest programs signed into its source folder (I952). The cause is one of two unchecked steps: making the image, or attaching it for the check. Now the build attaches the new image and compares every file with `cmp`, and every attach fails unless `hdiutil attach -plist` names one mounted volume at the asked place on its own device. The cleanup detaches by device. A new test pins that the bundle check rejects an empty disk. It fails the build rather than retrying. The next failure then names the step. This is "What needs you" (PR958).
-
-### A `wb-netd` child test waits for the child's first message
-
-*Tests. 96 lines.*
-
-`TestChildHandoffAudit` gave the child `wb-netd` 1 s to send its version record, while `wb-hostd` allows 10 s for the same record. The tests now wait for the record or the child's exit, with a 10 s bound for a hung child only, and share one version check through `nt.Peer.ReadVersionWithin` (I953).
-
-### A `wb-guestd` test program waits for its own signal
-
-*Tests. 43 lines.*
-
-`TestExit/kill-self` saw exit code 2 instead of signal 9. The test program's `kill` of itself returned before the signal took effect, because the kernel delivered it on another thread, and the program went on to its last line, `return 2`. The security reviewer reproduced this 2,853 times in 3,000 runs with the kill from a second thread. The program now waits after the kill and exits 4 if the signal never comes, and the stop test waits for `SIGCONT` the same way (I951).
-
-### A test of `wb-netd`'s build connect waits for the running try
-
-*Tests. 27 lines.*
-
-`TestBuildConnectRefused` read the try count before the first connect's goroutine had started its try. It now waits for the try. A second count after the service stops also catches a refused connect that starts a try late (I870).
-
-## Review findings not resolved
-
-Security, most serious first. The findings on PR966 are on the open pull request, not on the train.
-
-- **Medium, the flagger's limits don't hold (PR966).** A guest's push can make `wb diff` run for hours or out of memory. Alias keys have no size cap (security F13). Flag details have no size cap either, and manifests are read again per change (security F14). Case spellings of one link gave 4 million flags (code F8). A user who interrupts the hang lands without flags. Must-fix, left with the pull request out of rounds.
-- **Medium, an input over a limit hides the files a rule names (PR966, security F15).** 10,001 links next to a changed `.envrc` and `Makefile` return only one `unchecked` flag that names neither. The review rated it a fold, and the finding stays on the pull request.
-- **Medium, an embedded bare repository and unlisted names (PR966, security F7 and F9, code F5).** The flagger doesn't flag some files the host runs. They wait on your decision in "What needs you".
-- **Low, `wb-hostd`'s stop waits forever on a held accounting channel.** The VM's stop record isn't written and the slot never stops. Needs code running in the sandboxed `wb-netd`. (PR965, security F2, I968, high priority)
-- **Low, `wb-proxyd` misses a close after a half-close.** A stream keeps its place under the cap while upstream is silent or doesn't read. (PR963, security F1, I962)
-- **Low, an untested refusal check in `wb-netd`'s build connect.** With the two refusal checks swapped, the tests still pass, so the audit could record the wrong check. PR956's body names it for the next issue of the component, and no issue tracks it. (PR956, security F2)
-- **Low, left as drops with no issue.** On Windows the unread count doesn't check that `WSAIoctl` wrote its 4 bytes (PR959, F3). A later relay over the stream socket that forgets the `ErrPeerClosed` check regresses with no test failing (PR963, F5). The test VM shares the graphics cache channel of T21-shared-graphics-cache with real VMs, a fourth VM inside the accepted risk (PR967, F6). The test clone with an ad hoc signed `wb-vmd` that holds the virtualization entitlement stays in `.scratch` after a run (PR967, F7). `TestChildExitEndsWait` would fail on a runner five times slower than the one that failed I953 (PR964, F2).
-
-Code and docs, left as optional:
-
-| Change | What can go wrong | Tracked |
-|---|---|---|
-| Test data root | CI never compiles the test-only Swift code or the tagged Go file, and `go:test-vm`'s description is wrong | I969 |
-| Test data root | A killed run leaves its VM running, and the next run deletes the bundle it runs from | none |
-| Test data root | The check on the real data folder fails if anything else of Wraith Box runs on the Mac during the test | drop |
-| Stream close | A TLS record cut by `wb-netd`'s close reads as a clean end, a failed `CloseWrite` turns off the check for the stream, and an `end=error` record doesn't log its error | drop |
-| Hand-off ack reader | A receive error lasting about a millisecond ends the reader after 16 tries in one wake, with 15 identical log lines, and the architecture page lost a section name | comment reworded, drop |
-| Unread count | The tests ignore a failed count in setup, script the late TLS ticket, and could flake under heavy load | drop |
-| Risky-path flagger | Links sharing a key and target aren't collapsed, about 35 s at the change limit, and a rewritten link counts twice toward the limit | open, PR966 |
-| `wb-guestd` test | The test program's stop mode waits for `SIGCONT` with no bound, and a comment states the inferred cause as fact | drop |
-| `app:bundle` | A double detach on `SIGINT`, and a window before the traps are set | drop, PR958 |
-
-## Friction
-
-- **The train's CI failed after wave 2 on a deterministic test.** On 123596fd the Windows Go leg failed `TestTestDataDir`, which PR967 added in its fix round so that CI would cover how a test build picks its data folder. A pull request into the train doesn't run the Windows leg, so the train's own run was the first to run it (I970).
-- **A spell failure spread to five pull requests.** The report commit after wave 1 (027073fe) failed `prose:spell` on `FIONREAD` on the train. Every wave 2 pull request branched from it, so the first CI run of PR963, PR964, PR965, PR966, and PR967 failed the Docs check. Each added the word to `cspell-words.txt` on the same line, and PR965 and PR967 needed one more commit each to move it there.
-- **Flaky tests.** `TestExit/kill-self` failed on PR956's macOS leg before PR960 fixed it, and its rerun was cancelled by the next push (I951). `TestRecordsMarginPerMinuteUnderBytes` failed once on PR957's ubuntu leg and passed on a rerun (I961). `TestC11StoppedUnexpectedly` failed once on PR965's macOS leg and passed on a rerun. Its issue names Windows on train 792, so it now fails on macOS too (I815). Each rerun is in the waves' records, and no unrecorded rerun turned up on the campaign's branches.
-- **Long review rounds.** PR966 used both revision rounds and is out of rounds: round 1 had 9 must-fix findings, and round 2 found 3 more in the limits round 1 added. PR959 used both revision rounds, on a must-fix and then a fold of the security review. PR963 and PR965 each took a second code review round.
-- **No Linux host for the reviewers.** The Linux claims of PR959 and PR963 rest on kernel source and the ubuntu CI leg. PR963's code reviewer found the Docker daemon down.
-- **The worktree guard refused the test files of a reviewer.** PR963's security reviewer tried about a dozen times to write Go test files to `.scratch` by heredoc, and the guard refused each as too complex to check. Its findings on the late close and on confinement are from reading, not from runs.
-- **No hand work.** Every wave ran headless, and the permission system refused the manager nothing. The manager session's own spend isn't in the ledger. You allowed picks from V1-M4-claude-end-to-end during wave 1, and neither wave needed it.
-
-## The run
-
-<details>
-<summary>Budget, pull requests, and waves</summary>
-
-Campaign I954, started 2026-12-01 21:58 UTC. Rendered by `scripts/campaign.mjs` (docs/agents/campaigns.md), with the body above from the `train-reporter` agent.
+## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 4.1 | 10 |
-| Dollars | $112.84 | $300.00 |
-| Issues | 10 | 40 |
-| Pull requests | 10 | 40 |
+| Hours since resumed 2026-12-02 04:54 UTC | 2.2 | 10 |
+| Dollars | $161.23 | $300.00 |
+| Issues | 15 | 40 |
+| Pull requests | 15 | 40 |
+
+- Resumed 2026-12-02 04:54 UTC: limits 10 hours, $300.00, 40 issues, 40 pull requests before, 10 hours, $300.00, 40 issues, 40 pull requests after.
+
+## Pull requests
 
 | Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
 |---|---|---|---|---|---|---|
 | PR956 | I870 | test(netd): wait for the running connect's try before counting it | on the train | 1 | none | 1 |
 | PR957 | I751 | fix(swift): skip a failed hand-off ack receive instead of ending the reader | on the train | 1 | S04-02, `vmd.proto` | 9 |
-| PR958 | none | fix(app): fail app:bundle where the tools disk goes wrong | waiting for you (against main) | 1 | S17-01 | 4 |
+| PR958 | none | fix(app): fail app:bundle where the tools disk goes wrong | waiting for you (against `main`) | 1 | S17-01 | 4 |
 | PR959 | I950 | fix(proxyd): count the kept connection's unread socket bytes after a probe times out | on the train | 1 | S07-15, S12-01 | 20 |
 | PR960 | I951 | fix(guestd): wait for the test program's own SIGKILL and SIGSTOP | on the train | 1 | none | 1 |
 | PR963 | I807 | fix(proxyd): close upstream when wb-netd closes a stream's socket outright | on the train | 2 | S07-20, S12-01 | 21 |
@@ -240,10 +34,51 @@ Campaign I954, started 2026-12-01 21:58 UTC. Rendered by `scripts/campaign.mjs` 
 | PR965 | I874 | test(hostd): show both sides when the stop allowance test stalls | on the train | 2 | none | 3 |
 | PR966 | I696 | feat(go): add the risky-path flagger with its S08-09 matching rules | open | 2 | S08-09, `go.mod` | 14 |
 | PR967 | I413 | feat(vmd): give the needs-vm tests a test data root of their own | on the train | 1 | S04-04, S06-05, S17-01 | 28 |
+| PR976 | I970 | fix(diskfmt): take the accepted test data root from t.TempDir | on the train | 1 | none | 2 |
+| PR977 | I971 | ci: run the Windows Go leg on pull requests into a train | on the train | 1 | S02-02, S11, S12-02 | 8 |
+| PR978 | I815 | fix(hostd): log and record a VM's stop before its slot reads stopped | on the train | 2 | none | 5 |
+| PR979 | I968 | fix(hostd): bound the accounting drain once wb-netd exits | on the train | 2 | S04-08, S07-06 | 11 |
+| PR981 | I962 | fix(proxyd): wait for wb-netd's close of a stream's socket after its half-close | on the train | 1 | S07-20, S12-01 | 21 |
 
-- First code review approved: 7 of 10 pull requests.
+## Picks and harness changes
+
+Issues the maintainer picked for this campaign: I815 (2026-12-02 04:54 UTC), I961 (2026-12-02 04:54 UTC), I962 (2026-12-02 04:54 UTC), I968 (2026-12-02 04:54 UTC), I969 (2026-12-02 04:54 UTC), I970 (2026-12-02 04:54 UTC), I971 (2026-12-02 04:54 UTC), I972 (2026-12-02 04:54 UTC).
+
+Pull requests on the train that change a harness path or a dependency manifest:
+
+- PR966 (open, closes I696): `packages/wraithbox-go/go.mod`
+- PR977 (on the train, closes I971): `.github/workflows/ci.yml`, `scripts/ci-changes.mjs`, `scripts/ci-changes.test.mjs`
+
+## Choices to veto
+
+To veto a pull request on the train, comment `veto #<pr>` on PR955.
+
+- PR959: on Windows, wb-proxyd counts unread bytes with SIOCATMARK, then FIONREAD, and a kept connection that once got an urgent byte is always refused (fails closed).
+- PR958: opened against `main` with `Refs #952` rather than `Closes`, because the cause is narrowed to two candidates and not found.
+- PR979: bound the accounting drain after wb-netd exits with a DrainMax, named in S04-08 and S07-06, instead of waiting for every reference to the descriptor to drop.
+- PR981: on Windows, end every raw or pass relay at once on hang-up rather than add a blocking hang-up wait there.
+
+## Waiting for you
+
+- PR966 (I696): out of rounds against the train. Both reviewers still want changes after round 2 (code F8, security F13 and F14): the size limits that S08-09 writes down don't hold. Choose a third round (the lead's recommendation, since the control is false as written) or merge and file the findings as a high-priority issue. Its worktree is kept.
+- From the PR966 reviews, beyond I696's scope: a rule for embedded bare repositories (security F7), and new risky names such as `binding.gyp`, `package.json` `packageManager` and dependencies, and content changes to executables (code F5, security F9). Decide whether these become issues.
+- PR958 (I952): approved and green against `main`. It changes `scripts/app-bundle.sh`, a harness path, so it needs your merge approval. I952 stays open. Its worktree is kept.
+- PR959: the Linux urgent-byte fix is checked against kernel source, and nobody has seen `TestUnreadUrgent` fail without it. wb-proxyd has no Seatbelt profile yet, so SO_NREAD was checked only under `(deny default)`.
+- The report commit after wave 1 failed `prose:spell` on FIONREAD on the train, because the manager pushed it without a spell check. The word reached `cspell-words.txt` with the wave 2 pull requests.
+- I982: AGENTS.md should say that a pull request into a train runs the Windows Go leg (from PR977). It changes an agents-own-control file, so it needs a pull request against `main`.
+- I980 (follow-up from PR981, widened to the WebSocket relay) and I983 (two audit ordering gaps in wb-hostd from the security review of PR978) are `needs-triage`.
+- PR979 (I968): not checked whether the Virtualization framework can hold wb-netd's accounting end, which needs a VM. PR979 makes the stop independent of it.
+- PR978 (I815) and PR977 (I971): the wave lead left PR978 without the security review the merge check needs, and PR977 failing on the I970 bug. The manager ran the security review and merged the train into PR977, then merged both.
+
+## Attended queue
+
+Nothing.
+
+## Health
+
+- First code review approved: 10 of 15 pull requests.
 - Code review rounds per reviewed pull request: 1.3.
-- Follow-ups filed: 4.
+- Follow-ups filed: 7.
 - Flaky tests filed: I961.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
@@ -251,5 +86,4 @@ Campaign I954, started 2026-12-01 21:58 UTC. Rendered by `scripts/campaign.mjs` 
 |---|---|---|---|---|---|
 | 1 | 98 min | $37.96 | 5 | 5 | success |
 | 2 | 127 min | $74.89 | 5 | 5 | success |
-
-</details>
+| 3 | 108 min | $48.39 | 5 | 5 | success |

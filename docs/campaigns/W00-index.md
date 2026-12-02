@@ -21,4 +21,4 @@ report, and it reaches `main` and this site when its train merges.
 | W720-network-floor-mac | Campaign 720: network floor, lane mac | Ended 2026-11-10: The maintainer ended the campaign after wave 4, with the budget left: 7.8 of 12 hours and 119 of 240 dollars |
 | W792-network-floor-mac | Campaign 792: network floor, lane mac | Ended 2026-11-29: The train's CI failed after wave 4 (I815, `TestC11StoppedUnexpectedly` on Windows), so the campaign ended after wave 5, at 7.7 of 12 hours and 254 of 300 dollars |
 | W849-network-floor-mac-2 | Campaign 849: network floor, lane mac, second run | Ended 2026-11-29: The maintainer ended the campaign after wave 3 and I869, which the manager session built outside the waves. |
-| W954-network-floor-mac-3 | Campaign 954: network floor, lane mac, third run | Ended 2026-12-02: The train's CI failed after wave 2: TestTestDataDir from PR967 fails on Windows every time (I970) |
+| W954-network-floor-mac-3 | Campaign 954: network floor, lane mac, third run | Running |
