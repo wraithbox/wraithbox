@@ -528,7 +528,16 @@ Spec: S04-architecture.
   sender for another version record, one with a descriptor, none
   within the version timeout, and one that can't be sent.
   `TestRecvErrorsEndSender` ends it with `fdchan`'s rule as the check,
-  or `accounting-channel-failed`.
+  or `accounting-channel-failed`. Once the sender is gone, over a
+  channel whose sender's end never closes, `TestSenderGoneDrains` and
+  `TestSenderGoneWakesRecv` keep what is queued and stop, logged with
+  `accounting-sender-gone`, and `TestSenderGoneRefusedRecord` still
+  ends the sender for a refused record. `TestSenderGoneDrainBound`
+  stops a drain that never empties after `DrainMax` records, logs the
+  rest as refused, and closes the channel. In `internal/hostd/netdproc`,
+  `TestStopWithAccountingEndInFlight` sees `Stop` return within its
+  bound while a copy of `wb-netd`'s accounting end is in flight in an
+  unread socket, and a write on that copy after the stop fails.
 - **`wb-proxyd`'s control channel** (S07-05-stream-hand-off, "One
   hand-off socket per VM", S04-architecture, "Control channels"). In
   `internal/hostd/egress`, over a fake channel, `TestHandoffAfterAck`

@@ -42,6 +42,11 @@ const (
 	// error that is neither a refusal nor the sender's exit, or the
 	// version record couldn't be sent. It ends the sender.
 	RuleAccountingFailed = "accounting-channel-failed"
+	// RuleSenderGone: the sender of an accounting channel exited or
+	// closed its end, and the reader read what was queued and stopped.
+	// After the exit it reads at most DrainMax records, and leaves the
+	// rest unread (S07-06-name-mapping, "Kept by wb-hostd").
+	RuleSenderGone = "accounting-sender-gone"
 	// RuleControlRefused: wb-hostd refused a message from wb-proxyd on
 	// its control channel. It ends wb-proxyd (S04-architecture, "Control
 	// channels").
@@ -118,4 +123,12 @@ type Conn interface {
 	Recv() (*fdchan.Message, error)
 	SetReadDeadline(t time.Time) error
 	Close() error
+}
+
+// AccountingConn is the reader's end of an accounting channel: a Conn
+// that can also take a queued message without waiting. TryRecv returns
+// fdchan.ErrNoMessage when none is queued.
+type AccountingConn interface {
+	Conn
+	TryRecv() (*fdchan.Message, error)
 }

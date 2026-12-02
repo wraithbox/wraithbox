@@ -13,7 +13,10 @@
 // and runs until it is killed, so wb-hostd's next send on the channel
 // fails. Built with -X main.mode=stray-build, it sends a
 // BuildConnectFailed that answers no BuildConnect, after it
-// acknowledged its first policy.
+// acknowledged its first policy. Built with -X
+// main.mode=accounting-in-flight, it first sends a copy of its end of
+// the accounting channel over its packet transport, and then runs as
+// without a mode.
 package main
 
 import (
@@ -51,7 +54,7 @@ const network = auditv1.EventClass_EVENT_CLASS_NETWORK_ACTIVITY
 const pastAllowance = 2*eventchan.DefaultQueueCap + 2 + 1
 
 // mode is set by the linker: "ignore-stop", "stray-held",
-// "stray-build", "close-control", or empty.
+// "stray-build", "close-control", "accounting-in-flight", or empty.
 var mode string
 
 // strayDelay is how long after the first policy a stray-held flood-netd
@@ -148,6 +151,11 @@ func run(log *slog.Logger) error {
 	// (hostlink.NewAccounting). Without it, a run slower than that was
 	// killed in silence (#874). The deferred close keeps the channel
 	// from being collected and closed while flood-netd runs.
+	if mode == "accounting-in-flight" {
+		if err := sendAccountingAway(log); err != nil {
+			return err
+		}
+	}
 	accounting, err := fdchan.New(os.NewFile(5, "accounting"), egressmsg.MaxRecord)
 	if err != nil {
 		return err
@@ -200,6 +208,18 @@ func run(log *slog.Logger) error {
 	ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
 	defer cancel()
 	return sender.Close(ctx)
+}
+
+// sendAccountingAway sends a copy of its end of the accounting channel,
+// descriptor 5, as SCM_RIGHTS over the packet transport, descriptor 4,
+// whose other end the test holds and doesn't read. The copy in flight
+// keeps the channel connected after flood-netd exits (#968).
+func sendAccountingAway(log *slog.Logger) error {
+	if err := syscall.Sendmsg(4, []byte{0}, syscall.UnixRights(5), nil, 0); err != nil {
+		return err
+	}
+	log.Info("flood-netd sent its accounting end away")
+	return nil
 }
 
 // ignoreStop keeps the sender's queue full until the process is killed,

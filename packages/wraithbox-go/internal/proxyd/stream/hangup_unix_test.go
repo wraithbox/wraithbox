@@ -6,7 +6,9 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/netip"
 	"os"
+	"strconv"
 	"syscall"
 	"testing"
 	"time"
@@ -44,12 +46,14 @@ func unixPair(t *testing.T) (netdEnd, proxydEnd *net.UnixConn) {
 }
 
 // startUnix serves one stream on a socketpair, read through
-// handoff.WatchHangUp as the receiver reads it, and returns wb-netd's
-// end.
+// handoff.WatchHangUp as the receiver reads it, with the relay's wait
+// for wb-netd's close on it, and returns wb-netd's end.
 func (x *harness) startUnix(p *policy.Policy, host string, port uint16) *net.UnixConn {
 	x.t.Helper()
 	netdEnd, proxydEnd := unixPair(x.t)
-	x.startOn(p, host, port, netdEnd, proxydEnd, handoff.WatchHangUp(proxydEnd))
+	watched := handoff.WatchHangUp(proxydEnd)
+	x.watched = watched
+	x.startOn(p, host, port, netdEnd, proxydEnd, watched)
 	return netdEnd
 }
 
@@ -178,5 +182,230 @@ func (s *server) receivedBefore(t *testing.T, n int) string {
 		}
 	}
 	t.Fatalf("the server read %q, want %d bytes", s.got.String(), n)
+	return ""
+}
+
+// TestC02NetdClosedAfterHalfCloseRaw is I962's first case: wb-netd
+// half-closes a raw relay's socket for the guest's FIN, which reaches
+// upstream as a half-close, and then closes it while upstream is silent.
+// No read of the stream's socket runs then: the relay waits on
+// upstream. The relay's wait for wb-netd's close still ends the stream,
+// with stream-peer-closed, so its place under the cap is freed, and
+// closes upstream (S07-20-handoff-sockets, "Stream bounds";
+// SEC13-bounded-resources).
+func TestC02NetdClosedAfterHalfCloseRaw(t *testing.T) {
+	halfClosed := make(chan struct{})
+	probe := make(chan struct{})
+	closed := make(chan bool, 1)
+	srv := newServer(t, func(s *server, c net.Conn) {
+		s.readRest(c)
+		close(halfClosed)
+		<-probe
+		closed <- upstreamClosed(c)
+	})
+	x := newHarness(t, srv.addr())
+	netdEnd := x.startUnix(testPolicy(t), rawHost, rawPort)
+	if _, err := netdEnd.Write([]byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	if err := netdEnd.CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-halfClosed:
+	case <-time.After(waitLong):
+		t.Fatal("the half-close didn't reach upstream")
+	}
+	if err := netdEnd.Close(); err != nil {
+		t.Fatal(err)
+	}
+	how := x.ended()
+	close(probe)
+	if how != "close" {
+		t.Errorf("ended with %q, want close", how)
+	}
+	<-x.done
+	x.wantAllowed(RuleRawAllowed, "end="+handoff.RulePeerClosed, "bytes_up=5")
+	if !<-closed {
+		t.Error("the upstream connection stayed open")
+	}
+}
+
+// TestC02NetdClosedUpstreamNotReading is I962's second case: the guest
+// fills a raw relay toward an upstream that doesn't read, so the relay
+// blocks in its write upstream and reads the stream's socket no more,
+// and then wb-netd closes the socket. The relay's wait sees the close,
+// and the stream and its upstream connection close with
+// stream-peer-closed.
+func TestC02NetdClosedUpstreamNotReading(t *testing.T) {
+	probe := make(chan struct{})
+	closed := make(chan bool, 1)
+	srv := newServer(t, func(_ *server, c net.Conn) {
+		<-probe
+		closed <- upstreamClosed(c)
+	})
+	x := newHarness(t, srv.addr())
+	netdEnd := x.startUnix(testPolicy(t), rawHost, rawPort)
+	fillUntilStalled(t, netdEnd)
+	if err := netdEnd.Close(); err != nil {
+		t.Fatal(err)
+	}
+	how := x.ended()
+	close(probe)
+	if how != "close" {
+		t.Errorf("ended with %q, want close", how)
+	}
+	<-x.done
+	x.wantAllowed(RuleRawAllowed, "end="+handoff.RulePeerClosed)
+	if !<-closed {
+		t.Error("the upstream connection stayed open")
+	}
+}
+
+// fillUntilStalled writes to c until a write makes no progress for a
+// while: every buffer between c and an upstream that doesn't read is
+// full, and the relay's write upstream blocks.
+func fillUntilStalled(t *testing.T, c *net.UnixConn) {
+	t.Helper()
+	chunk := make([]byte, 64<<10)
+	for end := time.Now().Add(waitLong); time.Now().Before(end); {
+		if err := c.SetWriteDeadline(time.Now().Add(300 * time.Millisecond)); err != nil {
+			t.Fatal(err)
+		}
+		_, err := c.Write(chunk)
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			_ = c.SetWriteDeadline(time.Time{})
+			return
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Fatal("the writes to the stream's socket never stalled")
+}
+
+// TestC02HangUpWaitFailedRaw: a raw relay whose wait for wb-netd's
+// close fails, here on a socket WatchHangUp didn't wrap, resets the
+// stream rather than closing it as if wb-netd had, and records the
+// refusal with stream-hangup-wait-failed (fail closed;
+// S07-20-handoff-sockets, "Stream bounds" and "Audit").
+func TestC02HangUpWaitFailedRaw(t *testing.T) {
+	srv := newServer(t, func(s *server, c net.Conn) { s.readRest(c) })
+	x := newHarness(t, srv.addr())
+	netdEnd, proxydEnd := unixPair(t)
+	x.watched = proxydEnd
+	x.startOn(testPolicy(t), rawHost, rawPort, netdEnd, proxydEnd, handoff.WatchHangUp(proxydEnd))
+	x.wantRefused("reset", handoff.RuleHangUpWaitFailed, handoff.CheckHangUpWait, "")
+}
+
+// TestDescriptorsPerStream counts the descriptors a raw relay holds
+// while it waits: its stream's socket, the wait's duplicate of it and
+// its upstream connection, handoff.DescriptorsPerStream
+// (S07-20-handoff-sockets, "Who a failure is charged to"). It counts
+// only descriptors that refer to those two sockets, so a descriptor the
+// runtime or another test opens or closes meanwhile doesn't move the
+// count. wb-netd's end and the server's connection are the test's own,
+// other sockets in the same process.
+func TestDescriptorsPerStream(t *testing.T) {
+	relayAddr := make(chan net.Addr, 1)
+	srv := newServer(t, func(s *server, c net.Conn) {
+		relayAddr <- c.RemoteAddr()
+		s.readRest(c)
+	})
+	x := newHarness(t, srv.addr())
+	netdEnd, proxydEnd := unixPair(t)
+	watched := handoff.WatchHangUp(proxydEnd)
+	x.watched = watched
+	x.startOn(testPolicy(t), rawHost, rawPort, netdEnd, proxydEnd, watched)
+	stream := socketIdentity(t, proxydEnd)
+	if socketIdentity(t, netdEnd) == stream {
+		t.Fatal("fstat doesn't tell the two ends of the socketpair apart")
+	}
+	upstream := (<-relayAddr).String()
+
+	got := 0
+	for end := time.Now().Add(waitLong); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if got = streamDescriptors(t, stream, upstream); got == handoff.DescriptorsPerStream {
+			break
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got = streamDescriptors(t, stream, upstream); got != handoff.DescriptorsPerStream {
+		t.Errorf("%d descriptors refer to the stream's socket and upstream connection, want %d",
+			got, handoff.DescriptorsPerStream)
+	}
+	_ = netdEnd.Close()
+	_ = x.ended()
+	<-x.done
+}
+
+// fileID is what fstat says a descriptor refers to: its device and
+// inode, each of the type Stat_t has on this platform.
+type fileID struct {
+	dev, ino any
+}
+
+// socketIdentity returns the socket c refers to.
+func socketIdentity(t *testing.T, c syscall.Conn) fileID {
+	t.Helper()
+	rc, err := c.SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id fileID
+	var statErr error
+	if err := rc.Control(func(fd uintptr) { id, statErr = fstatID(int(fd)) }); err != nil {
+		t.Fatal(err)
+	}
+	if statErr != nil {
+		t.Fatal(statErr)
+	}
+	return id
+}
+
+// fstatID returns the device and inode fd refers to.
+func fstatID(fd int) (fileID, error) {
+	var st syscall.Stat_t
+	if err := syscall.Fstat(fd, &st); err != nil {
+		return fileID{}, err
+	}
+	return fileID{dev: st.Dev, ino: st.Ino}, nil
+}
+
+// streamDescriptors counts the process's descriptors that refer to the
+// socket stream, or to a TCP socket whose own address is upstream. A
+// descriptor that closes while it counts isn't counted.
+func streamDescriptors(t *testing.T, stream fileID, upstream string) int {
+	t.Helper()
+	entries, err := os.ReadDir("/dev/fd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range entries {
+		fd, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		if id, err := fstatID(fd); err == nil && id == stream {
+			n++
+			continue
+		}
+		if sa, err := syscall.Getsockname(fd); err == nil && sockaddrString(sa) == upstream {
+			n++
+		}
+	}
+	return n
+}
+
+// sockaddrString writes an IPv4 or IPv6 socket address as net.Addr's
+// String does, and returns "" for any other.
+func sockaddrString(sa syscall.Sockaddr) string {
+	switch a := sa.(type) {
+	case *syscall.SockaddrInet4:
+		return net.JoinHostPort(netip.AddrFrom4(a.Addr).String(), strconv.Itoa(a.Port))
+	case *syscall.SockaddrInet6:
+		return net.JoinHostPort(netip.AddrFrom16(a.Addr).Unmap().String(), strconv.Itoa(a.Port))
+	}
 	return ""
 }

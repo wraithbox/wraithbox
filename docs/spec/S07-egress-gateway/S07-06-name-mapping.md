@@ -228,6 +228,21 @@ new run doesn't hold it.
 A channel that fails ends its sender with `accounting-channel-failed`,
 but a sender that closes its own channel isn't ended.
 
+Once `wb-netd` has exited, `wb-hostd` reads what is left in its
+accounting channel until the socket is empty, and then stops reading
+(S04-08-records-and-bounds, "Accounting records"). A copy of
+`wb-netd`'s end that is still open doesn't keep the read going, such
+as one `wb-netd` sent over another socket that nobody reads. So a VM
+stop doesn't wait for it (SEC13-bounded-resources).
+
+Each record read then is checked and kept as one read before the
+exit. The read after the exit is bounded at more records than the
+socket's buffer holds, so only a writer other than the exited
+`wb-netd` can reach the bound. The records past it, and every write
+after the stop, are refused unread. Each stop of the read after the
+exit is logged with `accounting-sender-gone`, whether the socket was
+empty, the sender's end was closed, or the bound was reached.
+
 The decision behind this design, I68, is on S07-05-stream-hand-off.
 
 **Status:** Draft

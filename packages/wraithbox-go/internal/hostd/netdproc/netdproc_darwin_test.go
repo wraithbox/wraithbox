@@ -113,8 +113,9 @@ func build(pkg, name string, set ...string) (string, error) {
 // buildIgnoreStop flood-netd in the mode that ignores the stop,
 // buildStrayHeld flood-netd in the mode that sends a stray
 // HandoffSocketHeld, buildStrayBuild in the mode that sends a stray
-// BuildConnectFailed, and buildCloseControl flood-netd in the mode that
-// closes its control channel, once per test binary.
+// BuildConnectFailed, buildCloseControl flood-netd in the mode that
+// closes its control channel, and buildInFlight in the mode that sends
+// its accounting end away, once per test binary.
 var (
 	buildNetd       = sync.OnceValues(func() (string, error) { return build("../../../cmd/wb-netd", "wb-netd") })
 	buildFlood      = sync.OnceValues(func() (string, error) { return build("./testdata/flood-netd", "flood-netd") })
@@ -129,6 +130,9 @@ var (
 	})
 	buildCloseControl = sync.OnceValues(func() (string, error) {
 		return build("./testdata/flood-netd", "flood-netd-close-control", "main.mode=close-control")
+	})
+	buildInFlight = sync.OnceValues(func() (string, error) {
+		return build("./testdata/flood-netd", "flood-netd-accounting-in-flight", "main.mode=accounting-in-flight")
 	})
 )
 
@@ -611,6 +615,62 @@ func settle(b *syncBuffer) {
 		if m := len(b.String()); m != n {
 			n, since = m, time.Now()
 		}
+	}
+}
+
+// TestStopWithAccountingEndInFlight: a wb-netd that sent a copy of its
+// end of the accounting channel over a socket whose other end stays
+// open and unread, here its packet transport, and then exited, doesn't
+// hold the stop: Stop returns within its bound while the copy is still
+// in flight, and the reader logs its stop with accounting-sender-gone
+// (#968; S04-08-records-and-bounds, "Accounting records";
+// SEC13-bounded-resources).
+func TestStopWithAccountingEndInFlight(t *testing.T) {
+	program, err := buildInFlight()
+	if err != nil {
+		t.Fatalf("build flood-netd: %v", err)
+	}
+	s := newSetup(t, program)
+	run, err := s.start(t.Context(), vm.SlotWork, 1, guestMAC, s.t)
+	if err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, s.log, s.netdLog)
+	}
+	pid := s.pid(t)
+	waitFor(t, s.netdLog, "flood-netd sent its accounting end away")
+	stopped := make(chan struct{})
+	go func() {
+		_ = run.Stop()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(netdproc.DefaultStopTimeout + 5*time.Second):
+		s.dumpAndFail(t, pid, run, "Stop didn't return with the accounting end in flight")
+	}
+	if !strings.Contains(s.log.String(), `"rule":"accounting-sender-gone","decision":"stop"`) {
+		t.Errorf("the reader's stop isn't logged\n%s", s.log)
+	}
+	// The copy was still in flight: it is queued at the end the test
+	// holds.
+	oob := make([]byte, syscall.CmsgSpace(4))
+	_, oobn, _, _, err := syscall.Recvmsg(int(s.guest.Fd()), make([]byte, 1), oob, syscall.MSG_DONTWAIT)
+	if err != nil {
+		t.Fatalf("read the end in flight: %v", err)
+	}
+	msgs, err := syscall.ParseSocketControlMessage(oob[:oobn])
+	if err != nil || len(msgs) != 1 {
+		t.Fatalf("no descriptor in flight: %v", err)
+	}
+	fds, err := syscall.ParseUnixRights(&msgs[0])
+	if err != nil || len(fds) != 1 {
+		t.Fatalf("no descriptor in flight: %v", err)
+	}
+	// wb-hostd closed its end after the drain, so a record written on
+	// the copy now is refused unread.
+	err = syscall.Sendmsg(fds[0], []byte("a record"), nil, nil, 0)
+	_ = syscall.Close(fds[0])
+	if err == nil {
+		t.Fatal("a write on wb-netd's accounting end went through after the stop")
 	}
 }
 
