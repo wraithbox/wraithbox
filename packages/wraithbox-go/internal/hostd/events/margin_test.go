@@ -326,21 +326,31 @@ func TestLateRecordsCountNoMargin(t *testing.T) {
 // records count of the margin starts again each UTC minute, so a sender
 // that sends a few records a minute isn't stopped over the day, and one
 // that passes the margin in one minute is.
+//
+// The receiver writes a record and then counts it, reading the clock
+// for the count (Receiver.accept, countOverrun). So the clock turns the
+// minute after the second count, not when the log holds the second
+// record: a record already in the log may not be counted yet, and a
+// clock moved then would count it in the next minute (#961).
 func TestRecordsMarginPerMinuteUnderBytes(t *testing.T) {
 	s := newSetup()
 	var mu sync.Mutex
-	now := time.Date(2026, 11, 1, 12, 0, 10, 0, time.UTC)
-	s.hub.now = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	start := time.Date(2026, 11, 1, 12, 0, 10, 0, time.UTC)
+	reads := 0
+	s.hub.now = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		reads++
+		if reads <= 2 {
+			return start
+		}
+		return start.Add(time.Minute)
+	}
 	s.hub.margin = margin{records: 2, bytes: 1 << 30}
-	s.log.setWorkBudget(audit.Budget{Rule: audit.RuleBytes, Until: now.Add(12 * time.Hour)})
+	s.log.setWorkBudget(audit.Budget{Rule: audit.RuleBytes, Until: start.Add(12 * time.Hour)})
 	conn := newFakeConn()
 	r := s.hub.Attach(conn, Netd(work), &ender{})
-	seq := send(t, conn, 1, work, 2)
-	waitFor(t, func() bool { return len(s.log.got()) == 2 })
-	mu.Lock()
-	now = now.Add(time.Minute)
-	mu.Unlock()
-	seq = send(t, conn, seq, work, 2)
+	seq := send(t, conn, 1, work, 4)
 	waitFor(t, func() bool { return len(s.log.got()) == 4 })
 	if got := s.log.stopped(); len(got) != 0 {
 		t.Fatalf("stopped %v with 2 records in each minute", got)
@@ -351,6 +361,11 @@ func TestRecordsMarginPerMinuteUnderBytes(t *testing.T) {
 	waitDone(t, r)
 	if got := s.log.stopped(); !slices.Equal(got, []string{workStop}) {
 		t.Fatalf("stops %v, want one %q", got, workStop)
+	}
+	// The stop is logged with the count of the second minute: the fifth
+	// record is its third.
+	if !strings.Contains(s.logText(), "decision=stop-vm") || !strings.Contains(s.logText(), "records_over=3") {
+		t.Fatalf("log has no stop at the third record of a minute:\n%s", s.logText())
 	}
 }
 
