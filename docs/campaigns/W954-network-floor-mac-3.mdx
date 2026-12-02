@@ -7,7 +7,7 @@ description: "wb-proxyd counts a kept connection's unread bytes below TLS and cl
 
 ## Summary
 
-The campaign ran two waves of five on the dedicated Mac, lane mac, two VM slots, on V1-M3-network-floor, and merged eight pull requests into the train, among them a below-TLS probe for kept connections in wb-proxyd (PR959) and the test bundle root of wb-vmd and wb-diskfmt (PR967). The train then failed on Windows in a test PR967 added, so the maintainer resumed the campaign with eight picked bugs that stop or may stop the train. Wave 3 merged five of them: PR976 fixes the Windows failure (I970), PR977 runs the Windows Go leg on pull requests into a train (I971), PR978, PR979 and PR981 fix I815, I968 and I962. The train passes on every leg again, and wave 4 takes the other three picks, I961, I972 and I969. The ledger counts 161 dollars, and the manager session's own spend is not in it.
+The campaign ran two waves of five on the dedicated Mac, lane mac, two VM slots, on V1-M3-network-floor, and merged eight pull requests into the train, among them a below-TLS probe for kept connections in wb-proxyd (PR959) and the test bundle root of wb-vmd and wb-diskfmt (PR967). The train then failed on Windows in a test PR967 added, so the maintainer resumed the campaign with eight picked bugs that stop or may stop the train. Wave 3 merged five of them: PR976 fixes the Windows failure (I970), PR977 runs the Windows Go leg on pull requests into a train (I971), PR978, PR979, and PR981 fix I815, I968, and I962. The train passes on every leg again, and wave 4 takes the other three picks, I961, I972, and I969. The ledger counts 161 dollars, and the manager session's own spend is not in it.
 
 ## Budget
 
@@ -35,7 +35,7 @@ The campaign ran two waves of five on the dedicated Mac, lane mac, two VM slots,
 | PR966 | I696 | feat(go): add the risky-path flagger with its S08-09 matching rules | open | 2 | S08-09, `go.mod` | 14 |
 | PR967 | I413 | feat(vmd): give the needs-vm tests a test data root of their own | on the train | 1 | S04-04, S06-05, S17-01 | 28 |
 | PR976 | I970 | fix(diskfmt): take the accepted test data root from t.TempDir | on the train | 1 | none | 2 |
-| PR977 | I971 | ci: run the Windows Go leg on pull requests into a train | on the train | 1 | S02-02, S11, S12-02 | 8 |
+| PR977 | I971 | Run the Windows Go leg on pull requests into a train | on the train | 1 | S02-02, S11, S12-02 | 8 |
 | PR978 | I815 | fix(hostd): log and record a VM's stop before its slot reads stopped | on the train | 2 | none | 5 |
 | PR979 | I968 | fix(hostd): bound the accounting drain once wb-netd exits | on the train | 2 | S04-08, S07-06 | 11 |
 | PR981 | I962 | fix(proxyd): wait for wb-netd's close of a stream's socket after its half-close | on the train | 1 | S07-20, S12-01 | 21 |
@@ -55,7 +55,7 @@ To veto a pull request on the train, comment `veto #<pr>` on PR955.
 
 - PR959: on Windows, wb-proxyd counts unread bytes with SIOCATMARK, then FIONREAD, and a kept connection that once got an urgent byte is always refused (fails closed).
 - PR958: opened against `main` with `Refs #952` rather than `Closes`, because the cause is narrowed to two candidates and not found.
-- PR979: bound the accounting drain after wb-netd exits with a DrainMax, named in S04-08 and S07-06, instead of waiting for every reference to the descriptor to drop.
+- PR979: bound the accounting drain after wb-netd exits with a DrainMax, named in S04-08 and S07-06.
 - PR981: on Windows, end every raw or pass relay at once on hang-up rather than add a blocking hang-up wait there.
 
 ## Waiting for you
@@ -67,7 +67,7 @@ To veto a pull request on the train, comment `veto #<pr>` on PR955.
 - The report commit after wave 1 failed `prose:spell` on FIONREAD on the train, because the manager pushed it without a spell check. The word reached `cspell-words.txt` with the wave 2 pull requests.
 - I982: AGENTS.md should say that a pull request into a train runs the Windows Go leg (from PR977). It changes an agents-own-control file, so it needs a pull request against `main`.
 - I980 (follow-up from PR981, widened to the WebSocket relay) and I983 (two audit ordering gaps in wb-hostd from the security review of PR978) are `needs-triage`.
-- PR979 (I968): not checked whether the Virtualization framework can hold wb-netd's accounting end, which needs a VM. PR979 makes the stop independent of it.
+- PR979 (I968): not checked whether the Virtualization framework can delay the end of wb-netd's accounting, which needs a VM. PR979 makes the stop independent of it.
 - PR978 (I815) and PR977 (I971): the wave lead left PR978 without the security review the merge check needs, and PR977 failing on the I970 bug. The manager ran the security review and merged the train into PR977, then merged both.
 
 ## Attended queue

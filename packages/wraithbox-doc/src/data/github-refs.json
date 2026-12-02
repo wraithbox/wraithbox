@@ -5941,7 +5941,7 @@
 	"977": {
 		"kind": "pr",
 		"state": "merged",
-		"title": "ci: run the Windows Go leg on pull requests into a train",
+		"title": "Run the Windows Go leg on pull requests into a train",
 		"summary": "A builder's pull request into a campaign train now runs the Go tests on Windows when it changes Go."
 	},
 	"978": {
