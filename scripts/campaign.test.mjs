@@ -20,6 +20,7 @@ import {
 	onlyOf,
 	parseArgs,
 	pickedIssues,
+	pickRecords,
 	picksChanged,
 	removePicks,
 	resumeRefusal,
@@ -27,6 +28,7 @@ import {
 	readWaveFile,
 	resumeLedger,
 	spentOf,
+	startRefusal,
 	waveEnv,
 	waveOk,
 	wavePrompt,
@@ -196,10 +198,33 @@ describe('waveOk and picksChanged', () => {
 		expect(waveOk({ ...wave({}), allowance: { size: 1, usd: 1, until: 'soon' } })).toBe(false);
 		expect(waveOk({ ...wave({}), costEstimated: 'no' })).toBe(false);
 	});
-	test('names the picks added and removed during a wave', () => {
+	test('a pick record must name its issue in its branch', () => {
+		expect(waveOk(wave({ picks: [{ issue: 970, pr: 975, branch: 'fix/970-testdata' }] }))).toBe(true);
+		expect(waveOk(wave({ picks: [{ issue: 971, pr: 975, branch: 'fix/970-testdata' }] }))).toBe(false);
+		expect(waveOk(wave({ picks: [{ issue: 970, pr: 975, branch: 'fix/970-x --merge' }] }))).toBe(false);
+		expect(waveOk({ ...wave({}), picks: 'x' })).toBe(false);
+	});
+	test('names the picks and the earlier pick records added and removed during a wave', () => {
 		const at = start.toISOString();
-		expect(picksChanged([{ issue: 1, at }, { issue: 2, at }], [{ issue: 2, at }, { issue: 3, at }])).toEqual({ added: [3], removed: [1] });
-		expect(picksChanged(undefined, undefined)).toEqual({ added: [], removed: [] });
+		const rec = { issue: 2, pr: 9, branch: 'fix/2-x' };
+		const before = /** @type {any} */ ({ picked: [{ issue: 1, at }, { issue: 2, at }], waves: [wave({ picks: [] })] });
+		const after = /** @type {any} */ ({ picked: [{ issue: 2, at }, { issue: 3, at }], waves: [wave({ picks: [rec] }), wave({ k: 2, picks: [{ issue: 3, pr: 10, branch: 'fix/3-y' }] })] });
+		expect(picksChanged(before, after)).toEqual({ added: [3], removed: [1], recordsAdded: ['2:9:fix/2-x'], recordsRemoved: [] });
+		const none = /** @type {any} */ ({ waves: [] });
+		expect(picksChanged(none, none)).toEqual({ added: [], removed: [], recordsAdded: [], recordsRemoved: [] });
+	});
+	test('the prompt carries the pick records of issues still picked', () => {
+		const ledger = newLedger(954, {}, start);
+		addPicks(ledger, [970], start);
+		ledger.waves.push(wave({ picks: [{ issue: 970, pr: 975, branch: 'fix/970-testdata' }, { issue: 961, pr: 976, branch: 'fix/961-x' }] }));
+		expect(pickRecords(ledger)).toEqual(['970:975:fix/970-testdata']);
+		const allowance = { size: 4, usd: 100, until: hoursLater(12).toISOString() };
+		expect(wavePrompt(ledger, allowance, {}, 'f').endsWith('--picked 970 --pick-records 970:975:fix/970-testdata')).toBe(true);
+	});
+	test('start refuses a campaign directory that holds a wave file or record', () => {
+		expect(startRefusal(['narrative.json'])).toBeNull();
+		expect(startRefusal(['wave-1.json'])).toBe('wave-1.json');
+		expect(startRefusal(['record-wave-2.json'])).toBe('record-wave-2.json');
 	});
 });
 
@@ -226,7 +251,7 @@ describe('wave --only', () => {
 			`/wave 5 --campaign 954 --train train/954 --lane mac --vm-slots 2 --until ${allowance.until} --wave-file /w/wave-3.json --only 970,815 --picked 815,961,970`,
 		);
 		// 970 is numbered above the campaign issue: the dispatcher takes it
-		// because it is on --picked (the wave skill, "Campaign mode").
+		// because it is on --only (the wave skill, "Campaign mode").
 		expect(prompt).toContain('--only 970,815');
 	});
 	test('a prompt with picks but no --only still names the picks for the merge check', () => {
@@ -345,11 +370,15 @@ describe('readSession', () => {
 		expect(readSession('not json', false, allowance)).toMatchObject({ costUsd: 50, costEstimated: true, ended: 'no output' });
 		expect(readSession('{"subtype":"success"}', false, allowance)).toMatchObject({ costUsd: 50, costEstimated: true });
 	});
+	test('a cost the ledger check would refuse counts as estimated', () => {
+		expect(readSession('{"total_cost_usd":-5}', false, allowance)).toMatchObject({ costUsd: 50, costEstimated: true });
+		expect(readSession('{"total_cost_usd":1e999}', false, allowance)).toMatchObject({ costUsd: 50, costEstimated: true });
+	});
 });
 
 describe('readWaveFile and campaignPrs', () => {
 	test('keeps only positive whole numbers', () => {
-		expect(readWaveFile('{"issues":[1,"2",-3,4.5,5],"prs":[9]}')).toEqual({ issues: [1, 5], prs: [9], picks: [], missing: false });
+		expect(readWaveFile('{"issues":[1,"2",-3,4.5,5,1e300],"prs":[9]}')).toEqual({ issues: [1, 5], prs: [9], picks: [], missing: false });
 	});
 	test('keeps a pick record only when its branch names its issue', () => {
 		const picks = [

@@ -59,6 +59,7 @@ const HOUR_MS = 60 * 60 * 1000;
  * @property {number[]} issues
  * @property {number[]} prs
  * @property {string} result the session's final text, cut short
+ * @property {Assigned[]} [picks] the pull request and branch of each picked issue, from the wave file
  * @typedef {{ issue: number, at: string }} Pick
  * @typedef {{ at: string, from: Limits, limits: Limits }} Resume
  * @typedef {object} Ledger
@@ -253,6 +254,14 @@ const time = (v) => typeof v === 'string' && ISO_TIME.test(v) && !Number.isNaN(D
 const limitsOk = (l) => !!l && ['hours', 'usd', 'issues', 'prs'].every((k) => positive(l[k]));
 /** @param {unknown} v */
 const numberList = (v) => Array.isArray(v) && v.every(issueNumber);
+/**
+ * Whether a pick record is well formed: issue and pull request numbers,
+ * and a branch that names its issue, as `<type>/<issue>-<slug>`.
+ * @param {any} a
+ */
+const assignedOk = (a) =>
+	!!a && issueNumber(a.issue) && issueNumber(a.pr) && typeof a.branch === 'string' &&
+	new RegExp(`^[a-z]+/${a.issue}-[a-z0-9-]+$`).test(a.branch);
 /** @param {any} a */
 const allowanceOk = (a) => !!a && Number.isSafeInteger(a.size) && a.size >= 0 && Number.isFinite(a.usd) && time(a.until);
 
@@ -265,6 +274,7 @@ export function waveOk(w) {
 	if (!time(w.startedAt) || !time(w.endedAt) || !allowanceOk(w.allowance)) return false;
 	if (!Number.isFinite(w.costUsd) || w.costUsd < 0 || typeof w.costEstimated !== 'boolean') return false;
 	if (typeof w.ended !== 'string' || typeof w.result !== 'string') return false;
+	if (w.picks !== undefined && !(Array.isArray(w.picks) && w.picks.every(assignedOk))) return false;
 	return numberList(w.issues) && numberList(w.prs);
 }
 
@@ -372,6 +382,8 @@ export function wavePrompt(ledger, allowance, flags, waveFile) {
 	if (only) parts.push(`--only ${only.join(',')}`);
 	const picked = pickedIssues(ledger);
 	if (picked.length) parts.push(`--picked ${picked.join(',')}`);
+	const records = pickRecords(ledger);
+	if (records.length) parts.push(`--pick-records ${records.join(',')}`);
 	return parts.join(' ');
 }
 
@@ -424,10 +436,13 @@ export function readSession(stdout, timedOut, allowance) {
 	} catch {
 		out = null;
 	}
-	const cost = out && typeof out.total_cost_usd === 'number' ? out.total_cost_usd : null;
+	// The same test as waveOk: a cost that isn't a finite, non-negative
+	// number counts as no cost, and the allowance is counted instead.
+	const given = out?.total_cost_usd;
+	const cost = Number.isFinite(given) && given >= 0 ? given : null;
 	const ended = timedOut ? 'timeout' : out ? String(out.subtype ?? 'unknown') : 'no output';
 	return {
-		costUsd: cost ?? allowance.usd,
+		costUsd: cost ?? Math.max(0, allowance.usd),
 		costEstimated: cost === null,
 		ended,
 		result: String(out?.result ?? '').slice(0, 2000),
@@ -440,15 +455,6 @@ export function readSession(stdout, timedOut, allowance) {
  */
 
 /**
- * Whether a wave file's `picks` entry is well formed: the branch names
- * its issue, as `<type>/<issue>-<slug>`.
- * @param {any} a
- */
-const assignedOk = (a) =>
-	!!a && issueNumber(a.issue) && issueNumber(a.pr) && typeof a.branch === 'string' &&
-	new RegExp(`^[a-z]+/${a.issue}-[a-z0-9-]+$`).test(a.branch);
-
-/**
  * The issues and pull requests a wave wrote to its wave file, and the
  * pull request and branch of each picked issue, or none.
  * @param {string} text
@@ -458,7 +464,7 @@ export function readWaveFile(text) {
 	try {
 		const data = JSON.parse(text);
 		const numbers = (/** @type {unknown} */ list) =>
-			Array.isArray(list) ? list.filter((n) => Number.isInteger(n) && n > 0) : [];
+			Array.isArray(list) ? list.filter(issueNumber) : [];
 		const picks = Array.isArray(data.picks) ? data.picks.filter(assignedOk) : [];
 		return { issues: numbers(data.issues), prs: numbers(data.prs), picks, missing: false };
 	} catch {
@@ -467,18 +473,44 @@ export function readWaveFile(text) {
 }
 
 /**
- * The picks added and removed between two ledger reads. During a wave
- * only the manager's own `pick` and `unpick` should change them, so the
- * manager matches this against its commands (docs/agents/campaigns.md,
- * "Picks").
- * @param {Pick[] | undefined} before @param {Pick[] | undefined} after
+ * The pick records of the ledger's waves, for the issues still picked,
+ * as `issue:pr:branch`. The train merge check reads these from the wave
+ * prompt and nothing else (docs/agents/campaigns.md, "What may ride the
+ * train").
+ * @param {Ledger} ledger
+ */
+export function pickRecords(ledger) {
+	const picked = new Set(pickedIssues(ledger));
+	const records = ledger.waves
+		.flatMap((w) => w.picks ?? [])
+		.filter((a) => picked.has(a.issue))
+		.map((a) => `${a.issue}:${a.pr}:${a.branch}`);
+	return [...new Set(records)];
+}
+
+/** @param {Ledger} ledger @param {number} waves the waves to look at */
+const recordsOf = (ledger, waves) =>
+	new Set(ledger.waves.slice(0, waves).flatMap((w) => (w.picks ?? []).map((a) => `${a.issue}:${a.pr}:${a.branch}`)));
+
+/**
+ * The picks, and the pick records of earlier waves, added and removed
+ * between two ledger reads. During a wave only the manager's own `pick`
+ * and `unpick` should change the picks, and nothing should change the
+ * records, so the manager matches this against its commands
+ * (docs/agents/campaigns.md, "Picks").
+ * @param {Ledger} before @param {Ledger} after
  */
 export function picksChanged(before, after) {
-	const was = new Set((before ?? []).map((p) => p.issue));
-	const is = new Set((after ?? []).map((p) => p.issue));
+	const was = new Set(pickedIssues(before));
+	const is = new Set(pickedIssues(after));
+	const waves = Math.min(before.waves.length, after.waves.length);
+	const recordsWere = recordsOf(before, waves);
+	const recordsAre = recordsOf(after, waves);
 	return {
 		added: [...is].filter((n) => !was.has(n)),
 		removed: [...was].filter((n) => !is.has(n)),
+		recordsAdded: [...recordsAre].filter((r) => !recordsWere.has(r)),
+		recordsRemoved: [...recordsWere].filter((r) => !recordsAre.has(r)),
 	};
 }
 
@@ -592,6 +624,16 @@ function status(ledger, now) {
 	};
 }
 
+/**
+ * The first wave file or wave record among a campaign directory's file
+ * names, or null. A campaign that ran a wave keeps its ledger, and
+ * `start` over it would give new limits and no spend.
+ * @param {string[]} names
+ */
+export function startRefusal(names) {
+	return names.find((n) => /^(record-)?wave-[0-9]+\.json$/.test(n)) ?? null;
+}
+
 /** @param {Ledger} ledger @param {Record<string, string>} flags */
 function runWave(ledger, flags) {
 	if (waveRunning(ledger.campaign)) throw new Error(`a wave of campaign ${ledger.campaign} is running`);
@@ -633,7 +675,7 @@ function runWave(ledger, flags) {
 	// Keep the wave's record on its own first, so a ledger that fails its
 	// check below doesn't lose the wave's cost and counts.
 	const recordFile = path.join(campaignDir(ledger.campaign), `record-wave-${k}.json`);
-	fs.writeFileSync(recordFile, `${JSON.stringify(wave, null, '\t')}\n`);
+	fs.writeFileSync(recordFile, `${JSON.stringify({ ...wave, picks: made.picks }, null, '\t')}\n`);
 	// Read the ledger again: a `pick` or `unpick` during the wave changed
 	// it, and saving the copy from before the wave would undo that.
 	let fresh;
@@ -642,13 +684,22 @@ function runWave(ledger, flags) {
 	} catch (err) {
 		throw new Error(`${/** @type {Error} */ (err).message}. The wave's record is in ${recordFile}`);
 	}
-	fresh.waves.push(wave);
+	// Keep only the records of issues still picked. A record is what lets
+	// a later wave merge a picked issue's harness change into the train.
+	const picked = new Set(pickedIssues(fresh));
+	fresh.waves.push({ ...wave, picks: made.picks.filter((a) => picked.has(a.issue)) });
+	// Never save a ledger the next command would refuse.
+	try {
+		checkLedger(JSON.parse(JSON.stringify(fresh)), ledger.campaign);
+	} catch (err) {
+		throw new Error(`${/** @type {Error} */ (err).message}. The wave's record is in ${recordFile}`);
+	}
 	saveLedger(fresh);
 	const after = status(fresh, new Date());
 	return {
 		started: true,
-		wave: { ...wave, waveFileMissing: made.missing, picks: made.picks },
-		picksChanged: picksChanged(ledger.picked, fresh.picked),
+		wave: { ...fresh.waves.at(-1), waveFileMissing: made.missing },
+		picksChanged: picksChanged(ledger, fresh),
 		spent: after.spent,
 		stop: after.stop,
 	};
@@ -706,6 +757,8 @@ export function main(argv) {
 	if (command === 'start') {
 		const file = path.join(campaignDir(campaign), 'ledger.json');
 		if (fs.existsSync(file)) throw new Error(`a ledger exists at ${file}; resume instead of starting again`);
+		const leftover = startRefusal(fs.existsSync(campaignDir(campaign)) ? fs.readdirSync(campaignDir(campaign)) : []);
+		if (leftover) throw new Error(`campaign ${campaign} has ${leftover} without a ledger; it ran before, so a new start would reset its spend`);
 		const ledger = newLedger(campaign, flags, new Date());
 		saveLedger(ledger);
 		return { started: true, ledger };
