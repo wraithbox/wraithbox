@@ -5844,7 +5844,7 @@
 	},
 	"961": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: TestRecordsMarginPerMinuteUnderBytes fails once with event-budget-ignored on ubuntu CI",
 		"summary": "TestRecordsMarginPerMinuteUnderBytes in internal/hostd/events failed once on the Go (ubuntu-26.04) leg of PR #957, whose diff changes no Go code (one Swift doc comment on top of the #751 work):"
 	},
@@ -5892,7 +5892,7 @@
 	},
 	"969": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "ci: build and lint the test data root code of wb-vmd and wb-diskfmt, and update go:test-vm's description",
 		"summary": "Follow-up from #413 (reviews of #967: code F1, F2, F3 and security F2, F5)."
 	},
@@ -5910,7 +5910,7 @@
 	},
 	"972": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: TestPlaceRefusedWithSession fails TempDir cleanup, a fixture goroutine outlives the test",
 		"summary": "TestPlaceRefusedWithSession (packages/wraithbox-go/internal/hostd/hostservice/session_unix_test.go:631) failed once on the Go (ubuntu-26.04) leg of #865 (#676), and a rerun passed:"
 	},
@@ -5979,5 +5979,23 @@
 		"state": "open",
 		"title": "hostd: record a VM's stop before giving its slot back in abortStart and Stop",
 		"summary": "Two low-severity audit ordering gaps in internal/hostd/vm, found by the security review of #978 (#815)."
+	},
+	"984": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "test(hostd): turn the margin test's minute after the count, not the write",
+		"summary": "A test of the audit margin failed now and then because it moved its fake clock a moment too early."
+	},
+	"985": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "Build and lint the test data root code in CI",
+		"summary": "The test-only builds that let the VM test run under a data root of its own were compiled only by that attended VM test, so a refactor could break them and stay green until the next VM run."
+	},
+	"986": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(go): wait for hostservice test handlers before cleanup",
+		"summary": "A host-service test sometimes failed after its checks passed, because removing the test's temporary directory found a file that had just appeared in it."
 	}
 }
