@@ -2,8 +2,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"log/slog"
-	"strings"
 	"testing"
 )
 
@@ -12,20 +12,32 @@ import (
 // the root it takes (S06-05-disks, "Test data root").
 func TestTestDataDir(t *testing.T) {
 	for _, root := range []string{"", "relative/data", "./data"} {
-		var out bytes.Buffer
-		if got, err := testDataDir(slog.New(slog.NewJSONHandler(&out, nil)), root); err == nil || got != "" {
-			t.Errorf("test data root %q: testDataDir = %q, %v; want a refusal", root, got, err)
-		}
-		if out.Len() != 0 {
-			t.Errorf("test data root %q: logged %s for a root it refused", root, out.String())
-		}
+		requireRefused(t, root)
 	}
+	// t.TempDir is absolute on every GOOS: on Windows it has a volume,
+	// which filepath.IsAbs needs there.
+	root := t.TempDir()
 	var out bytes.Buffer
-	const root = "/scratch/data"
 	if got, err := testDataDir(slog.New(slog.NewJSONHandler(&out, nil)), root); err != nil || got != root {
 		t.Errorf("testDataDir = %q, %v; want %q", got, err, root)
 	}
-	if !strings.Contains(out.String(), `"data":"`+root+`"`) {
-		t.Errorf("testDataDir logged %s, want the root", out.String())
+	// Decode the record rather than match its text: JSON escapes the
+	// backslashes of a Windows path.
+	var record struct{ Data string }
+	if err := json.Unmarshal(out.Bytes(), &record); err != nil || record.Data != root {
+		t.Errorf("testDataDir logged %s (%v), want the root %q", out.String(), err, root)
+	}
+}
+
+// requireRefused fails the test unless testDataDir refuses root and
+// logs nothing for it.
+func requireRefused(t *testing.T, root string) {
+	t.Helper()
+	var out bytes.Buffer
+	if got, err := testDataDir(slog.New(slog.NewJSONHandler(&out, nil)), root); err == nil || got != "" {
+		t.Errorf("test data root %q: testDataDir = %q, %v; want a refusal", root, got, err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("test data root %q: logged %s for a root it refused", root, out.String())
 	}
 }
