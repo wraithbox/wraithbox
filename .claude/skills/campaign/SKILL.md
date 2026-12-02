@@ -108,8 +108,10 @@ that isn't picked, or more issues than the wave's size.
    and pull requests, and `stop`. `waveFileMissing: true`, a session that
    ended other than `success`, or `costEstimated: true` goes on the
    report's `waiting` list. `picksChanged` lists the picks added and
-   removed while the wave ran. Match each against the `pick` and
-   `unpick` commands you ran in that time. Put any other on the report's
+   removed while the wave ran, and the earlier waves' pick records
+   (`recordsAdded`, `recordsRemoved`), which nothing should change.
+   Match each pick against the `pick` and `unpick` commands you ran in
+   that time. Put any other change on the report's
    `waiting` list, and leave it in place for the maintainer: only they
    say whether it stays. When the ledger fails its check after the
    wave, the error names `record-wave-<k>.json`, which holds the wave's

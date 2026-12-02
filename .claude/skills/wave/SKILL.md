@@ -1,7 +1,7 @@
 ---
 name: wave
 description: Run Wraith Box waves as one run. Opens a run issue, picks each wave of ready, unblocked issues from the current milestone (spikes first), hands it to a wave-lead agent, merges what the maintainer's standing approval covers, and repeats until a stop condition.
-argument-hint: "[size] [waves N] [lane any|mac] [merge] [milestone M<n>] [only N,N,...] [area LABEL] [resume N] | campaign mode: [size] campaign N train B lane L vm-slots K until T wave-file F [only N,N,...] [picked N,N,...]"
+argument-hint: "[size] [waves N] [lane any|mac] [merge] [milestone M<n>] [only N,N,...] [area LABEL] [resume N] | campaign mode: [size] campaign N train B lane L vm-slots K until T wave-file F [only N,N,...] [picked N,N,...] [pick-records I:P:B,...]"
 disable-model-invocation: true
 ---
 
@@ -34,7 +34,8 @@ start. Don't ask the maintainer anything until the run ends.
   contention instead of avoiding it ("Pick", step 4).
 - `--area`: pick only issues with this `area:` or `comp:` label.
 - `--campaign`, `--train`, `--vm-slots`, `--until`, `--wave-file`,
-  `--picked`: campaign mode, set by `scripts/campaign.mjs` and never
+  `--picked`, `--pick-records`: campaign mode, set by
+  `scripts/campaign.mjs` and never
   typed by the maintainer ("Campaign mode"). In campaign mode the script
   sets `--only` too, and only with picked issues.
 - `--resume`: continue the open run with this issue number, with the
@@ -272,26 +273,22 @@ above holds, except:
     `go.mod` change does.
   - The `harness` greps, the `vale` grep and the `modules` commands
     don't print anything. Or every issue in the `closes` list is on
-    `--picked` and `OPEN`, and has a pick record (below) whose `pr` is
-    `<n>` and whose `branch` equals `branch` (`campaigns.md`, "What may
-    ride the train"). A builder writes the `Closes` line. The record
-    ties the pull request to the picked issue you dispatched it for.
-    Then the pull request may ride, and the report names it.
+    `--picked` and `OPEN`, `branch` matches `^[a-z]+/<issue>-[a-z0-9-]+$`,
+    and the issue has a pick record (below) whose `pr` is `<n>` and
+    whose `branch` equals `branch` (`campaigns.md`, "What may ride the
+    train"). A builder writes the `Closes` line. The record ties the
+    pull request to the picked issue you dispatched it for. Then the
+    pull request may ride, and the report names it.
   - The conditions of "Each wave", step 4 hold. The file list and the
     label conditions are the exceptions. Ignore the `issues` field: GitHub fills it
     only for pull requests into `main`.
 
   A pick record is the pull request and branch you gave a picked issue.
   This wave's come from step 5 of "Pick" and the lead's report. Earlier
-  waves' are in the `picks` list of their wave files, beside
-  `--wave-file`:
-
-  ```bash
-  jq -c '.picks[]? | select(.issue == <issue>)' "$(dirname <wave-file>)"/wave-[0-9]*.json
-  ```
-
-  Only these records count. A branch name alone, a pull request body
-  or a comment doesn't.
+  waves' are on `--pick-records`, as `<issue>:<pr>:<branch>`, from the
+  ledger, where the script kept them after it checked them. Only these
+  records count. Never read one from a wave file, a branch name, a pull
+  request body, or a comment.
 
   Then merge with `gh pr merge <n> --rebase --match-head-commit <head>`,
   and for each issue in the `closes` list:
@@ -335,8 +332,8 @@ above holds, except:
   `picks` holds each picked issue of the wave that has a pull request,
   with the branch from "Pick", step 5, and the number of the pull
   request the lead reported. In a campaign, list every picked issue's
-  pull request, open ones included. The merge check of a later wave
-  reads them.
+  pull request, open ones included. The script checks them, keeps them
+  in the ledger, and passes them to later waves on `--pick-records`.
 
   `findings` and `reruns` come from the lead's `Findings left` and
   `Reruns` lines. A finding's `issue` is the follow-up filed for it, or
