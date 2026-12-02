@@ -216,8 +216,9 @@ The other records are malformed (`accounting-record-malformed`) when:
 
 The wildcard budget is at most 65,534, one below that bound. A policy
 file with a larger one is refused with `policy-value-invalid`, and an
-effective policy with `policy-bound`. `wb-hostd`'s set
-can hold a name its daemon didn't count: a debit written across a
+effective policy with `policy-bound`.
+
+`wb-hostd`'s set can hold a name its daemon didn't count: a debit written across a
 period start (S07-03-dns, "Wildcard budget"), or a name `wb-proxyd`
 refused after `wb-hostd` kept it ("Wildcard budget, second layer").
 Several can land between `wb-hostd`'s clear of the set and the daemon
