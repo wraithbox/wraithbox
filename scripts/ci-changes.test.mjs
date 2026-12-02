@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ALLOWED_SYMLINKS, changedFiles, checkSymlinks, classify, decide, detect, detectWithGit, fetchPassedRuns, RunAll, full, GATED, globToRegExp, lastPassed, pushFiles, RULES, verdict } from './ci-changes.mjs';
+import { ALLOWED_SYMLINKS, changedFiles, checkSymlinks, classify, decide, detect, detectWithGit, fetchPassedRuns, RunAll, full, GATED, globToRegExp, lastPassed, pushFiles, RULES, verdict, windows } from './ci-changes.mjs';
 
 /** @param {string[]} files */
 const jobsFor = (files) => [...decide(files).jobs].sort();
@@ -454,58 +454,65 @@ describe('detect', () => {
 
 	test('a pull request turns on the jobs its files need', () => {
 		const { log, outputs } = detect({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'feat/1-x', GITHUB_BASE_REF: 'main' }, prFiles);
-		expect(outputs).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=false', 'actions=false', 'vuln=true', 'scripts=false', 'full=false']);
+		expect(outputs).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=false', 'actions=false', 'vuln=true', 'scripts=false', 'full=false', 'windows=false']);
 		expect(log).toEqual([
 			'packages/wraithbox-go/a.go: go bundle vuln (packages/wraithbox-go/**)',
-			'full=false: head "feat/1-x" into base "main" is not a train\'s pull request into main (fuzz smoke and Windows Go leg, #753)',
+			'full=false: head "feat/1-x" into base "main" is not a train\'s pull request into main (fuzz smoke, #753)',
+			'windows=false: head "feat/1-x" into base "main" is not a train\'s pull request into main, and base "main" is not a train (Windows Go leg, #753, #971)',
 		]);
+	});
+
+	test("a builder's pull request into a train turns on the Windows leg but not full", () => {
+		const { log, outputs } = detect({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'feat/1-x', GITHUB_BASE_REF: 'train/954' }, prFiles);
+		expect(outputs).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=false', 'actions=false', 'vuln=true', 'scripts=false', 'full=false', 'windows=true']);
+		expect(log.at(-1)).toBe('windows=true: base "train/954" is a train (Windows Go leg, #753, #971)');
 	});
 
 	test('a pull request that changes only a daemon package turns on the bundle steps', () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'pull_request' }, () => ['packages/wraithbox-go/internal/hostd/session.go']);
-		expect(outputs).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=false', 'actions=false', 'vuln=true', 'scripts=false', 'full=false']);
+		expect(outputs).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=false', 'actions=false', 'vuln=true', 'scripts=false', 'full=false', 'windows=false']);
 	});
 
 	test("a train's pull request into main turns on full, and lists its files", () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'train/720', GITHUB_BASE_REF: 'main' }, () => ['docs/a.md']);
-		expect(outputs).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false', 'full=true']);
+		expect(outputs).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false', 'full=true', 'windows=true']);
 	});
 
 	test.each(['workflow_dispatch', 'schedule', undefined])('event %p runs every job without listing files', (event) => {
 		const { log, outputs } = detect({ GITHUB_EVENT_NAME: event }, () => {
 			throw new Error('listed files for an event other than pull_request or push');
 		});
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true', 'windows=true']);
 		expect(log[0]).toEndWith('is neither pull_request nor push: every job');
 		expect(log[1]).toStartWith('full=true: event ');
 	});
 
 	test('a docs-only push turns on only the docs site, and keeps full', () => {
 		const { log, outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => ['docs/a.md']);
-		expect(outputs).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false', 'full=true']);
+		expect(outputs).toEqual(['go=false', 'swift=false', 'bundle=false', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false', 'full=true', 'windows=true']);
 		expect(log[0]).toBe('docs/a.md: docs (docs/**, **/*.md)');
 	});
 
 	test('a push that changes a workflow runs every job', () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => ['docs/a.md', '.github/workflows/ci.yml']);
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true', 'windows=true']);
 	});
 
 	test('a push with a file no rule matches runs every job', () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => ['LICENSE']);
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true', 'windows=true']);
 	});
 
 	test('a push with no changed file runs every job', () => {
 		const { outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => []);
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true', 'windows=true']);
 	});
 
 	test('an error listing the files of a push runs every job, and says why', () => {
 		const { log, outputs } = detect({ GITHUB_EVENT_NAME: 'push' }, () => {
 			throw new Error('before is not a commit ID');
 		});
-		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true']);
+		expect(outputs).toEqual(['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true', 'windows=true']);
 		expect(log[0]).toBe('cannot list the files of the push (before is not a commit ID): every job');
 	});
 
@@ -589,7 +596,7 @@ describe('the push diff from the last passed commit', () => {
 		expect(outputs.slice(0, 7)).toEqual(['go=false', 'swift=true', 'bundle=true', 'docs=true', 'actions=false', 'vuln=false', 'scripts=false']);
 	});
 
-	const all = ['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true'];
+	const all = ['go=true', 'swift=true', 'bundle=true', 'docs=true', 'actions=true', 'vuln=true', 'scripts=true', 'full=true', 'windows=true'];
 
 	test.each([
 		['the API call failed', new Error('https://api.github.com/... answered 403'), {}, 'cannot list the passed runs of ci.yml on main (https://api.github.com/... answered 403)'],
@@ -618,7 +625,7 @@ describe('the push diff from the last passed commit', () => {
 			return stubGit()(...args);
 		};
 		const { outputs } = detectWithGit({ GITHUB_EVENT_NAME: 'pull_request' }, git, new Error('not fetched'));
-		expect(outputs.at(-1)).toBe('full=false');
+		expect(outputs.slice(-2)).toEqual(['full=false', 'windows=false']);
 		expect(outputs.slice(0, 7)).toEqual(['go=true', 'swift=false', 'bundle=true', 'docs=true', 'actions=false', 'vuln=true', 'scripts=false']);
 	});
 
@@ -704,6 +711,23 @@ describe('full', () => {
 	});
 });
 
+describe('windows', () => {
+	test.each([
+		['a push to main', { GITHUB_EVENT_NAME: 'push' }, true],
+		['workflow_dispatch', { GITHUB_EVENT_NAME: 'workflow_dispatch' }, true],
+		['no event', {}, true],
+		["a train's pull request into main", { GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'train/720', GITHUB_BASE_REF: 'main' }, true],
+		["a builder's pull request into a train", { GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'feat/1-x', GITHUB_BASE_REF: 'train/720' }, true],
+		['a train into another train', { GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'train/721', GITHUB_BASE_REF: 'train/720' }, true],
+		['a pull request into main', { GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'ci/753-main-only-legs', GITHUB_BASE_REF: 'main' }, false],
+		['a base that only contains train/', { GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'feat/1-x', GITHUB_BASE_REF: 'fix/train/1' }, false],
+		['a base named train without the slash', { GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'feat/1-x', GITHUB_BASE_REF: 'train' }, false],
+		['a pull request without refs', { GITHUB_EVENT_NAME: 'pull_request' }, false],
+	])('%s: %p', (_name, env, want) => {
+		expect(windows(env).windows).toBe(want);
+	});
+});
+
 describe('changedFiles', () => {
 	/**
 	 * A stand-in for git that answers rev-list with the given parent line.
@@ -751,13 +775,14 @@ describe('ci.yml', () => {
 		expect(workflow.jobs.fuzz['runs-on']).toMatch(/^ubuntu-\d+\.\d+$/);
 	});
 
-	test('the Go job drops only its Windows leg, and only when detection succeeded and full is false', () => {
+	test('the Go job drops only its Windows leg, and only when detection succeeded and windows is false', () => {
 		const { matrix } = workflow.jobs.go.strategy;
 		expect(matrix.os).toContain('windows-2025');
 		expect(matrix.exclude).toEqual([
-			{ os: "${{ (needs.changes.result == 'success' && needs.changes.outputs.full == 'false') && 'windows-2025' || '' }}" },
+			{ os: "${{ (needs.changes.result == 'success' && needs.changes.outputs.windows == 'false') && 'windows-2025' || '' }}" },
 		]);
 		expect(workflow.jobs.changes.outputs.full).toBe('${{ steps.detect.outputs.full }}');
+		expect(workflow.jobs.changes.outputs.windows).toBe('${{ steps.detect.outputs.windows }}');
 	});
 
 	test('each push to main has its own concurrency group and is never cancelled', () => {

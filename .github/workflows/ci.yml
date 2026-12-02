@@ -39,11 +39,13 @@ jobs:
   # the head commit of the newest passed ci.yml run on main against the
   # pushed one. A push runs everything when that run can't be listed or
   # its commit isn't an ancestor in the checkout, and so does
-  # workflow_dispatch. Its `full` output
-  # decides the fuzz smoke and the Windows Go leg, which a pull request
-  # skips unless it is a train's pull request into main (#753). When this
-  # job fails, the others run as if every file changed and `full` were
-  # true, and `CI result` fails.
+  # workflow_dispatch. Its `full` output decides the fuzz smoke, which a
+  # pull request skips unless it is a train's pull request into main
+  # (#753). Its `windows` output decides the Windows Go leg, which a pull
+  # request into main skips unless it is a train's (#753). A pull request
+  # into a train runs it (#971). When this job fails, the others run as if
+  # every file changed and `full` and `windows` were true, and `CI result`
+  # fails.
   changes:
     name: Detect changes
     runs-on: ubuntu-26.04
@@ -62,6 +64,7 @@ jobs:
       vuln: ${{ steps.detect.outputs.vuln }}
       scripts: ${{ steps.detect.outputs.scripts }}
       full: ${{ steps.detect.outputs.full }}
+      windows: ${{ steps.detect.outputs.windows }}
     steps:
       # Depth 2: a pull request checks out its merge commit, and the diff
       # is against the merge commit's first parent, the base branch. A push
@@ -104,11 +107,13 @@ jobs:
     #
     # Skipped only when detection succeeded and found no Go input changed.
     #
-    # A pull request drops the Windows leg unless it is a train's pull
-    # request into main (`full`, #753). `go:cross` in the local `mise run
-    # ci` gate vets, lints and builds for windows before each push, so only
-    # a test that fails on Windows alone waits for the push to main. The
-    # exclude names no leg when `full` is true or detection failed.
+    # A pull request into main drops the Windows leg unless it is a train's
+    # (`windows`, #753). `go:cross` in the local `mise run ci` gate vets,
+    # lints and builds for windows before each push, so only a test that
+    # fails on Windows alone waits for the push to main. A pull request
+    # into a train runs the leg, because a red train ends its campaign
+    # (#971). The exclude names no leg when `windows` is true or detection
+    # failed.
     needs: changes
     if: ${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.go == 'false') }}
     strategy:
@@ -116,7 +121,7 @@ jobs:
       matrix:
         os: [xcode-27, ubuntu-26.04, windows-2025]
         exclude:
-          - os: ${{ (needs.changes.result == 'success' && needs.changes.outputs.full == 'false') && 'windows-2025' || '' }}
+          - os: ${{ (needs.changes.result == 'success' && needs.changes.outputs.windows == 'false') && 'windows-2025' || '' }}
     runs-on: ${{ matrix.os }}
     # Longest run 9 minutes, on xcode-27.
     timeout-minutes: 25

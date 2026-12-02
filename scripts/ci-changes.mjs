@@ -26,13 +26,17 @@
 // workflow lint, the audit and the Renovate config check, `vuln` the
 // dependency scan (#827), and `scripts` the tests of scripts/ (#320).
 //
-// It also writes `full`, which runs the fuzz smoke and the Windows leg of
-// the Go job (#753). It is `true` for every event but a pull request, and
-// for a train's pull request into main (head `train/**`, base `main`), so
-// those legs run about once an hour during a campaign and catch a break
-// before it reaches main. Every other pull request gets `false`: the
-// local `mise run ci` gate runs the fuzz smoke and `go:cross` before each
-// push.
+// It also writes `full`, which runs the fuzz smoke (#753), and `windows`,
+// which runs the Windows leg of the Go job (#753, #971). `full` is `true`
+// for every event but a pull request, and for a train's pull request into
+// main (head `train/**`, base `main`), so the smoke runs about once an
+// hour during a campaign and catches a break before it reaches main.
+// `windows` is `true` in those cases too, and for a pull request into a
+// train (base `train/**`): `go:cross` builds for Windows but runs no
+// test there, so a test that fails on Windows alone would first fail on
+// the train after its merge, and that ends the campaign. Every other pull
+// request gets `false` for both: the local `mise run ci` gate runs the
+// fuzz smoke and `go:cross` before each push.
 //
 // It fails closed. A changed file that no rule matches runs every job,
 // and so does an error: the workflow skips a job only when `detect`
@@ -44,6 +48,8 @@
 // the per-OS check names. It exits 1 when a job failed or was cancelled,
 // when `changes` itself failed, or when a job was skipped that `detect`
 // did not skip. A job skipped by `full` counts as skipped by `detect`.
+// `windows` only drops a leg of the Go matrix, and a matrix job reports
+// one result for all its legs, so `verdict` doesn't read it.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
@@ -403,9 +409,10 @@ export function pushFiles(git, base) {
 }
 
 /**
- * Whether a run gets the fuzz smoke and the Windows Go leg (#753), and
- * why. Every event but a pull request does, and so does a train's pull
- * request into main. A builder's pull request into a train doesn't.
+ * Whether a run gets the fuzz smoke (#753), and why. Every event but a
+ * pull request does, and so does a train's pull request into main. A
+ * builder's pull request into a train doesn't. `windows` starts from this
+ * and adds the pull requests into a train.
  * @param {Record<string, string | undefined>} env the environment, for
  *   GITHUB_EVENT_NAME, GITHUB_HEAD_REF and GITHUB_BASE_REF
  * @returns {{full: boolean, reason: string}}
@@ -418,6 +425,23 @@ export function full(env) {
 	const branches = `head ${JSON.stringify(head)} into base ${JSON.stringify(base)}`;
 	if (head.startsWith('train/') && base === 'main') return { full: true, reason: `${branches} is a train's pull request into main` };
 	return { full: false, reason: `${branches} is not a train's pull request into main` };
+}
+
+/**
+ * Whether a run gets the Windows Go leg, and why: every run that gets
+ * `full`, and a pull request into a train (#971). The campaign ends when
+ * the train's CI fails, so a test that fails on Windows alone is caught
+ * on the builder's pull request, before it merges into the train.
+ * @param {Record<string, string | undefined>} env the environment, for
+ *   GITHUB_EVENT_NAME, GITHUB_HEAD_REF and GITHUB_BASE_REF
+ * @returns {{windows: boolean, reason: string}}
+ */
+export function windows(env) {
+	const legs = full(env);
+	if (legs.full) return { windows: true, reason: legs.reason };
+	const base = env.GITHUB_BASE_REF ?? '';
+	if (base.startsWith('train/')) return { windows: true, reason: `base ${JSON.stringify(base)} is a train` };
+	return { windows: false, reason: `${legs.reason}, and base ${JSON.stringify(base)} is not a train` };
 }
 
 /**
@@ -445,8 +469,9 @@ export function detect(env, listFiles) {
 		log = [`${what}: every job`];
 	}
 	const legs = full(env);
-	log = [...log, `full=${legs.full}: ${legs.reason} (fuzz smoke and Windows Go leg, #753)`];
-	return { log, outputs: [...OUTPUTS.map((output) => `${output}=${jobs.has(output)}`), `full=${legs.full}`] };
+	const leg = windows(env);
+	log = [...log, `full=${legs.full}: ${legs.reason} (fuzz smoke, #753)`, `windows=${leg.windows}: ${leg.reason} (Windows Go leg, #753, #971)`];
+	return { log, outputs: [...OUTPUTS.map((output) => `${output}=${jobs.has(output)}`), `full=${legs.full}`, `windows=${leg.windows}`] };
 }
 
 /**

@@ -145,7 +145,10 @@ them to check `/cost` at each checkpoint.
   `origin/train/<n>` and open their pull requests against it, with a
   `Campaign: #<n>` line in the body. CI runs on pull requests into
   `train/**`, and on a push to the train as the train's own pull
-  request, never twice per commit.
+  request, never twice per commit. When a builder changes Go, the pull
+  request runs the Windows leg of the Go job, so a test that fails on
+  Windows alone fails there and not on the train (S02-02-ci, I971). It
+  skips the fuzz smoke, which the pull request of the train runs.
 - **Merging into the train.** The wave's dispatcher merges a pull
   request into the train with `gh pr merge <n> --rebase` when the train
   merge check holds ("What may ride the train"). No standing approval is
