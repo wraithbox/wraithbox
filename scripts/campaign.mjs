@@ -245,10 +245,28 @@ export function resumeLedger(ledger, flags, now) {
 const positive = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
 /** @param {unknown} v */
 const issueNumber = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+/** The form `Date.toISOString` writes, the only time form a ledger holds. */
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 /** @param {unknown} v */
-const time = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+const time = (v) => typeof v === 'string' && ISO_TIME.test(v) && !Number.isNaN(Date.parse(v));
 /** @param {any} l */
 const limitsOk = (l) => !!l && ['hours', 'usd', 'issues', 'prs'].every((k) => positive(l[k]));
+/** @param {unknown} v */
+const numberList = (v) => Array.isArray(v) && v.every(issueNumber);
+/** @param {any} a */
+const allowanceOk = (a) => !!a && Number.isSafeInteger(a.size) && a.size >= 0 && Number.isFinite(a.usd) && time(a.until);
+
+/**
+ * Whether a wave entry has the types the report writes into the page.
+ * @param {any} w
+ */
+export function waveOk(w) {
+	if (!w || !issueNumber(w.k) || typeof w.sessionId !== 'string') return false;
+	if (!time(w.startedAt) || !time(w.endedAt) || !allowanceOk(w.allowance)) return false;
+	if (!Number.isFinite(w.costUsd) || w.costUsd < 0 || typeof w.costEstimated !== 'boolean') return false;
+	if (typeof w.ended !== 'string' || typeof w.result !== 'string') return false;
+	return numberList(w.issues) && numberList(w.prs);
+}
 
 /**
  * Checks a ledger read from disk before any of it reaches a wave prompt
@@ -264,6 +282,7 @@ export function checkLedger(data, campaign) {
 	if (!time(data?.startedAt)) problems.push('startedAt is not a time');
 	if (!limitsOk(data?.limits)) problems.push('limits are not positive numbers');
 	if (!Array.isArray(data?.waves)) problems.push('waves is not a list');
+	else if (!data.waves.every(waveOk)) problems.push('waves holds an entry with a field of the wrong type');
 	const picked = data?.picked ?? [];
 	if (!Array.isArray(picked) || !picked.every((/** @type {any} */ p) => issueNumber(p?.issue) && time(p?.at))) {
 		problems.push('picked holds an entry that is not an issue number with a time');
@@ -416,19 +435,51 @@ export function readSession(stdout, timedOut, allowance) {
 }
 
 /**
- * The issues and pull requests a wave wrote to its wave file, or none.
+ * @typedef {{ issue: number, pr: number, branch: string }} Assigned the
+ *   pull request and branch the dispatcher gave a picked issue
+ */
+
+/**
+ * Whether a wave file's `picks` entry is well formed: the branch names
+ * its issue, as `<type>/<issue>-<slug>`.
+ * @param {any} a
+ */
+const assignedOk = (a) =>
+	!!a && issueNumber(a.issue) && issueNumber(a.pr) && typeof a.branch === 'string' &&
+	new RegExp(`^[a-z]+/${a.issue}-[a-z0-9-]+$`).test(a.branch);
+
+/**
+ * The issues and pull requests a wave wrote to its wave file, and the
+ * pull request and branch of each picked issue, or none.
  * @param {string} text
- * @returns {{ issues: number[], prs: number[], missing: boolean }}
+ * @returns {{ issues: number[], prs: number[], picks: Assigned[], missing: boolean }}
  */
 export function readWaveFile(text) {
 	try {
 		const data = JSON.parse(text);
 		const numbers = (/** @type {unknown} */ list) =>
 			Array.isArray(list) ? list.filter((n) => Number.isInteger(n) && n > 0) : [];
-		return { issues: numbers(data.issues), prs: numbers(data.prs), missing: false };
+		const picks = Array.isArray(data.picks) ? data.picks.filter(assignedOk) : [];
+		return { issues: numbers(data.issues), prs: numbers(data.prs), picks, missing: false };
 	} catch {
-		return { issues: [], prs: [], missing: true };
+		return { issues: [], prs: [], picks: [], missing: true };
 	}
+}
+
+/**
+ * The picks added and removed between two ledger reads. During a wave
+ * only the manager's own `pick` and `unpick` should change them, so the
+ * manager matches this against its commands (docs/agents/campaigns.md,
+ * "Picks").
+ * @param {Pick[] | undefined} before @param {Pick[] | undefined} after
+ */
+export function picksChanged(before, after) {
+	const was = new Set((before ?? []).map((p) => p.issue));
+	const is = new Set((after ?? []).map((p) => p.issue));
+	return {
+		added: [...is].filter((n) => !was.has(n)),
+		removed: [...was].filter((n) => !is.has(n)),
+	};
 }
 
 /** The accounts the agents and the maintainer post as (docs/agents/working.md). */
@@ -579,13 +630,28 @@ function runWave(ledger, flags) {
 		costUsd: session.costUsd, costEstimated: session.costEstimated, ended: session.ended,
 		issues: made.issues, prs: made.prs, result: session.result,
 	};
+	// Keep the wave's record on its own first, so a ledger that fails its
+	// check below doesn't lose the wave's cost and counts.
+	const recordFile = path.join(campaignDir(ledger.campaign), `record-wave-${k}.json`);
+	fs.writeFileSync(recordFile, `${JSON.stringify(wave, null, '\t')}\n`);
 	// Read the ledger again: a `pick` or `unpick` during the wave changed
 	// it, and saving the copy from before the wave would undo that.
-	const fresh = loadLedger(ledger.campaign);
+	let fresh;
+	try {
+		fresh = loadLedger(ledger.campaign);
+	} catch (err) {
+		throw new Error(`${/** @type {Error} */ (err).message}. The wave's record is in ${recordFile}`);
+	}
 	fresh.waves.push(wave);
 	saveLedger(fresh);
 	const after = status(fresh, new Date());
-	return { started: true, wave: { ...wave, waveFileMissing: made.missing }, spent: after.spent, stop: after.stop };
+	return {
+		started: true,
+		wave: { ...wave, waveFileMissing: made.missing, picks: made.picks },
+		picksChanged: picksChanged(ledger.picked, fresh.picked),
+		spent: after.spent,
+		stop: after.stop,
+	};
 }
 
 /** @param {Ledger} ledger @param {Record<string, string>} flags */
