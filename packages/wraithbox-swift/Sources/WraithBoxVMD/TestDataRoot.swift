@@ -40,7 +40,8 @@ public enum TestDataRoot {
             let path = String(validating: bytes, as: UTF8.self)
         else {
             throw StartupRefusal(
-                .testDataInvalid, "the test data root is not an absolute path of under \(PATH_MAX) bytes")
+                .testDataInvalid,
+                "the test data root is not an absolute path of under \(PATH_MAX) bytes")
         }
         return path
     }
