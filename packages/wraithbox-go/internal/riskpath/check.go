@@ -3,22 +3,23 @@ package riskpath
 import (
 	"errors"
 	"fmt"
-	"sort"
+	"path"
 	"strings"
 )
 
 // checker holds what Check knows about the whole tree while it flags
 // one change at a time.
 type checker struct {
-	read Reader
-	// links are the tree's links, sorted.
-	links []link
-	// targets maps a link's path and ID to its target, so each link is
-	// read once.
+	read  Reader
+	links *linkIndex
+	// targets maps a link's path and ID to its target.
 	targets map[string]linkTarget
-	// names maps the key of each path of the tree, and of each of its
-	// directories, to the paths that have that key.
-	names map[string]map[string]bool
+	// blobs caches each link target read, by blob ID, so many links to
+	// one blob cost one read and one copy.
+	blobs map[string]blobRead
+	// resolved caches each target by the link's directory and blob ID.
+	resolved map[string]linkTarget
+	names    *nameTree
 }
 
 type linkTarget struct {
@@ -27,51 +28,62 @@ type linkTarget struct {
 	problem string
 }
 
-func newChecker(in Input) *checker {
-	c := &checker{read: in.Read, targets: map[string]linkTarget{}, names: map[string]map[string]bool{}}
-	entries := append([]Entry(nil), in.Tree...)
-	for _, ch := range in.Changes {
-		if ch.NewMode != ModeNone {
-			entries = append(entries, Entry{Path: ch.Path, Mode: ch.NewMode, ID: ch.NewID})
-		}
+type blobRead struct {
+	content string
+	problem string
+}
+
+// newChecker indexes the tree and the new side of the changes. The
+// caller has dropped the paths over the limits.
+func newChecker(changes []Change, tree []Entry, read Reader) *checker {
+	c := &checker{
+		read: read, targets: map[string]linkTarget{}, blobs: map[string]blobRead{},
+		resolved: map[string]linkTarget{}, names: newNameTree(),
 	}
-	for _, e := range entries {
-		c.addName(e.Path)
+	var links []link
+	addEntry := func(e Entry, changed bool) {
+		c.names.add(e.Path)
 		id := e.Path + "\x00" + e.ID
 		if _, done := c.targets[id]; done || e.Mode != ModeLink {
-			continue
+			return
 		}
 		t := c.target(e.Path, e.ID)
 		c.targets[id] = t
-		c.links = append(c.links, link{path: e.Path, key: key(e.Path), target: t.key, problem: t.problem})
+		links = append(links, link{path: e.Path, key: key(e.Path), target: t.key, problem: t.problem, changed: changed})
 	}
-	sortLinks(c.links)
+	for _, ch := range changes {
+		if ch.NewMode != ModeNone {
+			addEntry(Entry{Path: ch.Path, Mode: ch.NewMode, ID: ch.NewID}, true)
+		}
+	}
+	for _, e := range tree {
+		addEntry(e, false)
+	}
+	c.links = newLinkIndex(links)
 	return c
-}
-
-// addName records p and each of its directories under their keys.
-func (c *checker) addName(p string) {
-	for i := 1; i <= len(p); i++ {
-		if i < len(p) && p[i] != '/' {
-			continue
-		}
-		raw := p[:i]
-		k := key(raw)
-		if c.names[k] == nil {
-			c.names[k] = map[string]bool{}
-		}
-		c.names[k][raw] = true
-	}
 }
 
 // target reads and resolves the link with the given ID at p.
 func (c *checker) target(p, id string) linkTarget {
-	b, problem := c.blob(id, MaxLinkTarget)
-	if problem != "" {
-		return linkTarget{problem: "link target " + problem}
+	dir, _ := path.Split(p)
+	if t, ok := c.resolved[dir+"\x00"+id]; ok {
+		return t
 	}
-	k, problem := resolveTarget(p, string(b))
-	return linkTarget{raw: string(b), key: k, problem: problem}
+	b, ok := c.blobs[id]
+	if !ok {
+		content, problem := c.blob(id, MaxLinkTarget)
+		b = blobRead{content: string(content), problem: problem}
+		c.blobs[id] = b
+	}
+	var t linkTarget
+	if b.problem != "" {
+		t = linkTarget{problem: "link target " + b.problem}
+	} else {
+		k, problem := resolveTarget(p, b.content)
+		t = linkTarget{raw: b.content, key: k, problem: problem}
+	}
+	c.resolved[dir+"\x00"+id] = t
+	return t
 }
 
 // blob reads a blob with a size cap. problem is why it couldn't.
@@ -98,16 +110,37 @@ func (c *checker) change(ch Change) []Flag {
 	if p := pathProblem(ch.Path); p != "" {
 		add(RuleUnparseablePath, p)
 	}
-	c.nameFlags(ch, add)
+	k := key(ch.Path)
+	as, ok := c.links.aliases(k)
+	if !ok {
+		add(RuleLinkTarget, fmt.Sprintf("visible at more than %d paths through links", maxAliases))
+	}
+	nameFlags(ch, k, as, add)
 	c.modes(ch, add)
 	if ch.NewMode == ModeLink {
-		c.linkChange(ch, add)
+		c.linkChange(ch, k, as, add)
 	}
 	if ch.NewMode != ModeNone {
-		c.collisions(ch.Path, add)
+		if d := c.names.collision(ch.Path); d != "" {
+			add(RuleCollision, d)
+		}
 	}
 	if ch.NewMode == ModeFile || ch.NewMode == ModeExec {
-		c.content(ch, add)
+		c.content(ch, k, as, add)
+	}
+	return out
+}
+
+// unchangedLinks flags each link of the tree that isn't one of the
+// changes and whose target the flagger can't place inside the tree: a
+// change below its target would be visible at its path unseen
+// (S08-09-risky-changes, "Symbolic links").
+func (c *checker) unchangedLinks() []Flag {
+	var out []Flag
+	for _, l := range c.links.all {
+		if !l.changed && l.problem != "" {
+			out = append(out, Flag{Path: l.path, Rule: RuleLinkTarget, Detail: "unchanged link: " + l.problem})
+		}
 	}
 	return out
 }
@@ -115,22 +148,17 @@ func (c *checker) change(ch Change) []Flag {
 // nameFlags flags the name rules a change's path matches, directly or at
 // a path a link makes it visible at (S08-09-risky-changes, "Symbolic
 // links").
-func (c *checker) nameFlags(ch Change, add func(Rule, string)) {
-	k := key(ch.Path)
+func nameFlags(ch Change, k string, as []alias, add func(Rule, string)) {
 	done := map[Rule]bool{}
 	for _, r := range matchKey(k) {
 		done[r] = true
 		add(r, status(ch))
 	}
-	as, ok := aliases(k, c.links)
-	if !ok {
-		add(RuleLinkTarget, fmt.Sprintf("visible at more than %d paths through links", maxAliases))
-	}
 	for _, a := range as {
 		for _, r := range matchKey(a.key) {
 			if !done[r] {
 				done[r] = true
-				add(r, status(ch)+" through link "+a.via)
+				add(r, status(ch)+throughLink(a.via))
 			}
 		}
 	}
@@ -170,21 +198,48 @@ func (c *checker) modes(ch Change, add func(Rule, string)) {
 	}
 }
 
-// linkChange flags a changed link whose target leaves the tree or can't
-// be resolved, and the rules its target matches.
-func (c *checker) linkChange(ch Change, add func(Rule, string)) {
+// linkChange flags what a changed link exposes at its own name and
+// what its target is (S08-09-risky-changes, "Symbolic links").
+func (c *checker) linkChange(ch Change, k string, as []alias, add func(Rule, string)) {
+	for _, a := range append([]alias{{key: k}}, as...) {
+		linkName(a, add)
+	}
+	c.linkTarget(ch, add)
+}
+
+// linkName flags a link at a manifest's name, and a link at the leading
+// part of a name of more than one component, such as .github, whose
+// target then supplies the rest of the name.
+func linkName(a alias, add func(Rule, string)) {
+	via := throughLink(a.via)
+	for _, l := range leadingRules(a.key) {
+		add(l.rule, "link at the directory of "+strings.Join(l.names, ", ")+via)
+	}
+	if r, _, ok := contentRule(a.key); ok {
+		add(r, "link at a manifest's name"+via)
+	}
+}
+
+// linkTarget flags a changed link whose target leaves the tree or
+// can't be resolved, and the rules and manifest names its target and
+// the links on the way match.
+func (c *checker) linkTarget(ch Change, add func(Rule, string)) {
 	t := c.targets[ch.Path+"\x00"+ch.NewID]
 	if t.problem != "" {
 		add(RuleLinkTarget, t.problem)
 		return
 	}
-	keys, problem := follow(t.key, c.links)
-	if problem != "" {
-		add(RuleLinkTarget, problem)
+	keys, problems := c.links.follow(t.key)
+	for _, p := range problems {
+		add(RuleLinkTarget, p)
 	}
 	done := map[Rule]bool{}
-	for _, k := range keys {
-		for _, r := range matchKey(k) {
+	for _, tk := range keys {
+		rs := matchKey(tk)
+		if r, _, ok := contentRule(tk); ok {
+			rs = append(rs, r)
+		}
+		for _, r := range rs {
 			if !done[r] {
 				done[r] = true
 				add(r, "link to "+t.raw)
@@ -193,24 +248,11 @@ func (c *checker) linkChange(ch Change, add func(Rule, string)) {
 	}
 }
 
-// collisions flags a changed path when it, or one of its directories,
-// has the key of another path of the tree: the two are one file on a
-// case-insensitive host (S08-09-risky-changes, "Collisions").
-func (c *checker) collisions(p string, add func(Rule, string)) {
-	for i := 1; i <= len(p); i++ {
-		if i < len(p) && p[i] != '/' {
-			continue
-		}
-		var others []string
-		for o := range c.names[key(p[:i])] {
-			if o != p[:i] {
-				others = append(others, o)
-			}
-		}
-		if len(others) == 0 {
-			continue
-		}
-		sort.Strings(others)
-		add(RuleCollision, "same file as "+strings.Join(others, ", "))
+// throughLink is the end of a detail for a path seen through link via,
+// or "" for the path itself.
+func throughLink(via string) string {
+	if via == "" {
+		return ""
 	}
+	return " through link " + via
 }
