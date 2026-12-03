@@ -36,8 +36,9 @@ func (c *channels) close() {
 	}
 }
 
-// inherited says which descriptors of the start interface were open
-// when run began, indexed by descriptor.
+// inherited says, indexed by descriptor, which descriptors of the start
+// interface were as it needs them when run began: 0 and 1 the null
+// device, 2 to 5 open.
 type inherited [accountingFD + 1]bool
 
 // openAtStart records which descriptors of the start interface are open.
@@ -49,6 +50,8 @@ type inherited [accountingFD + 1]bool
 // the control channel, at descriptor 4, as the event channel.
 func openAtStart() inherited {
 	var in inherited
+	in[0] = isNull(os.Stdin)
+	in[1] = isNull(os.Stdout)
 	for fd := logFD; fd <= accountingFD; fd++ {
 		_, err := fdmode.Of(uintptr(fd))
 		in[fd] = err == nil
@@ -74,8 +77,12 @@ func openDescriptors(in inherited) (*channels, error) {
 	case extra >= 0:
 		return nil, fmt.Errorf("descriptor %d is open, and the start interface ends at %d", extra, accountingFD)
 	}
-	for fd := logFD; fd <= accountingFD; fd++ {
-		if !in[fd] {
+	for fd := range in {
+		switch {
+		case in[fd]:
+		case fd < logFD:
+			return nil, fmt.Errorf("descriptor %d isn't %s", fd, os.DevNull)
+		default:
 			return nil, fmt.Errorf("descriptor %d wasn't open at the start", fd)
 		}
 	}
@@ -99,6 +106,17 @@ func openDescriptors(in inherited) (*channels, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// isNull reports whether f is the null device. The check runs before the
+// confinement, which denies the device's metadata.
+func isNull(f *os.File) bool {
+	got, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	want, err := os.Stat(os.DevNull)
+	return err == nil && os.SameFile(got, want)
 }
 
 // checkLog checks that descriptor 2 is a pipe open for writing, which

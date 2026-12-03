@@ -50,12 +50,13 @@ func testLog() (*slog.Logger, *syncBuffer) {
 
 // TestDescriptorBound: the bound counts, for each of the two VM slots,
 // the hand-off socket, DescriptorsPerStream for each stream under the
-// cap, one per undecided message and one full message, and adds the
-// start interface, one control message and the margin
+// cap, one per undecided message, the message being decided and one full
+// message, and adds the start interface, one control message and the
+// margin
 // (S07-20-handoff-sockets, "Who a failure is charged to").
 func TestDescriptorBound(t *testing.T) {
 	caps := handoff.DefaultCaps()
-	perSlot := uint64(1 + handoff.DescriptorsPerStream*caps.Streams + caps.Pending + fdchan.MaxMessageFDs)
+	perSlot := uint64(1 + handoff.DescriptorsPerStream*caps.Streams + caps.Pending + decidingDescriptors + fdchan.MaxMessageFDs)
 	want := 2*perSlot + 6 + fdchan.MaxMessageFDs + ownDescriptors
 	if got := descriptorBound(caps); got != want {
 		t.Errorf("descriptorBound(%+v) = %d, want %d", caps, got, want)

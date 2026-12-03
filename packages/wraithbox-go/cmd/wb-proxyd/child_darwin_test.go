@@ -74,9 +74,10 @@ type child struct {
 }
 
 // spawn starts exe as wb-proxyd with files as descriptors 3 on, stderr
-// as its log when not nil, and env on top of the child markers. It
-// closes files in the parent once the child holds them.
-func spawn(t *testing.T, exe string, files []*os.File, stderr *os.File, env ...string) *child {
+// as its log and stdout as descriptor 1 when not nil, and env on top of
+// the child markers. It closes files in the parent once the child holds
+// them.
+func spawn(t *testing.T, exe string, files []*os.File, stderr, stdout *os.File, env ...string) *child {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	t.Cleanup(cancel)
@@ -88,6 +89,9 @@ func spawn(t *testing.T, exe string, files []*os.File, stderr *os.File, env ...s
 	cmd.Stderr = c.stderr
 	if stderr != nil {
 		cmd.Stderr = stderr
+	}
+	if stdout != nil {
+		cmd.Stdout = stdout
 	}
 	// The test process may have inherited a descriptor without
 	// close-on-exec from its runner, and wb-proxyd refuses one above its
@@ -190,7 +194,7 @@ func startProxyd(t *testing.T, env ...string) *hostd {
 	h.control, h.controlCh, control = channelEnds(t)
 	_, h.events, events = channelEnds(t)
 	h.accounting, _, accounting = channelEnds(t)
-	h.c = spawn(t, bundledCopy(t), []*os.File{control, events, accounting}, nil, env...)
+	h.c = spawn(t, bundledCopy(t), []*os.File{control, events, accounting}, nil, nil, env...)
 	return h
 }
 
@@ -416,32 +420,47 @@ func upstreamServer(t *testing.T) string {
 }
 
 // setup is a start of wb-proxyd: the program, descriptors 3 on, the log
-// when not the test's pipe, and the environment on top of the child
-// markers.
+// when not the test's pipe, descriptor 1 when not the null device, and
+// the environment on top of the child markers.
 type setup struct {
-	exe   string
-	files []*os.File
-	log   *os.File
-	env   []string
+	exe    string
+	files  []*os.File
+	log    *os.File
+	stdout *os.File
+	env    []string
 }
 
 // run starts wb-proxyd as s says and returns its exit status and log.
-// The program is the bundled copy unless s names another.
+// The program is the bundled copy unless s names another. A log s names
+// that isn't a file has nothing to read back, and run returns no log.
 func (s setup) run(t *testing.T) (int, string) {
 	t.Helper()
 	if s.exe == "" {
 		s.exe = bundledCopy(t)
 	}
-	code, log := spawn(t, s.exe, s.files, s.log, s.env...).wait()
+	code, log := spawn(t, s.exe, s.files, s.log, s.stdout, s.env...).wait()
 	if s.log == nil {
 		return code, log
 	}
 	defer func() { _ = s.log.Close() }()
+	if info, err := s.log.Stat(); err != nil || !info.Mode().IsRegular() {
+		return code, ""
+	}
 	b, err := os.ReadFile(s.log.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
 	return code, string(b)
+}
+
+// pipe returns a new pipe's ends.
+func pipe(t *testing.T) (r, w *os.File) {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r, w
 }
 
 // TestChildRefused starts wb-proxyd with a bad start interface, and sees
@@ -480,6 +499,28 @@ func TestChildRefused(t *testing.T) {
 			_, files[0] = socketpair(t, syscall.SOCK_STREAM)
 			return setup{files: files}
 		}, ruleDescriptorInvalid},
+		{"a pipe as descriptor 1", func(t *testing.T) setup {
+			r, w := pipe(t)
+			t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
+			return setup{files: good(t), stdout: w}
+		}, ruleDescriptorInvalid},
+		{"no control channel", func(t *testing.T) setup {
+			files := good(t)
+			files[0] = nil
+			return setup{files: files}
+		}, ruleDescriptorInvalid},
+		{"no accounting channel", func(t *testing.T) setup {
+			files := good(t)
+			files[2] = nil
+			return setup{files: files}
+		}, ruleDescriptorInvalid},
+		// The child can't write its refusal to a read end, so only the
+		// exit status is checked.
+		{"the read end of a pipe as the log", func(t *testing.T) setup {
+			r, w := pipe(t)
+			t.Cleanup(func() { _ = w.Close() })
+			return setup{files: good(t), log: r}
+		}, ""},
 		{"no event channel", func(t *testing.T) setup {
 			files := good(t)
 			files[1] = nil
@@ -487,10 +528,7 @@ func TestChildRefused(t *testing.T) {
 		}, ruleDescriptorInvalid},
 		{"a pipe as the accounting channel", func(t *testing.T) setup {
 			files := good(t)
-			r, w, err := os.Pipe()
-			if err != nil {
-				t.Fatal(err)
-			}
+			r, w := pipe(t)
 			t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
 			files[2] = r
 			return setup{files: files}
@@ -507,6 +545,9 @@ func TestChildRefused(t *testing.T) {
 			code, log := tc.make(t).run(t)
 			if code != 1 {
 				t.Fatalf("exit %d, want 1\n%s", code, log)
+			}
+			if tc.rule == "" {
+				return
 			}
 			expectLog(t, log, `"rule":"`+tc.rule+`"`, `"decision":"refuse"`)
 		})

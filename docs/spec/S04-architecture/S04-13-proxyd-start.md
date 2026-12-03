@@ -27,8 +27,8 @@ slot, generation and number (S07-20-handoff-sockets, "Identity").
 
 `wb-proxyd` runs its start in this order:
 
-1. It records which of descriptors 2 to 5 are open, before anything in
-   it opens a descriptor. Taking a channel duplicates its descriptor
+1. Before anything in it opens a descriptor, it records which of
+   descriptors 2 to 5 are open and whether 0 and 1 are `/dev/null`. Taking a channel duplicates its descriptor
    into the lowest free number, so without the record a missing
    descriptor would be filled by another channel's duplicate.
 2. It refuses an argument with `proxyd-arguments`.
@@ -39,11 +39,13 @@ slot, generation and number (S07-20-handoff-sockets, "Identity").
    `<dir>/wb-proxyd.app/Contents/MacOS/wb-proxyd` exits with
    `proxyd-bundle-unknown`.
 5. It confines itself and runs the deny probe
-   (S04-03-self-sandboxing, "Confined first thing in `main`").
+   (S04-03-self-sandboxing, "Confined first thing in `main`"). A
+   failure without a refusal of its own, as on a platform where the
+   confinement isn't built, exits with `proxyd-confine-failed`.
 6. It checks the descriptors, and exits with
    `proxyd-descriptor-invalid` at the first that is wrong. Any open
-   descriptor above 5 is wrong. So is one of 2 to 5 that wasn't open at
-   step 1. Descriptor 2 has to be a pipe open for writing, and each of
+   descriptor above 5 is wrong. So is one of 0 and 1 that wasn't
+   `/dev/null` at step 1, and one of 2 to 5 that wasn't open then. Descriptor 2 has to be a pipe open for writing, and each of
    3 to 5 a connected `AF_UNIX` datagram socket.
 7. It raises its descriptor limit to the bound ("Descriptor limit"),
    or exits with `proxyd-descriptor-limit`.
@@ -71,6 +73,7 @@ to", describes, with the receiver's default caps (`handoff.DefaultCaps`):
 | per VM slot: its hand-off socket | 1 |
 | per VM slot: three per open stream, 1024 streams | 3072 |
 | per VM slot: one per undecided message, 64 messages | 64 |
+| per VM slot: the message being decided, its socket and the duplicate taken while the decider takes it | 2 |
 | per VM slot: one message being received | the most one message holds |
 | the start interface, descriptors 0 to 5 | 6 |
 | one control message | the most one message holds |
@@ -79,7 +82,7 @@ to", describes, with the receiver's default caps (`handoff.DefaultCaps`):
 On macOS the kernel puts at most 254 descriptors of one message in the
 receiving process, even when it refuses the message
 (S07-05-stream-hand-off, "Message form"). With two slots the bound
-is 7106. The margin
+is 7110. The margin
 covers the payload pipes of control messages not yet run, the
 resolver's sockets and the Go runtime's own. `wb-hostd` sends the
 control messages, so the margin isn't a cap a `wb-netd` can be charged

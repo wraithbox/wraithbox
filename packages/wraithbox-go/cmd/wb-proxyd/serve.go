@@ -89,8 +89,9 @@ func serve(ctx context.Context, log *slog.Logger, ch *channels, own string) int 
 }
 
 // closeEvents flushes the event sender within closeTimeout and closes
-// the event channel. Each stream and socket closed before it, so their
-// records are queued.
+// the event channel. Each stream and socket closed before it, so any
+// record of theirs is queued. Until the pipeline (I889) nothing emits
+// a record, and the flush has nothing to write.
 func closeEvents(events *eventchan.Sender) {
 	ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
 	defer cancel()
