@@ -129,8 +129,11 @@ type HandBack struct {
 	// Discarded are the placeholders that failed a check, each logged
 	// with RuleInvalid.
 	Discarded []Discard
-	// Dropped is how many of the oldest that passed were dropped past
-	// MaxKept.
+	// Duplicates is how many entries that passed repeated a later one,
+	// and were kept once, at the later place.
+	Duplicates int
+	// Dropped is how many of the oldest were dropped past MaxKept, after
+	// the fresh draw.
 	Dropped int
 	// Fresh is the placeholder drawn because one was discarded, which
 	// wb-proxyd sends wb-hostd as a record, or "" when none was.
@@ -138,58 +141,87 @@ type HandBack struct {
 }
 
 // HandBack takes the set of placeholders wb-hostd kept for the VM's
-// binding, oldest first, and checks each against cred, the binding's
-// credential (S09-05-credentials, "Checked when handed back"). One that
-// fails its form or overlaps cred is discarded and logged with
-// RuleInvalid and the check, never the placeholder. Of the rest, the
-// oldest past MaxKept are dropped. When one was discarded, a fresh one
-// is drawn for cred and becomes the newest. The set replaces the one
-// the Book held. Its HMAC is kept when the newest is the one the Book
-// drew, and set for cred with a fresh draw.
+// binding, oldest first, checks each against cred, the binding's
+// credential, and replaces the VM's set of the binding with the result
+// (S09-05-credentials, "Checked when handed back"). One that fails its
+// form or overlaps cred is discarded and logged with RuleInvalid and the
+// check, never the placeholder. A value that passes more than once is
+// kept once, at its last place. When one was discarded, a fresh one is
+// drawn for cred and becomes the newest. Then the oldest past MaxKept
+// are dropped. The set's HMAC is kept when its newest is the one the
+// Book drew, and set for cred with a fresh draw.
+//
+// The Book's lock is held for the whole call, so a Request for the same
+// VM waits for the new set and can't lose a draw to it.
+//
+// When the fresh draw fails, the placeholders that passed are still
+// stored, and HandBack returns the error with no fresh one. The VM then
+// has no placeholder for cred, and the caller must serve no stream of
+// that VM after the error.
 func (b *Book) HandBack(ctx context.Context, vm, binding string, set []string, cred []byte) (HandBack, error) {
 	if len(cred) == 0 {
 		return HandBack{}, ErrEmptyCredential
 	}
-	var res HandBack
-	kept := make([]string, 0, len(set))
-	for i, p := range set {
-		if check := Check(p, cred); check != "" {
-			b.log.LogAttrs(ctx, slog.LevelWarn, "handed-back placeholder discarded",
-				slog.String("vm", vm), slog.String("binding", binding), slog.Int("index", i),
-				slog.String("rule", RuleInvalid), slog.String("check", check))
-			res.Discarded = append(res.Discarded, Discard{Index: i, Check: check})
-			continue
-		}
-		kept = append(kept, p)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	kept, res := checkSet(set, cred)
+	for _, d := range res.Discarded {
+		b.log.LogAttrs(ctx, slog.LevelWarn, "handed-back placeholder discarded",
+			slog.String("vm", vm), slog.String("binding", binding), slog.Int("index", d.Index),
+			slog.String("rule", RuleInvalid), slog.String("check", d.Check))
 	}
-	res.Dropped = max(0, len(kept)-MaxKept)
-	kept = keepNewest(kept)
 	var mac []byte
+	var drawErr error
 	if len(res.Discarded) > 0 {
 		p, err := Draw(b.random, cred)
 		if err != nil {
 			b.log.LogAttrs(ctx, slog.LevelError, "placeholder not drawn",
 				slog.String("vm", vm), slog.String("binding", binding), slog.String("error", err.Error()))
-			return HandBack{}, err
+			drawErr = err
+		} else {
+			kept = append(kept, p)
+			res.Fresh, mac = p, b.mac(cred)
 		}
-		kept = keepNewest(append(kept, p))
-		res.Fresh, mac = p, b.mac(cred)
 	}
-	b.store(slotBinding{vm, binding}, kept, mac)
+	res.Dropped = max(0, len(kept)-MaxKept)
+	kept = keepNewest(kept)
+	b.replace(slotBinding{vm, binding}, kept, mac)
 	res.Kept = slices.Clone(kept)
 	b.log.LogAttrs(ctx, slog.LevelInfo, "placeholder set handed back",
 		slog.String("vm", vm), slog.String("binding", binding), slog.Int("received", len(set)),
-		slog.Int("discarded", len(res.Discarded)), slog.Int("dropped", res.Dropped),
-		slog.Int("kept", len(kept)), slog.Bool("fresh", res.Fresh != ""))
-	return res, nil
+		slog.Int("discarded", len(res.Discarded)), slog.Int("duplicates", res.Duplicates),
+		slog.Int("dropped", res.Dropped), slog.Int("kept", len(kept)), slog.Bool("fresh", res.Fresh != ""))
+	return res, drawErr
 }
 
-// store replaces a binding's set. mac is the HMAC of a fresh draw, or
-// nil to keep the old HMAC when the newest placeholder is the one it
-// was for, and to forget it otherwise.
-func (b *Book) store(k slotBinding, kept []string, mac []byte) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+// checkSet returns the placeholders of set that pass Check against
+// cred, oldest first and each value once at its last place, and a
+// HandBack with the ones that failed and the count of duplicates.
+func checkSet(set []string, cred []byte) ([]string, HandBack) {
+	last := make(map[string]int, len(set))
+	for i, p := range set {
+		last[p] = i
+	}
+	var res HandBack
+	kept := make([]string, 0, len(set))
+	for i, p := range set {
+		if check := Check(p, cred); check != "" {
+			res.Discarded = append(res.Discarded, Discard{Index: i, Check: check})
+			continue
+		}
+		if last[p] != i {
+			res.Duplicates++
+			continue
+		}
+		kept = append(kept, p)
+	}
+	return kept, res
+}
+
+// replace replaces a binding's set, with b.mu held. mac is the HMAC of
+// a fresh draw, or nil to keep the old HMAC when the newest placeholder
+// is the one it was for, and to forget it otherwise.
+func (b *Book) replace(k slotBinding, kept []string, mac []byte) {
 	old := b.sets[k]
 	if len(kept) == 0 {
 		delete(b.sets, k)
@@ -210,17 +242,4 @@ func (b *Book) Set(vm, binding string) []string {
 		return slices.Clone(e.placeholders)
 	}
 	return nil
-}
-
-// Forget drops every placeholder and HMAC of the VM: wb-proxyd keeps no
-// placeholder state of a VM past its suspend, and clears it with a
-// fresh hand-off socket (S09-05-credentials, "Made by `wb-proxyd`").
-func (b *Book) Forget(vm string) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for k := range b.sets {
-		if k.vm == vm {
-			delete(b.sets, k)
-		}
-	}
 }

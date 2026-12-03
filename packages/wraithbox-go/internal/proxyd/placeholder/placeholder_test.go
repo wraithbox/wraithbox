@@ -324,16 +324,75 @@ func TestHandBackKeepsValid(t *testing.T) {
 	}
 }
 
-// TestForget: Forget drops the VM's sets and leaves the other VM's.
-func TestForget(t *testing.T) {
-	e := newEnv(t)
-	e.set(token)
-	e.request("work")
-	e.request("isolated")
-	e.book.Forget("work")
-	if e.book.Set("work", binding) != nil || len(e.book.Set("isolated", binding)) != 1 {
-		t.Fatal("Forget dropped the wrong sets")
+// draws returns n placeholders drawn for cred.
+func draws(t *testing.T, n int, cred string) []string {
+	t.Helper()
+	out := make([]string, 0, n)
+	for range n {
+		p, err := Draw(rand.Reader, []byte(cred))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, p)
 	}
+	return out
+}
+
+// TestHandBackDropsAfterDraw: nine handed back with one invalid leave
+// the eight newest, the fresh one included, and Dropped counts the one
+// the fresh draw pushed out.
+func TestHandBackDropsAfterDraw(t *testing.T) {
+	e := newEnv(t)
+	set := append(draws(t, 8, token), "short")
+	res, err := e.book.HandBack(t.Context(), "work", binding, set, []byte(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Fresh == "" || res.Dropped != 1 || len(res.Kept) != MaxKept {
+		t.Fatalf("hand-back %+v", res)
+	}
+	if want := append(slices.Clone(set[1:8]), res.Fresh); !slices.Equal(res.Kept, want) {
+		t.Fatalf("kept %q, want %q", res.Kept, want)
+	}
+}
+
+// TestHandBackDuplicates: a value handed back more than once is kept
+// once, at its last place, before the cap of 8.
+func TestHandBackDuplicates(t *testing.T) {
+	e := newEnv(t)
+	d := draws(t, 8, token)
+	set := []string{d[0], d[1], d[0], d[2], d[3], d[4], d[5], d[6], d[7], d[1]}
+	res, err := e.book.HandBack(t.Context(), "work", binding, set, []byte(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{d[0], d[2], d[3], d[4], d[5], d[6], d[7], d[1]}
+	if res.Duplicates != 2 || res.Dropped != 0 || !slices.Equal(res.Kept, want) {
+		t.Fatalf("hand-back %+v, want kept %q", res, want)
+	}
+	e.requireLogged("duplicates=2")
+}
+
+// TestHandBackDrawFails: when the fresh draw fails, the placeholders
+// that passed are stored and the error is returned with no fresh one,
+// and the failure is logged.
+func TestHandBackDrawFails(t *testing.T) {
+	e := newEnv(t)
+	key := bytes.NewReader(make([]byte, keyLen))
+	b, err := New(e.log, io.MultiReader(key, iotest.ErrReader(io.ErrUnexpectedEOF)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	good := draws(t, 2, token)
+	res, err := b.HandBack(t.Context(), "work", binding, []string{good[0], "short", good[1]}, []byte(token))
+	if err == nil || res.Fresh != "" {
+		t.Fatalf("hand-back %+v, %v: want the draw's error", res, err)
+	}
+	if set := b.Set("work", binding); !slices.Equal(set, good) {
+		t.Fatalf("set %q after a failed draw, want the two that passed", set)
+	}
+	e.requireLogged("placeholder not drawn", "rule="+RuleInvalid)
+	e.requireNoSecret(token, good[0], good[1])
 }
 
 // TestDrawAgain: a draw that equals the credential, which holds it, is
