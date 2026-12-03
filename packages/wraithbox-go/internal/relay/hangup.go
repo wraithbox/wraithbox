@@ -50,15 +50,26 @@ func (r *relay) watched(s tty.Signal) {
 
 // startHangupWait starts the hangup wait and tells the loop of the
 // SIGHUP, once. It starts nothing after the relay ended.
+// It logs after it let go of timerMu, so a log write that blocks holds
+// neither the timer nor finish.
 func (r *relay) startHangupWait() {
-	r.timerMu.Lock()
-	defer r.timerMu.Unlock()
-	if r.ended || r.hangupTimer != nil {
+	if !r.armHangupWait() {
 		return
 	}
 	r.log.Info("relay: SIGHUP, waiting for the last frame", "wait", r.cfg.HangupWait.String())
+}
+
+// armHangupWait starts the timer and closes hangupSig, under timerMu.
+// It reports whether it did.
+func (r *relay) armHangupWait() bool {
+	r.timerMu.Lock()
+	defer r.timerMu.Unlock()
+	if r.ended || r.hangupTimer != nil {
+		return false
+	}
 	r.hangupTimer = time.AfterFunc(r.cfg.HangupWait, r.giveUp)
 	close(r.hangupSig)
+	return true
 }
 
 // stopHangupWait stops the hangup wait, if it runs, and keeps a later

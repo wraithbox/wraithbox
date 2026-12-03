@@ -141,6 +141,81 @@ func TestHangupWaitHeldLoop(t *testing.T) {
 	}
 }
 
+// heldHarness is a harness whose stream holds every Send until the
+// abort, which also ends the stream.
+func heldHarness(t *testing.T, ttys TTYs) (*harness, *atomic.Int32) {
+	t.Helper()
+	h := newHarness(t, ttys)
+	h.cfg.HangupWait = shortHangupWait
+	h.stream.held = make(chan struct{})
+	h.stream.heldIn = make(chan *terminalv1.ClientFrame, 1)
+	aborts := h.abortOnce(func() {
+		close(h.stream.held)
+		close(h.stream.frames)
+	})
+	return h, aborts
+}
+
+// waitHeld waits until the stream holds the Send of a frame of kind
+// want.
+func (h *harness) waitHeld(t *testing.T, want string) {
+	t.Helper()
+	select {
+	case f := <-h.stream.heldIn:
+		if got := kind(f); got != want {
+			t.Fatalf("held frame %q, want %q", got, want)
+		}
+	case <-time.After(waitLimit):
+		t.Fatalf("the send of %q never started", want)
+	}
+}
+
+// TestSignalDropped: with the loop held in a Send, a signal past
+// maxQueuedSignals is dropped and logged with its rule, and a SIGHUP
+// after them still starts the wait.
+func TestSignalDropped(t *testing.T) {
+	h, aborts := heldHarness(t, allTTYs)
+	h.start()
+	h.typeIn("x")
+	h.waitHeld(t, "input x")
+	for range maxQueuedSignals + 1 {
+		h.sigs <- tty.WindowChange
+	}
+	h.sigs <- tty.Hangup
+	code := h.wait(t)
+	if code != ExitFailure || aborts.Load() != 1 {
+		t.Fatalf("exit status %d, %d aborts; want 255 and 1", code, aborts.Load())
+	}
+	logs := h.logs.String()
+	if n := strings.Count(logs, "rule="+RuleSignalDropped); n != 1 {
+		t.Errorf("%d drops logged, want 1\n%s", n, logs)
+	}
+	if !strings.Contains(logs, "rule="+RuleHangupDeadline) {
+		t.Errorf("log %q doesn't name %s", logs, RuleHangupDeadline)
+	}
+}
+
+// TestHangupDuringTerminalStop: in non-interactive use, a SIGHUP while
+// the send of a SIGTSTP is held keeps wb from stopping itself once the
+// abort frees the send. A stopped wb would have nobody to continue it.
+func TestHangupDuringTerminalStop(t *testing.T) {
+	h, aborts := heldHarness(t, TTYs{})
+	h.start()
+	h.sigs <- tty.TerminalStop
+	h.waitHeld(t, "signal SIGNAL_TSTP")
+	h.sigs <- tty.Hangup
+	code := h.wait(t)
+	if code != ExitFailure || aborts.Load() != 1 {
+		t.Fatalf("exit status %d, %d aborts; want 255 and 1", code, aborts.Load())
+	}
+	if i := h.e.index("stop-self", ""); i >= 0 {
+		t.Errorf("wb stopped itself after SIGHUP: %v", h.e.all())
+	}
+	if !strings.Contains(h.lastLine(), RuleHangupDeadline) {
+		t.Errorf("last line %q doesn't name %s", h.lastLine(), RuleHangupDeadline)
+	}
+}
+
 // TestHangupWaitExitWaiting: an exit frame that waits when the wait
 // runs out wins over it.
 func TestHangupWaitExitWaiting(t *testing.T) {
