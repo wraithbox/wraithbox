@@ -214,7 +214,8 @@ func (p *Proxyd) recvFailed(ctx context.Context, err error) error {
 
 // message decides one message from wb-proxyd. A message egressmsg
 // refuses, a notice the State refuses, an acknowledgment or answer no
-// call waits for, and a CA reply end wb-proxyd.
+// call waits for, and a kind wb-hostd has no handler for yet, a CA
+// reply or a placeholder answer, end wb-proxyd.
 func (p *Proxyd) message(m *fdchan.Message) error {
 	msg, ref := egressmsg.DecodeProxydToHostd(m.Record, m.File != nil)
 	_ = m.Close()
@@ -233,7 +234,7 @@ func (p *Proxyd) message(m *fdchan.Message) error {
 		return p.ended(k.HandoffSocketEnded)
 	}
 	return p.endProxyd(RuleControlRefused, string(egressmsg.CheckMessageForm),
-		errors.New("a CA reply, and wb-hostd sends no CA message yet"))
+		errors.New("a message kind wb-hostd has no handler for: it sends no CA message or placeholder request yet"))
 }
 
 // refused ends wb-proxyd for a notice the State refused, a crash of

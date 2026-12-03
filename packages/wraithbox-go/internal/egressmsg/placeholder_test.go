@@ -94,6 +94,7 @@ func TestDecodePlaceholderToHostd(t *testing.T) {
 		{"unavailable read failed", placeholderUnavailableMsg(RulePlaceholderStoreReadFailed), false, ""},
 		{"unavailable missing", placeholderUnavailableMsg(RuleModelCredentialMissing), false, ""},
 		{"unavailable ambiguous", placeholderUnavailableMsg(RuleModelCredentialAmbiguous), false, ""},
+		{"unavailable draw failed", placeholderUnavailableMsg(RulePlaceholderDrawFailed), false, ""},
 		{"unavailable other rule", placeholderUnavailableMsg("store-item-not-found"), false, CheckMessageForm},
 		{"unavailable no rule", placeholderUnavailableMsg(""), false, CheckMessageForm},
 		{"unavailable with descriptor", placeholderUnavailableMsg(RuleModelCredentialMissing), true, CheckMessageForm},
