@@ -401,7 +401,9 @@ and its password on standard input:
   each step the token is enabled and `diskutil apfs listCryptoUsers /`
   lists the user. `dscl . -authonly` refuses the old password and takes
   the new one, and refuses both once the user is disabled. `ps -axww`,
-  read every 10 ms during each reset, never shows either password. A
+  read as often as it runs during each reset, never shows either
+  password: asked for every 10 ms, it ran about every 20 ms, and the
+  test logs the cadence it measured. A
   reset with a wrong admin password is refused, and the password
   stays.
 
@@ -411,8 +413,9 @@ LaunchAgent and a login item:
 - see the rotation finish before `wb-hostd` sends the time and before
   `wb-guestd` lists its sessions, and nothing from the data disk run
   before it;
-- see `wbadmin` disabled again with a usable secure token, and the
-  image password refused by `dscl . -authonly`;
+- see `wbadmin` disabled again with a usable secure token, and, with
+  `wbadmin` enabled for the check, the image password refused by
+  `dscl . -authonly` with `eDSAuthFailed`;
 - drop the link during a rotation, and see the disk marked "rotation
   unknown" and every session start refused with its rule.
 
