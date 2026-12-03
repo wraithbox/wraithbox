@@ -541,18 +541,26 @@ func TestSessionRefused(t *testing.T) {
 }
 
 // TestSessionFlagNamesArrival: each refused flag names when it arrives.
+// --isolated on a work-placed project also names the command that
+// places it in the isolated VM, not dropping the flag.
 func TestSessionFlagNamesArrival(t *testing.T) {
 	f := newSessions(t, nil)
-	for flags, want := range map[*hostdv1.SessionFlags]string{
-		{Learn: true}:     "V1-M5.5",
-		{Ephemeral: true}: "after V1",
-		{Isolated: true}:  "M4.7b (#703)",
+	for flags, want := range map[*hostdv1.SessionFlags][]string{
+		{Learn: true}:     {"V1-M5.5"},
+		{Ephemeral: true}: {"after V1"},
+		{Isolated: true}:  {"M4.7b (#703)", "wb project place isolated"},
 	} {
 		o := f.openMsg()
 		o.Flags = flags
 		_, _, err := f.open(t.Context(), t, sessionReq(o))
-		if msg := wantRefused(t, want, err, codes.Unimplemented, hostservice.RuleSessionFlagUnavailable); !strings.Contains(msg, want) {
-			t.Errorf("message %q doesn't name %q", msg, want)
+		msg := wantRefused(t, want[0], err, codes.Unimplemented, hostservice.RuleSessionFlagUnavailable)
+		for _, w := range want {
+			if !strings.Contains(msg, w) {
+				t.Errorf("message %q doesn't name %q", msg, w)
+			}
+		}
+		if strings.Contains(msg, "without --isolated") {
+			t.Errorf("message %q advises dropping the flag", msg)
 		}
 	}
 }

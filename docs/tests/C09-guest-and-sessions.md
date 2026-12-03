@@ -606,7 +606,8 @@ entry with its rule:
   out of form, past each bound, for an unknown project, and with
   `--learn`, `--ephemeral` and `--isolated` of a project in the work VM.
   See each refused with its rule, nothing registered or unlocked, and
-  each flag's refusal name when it comes.
+  each flag's refusal name when it comes, and the refusal of `--isolated`
+  name `wb project place isolated`.
 - `TestSessionAdmissionRefused`: see a session refused past 64
   sessions and shells of a VM, in an isolated VM another project has,
   and in a VM run with processes left. See a refusal after the record
@@ -651,6 +652,10 @@ entry with its rule:
   before `wb-hostd` is asked.
 - `TestClaudeLines`: see each wait printed and stripped, the login code
   warning at a first session only, and the no-work line.
+- `TestClaudeLinesAfterGuest` and `TestNotesAfterReset`: send guest
+  output that clears the screen, and see the warning and the no-work
+  line again after it, after the reset and before the `wraith box:`
+  line.
 - `TestClaudeGuestRefused`: `--guest linux`, `windows` and an unknown
   name are refused with `session-guest-unavailable` before `wb-hostd`
   is asked, and the rule is logged. `--guest macos` runs.

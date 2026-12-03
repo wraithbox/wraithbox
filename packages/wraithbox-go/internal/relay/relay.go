@@ -135,6 +135,12 @@ type Config struct {
 	// without an Abort with RuleNoAbort.
 	Abort func()
 
+	// Notes are lines the caller printed before Run, which the report
+	// prints again after the terminal reset, ahead of a `wraith box:`
+	// failure line: the guest's output can clear them off the screen
+	// (S05-01-agent-commands, "First run").
+	Notes []string
+
 	// DrainTimeout, StopWait and HangupWait replace drainTimeout,
 	// stopWait and hangupWait when set, for tests.
 	DrainTimeout, StopWait, HangupWait time.Duration

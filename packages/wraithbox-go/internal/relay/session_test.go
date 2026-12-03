@@ -123,6 +123,13 @@ func TestSessionStreamEnd(t *testing.T) {
 		wantErr error
 	}{
 		{name: "other session", resp: endedResp("q-20261021-1412-k3f9", 0), wantErr: errEndedID},
+		{name: "other session ends the relay as not a frame", resp: endedResp("q-20261021-1412-k3f9", 0), wantErr: errNotFrame},
+		{name: "exit inside a frame", resp: &hostdv1.SessionResponse{Msg: &hostdv1.SessionResponse_Frame{
+			Frame: &terminalv1.ServerFrame{Frame: &terminalv1.ServerFrame_Exit{Exit: &terminalv1.Exit{}}},
+		}}, wantErr: errNotFrame},
+		{name: "failure inside a frame", resp: &hostdv1.SessionResponse{Msg: &hostdv1.SessionResponse_Frame{
+			Frame: &terminalv1.ServerFrame{Frame: &terminalv1.ServerFrame_Failure{Failure: &terminalv1.Failure{Rule: "agent-start-failed"}}},
+		}}, wantErr: errNotFrame},
 		{name: "second opened", resp: openedResp(goodOpened()), wantErr: errNotFrame},
 		{name: "wait", resp: waitingResp("vm-starting", "m"), wantErr: errNotFrame},
 		{name: "end without status", resp: &hostdv1.SessionResponse{Msg: &hostdv1.SessionResponse_Ended{

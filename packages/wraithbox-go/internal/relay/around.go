@@ -183,7 +183,7 @@ func (r *relay) report(e end) {
 	if r.errOut.closed || (r.hungUp && r.errOut.tty) {
 		return
 	}
-	lines := summaryLines(r.out.filter, r.errOut.filter)
+	lines := append(summaryLines(r.out.filter, r.errOut.filter), r.cfg.Notes...)
 	if e.fail != nil {
 		lines = append(lines, e.fail.line())
 	}
