@@ -93,6 +93,28 @@ func (a *lockCheckAudit) runs() []bool {
 	return slices.Clone(a.running)
 }
 
+// stopAndRestart starts slot's VM under a lockCheckAudit, stops it with
+// stop, waits for the slot to read stopped and starts it again.
+func stopAndRestart(t *testing.T, slot vm.Slot, stop func(*testing.T, *vm.Manager, *fakeNetwork)) (*harness, *lockCheckAudit) {
+	t.Helper()
+	h := lendHarness(t)
+	network := &fakeNetwork{}
+	h.cfg.Network = network
+	a := &lockCheckAudit{Recorder: h.audit, provider: h.provider}
+	h.cfg.Audit = a
+	m := h.manager()
+	a.m = m
+	if err := m.Start(t.Context(), slot); err != nil {
+		t.Fatal(err)
+	}
+	stop(t, m, network)
+	waitStopped(t, m, slot)
+	if err := m.Start(t.Context(), slot); err != nil {
+		t.Fatalf("start after the stop: %v", err)
+	}
+	return h, a
+}
+
 // Each way a run is stopped accepts its vm stop record while it holds
 // the manager's lock, in the decision that moves the slot to stopping.
 // A VM that stops by itself just then can't put its stop record, or the
@@ -125,23 +147,9 @@ func TestAuditStopAcceptedWithTheDecision(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			h := lendHarness(t)
-			network := &fakeNetwork{}
-			h.cfg.Network = network
-			a := &lockCheckAudit{Recorder: h.audit, provider: h.provider}
-			h.cfg.Audit = a
-			m := h.manager()
-			a.m = m
-			if err := m.Start(t.Context(), c.slot); err != nil {
-				t.Fatal(err)
-			}
-			c.stop(t, m, network)
-			waitStopped(t, m, c.slot)
+			h, a := stopAndRestart(t, c.slot, c.stop)
 			if got := a.stops(); !slices.Equal(got, []bool{true}) {
 				t.Errorf("vm stop records accepted with the lock held: %v, want [true]", got)
-			}
-			if err := m.Start(t.Context(), c.slot); err != nil {
-				t.Fatalf("start after the stop: %v", err)
 			}
 			if got := a.runs(); !slices.Equal(got, []bool{true, true}) {
 				t.Errorf("vm running records accepted with the lock held: %v, want [true true]", got)
