@@ -2888,6 +2888,8 @@ type PlaceholderUnavailable struct {
 	// waits (S15-03-access-rules, rule 7). `store-read-failed`: the fetch
 	// failed. `model-credential-missing`: neither binding of the model
 	// credential holds an item. `model-credential-ambiguous`: both do.
+	// `placeholder-draw-failed`: the draw failed: the credential is
+	// empty, every draw overlapped it, or the random source failed.
 	// Another value is refused with the check `message-form`.
 	Rule          string `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
 	unknownFields protoimpl.UnknownFields

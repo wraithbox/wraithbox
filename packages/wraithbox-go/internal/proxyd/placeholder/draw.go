@@ -4,12 +4,14 @@
 // set of placeholders per binding with the HMAC of the credential its
 // newest was drawn for, and checks a set wb-hostd hands back.
 //
-// A placeholder is random and independent of the credential, so it is
-// the one thing about a binding that leaves wb-proxyd
-// (SEC04-no-guest-secrets, SEC12-least-privilege). The credential, its
-// HMAC and the HMAC key stay in this package's memory. Nothing here
-// logs a credential, an HMAC or a placeholder: a handed-back
-// placeholder that fails its check may hold part of the credential.
+// A placeholder's random part is independent of the credential. What
+// leaves wb-proxyd about the credential is the placeholder's length (up
+// to 256), its prefix when it matches the fixed pattern (at most 16
+// characters), and the kind in the record (SEC04-no-guest-secrets,
+// SEC12-least-privilege). The credential, its HMAC and the HMAC key
+// stay in this package's memory. Nothing here logs
+// a credential, an HMAC or a placeholder: a handed-back placeholder
+// that fails its check may hold part of the credential.
 //
 // The package fetches nothing. wb-proxyd's control loop fetches the
 // binding, resolves its kind, and sends the records and the events

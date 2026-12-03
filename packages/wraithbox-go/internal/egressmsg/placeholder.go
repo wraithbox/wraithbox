@@ -23,6 +23,9 @@ const (
 	// RuleModelCredentialAmbiguous: both bindings of the model credential
 	// hold an item, so its kind isn't known.
 	RuleModelCredentialAmbiguous = "model-credential-ambiguous" //nolint:gosec // G101: the name of a rule, not a credential
+	// RulePlaceholderDrawFailed: the draw failed. The credential is
+	// empty, every draw overlapped it, or the random source failed.
+	RulePlaceholderDrawFailed = "placeholder-draw-failed"
 )
 
 // unavailableRules are the rules a PlaceholderUnavailable may name.
@@ -31,6 +34,7 @@ var unavailableRules = map[string]bool{
 	RulePlaceholderStoreReadFailed: true,
 	RuleModelCredentialMissing:     true,
 	RuleModelCredentialAmbiguous:   true,
+	RulePlaceholderDrawFailed:      true,
 }
 
 // The bounds of a placeholder (S09-05-credentials, "Checked when handed

@@ -183,9 +183,9 @@ func DecodeHostdToNetd(record []byte, hasFD bool) (*egressv1.HostdToNetd, *Refus
 // DecodeProxydToHostd checks one record that wb-hostd read from
 // wb-proxyd's control channel, and whether a descriptor came with it.
 // No kind takes a descriptor. Whether the VM, generation and sequence
-// match what wb-hostd sent is wb-hostd's check, and so is whether a CA
-// reply answers a CA message wb-hostd sent (internal/hostd/carecord), or a
-// placeholder answer a request.
+// match what wb-hostd sent is wb-hostd's check. So is whether a CA reply
+// answers a CA message wb-hostd sent (internal/hostd/carecord), and
+// whether a placeholder record or unavailable answers a request it sent.
 func DecodeProxydToHostd(record []byte, hasFD bool) (*egressv1.ProxydToHostd, *Refusal) {
 	m := &egressv1.ProxydToHostd{}
 	if r := decode(record, m); r != nil {

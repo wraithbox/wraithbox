@@ -211,14 +211,16 @@ func (r *Receiver) control(ctx context.Context, order *egressmsg.StartOrder, m *
 		r.enqueue(end.GetVm(), job{run: func() { r.endSockets(end) }})
 		return nil
 	}
-	// DecodeHostdToProxyd refuses a record with no kind, so this is a CA
-	// message (internal/proxyd/ca). The receiver has no CA handler yet,
-	// so it refuses the message and ends the channel, and no stream is
-	// served without a CA (SEC05-default-deny).
+	// DecodeHostdToProxyd refuses a record with no kind, so this is a
+	// kind the receiver has no handler for yet: a CA message
+	// (internal/proxyd/ca) or a placeholder message
+	// (internal/proxyd/placeholder, #901). It refuses the message and
+	// ends the channel, so no stream is served without the CA or the
+	// placeholder it needs (SEC05-default-deny).
 	_ = m.Close()
 	r.refused(Event{Rule: RuleControlRefused, Check: egressmsg.CheckMessageForm},
-		slog.String("reason", "a CA message, and the receiver has no CA handler"))
-	return errors.New("handoff: a CA message, and the receiver has no CA handler")
+		slog.String("reason", "a message kind the receiver has no handler for"))
+	return errors.New("handoff: a message kind the receiver has no handler for")
 }
 
 // controlKindIsHandoffSocket reports whether a refused control record

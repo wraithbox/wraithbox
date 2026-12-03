@@ -116,8 +116,8 @@ S04-08-records-and-bounds, "Placeholder records"):
   the kind of credential, and the placeholder.
 - `PlaceholderUnavailable`: `wb-proxyd` answers that it has none, with
   the rule `store-locked`, `store-read-failed`,
-  `model-credential-missing` or `model-credential-ambiguous`
-  ("Credential kinds").
+  `model-credential-missing`, `model-credential-ambiguous`
+  ("Credential kinds"), or `placeholder-draw-failed` (the draw failed).
 - `PlaceholderSet`: `wb-hostd` hands back a VM's kept placeholders of a
   binding, oldest first.
 
@@ -126,7 +126,9 @@ in memory only, the HMAC-SHA-256 of the credential each VM's newest
 placeholder was drawn for, under a key drawn when `wb-proxyd` starts.
 A request with a different credential draws a new placeholder. After a
 restart the key is new, so the first request per VM draws a new one,
-and the old one stays in the set.
+and the old one stays in the set. So each restart of `wb-proxyd` takes
+one of a VM's 8 places, and pushes out its oldest placeholder once
+they are full.
 
 `wb-hostd` keeps the VM's placeholder set, every placeholder of each
 binding, with the VM's state. It:

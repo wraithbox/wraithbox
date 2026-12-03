@@ -562,9 +562,11 @@ message CaRemovalRefusal {
 // between wb-proxyd, which draws them, and wb-hostd, which keeps each
 // VM's set (S09-05-credentials, "Model credential";
 // S04-08-records-and-bounds, "Placeholder records"). No message carries
-// a credential or anything derived from one: a placeholder is random
-// and independent of the credential (SEC04-no-guest-secrets,
-// SEC12-least-privilege).
+// a credential. A placeholder's random part is independent of the
+// credential, but the placeholder shows its length up to 256 and its
+// prefix when it matches the fixed pattern (`sk-ant-`, 1 to 8 letters
+// or digits and `-`, at most 16 characters), and a record names its
+// kind (SEC04-no-guest-secrets, SEC12-least-privilege).
 //
 // The binding of each is a binding name: 1 to 64 characters of a to z,
 // 0 to 9 and -, the <name> of the item `binding/<name>`
@@ -629,6 +631,8 @@ message PlaceholderUnavailable {
   // waits (S15-03-access-rules, rule 7). `store-read-failed`: the fetch
   // failed. `model-credential-missing`: neither binding of the model
   // credential holds an item. `model-credential-ambiguous`: both do.
+  // `placeholder-draw-failed`: the draw failed: the credential is
+  // empty, every draw overlapped it, or the random source failed.
   // Another value is refused with the check `message-form`.
   string rule = 3;
 }
