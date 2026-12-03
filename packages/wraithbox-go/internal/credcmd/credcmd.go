@@ -40,7 +40,7 @@ const (
 	// 0-9 and - (S15-03-access-rules, "Declared access").
 	RuleNameInvalid = "cred-name-invalid"
 	// RuleBindingUnknown: wb cred set names a binding the agent doesn't
-	// declare (S15-06-host-commands, "`wb cred`").
+	// declare (S15-06-binding-commands, "`wb cred`").
 	RuleBindingUnknown = "cred-binding-unknown"
 	// RuleNoBundle: wb doesn't run from an installed bundle, so it has no
 	// wb-credset to start.
@@ -174,7 +174,7 @@ func runCommand(ctx context.Context, env Env, c command) int {
 
 // nameAccepted checks the binding name of set and rm, and reports a
 // refusal. The name must be of the binding form, and set's must be one
-// the agent declares (S15-06-host-commands, "`wb cred`"), so a value
+// the agent declares (S15-06-binding-commands, "`wb cred`"), so a value
 // can't go to a binding that nothing reads, such as a name with a typo.
 // rm takes any name of the form, so a binding an older build declared
 // can still be removed. Without an agent no name is declared, and every

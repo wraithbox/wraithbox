@@ -77,7 +77,13 @@ reads the outcome from that line, and prints the rule and its fix.
 
 `wb cred` runs `wb-credset` by its path in the bundle `wb` runs from,
 never from `PATH`. It checks the binding name first, and exits 2 on a
-bad one before `set` reads anything. It refuses with `cred-no-bundle`
+bad one before `set` reads anything. `set` also takes only a binding
+the agent declares (S14-00-claude-in-guest, "Agent interface"):
+`claude-oauth-token` or `anthropic-api-key` for Claude Code. Any other
+name exits 2 with `cred-binding-unknown`, and the refusal names the
+declared bindings. A value never goes to a binding that nothing reads.
+`rm` takes any name of the binding form, so a binding an older build
+declared can still be removed. `wb cred` refuses with `cred-no-bundle`
 when its bundle's build version isn't its own, as `wb setup` does
 (S17-02-setup, "The bundle check"), and when the helper's path goes
 through a link.
@@ -86,8 +92,8 @@ through a link.
 that doesn't show it. It refuses a prompt line of 1000 bytes or more,
 which the terminal may have cut, and names a pipe instead. When standard
 input isn't a terminal, it reads standard input to its end, and removes
-one trailing newline, so `echo token | wb cred set github` stores
-`token`. It refuses an empty value, or one over 16 KiB, before
+one trailing newline, so `echo key | wb cred set anthropic-api-key` stores
+`key`. It refuses an empty value, or one over 16 KiB, before
 `wb-credset` starts. It zeroes its buffer once the write to
 `wb-credset` ends.
 

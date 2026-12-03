@@ -79,13 +79,35 @@ command, they are a usage error.
 While a learn-mode session runs, `wb-hostd` also refuses other
 projects' sessions.
 
+`wb` refuses a `--guest` that the platform matrix doesn't list as a v1
+guest of the host, before it asks `wb-hostd` (S12-01-platform-interfaces).
+It exits with 255 and logs the rule `session-guest-unavailable`. The
+refusal says whether the
+combination is later in the matrix or not in it, and refuses a name
+other than `macos`, `linux` or `windows` the same way.
+
 ### Session behavior
 
 #### Inside a git repository
 
 `wb claude` must run inside a git repository. Otherwise `wb` exits with
 255, with a message that says why: the return path is git
-(S08-workspace-and-git).
+(S08-workspace-and-git). The rule is `project-not-in-repo`, as for
+every command that resolves its project from the directory
+(S05-04-naming).
+
+#### Waiting for the session
+
+The session can wait before it starts, such as for the VM to start.
+`wb-hostd` sends each wait as a `SessionWaiting`, and `wb` prints it on
+its standard error, one line each:
+
+```
+wb: waiting: the work VM is starting. (vm-starting)
+```
+
+A signal that ends `wb` while it waits ends the wait: `wb` cancels the
+open, exits with 255, and logs the rule `session-open-signal`.
 
 #### A terminal that isn't UTF-8
 
@@ -118,6 +140,25 @@ reuse them.
 At registration, `wb` creates the project directory
 `<data>/projects/<project-id>`, and the `export.git` in it. `wb-hostd`
 can't write either (S08-02-export-repository).
+
+At a project's first session, `wb` prints the login code warning of
+S14-04-commands-and-endpoints ("Warning") on its standard error, before
+the relay. `wb-hostd` says when: `SessionOpened.first_session` is set
+when the project has no earlier session that reached the guest. A
+session that failed before it reached the guest doesn't count. The user
+then sees the warning at the session that runs. `wb help` prints
+the warning too.
+
+#### No returned work yet
+
+Until the return path is built (I703), a session returns no work: its
+changes stay in the guest's worktree. `wb-hostd` says so with
+`SessionOpened.returns_work` unset, and `wb` then prints one line on its
+standard error before the relay, so nobody loses work unawares:
+
+```
+wraith box: this build's sessions return no work. The session's changes stay in the guest, and wb shell reaches them there.
+```
 
 #### Signing profile expiry
 
