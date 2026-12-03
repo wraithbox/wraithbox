@@ -106,16 +106,16 @@ its sessions (S06-vm-lifecycle).
    connection of its own. That connection goes to a port below 1024
    that serves only this. It never reads from that connection.
 5. `wb-guestd`, as root and without a controlling terminal, enables
-   `wbadmin`. It runs `sysadminctl -resetPasswordFor wbadmin
-   -newPassword - -adminUser wbadmin -adminPassword -` with both
-   passwords on standard input, one per line, the new one first.
-   `sysadminctl` exits 0 when it refuses, so `dscl . -authonly
-   wbadmin`, reading standard input, must then take the new password
-   and refuse the old one. Whatever the reset and that check returned,
-   `wb-guestd` disables `wbadmin` again, and `dscl . -authonly` must
-   refuse the new password with `eDSAuthAccountDisabled`. It reports
-   the result to `wb-hostd`, and a failed check is a failed report
-   ("Rotation failure").
+   `wbadmin`. Then
+   `sysadminctl -resetPasswordFor wbadmin -newPassword - -adminUser wbadmin -adminPassword -`
+   reads both passwords from standard input, the new one on the first
+   line. `sysadminctl` exits 0 when it refuses, so
+   `dscl . -authonly wbadmin`, reading standard input, must then take
+   the new password and refuse the old one. Whatever the reset and
+   that check returned, `wb-guestd` disables `wbadmin` again, and
+   `dscl . -authonly` must refuse the new password with
+   `eDSAuthAccountDisabled`. It reports the result to `wb-hostd`, and
+   a failed check is a failed report ("Rotation failure").
 6. On success, `wb-hostd` marks the VM item current.
 
 The build VM rotates the same way, from the build password to the
