@@ -136,9 +136,11 @@ func (f *fakeTerminal) Size() (int, int, error) {
 // A refused frame that finds that buffer full sets refusedOverflow
 // instead of blocking the relay's loop. With held set, Send blocks
 // until held is closed and then fails, as a gRPC send held on flow
-// control does until its call is cancelled.
+// control does until its call is cancelled. A held frame goes to
+// heldIn, when it has room.
 type fakeStream struct {
 	held            chan struct{}
+	heldIn          chan *terminalv1.ClientFrame
 	sent            chan *terminalv1.ClientFrame
 	refused         chan *terminalv1.ClientFrame
 	refusedOverflow atomic.Bool
@@ -160,6 +162,10 @@ func newFakeStream() *fakeStream {
 
 func (s *fakeStream) Send(f *terminalv1.ClientFrame) error {
 	if s.held != nil {
+		select {
+		case s.heldIn <- f:
+		default:
+		}
 		<-s.held
 		return errBroken
 	}
@@ -294,6 +300,7 @@ func newHarness(t *testing.T, ttys TTYs) *harness {
 		ID:           "myrepo-20261021-1412-k3f9",
 		Log:          slog.New(slog.NewTextHandler(h.logs, nil)),
 		DrainTimeout: 20 * time.Millisecond,
+		Abort:        func() {},
 	}
 	h.cfg.StopSelf = func() error {
 		e.add("stop-self")

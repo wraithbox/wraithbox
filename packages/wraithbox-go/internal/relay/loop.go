@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"runtime/debug"
+	"sync"
 	"syscall"
 	"time"
 
@@ -90,11 +91,20 @@ type relay struct {
 	// stopTimer runs from a stop frame to the stopped frame.
 	stopTimer *time.Timer
 	stopC     <-chan time.Time
-	// hangupTimer runs from the hangup frame to wb's giving up, when it
-	// closes gaveUp. hangupC is gaveUp once the timer runs.
+	// signals passes every signal but SIGHUP from watchSignals to the
+	// loop. hangupSig is closed by watchSignals on the first SIGHUP, and
+	// hangupSigC is the loop's copy of it, nil once the loop handled it.
+	signals    chan tty.Signal
+	hangupSig  chan struct{}
+	hangupSigC <-chan struct{}
+	// gaveUp is closed when the hangup wait ran out (hangup.go).
+	gaveUp chan struct{}
+	// timerMu guards hangupTimer and ended, which watchSignals and
+	// finish share. ended is set once the relay ends, and no timer
+	// starts after it.
+	timerMu     sync.Mutex
 	hangupTimer *time.Timer
-	gaveUp      chan struct{}
-	hangupC     <-chan struct{}
+	ended       bool
 	// broken is the error of a failed Send. Nothing more is sent, and the
 	// relay reads on until the stream's last frame or its error, which
 	// decides the exit status: a call that wb-hostd ended fails a Send
@@ -113,7 +123,11 @@ type relay struct {
 }
 
 func newRelay(cfg Config) *relay {
+	hangupSig := make(chan struct{})
 	return &relay{
+		signals:     make(chan tty.Signal, maxQueuedSignals),
+		hangupSig:   hangupSig,
+		hangupSigC:  hangupSig,
 		cfg:         cfg,
 		log:         cfg.Log,
 		interactive: cfg.TTY.Interactive(),
@@ -139,6 +153,7 @@ func (r *relay) start() *failure {
 		}
 	}
 	r.setTitle()
+	r.goSafe(r.watchSignals)
 	r.goSafe(r.receive)
 	r.goSafe(r.read)
 	r.started = true
@@ -206,6 +221,9 @@ func (r *relay) pass(c chunk) bool {
 // loop handles frames, input and signals until the stream ends.
 func (r *relay) loop() end {
 	for {
+		// A SIGHUP that came while the loop was busy is handled before
+		// the next frame or input, so neither reaches the terminal.
+		r.catchHangup()
 		select {
 		case rc := <-r.frames:
 			if e, done := r.onFrame(rc); done {
@@ -213,14 +231,17 @@ func (r *relay) loop() end {
 			}
 		case c := <-r.input:
 			r.onInput(c)
-		case s := <-r.cfg.Signals:
+		case s := <-r.signals:
 			r.onSignal(s)
+		case <-r.hangupSigC:
+			r.hangupSigC = nil
+			r.hangup()
 		case <-r.stopC:
 			r.log.Info("relay: no stopped frame in time, stopping anyway", "wait", r.cfg.StopWait)
 			r.stop()
 			r.lateStopped = true
-		case <-r.hangupC:
-			return r.hangupEnd()
+		case <-r.gaveUp:
+			return r.onGaveUp()
 		case p := <-r.panics:
 			return end{code: ExitFailure, fail: &failure{rule: RulePanic, message: fmt.Sprintf("internal error in the terminal relay: %v", p)}}
 		}
@@ -230,8 +251,9 @@ func (r *relay) loop() end {
 func (r *relay) onFrame(rc received) (end, bool) {
 	if rc.err != nil {
 		if r.gaveUpWaiting() {
-			// The stream failed because wb aborted it.
-			return r.hangupEnd(), true
+			// wb aborted the call, or it failed on its own after the
+			// wait ran out. hangupEnd logs the error either way.
+			return r.hangupEnd(rc.err), true
 		}
 		return streamEnd(rc.err), true
 	}
@@ -361,6 +383,8 @@ func (r *relay) onSignal(s tty.Signal) {
 	case tty.Terminate:
 		r.sendSignal(terminalv1.Signal_SIGNAL_TERM)
 	case tty.Hangup:
+		// watchSignals takes SIGHUP itself, through hangupSig, and never
+		// queues it. hangup does nothing a second time.
 		r.hangup()
 	case tty.TerminalStop:
 		r.terminalStop()
@@ -395,48 +419,15 @@ func (r *relay) size() (*terminalv1.WindowSize, bool) {
 }
 
 // hangup sends the hangup frame. wb then writes nothing more to a
-// terminal and waits for the last frame, at most HangupWait
-// (S05-02-exit-status-and-signals, "Hangup"). The timer starts before
-// the send, so a send that a peer which stopped reading holds is
-// bounded too.
+// terminal and waits for the last frame, at most HangupWait, which
+// watchSignals started (S05-02-exit-status-and-signals, "Hangup").
 func (r *relay) hangup() {
 	if r.hungUp {
 		return
 	}
 	r.hungUp = true
 	r.cancelStopTimer()
-	r.hangupC = r.gaveUp
-	r.hangupTimer = time.AfterFunc(r.cfg.HangupWait, r.giveUp)
 	r.send(&terminalv1.ClientFrame{Frame: &terminalv1.ClientFrame_Hangup{Hangup: &terminalv1.Hangup{}}})
-}
-
-// giveUp runs on the hangup timer's goroutine when no last frame came
-// within HangupWait. A guest that stopped reading can hold wb-hostd in
-// a send to it, so that wb-hostd never reads the hangup frame and the
-// stream never ends. wb then stops waiting: it aborts the call, which
-// also frees a Send or Recv that waits on it, and the loop ends with
-// 255 (SEC13-bounded-resources). gaveUp is closed before the abort, so
-// the loop reads the stream's error as wb's own.
-func (r *relay) giveUp() {
-	r.log.Error("relay: no last frame in time after SIGHUP, closing the connection to wb-hostd",
-		"wait", r.cfg.HangupWait.String(), "rule", RuleHangupDeadline)
-	close(r.gaveUp)
-	r.cfg.Abort()
-}
-
-// gaveUpWaiting reports whether giveUp ran.
-func (r *relay) gaveUpWaiting() bool {
-	select {
-	case <-r.gaveUp:
-		return true
-	default:
-		return false
-	}
-}
-
-func (r *relay) hangupEnd() end {
-	msg := fmt.Sprintf("the program didn't end within %s of SIGHUP, so wb closed its connection to wb-hostd", r.cfg.HangupWait)
-	return end{code: ExitFailure, fail: &failure{rule: RuleHangupDeadline, message: msg}}
 }
 
 // terminalStop handles a SIGTSTP from outside. In interactive use wb
