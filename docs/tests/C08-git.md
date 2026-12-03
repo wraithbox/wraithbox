@@ -79,7 +79,11 @@ such as `github` or `aws`.
   nested encodings for the decode passes, and records the time and
   the allocations.
 - A run of the scanner over `packages/wraithbox-go` doesn't match
-  outside the test data the test lists.
+  outside the files the test lists, each with the rule it matches and
+  why it isn't a secret. At I946 the list held test data, `go.sum`,
+  the vendored rule file, and three source files: two where a
+  requirement ID or an entitlement name follows a word such as
+  `secrets`, and one that a rule scoped to Terraform files matches.
 
 ## Fuzzing
 
