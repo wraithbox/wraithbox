@@ -231,9 +231,14 @@ doesn't hold a value.
   model API host, and `Authorization` on a GitHub host.
 - `TestC05KnownValueNoFinding` and `TestC05FindingsRateLimited`: a
   value the known-values fake holds is no finding, and findings past
-  the rate limit aren't logged one by one.
+  the rate limit aren't logged one by one. `TestFindingsPerHeader` in
+  `internal/proxyd/credstrip` sees a finding on `Authorization` logged
+  inside the window of one on `Cookie`.
 - `TestC05ParameterProfileRefused`: until the parameter scan (I895), a
   request to a GitLab, Gitea or kindless git host is refused with
+  `http-step-missing`.
+- `TestC05UnknownProfileRefused`: a request to a host whose profile
+  has no table of named places is refused with a `500` and
   `http-step-missing`.
 - `TestC05BoundHostResponse` and `TestC05UnboundHostSetCookie`: with a
   binding, `Set-Cookie` and the OAuth headers don't reach the guest,

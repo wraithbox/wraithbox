@@ -12,13 +12,16 @@
 // the value (SEC10-audit). A removed value that no one gave the guest
 // is a finding, guest-credential-found, logged with the header's name
 // and, for `Authorization` and `Proxy-Authorization`, the scheme
-// ("Injection and findings"). Findings go through internal/ratelog, so
-// one Remover per VM rate-limits that VM's findings
+// ("Injection and findings"). Findings go through internal/ratelog with
+// one window per header name, so one Remover per VM rate-limits that
+// VM's findings, and a finding on one header never hides one on another
 // (S04-08-records-and-bounds, "Host work the guest can cause").
 //
 // The parameter scan isn't here yet (#895). Until it is, a request to a
 // host whose profile names credential parameters is refused with a 403
-// and http-step-missing, which fails closed.
+// and http-step-missing, which fails closed. A request to a host whose
+// profile this package has no places for is refused with a 500 and
+// http-step-missing.
 //
 // On a host with a credential binding, the response step removes every
 // `Set-Cookie`, `X-OAuth-Scopes`, `X-Accepted-OAuth-Scopes` and
@@ -117,7 +120,7 @@ type Config struct {
 	Known    KnownValues
 	Bindings Bindings
 	// Log is the logger; nil means slog.Default(). Findings go through
-	// internal/ratelog with FindingWindow.
+	// internal/ratelog with FindingWindow, one window per header name.
 	Log *slog.Logger
 	// FindingWindow is ratelog's window for findings; zero means
 	// ratelog.Window.
@@ -133,7 +136,9 @@ type Remover struct {
 	known    KnownValues
 	bindings Bindings
 	log      *slog.Logger
-	findings *slog.Logger
+	// findings holds one rate-limited logger per header name, so a
+	// finding on one header never holds back one on another.
+	findings map[string]*slog.Logger
 }
 
 var (
@@ -154,9 +159,13 @@ func New(cfg Config) (*Remover, error) {
 	if window == 0 {
 		window = ratelog.Window
 	}
+	findings := map[string]*slog.Logger{}
+	for _, name := range headerNames() {
+		findings[name] = ratelog.NewAt(log, window, time.Now)
+	}
 	return &Remover{
 		vm: cfg.VM, profiles: cfg.Profiles, known: cfg.Known, bindings: cfg.Bindings,
-		log: log, findings: ratelog.NewAt(log, window, time.Now),
+		log: log, findings: findings,
 	}, nil
 }
 
@@ -180,9 +189,18 @@ func (r *Remover) attrs(rule string, host dnsname.Name, more ...slog.Attr) []slo
 // "Headers", "Parameters"; SEC04-no-guest-secrets).
 func (r *Remover) Apply(req *httpreq.Request) *httpreq.Refusal {
 	host := req.Binding.Name
-	pl := r.placesOf(host)
+	pl, known := r.placesOf(host)
 	for _, name := range appendNew(slices.Clone(alwaysRemoved), pl.headers...) {
 		r.removeRequestHeader(req.Header, host, name)
+	}
+	if !known {
+		// A profile without a table here may name places this step can't
+		// remove, so its host gets no request (SEC04-no-guest-secrets).
+		// The caller logs the refusal with its rule.
+		return &httpreq.Refusal{
+			Status: http.StatusInternalServerError, Rule: RuleStepMissing,
+			Detail: "the credential places of the host's profile are not known",
+		}
 	}
 	if len(pl.params) > 0 {
 		// The parameter scan is #895's. Until it is in place, a host
@@ -197,14 +215,20 @@ func (r *Remover) Apply(req *httpreq.Request) *httpreq.Refusal {
 	return nil
 }
 
-// placesOf returns the places host's profile names. A host with no
-// profile names none, so only alwaysRemoved goes.
-func (r *Remover) placesOf(host dnsname.Name) places {
+// placesOf returns the places host's profile names, and false when the
+// profile is one placesFor doesn't know, which it logs with the profile.
+// A host with no profile names none, so only alwaysRemoved goes.
+func (r *Remover) placesOf(host dnsname.Name) (places, bool) {
 	p, k, ok := r.profiles.Profile(host)
 	if !ok {
-		return places{}
+		return places{}, true
 	}
-	return placesFor(p, k)
+	pl, known := placesFor(p, k)
+	if !known {
+		r.log.LogAttrs(context.Background(), slog.LevelWarn, "the host's profile has no credential places",
+			r.attrs(RuleStepMissing, host, slog.String("profile", guesttext.LogField(string(p), logCut)))...)
+	}
+	return pl, known
 }
 
 // removeRequestHeader removes every field of h whose name folds to
@@ -226,7 +250,7 @@ func (r *Remover) removeRequestHeader(h http.Header, host dnsname.Name, name str
 		if name == "Authorization" || name == "Proxy-Authorization" {
 			more = append(more, slog.String("scheme", Scheme(v)))
 		}
-		r.findings.LogAttrs(context.Background(), slog.LevelWarn, "guest credential found",
+		r.findings[name].LogAttrs(context.Background(), slog.LevelWarn, "guest credential found",
 			r.attrs(RuleGuestCredential, host, more...)...)
 	}
 }

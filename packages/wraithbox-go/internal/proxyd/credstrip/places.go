@@ -40,24 +40,38 @@ var gitKinds = map[builtin.Kind]places{
 // modelAPI are the places of the model API profile.
 var modelAPI = places{headers: []string{"Authorization", "X-Api-Key"}}
 
-// placesFor returns the places a host of profile p and kind k names. A
-// git host with no kind gets the union of every kind's places, so a
+// profilePlaces are the places of each profile other than git hosting.
+// The package registries profile names none.
+var profilePlaces = map[builtin.Profile]places{
+	builtin.ModelAPI:          modelAPI,
+	builtin.PackageRegistries: {},
+}
+
+// placesFor returns the places a host of profile p and kind k names,
+// and false for a profile it doesn't know, which the caller refuses
+// rather than strip less than the profile asks (SEC04-no-guest-secrets).
+// A git host with no kind gets the union of every kind's places, so a
 // self-hosted host fails closed (S07-08-requests-and-credentials,
-// "Named places"). A profile that names no places, the package
-// registries profile, gets none.
-func placesFor(p builtin.Profile, k builtin.Kind) places {
-	switch p {
-	case builtin.ModelAPI:
-		return modelAPI
-	case builtin.GitHosting:
+// "Named places").
+func placesFor(p builtin.Profile, k builtin.Kind) (places, bool) {
+	if p == builtin.GitHosting {
 		if pl, ok := gitKinds[k]; ok {
-			return pl
+			return pl, true
 		}
-		return gitUnion()
-	case builtin.PackageRegistries:
-		return places{}
+		return gitUnion(), true
 	}
-	return places{}
+	pl, ok := profilePlaces[p]
+	return pl, ok
+}
+
+// headerNames are the request header names the step removes:
+// alwaysRemoved and each one a profile names.
+func headerNames() []string {
+	names := slices.Clone(alwaysRemoved)
+	for _, p := range slices.Sorted(maps.Keys(profilePlaces)) {
+		names = appendNew(names, profilePlaces[p].headers...)
+	}
+	return appendNew(names, gitUnion().headers...)
 }
 
 // gitUnion is the union of every git kind's places. Its parameters are

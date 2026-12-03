@@ -39,6 +39,7 @@ func FuzzCredentialHeaders(f *testing.F) {
 		{profile: builtin.GitHosting, kind: builtin.Gitea},
 		{profile: builtin.GitHosting},
 		{profile: builtin.PackageRegistries},
+		{profile: "container-registries"},
 	}
 	f.Fuzz(func(t *testing.T, name, value string, which byte) {
 		p := profiles[int(which)%len(profiles)]
@@ -48,8 +49,11 @@ func FuzzCredentialHeaders(f *testing.F) {
 		req.Header[name] = []string{marker + value}
 		req.Header["X-Kept-Fuzz"] = []string{"1"}
 		ref := r.Apply(req)
-		pl := placesFor(p.profile, p.kind)
-		if (ref != nil) != (len(pl.params) > 0) {
+		pl, known := placesFor(p.profile, p.kind)
+		if p.profile == "" {
+			known = true
+		}
+		if (ref != nil) != (!known || len(pl.params) > 0) {
 			t.Fatalf("profile %+v: refusal %v", p, ref)
 		}
 		removed := append(append([]string(nil), alwaysRemoved...), pl.headers...)
