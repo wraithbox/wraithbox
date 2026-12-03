@@ -116,6 +116,7 @@ with these settings on its command line:
 
 - `core.hooksPath` set to the empty hooks directory (S08-08-host-git,
   "Hooks");
+- `core.fsmonitor=false`;
 - `gc.auto=0` and `maintenance.auto=false`;
 - `repack.updateServerInfo=false`.
 

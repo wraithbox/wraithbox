@@ -10,8 +10,11 @@ anything.
 
 `wb land <session>` runs `git fetch` from the landing repository into
 `wb/<session-id>` in the user's repository. It uses the git binary of
-S08-08-host-git. It never checks out, merges, or runs anything. A
-fetch only writes objects and refs.
+S08-08-host-git. Before it builds the fetch's ref mapping and the
+branch name, `wb` runs the session ID check of S08-03-pushes ("Ref restriction") on the
+session ID, and refuses the command with the rule when it fails. It
+never checks out, merges, or runs anything. A fetch only writes
+objects and refs.
 
 `landing.git` is only ever the remote of a fetch. `wb` never runs git
 with it as its repository, or with any other directory `wb-hostd` can
@@ -90,6 +93,14 @@ Every other transport is refused, `ext::`, `https`, `ssh` and `git`
 among them. With `GIT_PROTOCOL_FROM_USER=0` and without
 `protocol.file.allow`, git 2.54.0 and 2.56.0 refuse the local fetch too
 (`transport 'file' not allowed`).
+
+The fetch runs with `--no-filter`, and with `fetch.uriProtocols` set
+to the empty value on its command line. Git then asks for neither a
+partial fetch nor pack file URIs. With either one, `fetch-pack` runs
+`index-pack` with git's default check levels instead of the list
+above (`fetch-pack.c`, git 2.54.0). Git only asks for pack file URIs
+over the protocols in `fetch.uriProtocols`, and an empty list asks for
+none of them.
 
 The fetch runs with `--no-recurse-submodules`.
 `fetch.recurseSubmodules` defaults to `on-demand`, and
