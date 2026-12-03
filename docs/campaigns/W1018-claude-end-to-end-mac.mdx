@@ -7,20 +7,23 @@ description: "A campaign on the V1-M4-claude-end-to-end milestone, lane mac, wav
 
 ## Summary
 
-The campaign has started on the V1-M4-claude-end-to-end milestone. No wave has run yet.
+Wave 1 took two issues and merged PR1020 and PR1022 into the train: PR1022 refuses CI secrets and repository administration writes on all three forges, in a new spec page S07-22-repo-administration, and PR1020 bounds the `wb` side of the debug shell. The wave filed I1023, a high-priority defect already on the train, where GitLab package registry writes pass the publishing deny. Every other unblocked issue in the milestone shared a component with one of the two, so the wave stayed at two. The waves cost 40.08 dollars by the ledger so far, and the manager's own session isn't metered.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 0.0 | 8 |
-| Dollars | $0.00 | $300.00 |
-| Issues | 0 | 40 |
-| Pull requests | 0 | 40 |
+| Hours | 1.5 | 8 |
+| Dollars | $40.08 | $300.00 |
+| Issues | 2 | 40 |
+| Pull requests | 2 | 40 |
 
 ## Pull requests
 
-No pull requests yet.
+| Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
+|---|---|---|---|---|---|---|
+| PR1020 | I859 | fix(wb): bound the wait for the last frame after SIGHUP | on the train | 3 | S05-02 | 12 |
+| PR1022 | I564 | feat(proxyd): deny the repository administration API (#564) | on the train | 2 | S00, S07, S07-11, S07-16, S07-19, S07-22 | 16 |
 
 ## Picks and harness changes
 
@@ -34,11 +37,14 @@ None.
 
 To veto a pull request on the train, comment `veto #<pr>` on PR1019.
 
-None.
+- PR1022: CI variables and secrets are refused for every method, reads included, on GitHub, GitLab and Gitea, which is stricter than I564 asked for GitLab `variables`.
+- PR1022: every write to the repository's own path is refused (description, default branch, merge settings), because the body isn't inspected.
+- PR1022: the endpoint table is in a new spec page, S07-22-repo-administration, because S07-11 is at its 300-line limit.
 
 ## Waiting for you
 
-Nothing.
+- I1021: decide which further calls join `git-admin-denied` (branch protection, runner and trigger tokens, `job_token_scope`, `secure_files`, org and group variable reads).
+- PR1020 (I859) fixes the `wb` side only. The debug shell's host side stays unbounded until I882.
 
 ## Attended queue
 
@@ -46,10 +52,12 @@ Nothing.
 
 ## Health
 
-- First code review approved: 0 of 0 pull requests.
-- Code review rounds per reviewed pull request: none.
-- Follow-ups filed: 0.
+- First code review approved: 0 of 2 pull requests.
+- Code review rounds per reviewed pull request: 2.5.
+- Follow-ups filed: 1.
 - Flaky tests filed: none.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
-No waves yet.
+| Wave | Length | Cost | Issues | Pull requests | Session ended |
+|---|---|---|---|---|---|
+| 1 | 91 min | $40.08 | 2 | 2 | success |

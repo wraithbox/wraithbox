@@ -3448,7 +3448,7 @@
 	},
 	"564": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "SEC06-repo-writes: decide whether in-set repository administration API calls are denied",
 		"summary": "Review of #561 (#501) found that SEC06-repo-writes, as written, allows every repository-mutating API call on a repository in the project set, administration calls included."
 	},
@@ -5231,7 +5231,7 @@
 	},
 	"859": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd sessions: a hangup frame behind a send to a guest that stopped reading is never read (decision)",
 		"summary": "A guest that stops reading its Session stream holds wb-hostd's readClient in a send, so it never reads wb's hangup frame."
 	},
@@ -6024,15 +6024,15 @@
 	},
 	"991": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Campaign 2026-12-02 (V1-M3-network-floor, lane mac)",
 		"summary": "/campaign 6 --lane mac --vm-slots 2 --hours 8 --usd 300 --issues 40 --prs 40"
 	},
 	"992": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "Train 991: Campaign 2026-12-02 (V1-M3-network-floor, lane mac)",
-		"summary": "Train of campaign #991."
+		"summary": "Report: /campaigns/w991-network-floor-mac-4/ (docs/campaigns/W991-network-floor-mac-4.mdx)."
 	},
 	"993": {
 		"kind": "issue",
@@ -6183,5 +6183,41 @@
 		"state": "open",
 		"title": "wb-hostd: TestC11LendStopsIdleIsolatedCold fails on Windows, the isolated run didn't end once",
 		"summary": "Train CI run 47036197846 on train/991 (head 0a0c452f, a docs-only commit on top of e39570b0, which passed) failed in the Windows Go leg:"
+	},
+	"1018": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Campaign 2026-12-03 (V1-M4-claude-end-to-end, lane mac)",
+		"summary": "/campaign 4 --lane mac --vm-slots 2 --hours 8 --usd 300 --issues 40 --prs 40 --milestone V1-M4-claude-end-to-end"
+	},
+	"1019": {
+		"kind": "pr",
+		"state": "open",
+		"title": "Train 1018: Campaign 2026-12-03 (V1-M4-claude-end-to-end, lane mac)",
+		"summary": "Train of campaign #1018 (V1-M4-claude-end-to-end, lane mac)."
+	},
+	"1020": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(wb): bound the wait for the last frame after SIGHUP",
+		"summary": "After the terminal hangs up, wb sends a hangup to the host and waits for the session to end."
+	},
+	"1021": {
+		"kind": "issue",
+		"state": "open",
+		"title": "SEC06-repo-writes: decide whether more repository settings calls join git-admin-denied",
+		"summary": "Follow-up of #564."
+	},
+	"1022": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): deny the repository administration API (#564)",
+		"summary": "The egress proxy now refuses the calls that administer a repository on GitHub, GitLab and Gitea, even for a repository the session may push to."
+	},
+	"1023": {
+		"kind": "issue",
+		"state": "open",
+		"title": "SEC06-repo-writes: GitLab project package registry writes pass the publishing deny",
+		"summary": "Follow-up of #564, from the security review of #1022 (finding F4)."
 	}
 }
