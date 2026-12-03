@@ -419,7 +419,7 @@ func (r *relay) hangup() {
 // the loop reads the stream's error as wb's own.
 func (r *relay) giveUp() {
 	r.log.Error("relay: no last frame in time after SIGHUP, closing the connection to wb-hostd",
-		"wait", r.cfg.HangupWait.String(), "rule", RuleHangupWait)
+		"wait", r.cfg.HangupWait.String(), "rule", RuleHangupDeadline)
 	close(r.gaveUp)
 	r.cfg.Abort()
 }
@@ -436,7 +436,7 @@ func (r *relay) gaveUpWaiting() bool {
 
 func (r *relay) hangupEnd() end {
 	msg := fmt.Sprintf("the program didn't end within %s of SIGHUP, so wb closed its connection to wb-hostd", r.cfg.HangupWait)
-	return end{code: ExitFailure, fail: &failure{rule: RuleHangupWait, message: msg}}
+	return end{code: ExitFailure, fail: &failure{rule: RuleHangupDeadline, message: msg}}
 }
 
 // terminalStop handles a SIGTSTP from outside. In interactive use wb

@@ -56,9 +56,9 @@ const (
 	RuleStdoutClosed = "relay-stdout-closed"
 	// RuleStoppedIgnored: a stopped frame in non-interactive use.
 	RuleStoppedIgnored = "relay-stopped-ignored"
-	// RuleHangupWait: no last frame came within the wait after SIGHUP,
+	// RuleHangupDeadline: no last frame came within the wait after SIGHUP,
 	// and wb closed its connection to wb-hostd.
-	RuleHangupWait = "relay-hangup-wait"
+	RuleHangupDeadline = "relay-hangup-deadline"
 	// RuleEnvValue: an environment value left out of the setup.
 	RuleEnvValue = "relay-env-value"
 )
