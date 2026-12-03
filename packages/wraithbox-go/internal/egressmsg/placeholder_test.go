@@ -193,8 +193,7 @@ func requirePlaceholderReply(t *testing.T, m *egressv1.ProxydToHostd) (string, b
 	t.Helper()
 	if r := m.GetPlaceholderRecord(); r != nil {
 		requireBinding(t, r.GetBinding())
-		k := r.GetKind()
-		if k != egressv1.CredentialKind_CREDENTIAL_KIND_OAUTH_TOKEN && k != egressv1.CredentialKind_CREDENTIAL_KIND_API_KEY {
+		if k := r.GetKind(); k != egressv1.CredentialKind_CREDENTIAL_KIND_OAUTH_TOKEN && k != egressv1.CredentialKind_CREDENTIAL_KIND_API_KEY {
 			t.Fatalf("accepted a PlaceholderRecord of kind %v", k)
 		}
 		requirePlaceholderForm(t, r.GetPlaceholder())

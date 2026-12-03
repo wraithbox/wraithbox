@@ -60,6 +60,22 @@ GUI login session.
   V1 can't run it, instead of working around it.
 `
 
+// The binding names of the model credential, one per kind
+// (S09-05-credentials, "Credential kinds"; S14-00-claude-in-guest,
+// "Agent interface"). A user stores the credential with
+// `wb cred set <name>`.
+const (
+	bindingOAuthToken = "claude-oauth-token" //nolint:gosec // G101: a binding name, not a credential
+	bindingAPIKey     = "anthropic-api-key"  //nolint:gosec // G101: a binding name, not a credential
+)
+
+// The guest variables that hold the placeholder of each kind, the ones
+// Claude Code reads (S09-05-credentials, "Credential kinds").
+const (
+	variableOAuthToken = "CLAUDE_CODE_OAUTH_TOKEN" //nolint:gosec // G101: the name of a variable, not a credential
+	variableAPIKey     = "ANTHROPIC_API_KEY"       //nolint:gosec // G101: the name of a variable, not a credential
+)
+
 // claude is Claude Code as an agent.Agent.
 type claude struct{}
 
@@ -88,4 +104,15 @@ func (claude) Install() agent.Install {
 // (S14-04-commands-and-endpoints, "Guest instructions").
 func (claude) GuestInstructions() agent.GuestInstructions {
 	return agent.GuestInstructions{Path: guestInstructionsPath, Text: guestInstructionsText}
+}
+
+// CredentialBindings are Claude Code's two kinds of model credential: a
+// long-lived token in CLAUDE_CODE_OAUTH_TOKEN, and an API key in
+// ANTHROPIC_API_KEY (S09-05-credentials, "Credential kinds"). Each call
+// returns a new slice.
+func (claude) CredentialBindings() []agent.CredentialBinding {
+	return []agent.CredentialBinding{
+		{Kind: agent.KindOAuthToken, Binding: bindingOAuthToken, GuestVariable: variableOAuthToken},
+		{Kind: agent.KindAPIKey, Binding: bindingAPIKey, GuestVariable: variableAPIKey},
+	}
 }
