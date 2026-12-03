@@ -50,6 +50,18 @@ type Allow struct {
 type Deny struct {
 	Name string
 	Rule match.Rule
+	// NonRead limits the deny to the methods that aren't a read
+	// (IsRead). Rule then matches every method.
+	NonRead bool
+}
+
+// Match reports whether the deny matches a request, whose path the
+// caller has put in lowercase.
+func (d Deny) Match(host dnsname.Name, method, path string) bool {
+	if d.NonRead && IsRead(method) {
+		return false
+	}
+	return d.Rule.Match(host, method, path)
 }
 
 // ruleSpec is a table line before its method and path are compiled.
@@ -166,26 +178,51 @@ var (
 	giteaArchives = []string{"/*/*/archive/**", "/api/v1/repos/*/*/archive/**"}
 )
 
-// The repository administration API of each kind, under the API path
-// of a repository (S07-22-repo-administration, SEC06-repo-writes). The adminWrites are denied for writes: deploy
-// keys and tokens, collaborators, members and teams, which give access
-// past the session; hooks, integrations and push mirrors, which send
-// what the forge holds past SEC05-default-deny; and a transfer. The
-// ciSecrets are denied with every method, as a read of a CI variable
-// returns its value. The writes on a repository's own path, which
-// delete it or change its visibility, are in denyTable.
+// The API paths of a repository, under which each kind serves its
+// administration API. GitHub serves the same handlers under
+// `/repositories/{id}` as under `/repos/{owner}/{repo}`.
 var (
-	githubAdminWrites = under("/repos/*/*", "keys", "hooks", "collaborators", "invitations", "transfer")
-	githubCISecrets   = under("/repos/*/*",
-		"actions/secrets", "actions/variables", "dependabot/secrets", "codespaces/secrets",
-		"environments/*/secrets", "environments/*/variables")
-	gitlabAdminWrites = under("/api/v4/projects/*",
-		"deploy_keys", "deploy_tokens", "access_tokens", "hooks", "integrations", "services",
-		"remote_mirrors", "members", "invitations", "access_requests", "share", "transfer")
-	gitlabCISecrets  = under("/api/v4/projects/*", "variables")
-	giteaAdminWrites = under("/api/v1/repos/*/*", "keys", "hooks", "push_mirrors", "collaborators", "teams", "transfer")
-	giteaCISecrets   = under("/api/v1/repos/*/*", "actions/secrets", "actions/variables")
+	githubRepos = []string{"/repos/*/*", "/repositories/*"}
+	gitlabRepos = []string{"/api/v4/projects/*"}
+	giteaRepos  = []string{"/api/v1/repos/*/*"}
 )
+
+// The repository administration API of each kind, under the API path
+// of a repository (S07-22-repo-administration, SEC06-repo-writes). The
+// adminWrites are denied for every method that isn't a read
+// (nonReadMethods): deploy keys and tokens, collaborators, members and
+// teams, which give access past the session; hooks, integrations, push
+// mirrors and exports, which send what the forge holds past
+// SEC05-default-deny; and a transfer. A repository's own path is denied
+// for the same methods, as its writes delete it or change its
+// visibility. The ciSecrets are denied with every method, as a read of
+// a CI variable returns its value.
+var (
+	githubAdminWrites = adminPaths(githubRepos, "keys", "hooks", "collaborators", "invitations", "transfer")
+	githubCISecrets   = adminPaths(githubRepos,
+		"actions/secrets", "actions/variables", "actions/organization-secrets", "actions/organization-variables",
+		"dependabot/secrets", "codespaces/secrets", "environments/*/secrets", "environments/*/variables")
+	gitlabAdminWrites = adminPaths(gitlabRepos,
+		"deploy_keys", "deploy_tokens", "access_tokens", "hooks", "integrations", "services",
+		"remote_mirrors", "export", "members", "import_project_members", "invitations",
+		"access_requests", "share", "transfer")
+	gitlabCISecrets  = adminPaths(gitlabRepos, "variables")
+	giteaAdminWrites = adminPaths(giteaRepos, "keys", "hooks", "push_mirrors", "collaborators", "teams", "transfer")
+	giteaCISecrets   = adminPaths(giteaRepos, "actions/secrets", "actions/variables")
+)
+
+// nonReadMethods in a deny's methods stands for every method but GET,
+// HEAD and OPTIONS (IsRead), so a method a server may route that no
+// list names, such as PURGE, meets the deny too.
+const nonReadMethods = "non-read"
+
+// IsRead reports whether a method is a read: GET, HEAD or OPTIONS. Every
+// other method writes (S07-19-request-decisions, "Writes to git
+// hosting"). The method has passed the form check, so it is in upper
+// case.
+func IsRead(method string) bool {
+	return method == "GET" || method == "HEAD" || method == "OPTIONS"
+}
 
 // denyTable holds the built-in denies of the covered hosts. The writes
 // outside the project set and the registry writes are decided in code
@@ -205,23 +242,23 @@ var denyTable = concat(
 		"/user/repos", "/orgs/*/repos", "/repos/*/*/forks", "/repos/*/*/generate"),
 	// The administration API, which the `rest` write rules would allow
 	// on a repository in the project set (SEC06-repo-writes).
-	denies("api.github.com", RuleAdmin, writeMethods, "/repos/*/*"),
-	denies("api.github.com", RuleAdmin, writeMethods, githubAdminWrites...),
+	denies("api.github.com", RuleAdmin, nonReadMethods, githubRepos...),
+	denies("api.github.com", RuleAdmin, nonReadMethods, githubAdminWrites...),
 	denies("api.github.com", RuleAdmin, "*", githubCISecrets...),
 	denies("gitlab.com", RuleArchive, "*", gitlabArchives...),
 	denies("gitlab.com", RuleCreate, "*", "/api/v4/snippets", "/api/v4/snippets/**"),
 	denies("gitlab.com", RuleCreate, "POST",
 		"/api/v4/projects", "/api/v4/projects/user/*", "/api/v4/projects/import",
 		"/api/v4/projects/*/fork", "/api/v4/projects/*/fork/**"),
-	denies("gitlab.com", RuleAdmin, writeMethods, "/api/v4/projects/*"),
-	denies("gitlab.com", RuleAdmin, writeMethods, gitlabAdminWrites...),
+	denies("gitlab.com", RuleAdmin, nonReadMethods, gitlabRepos...),
+	denies("gitlab.com", RuleAdmin, nonReadMethods, gitlabAdminWrites...),
 	denies("gitlab.com", RuleAdmin, "*", gitlabCISecrets...),
 	denies("codeberg.org", RuleArchive, "*", giteaArchives...),
 	denies("codeberg.org", RuleCreate, "POST",
 		"/api/v1/user/repos", "/api/v1/orgs/*/repos", "/api/v1/repos/migrate",
 		"/api/v1/repos/*/*/forks", "/api/v1/repos/*/*/generate"),
-	denies("codeberg.org", RuleAdmin, writeMethods, "/api/v1/repos/*/*"),
-	denies("codeberg.org", RuleAdmin, writeMethods, giteaAdminWrites...),
+	denies("codeberg.org", RuleAdmin, nonReadMethods, giteaRepos...),
+	denies("codeberg.org", RuleAdmin, nonReadMethods, giteaAdminWrites...),
 	denies("codeberg.org", RuleAdmin, "*", giteaCISecrets...),
 	// The event log, with `;` parameters a server may strip
 	// (S07-11-http-policy, "model API", "Event log denied").
@@ -234,8 +271,14 @@ var denyTable = concat(
 // whose kind isn't known: the union of every kind's, as its credential
 // names are (S07-08-requests-and-credentials, "Named places"). Its
 // writes outside git's transport can't name a repository, so the
-// project set check refuses them, creation and forks included.
-var remoteDenyPaths = concat(githubArchives, gitlabArchives, giteaArchives)
+// project set check refuses them, creation, forks and the
+// administration API included. Its reads aren't writes, so
+// remoteCISecrets deny the CI variables of every kind with every
+// method (S07-22-repo-administration).
+var (
+	remoteDenyPaths = concat(githubArchives, gitlabArchives, giteaArchives)
+	remoteCISecrets = concat(githubCISecrets, gitlabCISecrets, giteaCISecrets)
+)
 
 func concat[T any](lists ...[]T) []T {
 	var out []T
@@ -251,6 +294,15 @@ func under(prefix string, names ...string) []string {
 	out := make([]string, 0, 2*len(names))
 	for _, n := range names {
 		out = append(out, prefix+"/"+n, prefix+"/"+n+"/**")
+	}
+	return out
+}
+
+// adminPaths returns under(repo, names...) for each repository path.
+func adminPaths(repos []string, names ...string) []string {
+	var out []string
+	for _, r := range repos {
+		out = append(out, under(r, names...)...)
 	}
 	return out
 }
@@ -325,9 +377,13 @@ func compileDenies(host dnsname.Name, s denySpec) []Deny {
 	if strings.ToLower(s.path) != s.path {
 		panic("builtin: deny path " + s.path + " is not in lowercase")
 	}
+	nonRead := s.methods == nonReadMethods
+	if nonRead {
+		s.methods = "*"
+	}
 	var out []Deny
 	for _, r := range compileRules(host, s) {
-		out = append(out, Deny{Name: s.part, Rule: r})
+		out = append(out, Deny{Name: s.part, Rule: r, NonRead: nonRead})
 	}
 	return out
 }
@@ -343,7 +399,7 @@ func Denies(n dnsname.Name) []Deny { return slices.Clone(deniesByHost[n]) }
 
 // RemoteRules returns the rules of a host a project's remote names that
 // the catalog doesn't cover: git's smart HTTP transport, in the part
-// `git` with no kind, and the archive denies of every kind.
+// `git` with no kind, and the archive and CI variable denies of every kind.
 func RemoteRules(n dnsname.Name) ([]Allow, []Deny) {
 	var allows []Allow
 	for _, s := range transportTable {
@@ -352,6 +408,9 @@ func RemoteRules(n dnsname.Name) ([]Allow, []Deny) {
 	var out []Deny
 	for _, p := range remoteDenyPaths {
 		out = append(out, compileDenies(n, denySpec{"", RuleArchive, "*", p})...)
+	}
+	for _, p := range remoteCISecrets {
+		out = append(out, compileDenies(n, denySpec{"", RuleAdmin, "*", p})...)
 	}
 	return allows, out
 }

@@ -133,7 +133,7 @@ func (c call) builtinDeny() (string, bool) {
 	}
 	// S07-11-http-policy, "package registries": metadata and downloads
 	// only.
-	if h.profile == builtin.PackageRegistries && !isRead(c.method) {
+	if h.profile == builtin.PackageRegistries && !builtin.IsRead(c.method) {
 		return RuleRegistryPublish, true
 	}
 	// SEC06-repo-writes: writes only to the project set.
@@ -185,7 +185,7 @@ func (h *hostRules) deny(host dnsname.Name, method, path string) (string, bool) 
 	lower := strings.ToLower(path)
 	stem := denyStem(lower)
 	for _, d := range h.denies {
-		if d.Rule.Match(host, method, lower) || d.Rule.Match(host, method, stem) {
+		if d.Match(host, method, lower) || d.Match(host, method, stem) {
 			return d.Name, true
 		}
 	}
