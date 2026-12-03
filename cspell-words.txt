@@ -93,6 +93,7 @@ netdtest
 netdproc
 guestos
 secretstore
+secretscan
 storeitem
 storetest
 hwkey
