@@ -254,15 +254,7 @@ the shared `bin` back, so this is for reproducible sessions only.
 `wb-guestd` sets `NPM_CONFIG_AUDIT=false` in the session's environment.
 `npm install` then doesn't send the bulk advisory `POST` that the
 `registry-publish` deny refuses (S07-11-http-policy, "package
-registries").
-
-A global configuration file doesn't do it. npm reads that file from
-`<prefix>/etc/npmrc`, and the prefix is in the project user's home.
-The session's Seatbelt profile also denies reads of
-`/usr/local/etc/` (S13-02-filesystem-profile, "Profile").
-
-The setting isn't a control. When a project user turns audit back on,
-as `npm install --audit` does, the deny still refuses the request.
+registries"). The setting isn't a control, and the deny is.
 
 #### Conflicts
 
@@ -286,12 +278,14 @@ project layers added, and the next session start installs it again.
 - **Rejected:**
   - a named read-like `POST` path for each registry, held in every
     mode (S07-11-http-policy, "package registries");
-  - a global npm configuration file, which the session's Seatbelt
-    profile doesn't let it read ("npm's audit"), and widening
-    S13-02-filesystem-profile for it.
+  - a global npm configuration file, and widening
+    S13-02-filesystem-profile for it. npm looks for the file in the
+    prefix, which is in the home, and the session's Seatbelt profile
+    doesn't let it read `/usr/local/etc/` (S13-02-filesystem-profile,
+    "Profile").
 - **Cost:** npm's install-time advisory reports are off. A project or
-  user `.npmrc` can't turn them back on, because npm reads the
-  environment variable before both. `npm install --audit` or the user's own
+  user `.npmrc` can't turn them back on, because npm's environment
+  variables take precedence over both. `npm install --audit` or the user's own
   environment can, and the deny then refuses the request. `npm audit
   signatures` still runs, because it sends only `GET`. The host's
   own reports are in S07-12-dependency-gate. T07-ungated-sources names
