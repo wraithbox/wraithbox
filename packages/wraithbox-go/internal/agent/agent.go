@@ -4,10 +4,11 @@
 //
 // Each program's main constructs the agent and passes an Agent down, so
 // no other package imports internal/agent/claude. The interface holds
-// what Claude Code needs and no general design. This first part has the
-// two parts the image build uses, Install and GuestInstructions. The
-// configuration carry-in, the credential bindings, the command, the
-// launch and the endpoint profile join it with the work that uses them.
+// what Claude Code needs and no general design. It has the two parts the
+// image build uses, Install and GuestInstructions, and the credential
+// bindings the session start uses. The configuration carry-in, the
+// command, the launch and the endpoint profile join it with the work
+// that uses them.
 package agent
 
 import "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
@@ -21,6 +22,9 @@ type Agent interface {
 	// GuestInstructions is the managed instructions file the image
 	// installs (S14-04-commands-and-endpoints, "Guest instructions").
 	GuestInstructions() GuestInstructions
+	// CredentialBindings are the kinds of model credential, one binding
+	// each (S09-05-credentials, "Credential kinds").
+	CredentialBindings() []CredentialBinding
 }
 
 // Install is how the image build gets the agent's release and checks it
@@ -65,4 +69,35 @@ type GuestInstructions struct {
 	Path string
 	// Text is the file's contents.
 	Text string
+}
+
+// CredentialKind is a kind of model credential (S09-05-credentials,
+// "Credential kinds").
+type CredentialKind string
+
+// The kinds of model credential.
+const (
+	// KindOAuthToken is a long-lived token from `claude setup-token`.
+	KindOAuthToken CredentialKind = "oauth-token" //nolint:gosec // G101: the name of a kind, not a credential
+	// KindAPIKey is an API key.
+	KindAPIKey CredentialKind = "api-key"
+)
+
+// CredentialBinding is one kind of model credential: the binding that
+// holds it and the guest variable that holds its placeholder
+// (S14-00-claude-in-guest, "Agent interface"). The kind is whichever
+// binding holds an item: a session start is refused with
+// model-credential-missing when none does, and with
+// model-credential-ambiguous when more than one does. The header each
+// kind injects is with the binding in the built-in policy, because
+// wb-proxyd doesn't call the agent interface.
+type CredentialBinding struct {
+	Kind CredentialKind
+	// Binding is the binding name, the <name> of the store item
+	// binding/<name> (storeitem.ValidPart).
+	Binding string
+	// GuestVariable is the environment variable that holds the
+	// placeholder in the guest. It never holds the credential
+	// (SEC04-no-guest-secrets).
+	GuestVariable string
 }

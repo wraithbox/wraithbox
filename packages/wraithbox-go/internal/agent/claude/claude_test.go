@@ -2,12 +2,15 @@ package claude
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/download/record"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/pgpsig"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/storeitem"
 )
 
 // TestReleaseKeyFingerprint: the compiled-in key is Anthropic's Claude
@@ -75,5 +78,32 @@ func TestGuestInstructions(t *testing.T) {
 		if !strings.Contains(g.Text, want) {
 			t.Errorf("the text doesn't name %q:\n%s", want, g.Text)
 		}
+	}
+}
+
+// TestCredentialBindings: two kinds, each with its own binding name and
+// the guest variable Claude Code reads for it (S09-05-credentials,
+// "Credential kinds"). Each binding name is a valid part of the store
+// item binding/<name>.
+func TestCredentialBindings(t *testing.T) {
+	got := New().CredentialBindings()
+	want := []agent.CredentialBinding{
+		{Kind: agent.KindOAuthToken, Binding: "claude-oauth-token", GuestVariable: "CLAUDE_CODE_OAUTH_TOKEN"},
+		{Kind: agent.KindAPIKey, Binding: "anthropic-api-key", GuestVariable: "ANTHROPIC_API_KEY"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("bindings %+v, want %+v", got, want)
+	}
+	for _, b := range got {
+		if !storeitem.ValidPart(b.Binding) {
+			t.Errorf("binding name %q isn't a part of an item name", b.Binding)
+		}
+		if _, err := storeitem.Parse(storeitem.Prefix + "binding/" + b.Binding); err != nil {
+			t.Errorf("binding %q: %v", b.Binding, err)
+		}
+	}
+	got[0].Binding = "changed"
+	if New().CredentialBindings()[0].Binding != "claude-oauth-token" {
+		t.Error("a caller changed the next caller's bindings")
 	}
 }

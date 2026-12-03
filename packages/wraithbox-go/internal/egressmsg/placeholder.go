@@ -19,10 +19,10 @@ const (
 	RulePlaceholderStoreReadFailed = string(storeitem.RuleReadFailed)
 	// RuleModelCredentialMissing: neither binding of the model credential
 	// holds an item.
-	RuleModelCredentialMissing = "model-credential-missing"
+	RuleModelCredentialMissing = "model-credential-missing" //nolint:gosec // G101: the name of a rule, not a credential
 	// RuleModelCredentialAmbiguous: both bindings of the model credential
 	// hold an item, so its kind isn't known.
-	RuleModelCredentialAmbiguous = "model-credential-ambiguous"
+	RuleModelCredentialAmbiguous = "model-credential-ambiguous" //nolint:gosec // G101: the name of a rule, not a credential
 )
 
 // unavailableRules are the rules a PlaceholderUnavailable may name.
@@ -100,6 +100,13 @@ func ValidPlaceholder(s string) bool {
 	return true
 }
 
+// KnownKind reports whether k is a kind of model credential this build
+// knows: not CREDENTIAL_KIND_UNSPECIFIED, and not a value of a newer
+// build.
+func KnownKind(k egressv1.CredentialKind) bool {
+	return k == egressv1.CredentialKind_CREDENTIAL_KIND_OAUTH_TOKEN || k == egressv1.CredentialKind_CREDENTIAL_KIND_API_KEY
+}
+
 // bindingName checks a binding name field: a part of the item name
 // `binding/<name>` (storeitem.ValidPart).
 func bindingName(field, s string) *Refusal {
@@ -149,9 +156,7 @@ func placeholderRecord(m *egressv1.PlaceholderRecord, hasFD bool) *Refusal {
 	if r := vmBinding("placeholder_record", m.GetVm(), m.GetBinding(), hasFD); r != nil {
 		return r
 	}
-	switch m.GetKind() {
-	case egressv1.CredentialKind_CREDENTIAL_KIND_OAUTH_TOKEN, egressv1.CredentialKind_CREDENTIAL_KIND_API_KEY:
-	default:
+	if !KnownKind(m.GetKind()) {
 		return refuse(CheckMessageForm, "placeholder_record.kind", "isn't a kind of model credential")
 	}
 	if !ValidPlaceholder(m.GetPlaceholder()) {
