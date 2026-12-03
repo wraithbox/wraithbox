@@ -28,6 +28,18 @@ var adminRequests = []string{
 	"PUT api.github.com/repos/acme/app/codespaces/secrets/TOKEN",
 	"PUT api.github.com/repos/acme/app/environments/prod/secrets/TOKEN",
 	"POST api.github.com/repos/acme/app/environments/prod/variables",
+	"GET api.github.com/repos/acme/app/actions/organization-variables",
+	"GET api.github.com/repos/acme/app/actions/organization-secrets",
+	"PURGE api.github.com/repos/acme/app/hooks/1",
+	// GitHub serves the same handlers under the repository's id.
+	"GET api.github.com/repositories/42/actions/variables",
+	"GET api.github.com/repositories/42/actions/organization-secrets",
+	"GET api.github.com/repositories/42/environments/prod/variables",
+	"GET api.github.com/repositories/42/environments/prod/secrets",
+	"POST api.github.com/repositories/42/keys",
+	"POST api.github.com/repositories/42/hooks",
+	"PATCH api.github.com/repositories/42",
+	"DELETE api.github.com/repositories/42",
 	// GitLab: group/sub/proj.
 	"POST gitlab.com/api/v4/projects/group%2Fsub%2Fproj/deploy_keys",
 	"POST gitlab.com/api/v4/projects/group%2Fsub%2Fproj/deploy_tokens",
@@ -37,6 +49,9 @@ var adminRequests = []string{
 	"PUT gitlab.com/api/v4/projects/group%2Fsub%2Fproj/services/slack",
 	"POST gitlab.com/api/v4/projects/group%2Fsub%2Fproj/remote_mirrors",
 	"POST gitlab.com/api/v4/projects/group%2Fsub%2Fproj/members",
+	"POST gitlab.com/api/v4/projects/group%2Fsub%2Fproj/import_project_members/5",
+	"POST gitlab.com/api/v4/projects/group%2Fsub%2Fproj/export",
+	"MERGE gitlab.com/api/v4/projects/group%2Fsub%2Fproj/members/7",
 	"PUT gitlab.com/api/v4/projects/group%2Fsub%2Fproj/members/7",
 	"POST gitlab.com/api/v4/projects/group%2Fsub%2Fproj/invitations",
 	"PUT gitlab.com/api/v4/projects/group%2Fsub%2Fproj/access_requests/7/approve",
@@ -54,6 +69,7 @@ var adminRequests = []string{
 	"POST codeberg.org/api/v1/repos/owner/lib/push_mirrors",
 	"PUT codeberg.org/api/v1/repos/owner/lib/collaborators/mallory",
 	"PUT codeberg.org/api/v1/repos/owner/lib/teams/devs",
+	"PROPPATCH codeberg.org/api/v1/repos/owner/lib/collaborators/mallory",
 	"POST codeberg.org/api/v1/repos/owner/lib/transfer",
 	"DELETE codeberg.org/api/v1/repos/owner/lib",
 	"PATCH codeberg.org/api/v1/repos/owner/lib",
@@ -153,8 +169,25 @@ func TestAdminLeavesRepositoryWork(t *testing.T) {
 		"GET gitlab.com/api/v4/projects/group%2Fsub%2Fproj/members",
 		"PUT gitlab.com/api/v4/projects/group%2Fsub%2Fproj/repository/files/hooks",
 		"POST codeberg.org/api/v1/repos/owner/lib/pulls",
+		"HEAD api.github.com/repos/acme/app/hooks",
+		"OPTIONS api.github.com/repos/acme/app",
+		"GET api.github.com/repositories/42/hooks",
 		"GET codeberg.org/api/v1/repos/owner/lib/keys",
 	} {
 		want(t, e, req(r), true, RuleAllowed)
+	}
+}
+
+// TestAdminRemoteCISecrets is the CI variable deny of every kind on a
+// host a remote names, whose kind isn't known: a read of a variable
+// isn't a write, so the project set check wouldn't refuse it.
+func TestAdminRemoteCISecrets(t *testing.T) {
+	e := quietEngine(t, fuzzPolicy())
+	for _, r := range []string{
+		"GET git.example.net/repos/team/tool/actions/variables",
+		"GET git.example.net/api/v4/projects/team%2Ftool/variables/TOKEN",
+		"GET git.example.net/api/v1/repos/team/tool/actions/secrets",
+	} {
+		want(t, e, req(r), false, builtin.RuleAdmin)
 	}
 }

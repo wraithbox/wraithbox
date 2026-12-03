@@ -53,9 +53,9 @@ against the adversary of T00-index.
   repository of the project set too: deploy keys, hooks, collaborators
   and members, a transfer, a repository's deletion or visibility
   change, and CI variables such as GitLab's `variables`
-  (S07-22-repo-administration). Work returned over the host-guest socket lands only in
-  the session's own branch of its project's landing repository
-  (S08-workspace-and-git).
+  (S07-22-repo-administration). Work returned over the host-guest
+  socket lands only in the session's own branch, in the landing
+  repository of its project (S08-workspace-and-git).
 - **SEC07-dep-gate: Dependency gate.** Package downloads (npm, PyPI, Go modules,
   crates) are refused when the version is younger than a minimum age or
   has a known vulnerability at or above a severity threshold.
