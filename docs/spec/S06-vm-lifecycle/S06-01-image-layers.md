@@ -247,9 +247,22 @@ project's manifest. It doesn't have the shared `bin`. A project can add
 the shared `bin` back, so this is for reproducible sessions only.
 
 `wb-guestd` sets `NPM_CONFIG_PREFIX` to a folder in the home, because
-`npm -g` writes to the prefix by default. The session also names npm's
-global configuration file, which turns npm's audit off
-(S06-16-base-layer, "The npm configuration").
+`npm -g` writes to the prefix by default.
+
+#### npm's audit
+
+`wb-guestd` sets `NPM_CONFIG_AUDIT=false` in the session's environment.
+`npm install` then doesn't send the bulk advisory `POST` that the
+`registry-publish` deny refuses (S07-11-http-policy, "package
+registries").
+
+A global configuration file doesn't do it. npm reads that file from
+`<prefix>/etc/npmrc`, and the prefix is in the project user's home.
+The session's Seatbelt profile also denies reads of
+`/usr/local/etc/` (S13-02-filesystem-profile, "Profile").
+
+The setting isn't a control. When a project user turns audit back on,
+as `npm install --audit` does, the deny still refuses the request.
 
 #### Conflicts
 
@@ -262,5 +275,20 @@ the session, names both formulae, and points to `--isolated`
 
 The prefix is on the system disk. So a new system disk loses what
 project layers added, and the next session start installs it again.
+
+## Decisions
+
+### npm's audit off, not a registry exception
+
+- **Why:** a `POST` body sends guest data to the registry, and an
+  exception would need a list of read-only `POST` paths for each
+  registry.
+- **Rejected:** a named read-like `POST` path for each registry, held
+  in every mode (S07-11-http-policy, "package registries"). Also a
+  global npm configuration file, which the session can't read
+  ("npm's audit").
+- **Cost:** `npm audit` can't run in a session.
+- **Decided:** I565, maintainer's decision of 2026-11-10, with its
+  fallback of 2026-11-10.
 
 **Status:** Draft
