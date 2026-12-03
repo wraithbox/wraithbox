@@ -144,6 +144,9 @@ func (r *relay) drain() {
 // and the report on standard error.
 func (r *relay) finish(e end) int {
 	r.cancelStopTimer()
+	if r.hangupTimer != nil {
+		r.hangupTimer.Stop()
+	}
 	r.closeFilter(r.out)
 	r.closeFilter(r.errOut)
 	r.writeReset(r.out, false)

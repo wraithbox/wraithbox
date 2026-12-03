@@ -47,6 +47,7 @@ becomes a resize message.
 `SIGHUP` to `wb` ends the session (S05-01-agent-commands, "Session behavior"). `wb` then:
 
 - still waits for the end;
+- waits at most the ending deadline (S06-09-session-lifecycle, "Deadlines") and a margin, then logs that it gave up, closes its connection to `wb-hostd` and exits with 255 (SEC13-bounded-resources);
 - writes nothing more to the terminal;
 - exits as the table says.
 
