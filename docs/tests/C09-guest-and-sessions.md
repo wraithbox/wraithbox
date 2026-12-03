@@ -400,10 +400,10 @@ and its password on standard input:
   round with the first round's password as the admin password. After
   each step the token is enabled and `diskutil apfs listCryptoUsers /`
   lists the user. `dscl . -authonly` refuses the old password and takes
-  the new one, and refuses both once the user is disabled. `ps -axww`,
-  read as often as it runs during each reset, never shows either
-  password: asked for every 10 ms, it ran about every 20 ms, and the
-  test logs the cadence it measured. A
+  the new one, and refuses both once the user is disabled. `ps -axww`
+  never shows either password during each reset. The test asks for a
+  sample every 10 ms, gets one about every 20 ms, and logs the cadence
+  it measured. A
   reset with a wrong admin password is refused, and the password
   stays.
 
