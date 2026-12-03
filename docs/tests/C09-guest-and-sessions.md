@@ -401,11 +401,9 @@ and its password on standard input:
   each step the token is enabled and `diskutil apfs listCryptoUsers /`
   lists the user. `dscl . -authonly` refuses the old password and takes
   the new one, and refuses both once the user is disabled. `ps -axww`
-  never shows either password during each reset. The test asks for a
-  sample every 10 ms, gets one every 15 to 30 ms, and logs the cadence
-  it measured. A
-  reset with a wrong admin password is refused, and the password
-  stays.
+  never shows either password during each reset, and the test logs
+  the cadence it measured. A reset with a wrong admin password is
+  refused, and the password stays.
 
 At first contact, with a data disk whose project homes hold a
 LaunchAgent and a login item:
