@@ -185,6 +185,8 @@ func TestAdminRemoteCISecrets(t *testing.T) {
 	e := quietEngine(t, fuzzPolicy())
 	for _, r := range []string{
 		"GET git.example.net/repos/team/tool/actions/variables",
+		"GET git.example.net/api/v3/repos/team/tool/actions/variables",
+		"GET git.example.net/api/v3/repositories/1/actions/variables",
 		"GET git.example.net/api/v4/projects/team%2Ftool/variables/TOKEN",
 		"GET git.example.net/api/v1/repos/team/tool/actions/secrets",
 	} {
