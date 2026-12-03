@@ -33,13 +33,9 @@ Agent-specific code is in one Go package per agent,
 `internal/agent/claude`. `wb`, `wb-hostd` and `wb-guestd` call it only
 through the interface in `internal/agent`. An agent supplies:
 
-- **Command.** The agent command name for `wb` (`claude`, S05-01-agent-commands), and the program `wb-guestd` starts. The program is the
-  install's guest path, `/usr/local/bin/claude`, one constant for both,
-  so the installed path and the started path can't differ. The agent
-  form of the session helper names the agent by its command name, and
-  `wb-guestd` refuses a program that fails its check with
-  `agent-binary-unsafe` (S06-09-session-lifecycle, "The helper's
-  form").
+- **Command.** The agent command name for `wb` (`claude`, S05-01-agent-commands), and the program `wb-guestd` starts: the install's guest path,
+  `/usr/local/bin/claude`, one constant for both, so the installed path
+  and the started path can't differ.
 - **Install.** How the image build gets and checks the agent's build
   (S14-01-install).
 - **Configuration carry-in.** Which of the user's files reach the
@@ -50,8 +46,7 @@ through the interface in `internal/agent`. An agent supplies:
   Claude Code the variables are `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`
   and `DISABLE_UPDATES=1`. Launch also lists the names the host may send
   in a session start's `agent_env`: the guest variables of the
-  credential bindings. `wb-guestd` refuses any other name with
-  `agent-env-name`.
+  credential bindings.
 - **Guest instructions.** The managed instructions file the image
   installs, and its text (S14-04-commands-and-endpoints, "Guest
   instructions").
@@ -65,6 +60,33 @@ through the interface in `internal/agent`. An agent supplies:
   `wb-proxyd` doesn't call the agent interface.
 - **Endpoint profile.** The built-in HTTP profile the agent needs. For
   Claude Code that is the model API profile (S07-11-http-policy).
+
+### Starting the agent
+
+`wb-guestd` starts the agent through the agent form of the session
+helper, `session-helper agent <name> -- <args…>` (S06-09-session-lifecycle,
+"The helper's form"). The helper looks the name up in the agent
+interface, and runs the program by its absolute path, never through
+`PATH`. The program gets that path as `argv[0]` and the arguments
+after `--` unchanged.
+
+Before the helper starts, `wb-guestd` refuses the start:
+
+- with `agent-binary-unsafe`, unless `lstat` finds the program a
+  regular file owned by root and not writable by group or others, in
+  directories with the same properties from `/` down, and none of them
+  a symbolic link. A project or the toolchain user could otherwise swap
+  it (S14-01-install, "Into the image"). The helper checks it again
+  before it starts it;
+- with `agent-env-name` for an `agent_env` name that Launch doesn't
+  list or that comes twice, and with `agent-env-value` for a value that
+  isn't 1 to 256 bytes of printable ASCII;
+- with `agent-unknown` when the name isn't an agent's command name.
+
+The agent's environment is the session's allowlist as for a shell and
+the terminal variables (S16-03-around-the-stream, "Environment"), then
+the Launch variables, then the checked `agent_env`
+(S06-08-projects-and-sessions, "The environment").
 
 ## Decisions
 
