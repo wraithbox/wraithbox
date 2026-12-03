@@ -18,8 +18,8 @@ const (
 	// (S07-11-http-policy, "git hosting", SEC06-repo-writes).
 	RuleCreate = "git-create-denied"
 	// RuleAdmin denies the repository administration API, for a
-	// repository in the project set too (S07-11-http-policy,
-	// "Repository administration", SEC06-repo-writes).
+	// repository in the project set too (S07-22-repo-administration,
+	// SEC06-repo-writes).
 	RuleAdmin = "git-admin-denied"
 	// RuleRegistryToken denies `ghcr.io/token` to the guest
 	// (S07-10-anonymous-credentials).
@@ -167,8 +167,7 @@ var (
 )
 
 // The repository administration API of each kind, under the API path
-// of a repository (S07-11-http-policy, "Repository administration",
-// SEC06-repo-writes). The adminWrites are denied for writes: deploy
+// of a repository (S07-22-repo-administration, SEC06-repo-writes). The adminWrites are denied for writes: deploy
 // keys and tokens, collaborators, members and teams, which give access
 // past the session; hooks, integrations and push mirrors, which send
 // what the forge holds past SEC05-default-deny; and a transfer. The
