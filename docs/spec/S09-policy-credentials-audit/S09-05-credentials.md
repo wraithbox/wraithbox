@@ -107,6 +107,27 @@ for a VM. It is the only process that reads the binding
 (S15-03-access-rules, "Declared access"). It sends `wb-hostd` only the
 placeholder, in a placeholder record.
 
+The messages are on `wb-proxyd`'s control channel (`control.proto`,
+S04-08-records-and-bounds, "Placeholder records"):
+
+- `PlaceholderRequest`: `wb-hostd` asks for a VM's placeholder of a
+  binding.
+- `PlaceholderRecord`: `wb-proxyd` answers with the VM, the binding,
+  the kind of credential, and the placeholder.
+- `PlaceholderUnavailable`: `wb-proxyd` answers that it has none, with
+  the rule `store-locked`, `store-read-failed`,
+  `model-credential-missing` or `model-credential-ambiguous`
+  ("Credential kinds").
+- `PlaceholderSet`: `wb-hostd` hands back a VM's kept placeholders of a
+  binding, oldest first.
+
+`internal/proxyd/placeholder` draws, keeps, and checks them. It keeps,
+in memory only, the HMAC-SHA-256 of the credential each VM's newest
+placeholder was drawn for, under a key drawn when `wb-proxyd` starts.
+A request with a different credential draws a new placeholder. After a
+restart the key is new, so the first request per VM draws a new one,
+and the old one stays in the set.
+
 `wb-hostd` keeps the VM's placeholder set, every placeholder of each
 binding, with the VM's state. It:
 
@@ -176,6 +197,20 @@ Ordinary text then can't match a placeholder by chance. A placeholder
 seen in a refusal names its VM (S07-09-placeholder-binding).
 
 #### Credential kinds
+
+Each kind has a binding name fixed in code (`internal/agent/claude`).
+The kind is the one whose item exists in the store:
+
+| Kind | Binding | Guest variable |
+| ---- | ------- | -------------- |
+| Long-lived token | `claude-oauth-token` | `CLAUDE_CODE_OAUTH_TOKEN` |
+| API key | `anthropic-api-key` | `ANTHROPIC_API_KEY` |
+
+`wb-proxyd` answers a request for the model credential that names
+either binding, and its record names the binding of the item it found.
+With both items stored it answers with the rule
+`model-credential-ambiguous`, and with neither the rule
+`model-credential-missing`. Either refuses the session start.
 
 ##### Long-lived token
 
