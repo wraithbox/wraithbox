@@ -67,9 +67,20 @@ func nestedText(set *ruleSet, size int, rng *rand.Rand) []byte {
 	return b.Bytes()[:size]
 }
 
+// randomBase64 returns size bytes of one base64 run of random bytes,
+// without line breaks: a run as long as the content, for the patterns
+// that read word characters and for the decode pass.
+func randomBase64(size int, rng *rand.Rand) []byte {
+	raw := make([]byte, base64.StdEncoding.DecodedLen(size))
+	for i := range raw {
+		raw[i] = byte(rng.Uint32())
+	}
+	return []byte(base64.StdEncoding.EncodeToString(raw))[:size]
+}
+
 // BenchmarkScanWorstCase scans content at MaxSize that holds every
-// rule's keywords, and content of nested encodings, and records the
-// time and allocations of each (C08-git; S06-18-secret-scanner,
+// rule's keywords, content of nested encodings, and one run of random
+// base64, and records the time and allocations of each (C08-git; S06-18-secret-scanner,
 // "Bounds"). FileTimeout records its times.
 func BenchmarkScanWorstCase(b *testing.B) {
 	set := mustRules(b)
@@ -79,6 +90,7 @@ func BenchmarkScanWorstCase(b *testing.B) {
 	}{
 		{"keywords", keywordText(set, MaxSize, rand.New(rand.NewPCG(1, 1)))},
 		{"nested", nestedText(set, MaxSize, rand.New(rand.NewPCG(2, 2)))},
+		{"base64", randomBase64(MaxSize, rand.New(rand.NewPCG(3, 3)))},
 	}
 	for _, tc := range cases {
 		b.Run(tc.name, func(b *testing.B) {
