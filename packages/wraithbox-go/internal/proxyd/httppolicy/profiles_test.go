@@ -63,7 +63,7 @@ func TestProjectSet(t *testing.T) {
 				{"PUT gitlab.com/api/v4/projects/42/repository/files/a", false, RuleWriteOutside},
 				{"PUT gitlab.com/api/v4/projects/group%2Fsub%2Fproj%3F/x", false, RuleWriteOutside},
 				// A GitLab id with an empty segment is malformed.
-				{"POST gitlab.com/api/v4/projects/group%2Fsub%2Fproj%2F", false, RuleWriteOutside},
+				{"POST gitlab.com/api/v4/projects/group%2Fsub%2Fproj%2F/issues", false, RuleWriteOutside},
 				{"PUT gitlab.com/api/v4/projects/group%2Fsub%2Fproj%2F/repository/files/a", false, RuleWriteOutside},
 				{"PUT gitlab.com/api/v4/projects/%2Fgroup%2Fsub%2Fproj/repository/files/a", false, RuleWriteOutside},
 				{"PUT gitlab.com/api/v4/projects/group%2F%2Fsub%2Fproj/repository/files/a", false, RuleWriteOutside},

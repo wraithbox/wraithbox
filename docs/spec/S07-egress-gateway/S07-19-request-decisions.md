@@ -18,8 +18,8 @@ The first step that decides the request ends it.
    upgrade matches as a `GET` on its path, and one with another method
    is refused with `http-method-form`.
 2. *Built-in denies.* On a covered host: `model-path-escape`,
-   `git-archive`, `git-create-denied`, `model-event-log`,
-   `registry-token`, `registry-publish` and
+   `git-archive`, `git-create-denied`, `git-admin-denied`,
+   `model-event-log`, `registry-token`, `registry-publish` and
    `git-write-outside-project-set`. They match the canonical path in
    lowercase, and its stem: each segment cut at its first `;`, `.` or
    `%`, without a trailing `/`. A segment the cut would leave empty
@@ -89,8 +89,9 @@ Any other write, such as a web form `POST` or a request under
 rule allows it (SEC06-repo-writes). GitHub compares owner and
 repository names without regard to case, and the other forges compare
 them as they are. The port isn't compared. The gists, creation and fork denies are logged
-with the rule `git-create-denied`, and hold for a repository in the
-project set too.
+with the rule `git-create-denied`, and the repository administration
+deny (S07-11-http-policy, "Repository administration") with
+`git-admin-denied`. Both hold for a repository in the project set too.
 
 ## Decisions
 

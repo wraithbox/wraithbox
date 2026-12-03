@@ -79,7 +79,7 @@ func TestDecideSteps(t *testing.T) {
 		{"PUT registry.npmjs.org/left-pad", false, RuleRegistryPublish},
 		{"DELETE registry.npmjs.org/left-pad/-rev/1", false, RuleRegistryPublish},
 		{"POST github.com/other/repo.git/git-receive-pack", false, RuleWriteOutside},
-		{"DELETE api.github.com/repos/other/repo", false, RuleWriteOutside},
+		{"DELETE api.github.com/repos/other/repo/issues/comments/1", false, RuleWriteOutside},
 		// 4. The GraphQL path of a built-in host, in each form.
 		{"POST api.github.com/graphql", false, RuleGraphQL},
 		{"POST api.github.com/graphql/", false, RuleGraphQL},
