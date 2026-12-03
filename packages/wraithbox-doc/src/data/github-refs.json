@@ -3454,7 +3454,7 @@
 	},
 	"565": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "registry-publish refuses npm audit's bulk advisory POST",
 		"summary": "Review of #561 (#501) found that the registry-publish built-in deny refuses every method other than GET, HEAD and OPTIONS on a registry host."
 	},
@@ -5442,7 +5442,7 @@
 	},
 	"894": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: remove credential headers from guest requests and from responses on hosts with a binding (M3.6d, part 1 of 2)",
 		"summary": "Package M3.6d of docs/implementation-plan.md, part 1 of 2."
 	},
@@ -6111,5 +6111,41 @@
 		"state": "open",
 		"title": "wb-proxyd: bound the TLS writes an inspected upstream causes during a response read",
 		"summary": "Follow-up of #980, from the security review of #1003 (finding F1, round 1)."
+	},
+	"1006": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): registry-publish refuses npm's advisory POST on purpose, the guest turns npm audit off",
+		"summary": "The proxy refuses every method other than GET, HEAD, and OPTIONS on a package registry, and that includes npm's bulk advisory POST, which only reads."
+	},
+	"1007": {
+		"kind": "pr",
+		"state": "open",
+		"title": "fix(hostd): accept a VM's stop record before its run can end",
+		"summary": "When a VM stops, its audit stop records now always land in the log before anything the slot's next run writes."
+	},
+	"1008": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): remove guest credential headers, and credential response headers on bound hosts",
+		"summary": "The egress proxy now strips credentials the guest sends on every inspected host: Authorization, Proxy-Authorization and Cookie always, plus the extra headers a host's profile names, such as x-api-key on the model API…"
+	},
+	"1009": {
+		"kind": "pr",
+		"state": "open",
+		"title": "build(prose): leave the vendored secret scanner rules out of cspell",
+		"summary": "The secret scanner vendors gitleaks' rule file byte for byte at a pinned commit, and a test fails on any edit to it."
+	},
+	"1010": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(go): secret scanner matcher over gitleaks' vendored rules",
+		"summary": "This adds the secret scanner's matcher: a pure Go package that checks one file's content and path against gitleaks' default rules, vendored at a pinned commit with a check that the file wasn't edited."
+	},
+	"1011": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S07-08: decide whether a guest Cookie sent back to an unbound host is a credential finding",
+		"summary": "The credential-header step from #894 (PR #1008) counts every non-empty Cookie value the guest sends as a guest-credential-found finding, as S07-08-requests-and-credentials says: a removed value that no one gave the…"
 	}
 }
