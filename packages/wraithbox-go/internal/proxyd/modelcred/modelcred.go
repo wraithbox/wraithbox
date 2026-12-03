@@ -18,7 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
@@ -81,12 +80,6 @@ type Handler struct {
 	bindings []binding
 	audit    Audit
 	log      *slog.Logger
-
-	mu sync.Mutex
-	// unchecked holds, per VM, the bindings whose handed-back set had
-	// only its form checked because the store couldn't be read. Their
-	// substring check runs at the VM's next fetch that reads the store.
-	unchecked map[string]map[string]bool
 }
 
 // binding is a Binding with its store item.
@@ -105,7 +98,7 @@ func New(cfg Config) (*Handler, error) {
 	if len(cfg.Bindings) == 0 {
 		return nil, errors.New("modelcred: no binding")
 	}
-	h := &Handler{store: cfg.Store, book: cfg.Book, audit: cfg.Audit, log: cfg.Log, unchecked: map[string]map[string]bool{}}
+	h := &Handler{store: cfg.Store, book: cfg.Book, audit: cfg.Audit, log: cfg.Log}
 	if h.log == nil {
 		h.log = slog.Default()
 	}
@@ -123,6 +116,12 @@ func New(cfg Config) (*Handler, error) {
 		h.bindings = append(h.bindings, binding{Binding: b, item: item})
 	}
 	return h, nil
+}
+
+// Known says name is a binding of the model credential.
+func (h *Handler) Known(name string) bool {
+	_, ok := h.known(name)
+	return ok
 }
 
 // known returns the binding named name.

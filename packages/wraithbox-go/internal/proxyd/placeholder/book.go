@@ -6,7 +6,9 @@ import (
 	"crypto/sha256"
 	"io"
 	"log/slog"
+	"maps"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -20,6 +22,10 @@ const MaxKept = 8
 // "Checked when handed back"). internal/proxyd/modelcred reports it on
 // a 5019 event that names the VM and the binding, one per set.
 const RuleInvalid = "placeholder-invalid"
+
+// RuleForgetAtStop is the rule of Forget: the VM's stop end drops its
+// placeholders and HMACs (S09-05-credentials, "Made by `wb-proxyd`").
+const RuleForgetAtStop = "placeholder-forget-at-stop"
 
 // keyLen is the length of the HMAC key, the output size of SHA-256.
 const keyLen = sha256.Size
@@ -47,6 +53,12 @@ type entry struct {
 	// mac is the HMAC of the credential the newest placeholder was drawn
 	// for, or nil when it isn't known, such as for a handed-back set.
 	mac []byte
+	// drawn holds the placeholders of the set the Book drew itself, as
+	// opposed to ones wb-hostd handed back.
+	drawn map[string]bool
+	// unchecked says the set was handed back while the store couldn't be
+	// read, so its substring check hasn't run yet. CheckAll clears it.
+	unchecked bool
 }
 
 // New returns an empty Book whose HMAC key and placeholders come from
@@ -93,13 +105,15 @@ func (b *Book) Request(ctx context.Context, vm, binding string, cred []byte) (st
 	switch {
 	case e == nil:
 		reason = "first-request"
-		e = &entry{}
+		e = &entry{drawn: map[string]bool{}}
 		b.sets[k] = e
 	case e.mac != nil:
 		reason = "credential-changed"
 	}
 	e.placeholders = keepNewest(append(e.placeholders, p))
 	e.mac = mac
+	e.drawn[p] = true
+	maps.DeleteFunc(e.drawn, func(q string, _ bool) bool { return !slices.Contains(e.placeholders, q) })
 	b.log.LogAttrs(ctx, slog.LevelInfo, "placeholder drawn",
 		slog.String("vm", vm), slog.String("binding", binding), slog.String("reason", reason),
 		slog.Int("kept", len(e.placeholders)))
@@ -175,8 +189,8 @@ func (h HandBack) Counts() (form, substring int) {
 //
 // When one was discarded and cred isn't empty, a fresh one is drawn for
 // cred and becomes the newest. With an empty cred, as for a binding
-// whose store read failed, none is drawn. Then the oldest past MaxKept
-// are dropped. The set's HMAC is kept when its newest is the one the
+// whose item is missing, none is drawn, and the caller holds the VM as
+// for a failed draw. Then the oldest past MaxKept are dropped. The set's HMAC is kept when its newest is the one the
 // Book drew, and set for cred with a fresh draw.
 //
 // The Book's lock is held for the whole call, so a Request for the same
@@ -192,19 +206,70 @@ func (b *Book) HandBack(ctx context.Context, vm, binding string, set []string, c
 	return b.handBack(ctx, "placeholder set handed back", slotBinding{vm, binding}, set, cred, others)
 }
 
-// Recheck runs HandBack's checks on the VM's own set of the binding.
-// wb-proxyd calls it when a set was handed back while the store couldn't
-// be read, so its substring check waited until wb-proxyd had the
-// binding (S09-05-credentials, "Checked when handed back").
-func (b *Book) Recheck(ctx context.Context, vm, binding string, cred []byte, others ...[]byte) (HandBack, error) {
+// HandBackUnchecked is HandBack while the store can't be read: the set
+// gets the form check alone, nothing is drawn, and the set is marked
+// unchecked until CheckAll runs its substring check
+// (S09-05-credentials, "Checked when handed back").
+func (b *Book) HandBackUnchecked(ctx context.Context, vm, binding string, set []string) HandBack {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	k := slotBinding{vm, binding}
-	var set []string
+	res, _ := b.handBack(ctx, "placeholder set handed back, substring check waits for the store", k, set, nil, nil)
 	if e := b.sets[k]; e != nil {
-		set = slices.Clone(e.placeholders)
+		e.unchecked = true
 	}
-	return b.handBack(ctx, "placeholder set checked again", k, set, cred, others)
+	return res
+}
+
+// Checked is the result of CheckAll for one VM's set of one binding
+// that had a placeholder discarded.
+type Checked struct {
+	VM, Binding string
+	HandBack
+	// Err is the fresh draw's error.
+	Err error
+}
+
+// CheckAll runs HandBack's checks on every set the Book holds, of every
+// VM, against values, the binding credentials by binding name that
+// wb-proxyd just read from the store. wb-proxyd calls it after every
+// fetch that read the store, so a set is checked whenever wb-proxyd
+// has the binding, also when the credential was stored or changed
+// after the set was handed back (S09-05-credentials, "Checked when
+// handed back"). A set that passes is left as it is, and marked
+// checked. It returns the sets that had a discard, in VM and binding
+// order.
+func (b *Book) CheckAll(ctx context.Context, values map[string][]byte) []Checked {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	names := slices.Sorted(maps.Keys(values))
+	all := make([][]byte, 0, len(names))
+	for _, n := range names {
+		all = append(all, values[n])
+	}
+	keys := slices.SortedFunc(maps.Keys(b.sets), func(x, y slotBinding) int {
+		if x.vm != y.vm {
+			return strings.Compare(x.vm, y.vm)
+		}
+		return strings.Compare(x.binding, y.binding)
+	})
+	var out []Checked
+	for _, k := range keys {
+		e := b.sets[k]
+		if _, res := checkSet(e.placeholders, all); len(res.Discarded) == 0 {
+			e.unchecked = false
+			continue
+		}
+		var others [][]byte
+		for _, n := range names {
+			if n != k.binding {
+				others = append(others, values[n])
+			}
+		}
+		res, err := b.handBack(ctx, "placeholder set checked again", k, slices.Clone(e.placeholders), values[k.binding], others)
+		out = append(out, Checked{VM: k.vm, Binding: k.binding, HandBack: res, Err: err})
+	}
+	return out
 }
 
 // handBack is HandBack with b.mu held. msg is its summary log record.
@@ -232,7 +297,7 @@ func (b *Book) handBack(ctx context.Context, msg string, k slotBinding, set []st
 	}
 	res.Dropped = max(0, len(kept)-MaxKept)
 	kept = keepNewest(kept)
-	b.replace(k, kept, mac)
+	b.replace(k, kept, mac, res.Fresh)
 	res.Kept = slices.Clone(kept)
 	b.log.LogAttrs(ctx, slog.LevelInfo, msg,
 		slog.String("vm", k.vm), slog.String("binding", k.binding), slog.Int("received", len(set)),
@@ -242,10 +307,11 @@ func (b *Book) handBack(ctx context.Context, msg string, k slotBinding, set []st
 	return res, drawErr
 }
 
-// ownAfter returns the Book's placeholders of k that come after the
-// newest one set holds, or all of them when set holds none. It leaves
-// out any that set holds, so one that failed a check stays out. b.mu
-// is held.
+// ownAfter returns the placeholders of k the Book drew that come after
+// the newest one set holds, or all of them when set holds none. It
+// leaves out any that set holds, so one that failed a check stays out,
+// and any wb-hostd handed back before, so a second set displaces the
+// first. b.mu is held.
 func (b *Book) ownAfter(k slotBinding, set []string) []string {
 	e := b.sets[k]
 	if e == nil {
@@ -259,7 +325,7 @@ func (b *Book) ownAfter(k slotBinding, set []string) []string {
 	}
 	var own []string
 	for _, p := range e.placeholders[from:] {
-		if !slices.Contains(set, p) {
+		if e.drawn[p] && !slices.Contains(set, p) {
 			own = append(own, p)
 		}
 	}
@@ -292,8 +358,9 @@ func checkSet(set []string, creds [][]byte) ([]string, HandBack) {
 
 // replace replaces a binding's set, with b.mu held. mac is the HMAC of
 // a fresh draw, or nil to keep the old HMAC when the newest placeholder
-// is the one it was for, and to forget it otherwise.
-func (b *Book) replace(k slotBinding, kept []string, mac []byte) {
+// is the one it was for, and to forget it otherwise. fresh is the fresh
+// draw or "". The Book's own draws stay marked as drawn.
+func (b *Book) replace(k slotBinding, kept []string, mac []byte, fresh string) {
 	old := b.sets[k]
 	if len(kept) == 0 {
 		delete(b.sets, k)
@@ -302,7 +369,13 @@ func (b *Book) replace(k slotBinding, kept []string, mac []byte) {
 	if mac == nil && old != nil && old.mac != nil && old.placeholders[len(old.placeholders)-1] == kept[len(kept)-1] {
 		mac = old.mac
 	}
-	b.sets[k] = &entry{placeholders: kept, mac: mac}
+	e := &entry{placeholders: kept, mac: mac, drawn: map[string]bool{}}
+	for _, p := range kept {
+		if p == fresh || (old != nil && old.drawn[p]) {
+			e.drawn[p] = true
+		}
+	}
+	b.sets[k] = e
 }
 
 // Forget drops every placeholder and HMAC the Book holds for the VM. The
@@ -321,11 +394,24 @@ func (b *Book) Forget(ctx context.Context, vm string) {
 		}
 	}
 	b.log.LogAttrs(ctx, slog.LevelInfo, "placeholders forgotten at the VM's stop",
+		slog.String("decision", "forget"), slog.String("rule", RuleForgetAtStop),
 		slog.String("vm", vm), slog.Int("bindings", dropped))
 }
 
+// Unchecked says the VM's set of the binding was handed back while the
+// store couldn't be read and its substring check hasn't run yet. The
+// injection fetch (#908) calls CheckAll after it reads the store, and
+// that clears it.
+func (b *Book) Unchecked(vm, binding string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	e := b.sets[slotBinding{vm, binding}]
+	return e != nil && e.unchecked
+}
+
 // Set returns the VM's placeholders of the binding, oldest first, for
-// the scan of its requests.
+// the scan of its requests. An unchecked set is returned too, as
+// scanning for more never lets more through. Unchecked reports it.
 func (b *Book) Set(vm, binding string) []string {
 	b.mu.Lock()
 	defer b.mu.Unlock()

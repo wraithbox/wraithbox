@@ -97,6 +97,11 @@ func (h *Handler) found(c creds) (binding, string) {
 	}
 }
 
+// RuleRecord is the rule of a PlaceholderRecord that answers a request:
+// the store held exactly one of the model credential's items
+// (S09-05-credentials, "Credential kinds").
+const RuleRecord = "model-credential-found"
+
 // Request answers a PlaceholderRequest that names either binding of the
 // model credential (S09-05-credentials, "Credential kinds"). It fetches
 // both, and answers a PlaceholderUnavailable with the rule of a store
@@ -104,9 +109,8 @@ func (h *Handler) found(c creds) (binding, string) {
 // names the binding of the item it found, its kind, and the VM's
 // placeholder for the credential, drawn when the VM has none for it. A
 // failed draw answers placeholder-draw-failed and holds the VM's
-// streams. A placeholder answer ends a hold. Before it answers, the
-// substring check of a set handed back while the store couldn't be
-// read runs.
+// streams. A placeholder answer releases the VM. Before it answers, a
+// fetch that read the store checks every set (CheckAll).
 func (h *Handler) Request(ctx context.Context, m *egressv1.PlaceholderRequest) handoff.PlaceholderAnswer {
 	vm, asked := m.GetVm(), m.GetBinding()
 	if _, ok := h.known(asked); !ok {
@@ -119,7 +123,7 @@ func (h *Handler) Request(ctx context.Context, m *egressv1.PlaceholderRequest) h
 		h.answerUnavailable(ctx, &a, vm, asked, c.rule)
 		return a
 	}
-	h.recheck(ctx, &a, vm, c)
+	h.checkAll(ctx, &a, c.values)
 	b, rule := h.found(c)
 	if rule != "" {
 		h.answerUnavailable(ctx, &a, vm, asked, rule)
@@ -128,14 +132,15 @@ func (h *Handler) Request(ctx context.Context, m *egressv1.PlaceholderRequest) h
 	p, drawn, err := h.book.Request(ctx, vm, b.Name, c.values[b.Name])
 	if err != nil {
 		h.answerUnavailable(ctx, &a, vm, asked, egressmsg.RulePlaceholderDrawFailed)
-		a.Hold, a.Release = true, false
+		a.HoldVM(vm)
 		return a
 	}
 	h.log.LogAttrs(ctx, slog.LevelInfo, "placeholder record sent",
-		slog.String("decision", "record"), slog.String("vm", vm), slog.String("asked", asked),
-		slog.String("binding", b.Name), slog.String("kind", b.Kind.String()), slog.Bool("drawn", drawn))
+		slog.String("decision", "record"), slog.String("rule", RuleRecord), slog.String("vm", vm),
+		slog.String("asked", asked), slog.String("binding", b.Name), slog.String("kind", b.Kind.String()),
+		slog.Bool("drawn", drawn))
 	a.Replies = append(a.Replies, record(vm, b, p))
-	a.Hold, a.Release = false, true
+	a.ReleaseVM(vm)
 	return a
 }
 
@@ -153,9 +158,9 @@ func (h *Handler) answerUnavailable(ctx context.Context, a *handoff.PlaceholderA
 // the VM's other binding credentials. A placeholder that fails is
 // discarded, a fresh one is drawn and sent as a record, and an Event
 // goes to the audit. When the store can't be read, it checks the form
-// alone and draws nothing, and the substring check waits for the VM's
-// next message that reads the store. A failed draw holds the VM's
-// streams.
+// alone, draws nothing, and the Book marks the set unchecked until the
+// next fetch that reads the store checks it (CheckAll). A discard with
+// no fresh draw holds the VM's streams.
 func (h *Handler) HandBack(ctx context.Context, m *egressv1.PlaceholderSet) handoff.PlaceholderAnswer {
 	vm := m.GetVm()
 	b, ok := h.known(m.GetBinding())
@@ -165,41 +170,53 @@ func (h *Handler) HandBack(ctx context.Context, m *egressv1.PlaceholderSet) hand
 	c := h.fetch(ctx)
 	defer c.zero()
 	var a handoff.PlaceholderAnswer
-	// This set takes the place of the binding's set, so a wait for its
-	// substring check ends here, and starts again below when the store
-	// still can't be read.
-	h.setUnchecked(vm, b.Name, false)
 	if c.rule != "" {
 		h.log.LogAttrs(ctx, slog.LevelWarn, "handed-back placeholders' substring check waits for the store",
 			slog.String("decision", "form-only"), slog.String("rule", c.rule),
 			slog.String("vm", vm), slog.String("binding", b.Name))
-		h.setUnchecked(vm, b.Name, true)
-	} else {
-		h.recheck(ctx, &a, vm, c)
+		h.checked(ctx, &a, vm, b, h.book.HandBackUnchecked(ctx, vm, b.Name, m.GetPlaceholders()))
+		return a
 	}
-	res, err := h.book.HandBack(ctx, vm, b.Name, m.GetPlaceholders(), c.values[b.Name], c.others(b.Name)...)
-	h.checked(ctx, &a, vm, b, res, err)
+	res, _ := h.book.HandBack(ctx, vm, b.Name, m.GetPlaceholders(), c.values[b.Name], c.others(b.Name)...)
+	h.checked(ctx, &a, vm, b, res)
+	h.checkAll(ctx, &a, c.values)
 	return a
 }
 
-// recheck runs the substring check of the VM's sets that waited for the
-// store, now that c holds its values.
-func (h *Handler) recheck(ctx context.Context, a *handoff.PlaceholderAnswer, vm string, c creds) {
-	h.mu.Lock()
-	names := slices.Sorted(maps.Keys(h.unchecked[vm]))
-	delete(h.unchecked, vm)
-	h.mu.Unlock()
-	for _, name := range names {
-		b, _ := h.known(name)
-		res, err := h.book.Recheck(ctx, vm, name, c.values[name], c.others(name)...)
-		h.checked(ctx, a, vm, b, res, err)
+// CheckAll runs the checks of every set the Book holds, of every VM,
+// against values, the model credential's values by binding name that
+// were just read from the store (S09-05-credentials, "Checked when
+// handed back": checked when wb-proxyd has the binding). Each discard
+// gets an Event, a fresh one drawn is sent as a record, and a VM with a
+// discard and no fresh draw is held. Request and HandBack call it after
+// each fetch that read the store. The injection fetch (#908) calls it
+// too, and has the receiver apply the answer.
+func (h *Handler) CheckAll(ctx context.Context, values map[string][]byte) handoff.PlaceholderAnswer {
+	var a handoff.PlaceholderAnswer
+	h.checkAll(ctx, &a, values)
+	return a
+}
+
+// checkAll is CheckAll into a.
+func (h *Handler) checkAll(ctx context.Context, a *handoff.PlaceholderAnswer, values map[string][]byte) {
+	for _, c := range h.book.CheckAll(ctx, values) {
+		b, _ := h.known(c.Binding)
+		h.checked(ctx, a, c.VM, b, c.HandBack)
 	}
 }
 
 // checked turns a checked set into the answer: an Event when one was
-// discarded, a record of a fresh draw, and a hold when the draw failed.
-func (h *Handler) checked(ctx context.Context, a *handoff.PlaceholderAnswer, vm string, b binding, res placeholder.HandBack, err error) {
-	if form, substring := res.Counts(); form+substring > 0 && h.audit != nil {
+// discarded, a record of a fresh draw, and a hold when one was
+// discarded and none drawn, because the draw failed or the credential
+// wasn't there. A VM whose placeholder was discarded and not replaced
+// may have none for its credential, so it is treated as a failed draw
+// (SEC04-no-guest-secrets).
+func (h *Handler) checked(ctx context.Context, a *handoff.PlaceholderAnswer, vm string, b binding, res placeholder.HandBack) {
+	if len(res.Discarded) == 0 {
+		return
+	}
+	form, substring := res.Counts()
+	if h.audit != nil {
 		h.audit.PlaceholderInvalid(ctx, Event{
 			VM: vm, Binding: b.Name, Rule: placeholder.RuleInvalid,
 			Form: form, Substring: substring, Fresh: res.Fresh != "",
@@ -207,36 +224,13 @@ func (h *Handler) checked(ctx context.Context, a *handoff.PlaceholderAnswer, vm 
 	}
 	if res.Fresh != "" {
 		a.Replies = append(a.Replies, record(vm, b, res.Fresh))
-	}
-	if err != nil {
-		a.Hold, a.Release = true, false
-	}
-}
-
-// setUnchecked marks or clears the wait of the VM's binding for the
-// substring check.
-func (h *Handler) setUnchecked(vm, name string, wait bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if !wait {
-		delete(h.unchecked[vm], name)
-		if len(h.unchecked[vm]) == 0 {
-			delete(h.unchecked, vm)
-		}
 		return
 	}
-	if h.unchecked[vm] == nil {
-		h.unchecked[vm] = map[string]bool{}
-	}
-	h.unchecked[vm][name] = true
+	a.HoldVM(vm)
 }
 
-// Forget drops the VM's placeholders and HMACs, and its waits for the
-// substring check, at its stop (S09-05-credentials, "Made by
-// `wb-proxyd`").
+// Forget drops the VM's placeholders and HMACs at its stop
+// (S09-05-credentials, "Made by `wb-proxyd`").
 func (h *Handler) Forget(ctx context.Context, vm string) {
-	h.mu.Lock()
-	delete(h.unchecked, vm)
-	h.mu.Unlock()
 	h.book.Forget(ctx, vm)
 }

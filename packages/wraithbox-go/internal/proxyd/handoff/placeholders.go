@@ -2,13 +2,17 @@ package handoff
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 )
 
 // RulePlaceholderHeld: a stream of a VM whose placeholder draw failed,
+// or whose set had a placeholder discarded and none drawn in its place,
 // refused or reset, until a PlaceholderRequest gets a placeholder or
 // the VM stops. A VM with no placeholder for its credential has nothing
 // to scan its requests for, so wb-proxyd serves none of its streams
@@ -30,6 +34,10 @@ const CheckPlaceholderBinding egressmsg.Check = "placeholder-binding"
 // on the secret store without holding up the control loop or another
 // VM.
 type Placeholders interface {
+	// Known says the binding is one of the model credential's. The
+	// control loop calls it before it queues a message, and refuses one
+	// with another binding at once.
+	Known(binding string) bool
 	// Request answers a PlaceholderRequest.
 	Request(ctx context.Context, m *egressv1.PlaceholderRequest) PlaceholderAnswer
 	// HandBack takes a PlaceholderSet.
@@ -45,23 +53,53 @@ type PlaceholderAnswer struct {
 	// PlaceholderUnavailable messages. One that can't be sent ends the
 	// control channel.
 	Replies []*egressv1.ProxydToHostd
-	// Hold says the VM's draw failed: the receiver resets the VM's open
-	// streams and refuses its new ones with RulePlaceholderHeld.
-	Hold bool
-	// Release says the VM has its placeholder again, and ends a hold.
-	// An answer with neither leaves the hold as it is.
-	Release bool
+	// Hold holds or releases VMs, by slot. True holds the VM: one of its
+	// draws failed, or a placeholder of its set was discarded and none
+	// drawn in its place, so the receiver resets its open streams and
+	// refuses its new ones with RulePlaceholderHeld. False releases it:
+	// it has its placeholder again. A VM the map doesn't name keeps its
+	// hold as it is. The holds come first, before the replies are sent.
+	Hold map[string]bool
 	// Err refuses the message with CheckPlaceholderBinding, which ends
 	// the control channel, as control.proto says for a message the
 	// receiver refuses.
 	Err error
 }
 
-// placeholderRequest queues a PlaceholderRequest on the VM's worker, or
-// refuses it when the receiver has no Placeholders.
-func (r *Receiver) placeholderRequest(ctx context.Context, m *egressv1.PlaceholderRequest) error {
+// HoldVM marks the VM to be held.
+func (a *PlaceholderAnswer) HoldVM(vm string) { a.setHold(vm, true) }
+
+// ReleaseVM marks the VM to be released.
+func (a *PlaceholderAnswer) ReleaseVM(vm string) { a.setHold(vm, false) }
+
+func (a *PlaceholderAnswer) setHold(vm string, hold bool) {
+	if a.Hold == nil {
+		a.Hold = map[string]bool{}
+	}
+	a.Hold[vm] = hold
+}
+
+// placeholderMessage refuses a placeholder message when the receiver has
+// no Placeholders, or when it names a binding that isn't the model
+// credential's. Either ends the channel at once.
+func (r *Receiver) placeholderMessage(vm, binding string) error {
 	if r.cfg.Placeholders == nil {
 		return r.noHandler()
+	}
+	if !r.cfg.Placeholders.Known(binding) {
+		err := fmt.Errorf("handoff: %q isn't a binding of the model credential", binding)
+		r.refused(Event{VM: vm, Rule: RuleControlRefused, Check: CheckPlaceholderBinding},
+			slog.String("reason", err.Error()))
+		return err
+	}
+	return nil
+}
+
+// placeholderRequest queues a PlaceholderRequest on the VM's worker, or
+// refuses it (placeholderMessage).
+func (r *Receiver) placeholderRequest(ctx context.Context, m *egressv1.PlaceholderRequest) error {
+	if err := r.placeholderMessage(m.GetVm(), m.GetBinding()); err != nil {
+		return err
 	}
 	r.enqueue(m.GetVm(), job{run: func() {
 		r.answerPlaceholder(m.GetVm(), r.cfg.Placeholders.Request(ctx, m))
@@ -70,10 +108,10 @@ func (r *Receiver) placeholderRequest(ctx context.Context, m *egressv1.Placehold
 }
 
 // placeholderSet queues a PlaceholderSet on the VM's worker, or refuses
-// it when the receiver has no Placeholders.
+// it (placeholderMessage).
 func (r *Receiver) placeholderSet(ctx context.Context, m *egressv1.PlaceholderSet) error {
-	if r.cfg.Placeholders == nil {
-		return r.noHandler()
+	if err := r.placeholderMessage(m.GetVm(), m.GetBinding()); err != nil {
+		return err
 	}
 	r.enqueue(m.GetVm(), job{run: func() {
 		r.answerPlaceholder(m.GetVm(), r.cfg.Placeholders.HandBack(ctx, m))
@@ -82,9 +120,10 @@ func (r *Receiver) placeholderSet(ctx context.Context, m *egressv1.PlaceholderSe
 }
 
 // answerPlaceholder applies a Placeholders answer on the VM's worker:
-// the hold first, so no stream starts on a VM whose draw failed while
-// the replies are sent, then the replies. A refusal or a reply that
-// can't be sent ends the control channel.
+// the holds first, so no stream starts on a held VM while the replies
+// are sent, then the replies. A refusal or a reply that can't be sent
+// ends the control channel. The answer may hold or release another VM
+// than slot, as a fetch checks every VM's sets.
 func (r *Receiver) answerPlaceholder(slot string, a PlaceholderAnswer) {
 	if a.Err != nil {
 		r.refused(Event{VM: slot, Rule: RuleControlRefused, Check: CheckPlaceholderBinding},
@@ -92,11 +131,12 @@ func (r *Receiver) answerPlaceholder(slot string, a PlaceholderAnswer) {
 		r.endControl(a.Err)
 		return
 	}
-	switch {
-	case a.Hold:
-		r.holdVM(slot)
-	case a.Release:
-		r.releaseVM(slot)
+	for _, vm := range slices.Sorted(maps.Keys(a.Hold)) {
+		if a.Hold[vm] {
+			r.holdVM(vm)
+		} else {
+			r.releaseVM(vm)
+		}
 	}
 	for _, m := range a.Replies {
 		if err := r.sendHostd(m); err != nil {
@@ -120,7 +160,7 @@ func (r *Receiver) holdVM(slot string) {
 	// Not through ratelog: wb-hostd's messages cause a hold, never the
 	// guest, and the record of each must stay. The resets below share
 	// the rule's window.
-	r.cfg.Log.LogAttrs(context.Background(), slog.LevelError, "VM's streams held: its placeholder draw failed",
+	r.cfg.Log.LogAttrs(context.Background(), slog.LevelError, "VM's streams held: it has no placeholder for its credential",
 		slog.String("rule", RulePlaceholderHeld), slog.String("decision", "hold"), slog.String("vm", slot),
 		slog.Int("open_streams", len(open)))
 	for _, s := range open {

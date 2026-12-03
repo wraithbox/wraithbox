@@ -48,11 +48,11 @@ func unavailableMsg(rule string) *egressv1.ProxydToHostd {
 // streams, each logged with placeholder-held, and holds the VM, so
 // decideStream refuses its new streams (TestDecideStream). Its reply
 // still goes to wb-hostd. A later answer with a placeholder releases
-// it, and a stop's Forget does too.
+// it, also one on another VM's worker, and a stop's Forget does too.
 func TestPlaceholderHold(t *testing.T) {
 	f := newHoldFixture(t)
 	f.r.answerPlaceholder("work", PlaceholderAnswer{
-		Hold: true, Replies: []*egressv1.ProxydToHostd{unavailableMsg(egressmsg.RulePlaceholderDrawFailed)},
+		Hold: map[string]bool{"work": true}, Replies: []*egressv1.ProxydToHostd{unavailableMsg(egressmsg.RulePlaceholderDrawFailed)},
 	})
 	if !f.st.held {
 		t.Fatal("the VM isn't held after a failed draw")
@@ -74,12 +74,15 @@ func TestPlaceholderHold(t *testing.T) {
 	if !f.st.held {
 		t.Fatal("an answer with neither Hold nor Release ended the hold")
 	}
-	f.r.answerPlaceholder("work", PlaceholderAnswer{Release: true})
+	f.r.answerPlaceholder("isolated", PlaceholderAnswer{Hold: map[string]bool{"work": false}})
 	if f.st.held {
 		t.Fatal("an answer with a placeholder left the VM held")
 	}
 
-	f.r.answerPlaceholder("work", PlaceholderAnswer{Hold: true})
+	f.r.answerPlaceholder("isolated", PlaceholderAnswer{Hold: map[string]bool{"work": true}})
+	if !f.st.held {
+		t.Fatal("another VM's answer didn't hold the VM")
+	}
 	forgot := &fakePlaceholders{}
 	f.r.cfg.Placeholders = forgot
 	f.r.forgetPlaceholders("work")
@@ -99,8 +102,8 @@ func TestPlaceholderHoldLogged(t *testing.T) {
 	c, peer := net.Pipe()
 	defer func() { _ = peer.Close() }()
 	sock.streams[&Stream{VM: "work", Generation: 1, ID: 1, Conn: c, sock: sock}] = struct{}{}
-	r.answerPlaceholder("work", PlaceholderAnswer{Hold: true})
-	r.answerPlaceholder("work", PlaceholderAnswer{Release: true})
+	r.answerPlaceholder("work", PlaceholderAnswer{Hold: map[string]bool{"work": true}})
+	r.answerPlaceholder("work", PlaceholderAnswer{Hold: map[string]bool{"work": false}})
 	for _, want := range []string{
 		`"rule":"placeholder-held","decision":"hold","vm":"work"`,
 		`"rule":"placeholder-held","decision":"refuse","check":"placeholder-held","vm":"work","generation":1`,
@@ -144,6 +147,26 @@ func TestPlaceholderReplyUnsent(t *testing.T) {
 	}
 }
 
+// TestPlaceholderUnknownBinding: a placeholder message whose binding
+// Known refuses is refused at once, before it is queued.
+func TestPlaceholderUnknownBinding(t *testing.T) {
+	r, logs := logReceiver(t)
+	r.cfg.Placeholders = &fakePlaceholders{}
+	req := &egressv1.PlaceholderRequest{Vm: "work", Binding: "github-token"}
+	if err := r.placeholderRequest(t.Context(), req); err == nil {
+		t.Fatal("a PlaceholderRequest with an unknown binding was taken")
+	}
+	if !strings.Contains(logs.String(), `"check":"placeholder-binding"`) {
+		t.Fatalf("log lacks the check:\n%s", logs.String())
+	}
+	r, _ = logReceiver(t)
+	r.cfg.Placeholders = &fakePlaceholders{}
+	set := &egressv1.PlaceholderSet{Vm: "work", Binding: "github-token"}
+	if err := r.placeholderSet(t.Context(), set); err == nil {
+		t.Fatal("a PlaceholderSet with an unknown binding was taken")
+	}
+}
+
 // TestPlaceholderNoHandler: with no Placeholders, a placeholder message
 // is refused and ends the channel (SEC05-default-deny).
 func TestPlaceholderNoHandler(t *testing.T) {
@@ -166,6 +189,8 @@ func TestPlaceholderNoHandler(t *testing.T) {
 type fakePlaceholders struct {
 	forgot []string
 }
+
+func (*fakePlaceholders) Known(binding string) bool { return binding == "claude-oauth-token" }
 
 func (*fakePlaceholders) Request(context.Context, *egressv1.PlaceholderRequest) PlaceholderAnswer {
 	return PlaceholderAnswer{}

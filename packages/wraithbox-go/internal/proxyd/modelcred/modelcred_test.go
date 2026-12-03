@@ -3,8 +3,10 @@ package modelcred
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -14,6 +16,7 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/secretstore"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/placeholder"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/storeitem"
 )
 
@@ -55,7 +58,7 @@ func TestUnknownBinding(t *testing.T) {
 	e := newEnv(t)
 	e.set(oauth, token)
 	a := e.h.Request(t.Context(), &egressv1.PlaceholderRequest{Vm: "work", Binding: "github-token"})
-	if a.Err == nil || len(a.Replies) != 0 || a.Hold || a.Release {
+	if a.Err == nil || len(a.Replies) != 0 || a.Hold != nil {
 		t.Fatalf("request answer %+v, want a refusal alone", a)
 	}
 	a = e.h.HandBack(t.Context(), &egressv1.PlaceholderSet{Vm: "work", Binding: "github-token", Placeholders: []string{"x"}})
@@ -74,12 +77,12 @@ func TestUnavailableNamesAsked(t *testing.T) {
 	e := newEnv(t)
 	a := e.h.Request(t.Context(), &egressv1.PlaceholderRequest{Vm: "work", Binding: apiKeyBn})
 	u := a.Replies[0].GetPlaceholderUnavailable()
-	if u.GetBinding() != apiKeyBn || u.GetRule() != egressmsg.RuleModelCredentialMissing || a.Hold || a.Release {
+	if u.GetBinding() != apiKeyBn || u.GetRule() != egressmsg.RuleModelCredentialMissing || a.Hold != nil {
 		t.Fatalf("answer %+v", a)
 	}
 	e.set(oauth, token)
 	a = e.h.Request(t.Context(), &egressv1.PlaceholderRequest{Vm: "work", Binding: apiKeyBn})
-	if r := a.Replies[0].GetPlaceholderRecord(); r.GetBinding() != oauth || !a.Release {
+	if r := a.Replies[0].GetPlaceholderRecord(); r.GetBinding() != oauth || !maps.Equal(a.Hold, map[string]bool{"work": false}) {
 		t.Fatalf("answer %+v, want a record of %s that releases the VM", a, oauth)
 	}
 	e.remove(oauth)
@@ -98,7 +101,7 @@ func TestDrawFailed(t *testing.T) {
 	e.set(oauth, token)
 	a := e.h.Request(t.Context(), &egressv1.PlaceholderRequest{Vm: "work", Binding: oauth})
 	u := a.Replies[0].GetPlaceholderUnavailable()
-	if u.GetRule() != egressmsg.RulePlaceholderDrawFailed || !a.Hold || a.Release || a.Err != nil {
+	if u.GetRule() != egressmsg.RulePlaceholderDrawFailed || !maps.Equal(a.Hold, map[string]bool{"work": true}) || a.Err != nil {
 		t.Fatalf("answer %+v, want placeholder-draw-failed and a hold", a)
 	}
 	if !strings.Contains(e.logs.String(), "rule="+egressmsg.RulePlaceholderDrawFailed) {
@@ -114,7 +117,7 @@ func TestHandBackEvent(t *testing.T) {
 	e := newEnv(t)
 	e.set(oauth, token)
 	a := e.h.HandBack(t.Context(), &egressv1.PlaceholderSet{Vm: "work", Binding: oauth, Placeholders: []string{token[13:53]}})
-	if len(a.Replies) != 1 || a.Replies[0].GetPlaceholderRecord().GetPlaceholder() == "" || a.Hold {
+	if len(a.Replies) != 1 || a.Replies[0].GetPlaceholderRecord().GetPlaceholder() == "" || a.Hold != nil {
 		t.Fatalf("answer %+v, want a fresh record", a)
 	}
 	want := []Event{{VM: "work", Binding: oauth, Rule: "placeholder-invalid", Substring: 1, Fresh: true}}
@@ -169,5 +172,50 @@ func TestValuesZeroed(t *testing.T) {
 	}
 	if n < 5 {
 		t.Fatalf("%d values fetched, want at least 5", n)
+	}
+}
+
+// TestDiscardWithoutDraw: a hand-back that discards a placeholder and
+// draws none in its place holds the VM, as a failed draw does: with the
+// store locked, and with the binding's item missing while the other
+// kind's exists. A later request that gets a placeholder releases it.
+func TestDiscardWithoutDraw(t *testing.T) {
+	good, err := placeholder.Draw(rand.Reader, []byte(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		setup func(e *env)
+	}{
+		{"locked", func(e *env) { e.set(oauth, token); e.fetchStatus(oauth, -25308) }},
+		{"item missing", func(e *env) { e.set(apiKeyBn, apiKey) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			tc.setup(e)
+			a := e.h.HandBack(t.Context(), &egressv1.PlaceholderSet{Vm: "work", Binding: oauth, Placeholders: []string{"short", good}})
+			if len(a.Replies) != 0 || !maps.Equal(a.Hold, map[string]bool{"work": true}) {
+				t.Fatalf("answer %+v, want a hold and no record", a)
+			}
+			if got := e.audit.all(); len(got) != 1 || got[0].Form != 1 || got[0].Fresh {
+				t.Fatalf("events %+v", got)
+			}
+		})
+	}
+}
+
+// TestValidSetNoHold: a valid set handed back while the store is locked
+// neither holds nor releases the VM.
+func TestValidSetNoHold(t *testing.T) {
+	e := newEnv(t)
+	e.fetchStatus(oauth, -25308)
+	good, err := placeholder.Draw(rand.Reader, []byte(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := e.h.HandBack(t.Context(), &egressv1.PlaceholderSet{Vm: "work", Binding: oauth, Placeholders: []string{good}})
+	if len(a.Replies) != 0 || a.Hold != nil || !e.book.Unchecked("work", oauth) {
+		t.Fatalf("answer %+v, unchecked %v", a, e.book.Unchecked("work", oauth))
 	}
 }

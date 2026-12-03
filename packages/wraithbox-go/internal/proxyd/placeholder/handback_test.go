@@ -70,49 +70,93 @@ func TestHandBackKeepsOwnDraws(t *testing.T) {
 }
 
 // TestHandBackWithoutCredential: with the store unreadable, a hand-back
-// checks the form only and draws nothing. Recheck then runs the
-// substring check once the binding is fetched, and draws a fresh one.
+// checks the form only, draws nothing and marks the set unchecked.
+// CheckAll then runs the substring check once the binding is fetched,
+// draws a fresh one and marks the set checked.
 func TestHandBackWithoutCredential(t *testing.T) {
 	e := newEnv(t)
 	good := draws(t, 1, token)[0]
 	substring := token[13 : 13+40]
-	res, err := e.book.HandBack(t.Context(), "work", binding, []string{substring, "short", good}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	res := e.book.HandBackUnchecked(t.Context(), "work", binding, []string{substring, "short", good})
 	if want := []Discard{{1, CheckForm}}; !slices.Equal(res.Discarded, want) || res.Fresh != "" {
 		t.Fatalf("hand-back %+v, want the form check alone and no draw", res)
 	}
+	if !e.book.Unchecked("work", binding) {
+		t.Fatal("the set isn't marked unchecked")
+	}
 	e.requireLogged("credential=false")
 
-	res, err = e.book.Recheck(t.Context(), "work", binding, []byte(token))
-	if err != nil {
-		t.Fatal(err)
+	got := e.book.CheckAll(t.Context(), map[string][]byte{binding: []byte(token)})
+	if len(got) != 1 || got[0].VM != "work" || got[0].Binding != binding || got[0].Err != nil {
+		t.Fatalf("CheckAll %+v", got)
 	}
+	res = got[0].HandBack
 	if want := []Discard{{0, CheckSubstring}}; !slices.Equal(res.Discarded, want) {
 		t.Fatalf("recheck discarded %+v, want %+v", res.Discarded, want)
 	}
 	if res.Fresh == "" || !slices.Equal(res.Kept, []string{good, res.Fresh}) {
 		t.Fatalf("recheck %+v", res)
 	}
+	if e.book.Unchecked("work", binding) {
+		t.Fatal("the set is still unchecked")
+	}
 	e.requireLogged("placeholder set checked again")
 	e.requireNoSecret(token, substring, good, res.Fresh)
 }
 
-// TestRecheckFailedNewest: a Recheck that discards the newest
+// TestCheckAllEveryVM: CheckAll checks every VM's sets, so a set handed
+// back for one VM is checked at another VM's fetch, and against a
+// credential stored after the hand-back. A set that passes is left as it
+// is and reported by nothing.
+func TestCheckAllEveryVM(t *testing.T) {
+	e := newEnv(t)
+	good := draws(t, 1, token)[0]
+	later := draws(t, 1, token)[0]
+	if _, err := e.book.HandBack(t.Context(), "work", binding, []string{good, later}, nil); err != nil {
+		t.Fatal(err)
+	}
+	e.set(token)
+	e.request("isolated")
+	if got := e.book.CheckAll(t.Context(), map[string][]byte{binding: []byte(token)}); len(got) != 0 {
+		t.Fatalf("CheckAll %+v, want nothing for sets that pass", got)
+	}
+	// The stored credential now holds the newest handed-back placeholder.
+	stored := []byte("prefix-" + later + "-suffix")
+	got := e.book.CheckAll(t.Context(), map[string][]byte{"anthropic-api-key": stored})
+	if len(got) != 1 || got[0].VM != "work" || got[0].Fresh != "" || !slices.Equal(got[0].Kept, []string{good}) {
+		t.Fatalf("CheckAll %+v, want the work VM's set with the overlap discarded and nothing drawn", got)
+	}
+}
+
+// TestCheckAllFailedNewest: a check that discards the newest
 // placeholder doesn't keep it as one of the Book's own draws.
-func TestRecheckFailedNewest(t *testing.T) {
+func TestCheckAllFailedNewest(t *testing.T) {
 	e := newEnv(t)
 	substring := token[13 : 13+40]
-	if _, err := e.book.HandBack(t.Context(), "work", binding, []string{substring}, nil); err != nil {
-		t.Fatal(err)
+	e.book.HandBackUnchecked(t.Context(), "work", binding, []string{substring})
+	got := e.book.CheckAll(t.Context(), map[string][]byte{binding: []byte(token)})
+	if len(got) != 1 {
+		t.Fatalf("CheckAll %+v", got)
 	}
-	res, err := e.book.Recheck(t.Context(), "work", binding, []byte(token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Own != 0 || slices.Contains(res.Kept, substring) || !slices.Equal(res.Kept, []string{res.Fresh}) {
+	if res := got[0].HandBack; res.Own != 0 || slices.Contains(res.Kept, substring) || !slices.Equal(res.Kept, []string{res.Fresh}) {
 		t.Fatalf("recheck %+v", res)
+	}
+}
+
+// TestHandBackDisjointSets: a second set that shares nothing with the
+// first displaces it whole, because only the Book's own draws are kept
+// after a set.
+func TestHandBackDisjointSets(t *testing.T) {
+	e := newEnv(t)
+	first := draws(t, MaxKept, token)
+	second := draws(t, MaxKept, token)
+	for _, set := range [][]string{first, second} {
+		if _, err := e.book.HandBack(t.Context(), "work", binding, set, []byte(token)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s := e.book.Set("work", binding); !slices.Equal(s, second) {
+		t.Fatalf("set %q, want the second set alone", s)
 	}
 }
 
