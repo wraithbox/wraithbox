@@ -134,8 +134,11 @@ func (f *fakeTerminal) Size() (int, int, error) {
 // frames with serve and reads client frames from sent. With sendErr
 // set, Send fails, and each frame it failed to send goes to refused.
 // A refused frame that finds that buffer full sets refusedOverflow
-// instead of blocking the relay's loop.
+// instead of blocking the relay's loop. With held set, Send blocks
+// until held is closed and then fails, as a gRPC send held on flow
+// control does until its call is cancelled.
 type fakeStream struct {
+	held            chan struct{}
 	sent            chan *terminalv1.ClientFrame
 	refused         chan *terminalv1.ClientFrame
 	refusedOverflow atomic.Bool
@@ -156,6 +159,10 @@ func newFakeStream() *fakeStream {
 }
 
 func (s *fakeStream) Send(f *terminalv1.ClientFrame) error {
+	if s.held != nil {
+		<-s.held
+		return errBroken
+	}
 	if s.sendErr != nil {
 		select {
 		case s.refused <- f:

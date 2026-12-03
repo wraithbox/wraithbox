@@ -116,7 +116,10 @@ func RunShell(ctx context.Context, env Env, dir string, args []string) int {
 		return c.report(err)
 	}
 	fmt.Fprintln(env.Stderr, sh.Label())
-	cfg.Stream, cfg.ID, cfg.Log = stream, sh.ID, env.Log
+	// After SIGHUP the relay waits a bounded time for the last frame,
+	// then cancels the call, and the deferred Close closes the
+	// connection (S05-02-exit-status-and-signals, "Hangup").
+	cfg.Stream, cfg.ID, cfg.Log, cfg.Abort = stream, sh.ID, env.Log, cancel
 	return relay.Run(cfg)
 }
 
