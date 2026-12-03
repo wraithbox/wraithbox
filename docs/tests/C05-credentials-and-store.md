@@ -157,6 +157,11 @@ prints or logs. `TestC05CredSetNewline` sees one trailing newline
 removed, and `TestC05CredSetValueRefused` an empty or too long value
 refused before the helper starts. `TestC05CredNameInvalid` sees a bad
 name refused with exit 2 before anything is read.
+`TestC05CredBindingUnknown` sees `set` of a binding the agent doesn't
+declare refused with exit 2 and `cred-binding-unknown`, naming the
+declared ones, before anything is read, and every `set` refused
+without an agent. `TestC05CredBindingDeclared` sees each binding of
+`internal/agent/claude` stored, and `rm` take an undeclared name.
 `TestC05CredHelperRule`, `TestC05CredHelperNoDecision` and
 `TestC05CredHelperKilled` see `wb` print the helper's rule and its fix to the
 user, and a helper that ended on `SIGKILL` named.

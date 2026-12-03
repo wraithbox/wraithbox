@@ -4,7 +4,8 @@
 the guest, `wb-guestd`'s update and the guest clock, the shared
 toolchain prefix, the guest admin password, and the session lifecycle.
 
-**Verifies:** S06-01-image-layers ("Toolchain prefix"),
+**Verifies:** S05-01-agent-commands,
+S06-01-image-layers ("Toolchain prefix"),
 S06-03-image-updates ("Creation"),
 S06-05-disks ("Mounting the data volume"),
 S06-06-devices-and-warm-start ("Time and sleep"),
@@ -629,6 +630,40 @@ entry with its rule:
   running, and see it refused with `project-place-has-session`, naming
   the session.
 - `FuzzGuestSessionReport`, as in "Fuzzing".
+- `TestSessionFirstSession`: after a session that failed before it
+  reached the guest, open two sessions of a project in turn. See
+  `first_session` set on the first only, and `returns_work` unset on
+  both (S05-01-agent-commands, "First run" and "No returned work yet").
+
+`wb claude` itself, in `internal/projectcmd` with a fake
+`SessionService` (S05-01-agent-commands):
+
+- `TestClaudeArgsPassThrough`: `--help`, `--isolated`, an empty
+  argument and bytes that aren't UTF-8 after `claude` reach
+  `wb-hostd` unchanged and in order, and `wb` exits with the agent's
+  status.
+- `TestClaudeNotInRepo`: outside a git repository, see 255 with
+  `project-not-in-repo`, the reason that the work returns through git,
+  and no session opened.
+- `TestClaudeRegistersFirst`: in a repository that isn't a project, see
+  the project registered and the session opened in it.
+- `TestClaudeCharsetRefused`: a charset other than UTF-8 is refused
+  before `wb-hostd` is asked.
+- `TestClaudeLines`: see each wait printed and stripped, the login code
+  warning at a first session only, and the no-work line.
+- `TestClaudeGuestRefused`: `--guest linux`, `windows` and an unknown
+  name are refused with `session-guest-unavailable` before `wb-hostd`
+  is asked, and the rule is logged. `--guest macos` runs.
+- `TestClaudeSignalDuringOpen`: send `SIGINT` while the open waits, and
+  see the call cancelled and `wb` exit with 255 and
+  `session-open-signal`.
+- `TestOpenSession`, `TestOpenSessionRefused` and `TestSessionStreamEnd`
+  in `internal/relay`: the waits and the `SessionOpened` are checked
+  against their bounds and stripped, and the `SessionEnded` becomes the
+  last frame only for the session that opened. `FuzzSessionResponse`
+  fuzzes the checks.
+- `TestHelpWarnsOfLoginCodes` in `internal/cli`: `wb help` prints the
+  warning of S14-04-commands-and-endpoints, "Warning".
 
 Exit codes and lost sessions:
 
