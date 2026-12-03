@@ -206,8 +206,15 @@ seal, and has a fuzz target (C08-git, "Fuzzing").
 Linear time is still slow per byte. A throwaway matcher of I306 took
 8 to 12 seconds for a 1 MB file of base64 text on an Apple Silicon
 Mac. With no keyword check, all 221 patterns took 39 to 110 seconds
-for 1 MiB, by the kind of text (I306). The package's benchmark on that worst
-case at its cap sets the deadlines (I946).
+for 1 MiB, by the kind of text (I306).
+
+The package's benchmark at its cap of 4 MiB, on an Apple M6, took 3.8 seconds for nested encodings
+and 374 seconds for text that holds every rule's keywords between runs
+of word characters. Each used 34 MB. 4 MiB of Go source took 5.6
+seconds (I946). The deadline per file is well above real files and
+below the keyword case: text built to make every rule run fails
+closed with `secret-scan-timeout`, as a file over the cap fails with
+`secret-scan-too-large`.
 
 ### Open risks
 
