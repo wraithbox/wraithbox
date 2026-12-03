@@ -150,21 +150,14 @@ func compileRules(cfg ruleFile, ovs map[string]overrideConfig) (*ruleSet, error)
 // compileRule compiles one rule, applying its override.
 func compileRule(rc *ruleConfig, ovs map[string]overrideConfig, counts *loadCounts) (rule, error) {
 	r := rule{id: rc.id, entropy: rc.entropy, secretGroup: rc.secretGroup}
-	ov, hasOverride := ovs[rc.id]
-	re, reErr := compileOptional(rc.regex)
-	path, pathErr := compileOptional(rc.path)
-	if hasOverride {
-		if reErr == nil && pathErr == nil {
-			return rule{}, rulesInvalid("override %s: the upstream patterns compile, so the override isn't allowed", rc.id)
-		}
-		re, reErr = overridePattern(ov.regex, rc.regex, re, reErr)
-		path, pathErr = overridePattern(ov.path, rc.path, path, pathErr)
+	ov := ovs[rc.id]
+	re, err := rulePattern(rc.id, "pattern", rc.regex, ov.regex)
+	if err != nil {
+		return rule{}, err
 	}
-	if reErr != nil {
-		return rule{}, rulesInvalid("rule %s: the pattern doesn't compile: %v", rc.id, reErr)
-	}
-	if pathErr != nil {
-		return rule{}, rulesInvalid("rule %s: the path pattern doesn't compile: %v", rc.id, pathErr)
+	path, err := rulePattern(rc.id, "path pattern", rc.path, ov.path)
+	if err != nil {
+		return rule{}, err
 	}
 	if err := checkRuleShape(rc, re, path); err != nil {
 		return rule{}, err
@@ -218,16 +211,27 @@ func compileOptional(pattern string) (*regexp.Regexp, error) {
 	return regexp.Compile(pattern)
 }
 
-// overridePattern applies one pattern of an override: it replaces the
-// upstream pattern when it is set.
-func overridePattern(replacement, upstream string, re *regexp.Regexp, err error) (*regexp.Regexp, error) {
-	if replacement == "" {
-		return re, err
+// rulePattern compiles one pattern of a rule, the upstream one or its
+// replacement in an override. An override may replace a pattern only
+// when the upstream one doesn't compile, and each pattern of a rule is
+// checked on its own (S06-18-secret-scanner, "Rules and features").
+func rulePattern(id, kind, upstream, replacement string) (*regexp.Regexp, error) {
+	re, err := compileOptional(upstream)
+	switch {
+	case replacement == "" && err != nil:
+		return nil, rulesInvalid("rule %s: the %s doesn't compile: %v", id, kind, err)
+	case replacement == "":
+		return re, nil
+	case upstream == "":
+		return nil, rulesInvalid("override %s: the rule has no %s to replace", id, kind)
+	case err == nil:
+		return nil, rulesInvalid("override %s: the upstream %s compiles, so the override isn't allowed", id, kind)
 	}
-	if upstream == "" {
-		return nil, fmt.Errorf("the rule has no such pattern to replace")
+	re, err = regexp.Compile(replacement)
+	if err != nil {
+		return nil, rulesInvalid("override %s: the %s doesn't compile: %v", id, kind, err)
 	}
-	return regexp.Compile(replacement)
+	return re, nil
 }
 
 // compileAllowlist compiles one allowlist and returns it with the count
