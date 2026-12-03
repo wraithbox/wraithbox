@@ -70,7 +70,7 @@ func nestedText(set *ruleSet, size int, rng *rand.Rand) []byte {
 // BenchmarkScanWorstCase scans content at MaxSize that holds every
 // rule's keywords, and content of nested encodings, and records the
 // time and allocations of each (C08-git; S06-18-secret-scanner,
-// "Bounds"). Its time sets FileTimeout.
+// "Bounds"). FileTimeout records its times.
 func BenchmarkScanWorstCase(b *testing.B) {
 	set := mustRules(b)
 	cases := []struct {
