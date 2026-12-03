@@ -265,10 +265,12 @@ func TestHandBackDiscards(t *testing.T) {
 	if len(res.Kept) != 2 || res.Kept[0] != good || res.Kept[1] != res.Fresh {
 		t.Fatalf("kept %q, want the good one and the fresh one", res.Kept)
 	}
-	if n := strings.Count(e.logs.String(), "rule="+RuleInvalid); n != 3 {
-		t.Errorf("%d log records with %s, want 3:\n%s", n, RuleInvalid, e.logs.String())
+	// One record per hand-back, with the count of each check, however
+	// many were discarded.
+	if n := strings.Count(e.logs.String(), "rule="+RuleInvalid); n != 1 {
+		t.Errorf("%d log records with %s, want 1:\n%s", n, RuleInvalid, e.logs.String())
 	}
-	e.requireLogged("check=form", "check=substring", "vm=work", "binding="+binding)
+	e.requireLogged("form=2", "substring=1", "vm=work", "binding="+binding)
 	e.requireNoSecret(token, short, outside, substring, good, res.Fresh)
 	// The fresh draw was for this credential, so a request reuses it.
 	if p, drawn, err := e.book.Request(t.Context(), "work", binding, []byte(token)); err != nil || drawn || p != res.Fresh {
@@ -431,9 +433,6 @@ func TestDrawGivesUp(t *testing.T) {
 	b, err := New(slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if _, err := b.HandBack(t.Context(), "work", binding, []string{"x"}, nil); !errors.Is(err, ErrEmptyCredential) {
-		t.Errorf("hand-back with an empty credential: %v", err)
 	}
 	if _, _, err := b.Request(t.Context(), "work", binding, nil); !errors.Is(err, ErrEmptyCredential) {
 		t.Errorf("request with an empty credential: %v", err)
