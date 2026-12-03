@@ -199,9 +199,11 @@ var (
 // a CI variable returns its value.
 var (
 	githubAdminWrites = adminPaths(githubRepos, "keys", "hooks", "collaborators", "invitations", "transfer")
-	githubCISecrets   = adminPaths(githubRepos,
+	githubCINames     = []string{
 		"actions/secrets", "actions/variables", "actions/organization-secrets", "actions/organization-variables",
-		"dependabot/secrets", "codespaces/secrets", "environments/*/secrets", "environments/*/variables")
+		"dependabot/secrets", "codespaces/secrets", "environments/*/secrets", "environments/*/variables",
+	}
+	githubCISecrets   = adminPaths(githubRepos, githubCINames...)
 	gitlabAdminWrites = adminPaths(gitlabRepos,
 		"deploy_keys", "deploy_tokens", "access_tokens", "hooks", "integrations", "services",
 		"remote_mirrors", "export", "members", "import_project_members", "invitations",
@@ -274,10 +276,13 @@ var denyTable = concat(
 // project set check refuses them, creation, forks and the
 // administration API included. Its reads aren't writes, so
 // remoteCISecrets deny the CI variables of every kind with every
-// method (S07-22-repo-administration).
+// method (S07-22-repo-administration). A self-hosted GitHub serves its
+// REST API under `/api/v3`, so its CI paths are there too.
 var (
 	remoteDenyPaths = concat(githubArchives, gitlabArchives, giteaArchives)
-	remoteCISecrets = concat(githubCISecrets, gitlabCISecrets, giteaCISecrets)
+	remoteCISecrets = concat(githubCISecrets,
+		adminPaths([]string{"/api/v3/repos/*/*", "/api/v3/repositories/*"}, githubCINames...),
+		gitlabCISecrets, giteaCISecrets)
 )
 
 func concat[T any](lists ...[]T) []T {
