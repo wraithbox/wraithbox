@@ -109,12 +109,15 @@ its sessions (S06-vm-lifecycle).
    -resetPasswordFor wbadmin -newPassword - -adminUser wbadmin
    -adminPassword -` with both passwords on standard input, each on a
    line of its own: the new password first, then the old one as the
-   admin password. `sysadminctl` exits 0 when it refuses the reset.
-   So `wb-guestd` checks the result with `dscl . -authonly wbadmin`,
-   which reads the password on standard input: it must take the new
-   password and refuse the old one. Then it disables `wbadmin` again,
-   and reports the result to `wb-hostd`. A check that fails is a
-   failed report ("Rotation failure").
+   admin password. Each program runs without a controlling terminal.
+   `sysadminctl` exits 0 when it refuses the reset. So `wb-guestd`
+   checks the result with `dscl . -authonly wbadmin`, which reads the
+   password on standard input: it must take the new password and
+   refuse the old one. Then it disables `wbadmin` again, whatever the
+   reset and the check returned, and checks the disable: `dscl .
+   -authonly` must refuse the new password with
+   `eDSAuthAccountDisabled`. It reports the result to `wb-hostd`. A
+   check that fails is a failed report ("Rotation failure").
 6. On success, `wb-hostd` marks the VM item current.
 
 The build VM rotates the same way, from the build password to the

@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -75,6 +76,9 @@ func run(t *testing.T, stdin, name string, args ...string) result {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Env = childEnv
+	// No child gets a controlling terminal, so none can prompt on one
+	// and each reads its passwords from standard input only.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdin = strings.NewReader(stdin)
 	began := time.Now()
 	out, err := cmd.CombinedOutput()
@@ -129,6 +133,22 @@ type admin struct {
 	t    *testing.T
 	name string
 	guid string
+	// secrets are the passwords the check knows, which no output it
+	// logs may hold.
+	secrets []string
+}
+
+// shown returns out to log, or a placeholder and a failure when out
+// holds one of the passwords (SEC04-no-guest-secrets).
+func (a *admin) shown(what, out string) string {
+	a.t.Helper()
+	for _, secret := range a.secrets {
+		if strings.Contains(out, secret) {
+			a.t.Errorf("%s: the output holds a password, withheld", what)
+			return "(withheld: holds a password)"
+		}
+	}
+	return strings.TrimSpace(out)
 }
 
 func newAdmin(t *testing.T, name string) *admin {
@@ -148,12 +168,12 @@ func (a *admin) tokenUsable(step string) {
 	t := a.t
 	t.Helper()
 	status := run(t, "", sysadminctl, "-secureTokenStatus", a.name)
-	t.Logf("measure: after %s, sysadminctl -secureTokenStatus: exit %d, %s", step, status.code, strings.TrimSpace(status.out))
+	t.Logf("measure: after %s, sysadminctl -secureTokenStatus: exit %d, %s", step, status.code, a.shown("secureTokenStatus", status.out))
 	if !strings.Contains(status.out, tokenEnabled) {
 		t.Errorf("after %s: the secure token isn't enabled", step)
 	}
 	users := run(t, "", diskutil, "apfs", "listCryptoUsers", "/")
-	t.Logf("measure: after %s, diskutil apfs listCryptoUsers /: exit %d\n%s", step, users.code, strings.TrimSpace(users.out))
+	t.Logf("measure: after %s, diskutil apfs listCryptoUsers /: exit %d\n%s", step, users.code, a.shown("listCryptoUsers", users.out))
 	if users.code != 0 || !strings.Contains(users.out, a.guid) {
 		t.Errorf("after %s: listCryptoUsers doesn't list %s (%s)", step, a.name, a.guid)
 	}
@@ -174,9 +194,9 @@ func (a *admin) wantAuth(step, which, password string, ok bool, refusal string) 
 	t.Logf("measure: after %s, dscl . -authonly with the %s password: exit %d", step, which, r.code)
 	switch {
 	case ok && r.code != 0:
-		t.Errorf("after %s: the %s password is refused: exit %d, %s", step, which, r.code, strings.TrimSpace(r.out))
+		t.Errorf("after %s: the %s password is refused: exit %d, %s", step, which, r.code, a.shown("dscl", r.out))
 	case !ok && (r.code == 0 || !strings.Contains(r.out, refusal)):
-		t.Errorf("after %s: the %s password: exit %d, %q, want a refusal with %s", step, which, r.code, strings.TrimSpace(r.out), refusal)
+		t.Errorf("after %s: the %s password: exit %d, %q, want a refusal with %s", step, which, r.code, a.shown("dscl", r.out), refusal)
 	}
 }
 
@@ -184,7 +204,7 @@ func (a *admin) policy(flag string) {
 	t := a.t
 	t.Helper()
 	r := run(t, "", pwpolicy, "-u", a.name, flag)
-	t.Logf("measure: pwpolicy -u %s %s: exit %d, %s", a.name, flag, r.code, strings.TrimSpace(r.out))
+	t.Logf("measure: pwpolicy -u %s %s: exit %d, %s", a.name, flag, r.code, a.shown("pwpolicy", r.out))
 	if r.code != 0 {
 		t.Fatalf("pwpolicy %s: exit %d", flag, r.code)
 	}
@@ -243,9 +263,11 @@ func (a *admin) reset(step, oldPassword, newPassword string) result {
 		"-resetPasswordFor", a.name, "-newPassword", "-", "-adminUser", a.name, "-adminPassword", "-")
 	close(stop)
 	s := <-done
-	t.Logf("measure: %s, sysadminctl -resetPasswordFor: exit %d in %v, %s", step, r.code, r.took, strings.TrimSpace(r.out))
-	t.Logf("measure: %s, ps -axww every %v: %d samples, %d failed, %d showed the call, %d showed a password",
-		step, sampleEvery, s.taken, s.failed, s.sawReset, s.leaked)
+	t.Logf("measure: %s, sysadminctl -resetPasswordFor: exit %d in %v, %s", step, r.code, r.took, a.shown("sysadminctl", r.out))
+	// A sample of ps takes longer than sampleEvery, so the cadence
+	// measured is what the result rests on.
+	t.Logf("measure: %s, ps -axww every %v asked, every %v measured: %d samples, %d failed, %d showed the call, %d showed a password",
+		step, sampleEvery, r.took/time.Duration(max(s.taken, 1)), s.taken, s.failed, s.sawReset, s.leaked)
 	if s.leaked > 0 {
 		t.Errorf("%s: %d samples of the process list showed a password", step, s.leaked)
 	}
@@ -274,6 +296,7 @@ func (a *admin) rotate(round, oldPassword, newPassword string) {
 
 	a.policy("-disableuser")
 	a.tokenUsable(round + " disable")
+	a.wantAuth(round+" disable", "old", oldPassword, false, accountDisabled)
 	a.wantAuth(round+" disable", "new", newPassword, false, accountDisabled)
 }
 
@@ -284,11 +307,12 @@ func (a *admin) rotate(round, oldPassword, newPassword string) {
 func (a *admin) refusedReset(current string) {
 	t := a.t
 	t.Helper()
-	decoy := newPassword()
+	decoy, wrong := newPassword(), newPassword()
+	a.secrets = append(a.secrets, decoy, wrong)
 	a.policy("-enableuser")
-	r := a.reset("refused reset", newPassword(), decoy)
+	r := a.reset("refused reset", wrong, decoy)
 	if !strings.Contains(r.out, tokenRefused) {
-		t.Errorf("refused reset: sysadminctl didn't report the refusal: %q", strings.TrimSpace(r.out))
+		t.Errorf("refused reset: sysadminctl didn't report the refusal: %q", a.shown("sysadminctl", r.out))
 	}
 	a.wantAuth("refused reset", "decoy", decoy, false, authFailed)
 	a.wantAuth("refused reset", "current", current, true, "")
@@ -305,20 +329,41 @@ func (a *admin) refusedReset(current string) {
 // nothing. Each round checks, after enable, reset and disable, that
 // the token is enabled and the volume lists the user, that `dscl .
 // -authonly` refuses the old password and takes the new one, and that
-// `ps -axww`, read every 10 ms during the reset, never shows either
-// password (#922; #663, decision 6; SEC04-no-guest-secrets;
+// `ps -axww`, read as often as it runs, every 10 ms at most, during
+// the reset never shows either password (#922; #663, decision 6; SEC04-no-guest-secrets;
 // SEC11-root-gains-nothing).
 func TestAdminRotation(t *testing.T) {
 	name, first := target(t)
 	a := newAdmin(t, name)
+	second, third := newPassword(), newPassword()
+	a.secrets = []string{first, second, third}
 	a.tokenUsable("start")
 	a.wantAuth("start", "current", first, true, "")
+	if t.Failed() {
+		t.FailNow()
+	}
+	t.Cleanup(func() { disableUser(t, name) })
 
-	second, third := newPassword(), newPassword()
 	a.rotate("first round", first, second)
 	if t.Failed() {
 		t.FailNow()
 	}
 	a.refusedReset(second)
 	a.rotate("second round", second, third)
+}
+
+// disableUser leaves the user disabled however the test ended. It has
+// a context of its own, since the test's is canceled before cleanups
+// run.
+func disableUser(t *testing.T, name string) {
+	ctx, cancel := context.WithTimeout(context.Background(), stepDeadline)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, pwpolicy, "-u", name, "-disableuser")
+	cmd.Env = childEnv
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	out, err := cmd.CombinedOutput()
+	t.Logf("measure: cleanup, pwpolicy -u %s -disableuser: %v, %s", name, err, strings.TrimSpace(string(out)))
+	if err != nil {
+		t.Errorf("cleanup: %s isn't disabled: %v", name, err)
+	}
 }
