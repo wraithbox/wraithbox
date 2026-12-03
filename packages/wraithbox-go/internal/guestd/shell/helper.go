@@ -63,7 +63,7 @@ func helperFor(args []string, agents []agent.Agent, check ProgramCheck) (helperC
 	prog := a.Command().Program
 	path, err := check.Check(prog)
 	if err != nil {
-		return helperConfig{}, err
+		return helperConfig{}, fmt.Errorf("%s: %w", RuleAgentBinaryUnsafe, err)
 	}
 	return helperConfig{
 		path: path, args: append([]string{prog}, form.AgentArgs...), tempDir: sessionproc.UserTempDir,

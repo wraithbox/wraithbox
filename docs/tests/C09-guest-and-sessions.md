@@ -496,10 +496,16 @@ and linux. They run unprivileged. A copy of the test program is
 - Send an unknown agent, an argument with a NUL byte, an `agent_env`
   name Launch doesn't list or a name twice, and a value out of bounds.
   Make the program or a directory above it writable by its group or
-  others. Replace the program or a directory with a symbolic link, or
-  remove the program. See each refused with its rule, `agent-env-name`
-  and `agent-binary-unsafe` among them, and nothing started
-  (`TestAgentRefusals`, `TestProgramCheckOwner`).
+  others. Set the program's setuid bit or clear its execute bits.
+  Replace the program or a directory with a symbolic link, remove the
+  program, or give the agent an empty program path. See each refused
+  with its rule, `agent-env-name` and `agent-binary-unsafe` among them,
+  the refused agent or variable named in the log, and nothing started
+  (`TestAgentRefusals`, `TestAgentProgramRefusals`,
+  `TestProgramCheckOwner`, `TestAgentEmptyProgram`).
+- Check that an agent's Launch and host variables don't name a session
+  variable or a `DYLD_` or `LD_` variable, and that none comes twice
+  (`TestAgentEnvNames`).
 - See the helper take only `session-helper shell` and
   `session-helper agent <name> -- <args…>`, `wb shell` still run
   `session-helper shell`, and the helper check the program again

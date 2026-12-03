@@ -167,8 +167,9 @@ func TestAgentArgs(t *testing.T) {
 	}
 }
 
-// TestAgentRefusals: each refusal of an agent start comes back with its
-// rule, which the log has too, and starts nothing.
+// TestAgentRefusals: each refusal of an agent start's form comes back
+// with its rule, which the log has too with the agent or variable it
+// refused, and starts nothing.
 func TestAgentRefusals(t *testing.T) {
 	env := func(vs ...string) []*guestv1.AgentEnv {
 		var out []*guestv1.AgentEnv
@@ -182,20 +183,46 @@ func TestAgentRefusals(t *testing.T) {
 		agent   string
 		args    [][]byte
 		env     []*guestv1.AgentEnv
-		change  func(t *testing.T, root string)
 		rule    string
-		invalid bool
+		refused string
 	}{
-		{name: "unknown agent", agent: "codex", rule: RuleAgentUnknown, invalid: true},
-		{name: "agent path", agent: "/usr/local/bin/claude", rule: RuleAgentUnknown, invalid: true},
-		{name: "NUL in an argument", args: [][]byte{[]byte("a\x00b")}, rule: RuleStartInvalid, invalid: true},
-		{name: "env name", env: env("PATH", "/tmp"), rule: RuleAgentEnvName, invalid: true},
-		{name: "env launch name", env: env("DISABLE_UPDATES", "0"), rule: RuleAgentEnvName, invalid: true},
-		{name: "env trust name", env: env("SSL_CERT_FILE", "/tmp/a.pem"), rule: RuleAgentEnvName, invalid: true},
-		{name: "env twice", env: env("ANTHROPIC_API_KEY", "a", "ANTHROPIC_API_KEY", "b"), rule: RuleAgentEnvName, invalid: true},
-		{name: "env empty", env: env("ANTHROPIC_API_KEY", ""), rule: RuleAgentEnvValue, invalid: true},
-		{name: "env newline", env: env("ANTHROPIC_API_KEY", "a\nb"), rule: RuleAgentEnvValue, invalid: true},
-		{name: "env length", env: env("ANTHROPIC_API_KEY", strings.Repeat("a", 257)), rule: RuleAgentEnvValue, invalid: true},
+		{name: "unknown agent", agent: "codex", rule: RuleAgentUnknown, refused: "codex"},
+		{name: "agent path", agent: "/usr/local/bin/claude", rule: RuleAgentUnknown, refused: "/usr/local/bin/claude"},
+		{name: "NUL in an argument", args: [][]byte{[]byte("a\x00b")}, rule: RuleStartInvalid, refused: "claude"},
+		{name: "env name", env: env("PATH", "/tmp"), rule: RuleAgentEnvName, refused: "PATH"},
+		{name: "env launch name", env: env("DISABLE_UPDATES", "0"), rule: RuleAgentEnvName, refused: "DISABLE_UPDATES"},
+		{name: "env trust name", env: env("SSL_CERT_FILE", "/tmp/a.pem"), rule: RuleAgentEnvName, refused: "SSL_CERT_FILE"},
+		{name: "env twice", env: env("ANTHROPIC_API_KEY", "a", "ANTHROPIC_API_KEY", "b"), rule: RuleAgentEnvName, refused: "ANTHROPIC_API_KEY"},
+		{name: "env empty", env: env("ANTHROPIC_API_KEY", ""), rule: RuleAgentEnvValue, refused: "ANTHROPIC_API_KEY"},
+		{name: "env newline", env: env("ANTHROPIC_API_KEY", "a\nb"), rule: RuleAgentEnvValue, refused: "ANTHROPIC_API_KEY"},
+		{name: "env length", env: env("ANTHROPIC_API_KEY", strings.Repeat("a", 257)), rule: RuleAgentEnvValue, refused: "ANTHROPIC_API_KEY"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newAgentHarness(t, agentRoot(t))
+			name := tt.agent
+			if name == "" {
+				name = claude.Name
+			}
+			err := h.srv.Agent(startStream(t, testShellID, h.users.u.Name, &terminalv1.Setup{}),
+				AgentStart{Name: name, Args: tt.args, Env: tt.env})
+			wantRefused(t, h, err, tt.rule, true)
+			if !strings.Contains(h.log.String(), `"refused":"\"`+tt.refused+`\""`) {
+				t.Errorf("log doesn't name %s", tt.refused)
+			}
+		})
+	}
+}
+
+// TestAgentProgramRefusals: an agent's program that fails the check is
+// refused with agent-binary-unsafe, which the log has too, and starts
+// nothing.
+func TestAgentProgramRefusals(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(t *testing.T, root string)
+		rule   string
+	}{
 		{name: "program group-writable", change: func(t *testing.T, root string) {
 			chmod(t, filepath.Join(root, "usr/local/bin/claude"), 0o775)
 		}, rule: RuleAgentBinaryUnsafe},
@@ -223,6 +250,12 @@ func TestAgentRefusals(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, rule: RuleAgentBinaryUnsafe},
+		{name: "program setuid", change: func(t *testing.T, root string) {
+			chmod(t, filepath.Join(root, "usr/local/bin/claude"), os.ModeSetuid|0o755)
+		}, rule: RuleAgentBinaryUnsafe},
+		{name: "program not executable", change: func(t *testing.T, root string) {
+			chmod(t, filepath.Join(root, "usr/local/bin/claude"), 0o644)
+		}, rule: RuleAgentBinaryUnsafe},
 		{name: "program missing", change: func(t *testing.T, root string) {
 			if err := os.Remove(filepath.Join(root, "usr/local/bin/claude")); err != nil {
 				t.Fatal(err)
@@ -233,18 +266,26 @@ func TestAgentRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := agentRoot(t)
 			h := newAgentHarness(t, root)
-			if tt.change != nil {
-				tt.change(t, root)
-			}
-			name := tt.agent
-			if name == "" {
-				name = "claude"
-			}
+			tt.change(t, root)
 			err := h.srv.Agent(startStream(t, testShellID, h.users.u.Name, &terminalv1.Setup{}),
-				AgentStart{Name: name, Args: tt.args, Env: tt.env})
-			wantRefused(t, h, err, tt.rule, tt.invalid)
+				AgentStart{Name: claude.Name})
+			wantRefused(t, h, err, tt.rule, false)
 		})
 	}
+}
+
+// noProgram is Claude Code with no program path.
+type noProgram struct{ agent.Agent }
+
+func (noProgram) Command() agent.Command { return agent.Command{Name: claude.Name} }
+
+// TestAgentEmptyProgram: an agent whose program path is empty is
+// refused, not started as if it were the shell.
+func TestAgentEmptyProgram(t *testing.T) {
+	h := newAgentHarness(t, agentRoot(t))
+	h.srv.cfg.Agents = []agent.Agent{noProgram{claude.New()}}
+	err := h.srv.Agent(startStream(t, testShellID, h.users.u.Name, &terminalv1.Setup{}), AgentStart{Name: claude.Name})
+	wantRefused(t, h, err, RuleAgentBinaryUnsafe, false)
 }
 
 // moveAndLink moves name to to, and puts a symbolic link to it at name.
@@ -304,7 +345,8 @@ func TestHelperFor(t *testing.T) {
 		t.Error("no form: no error")
 	}
 	chmod(t, filepath.Join(root, "usr/local/bin"), 0o775)
-	if _, err := helperFor([]string{"agent", "claude", "--"}, agents, check); err == nil {
-		t.Error("a group-writable directory: no error")
+	if _, err := helperFor([]string{"agent", "claude", "--"}, agents, check); err == nil ||
+		!strings.Contains(err.Error(), RuleAgentBinaryUnsafe) {
+		t.Errorf("a group-writable directory: %v, want %s", err, RuleAgentBinaryUnsafe)
 	}
 }

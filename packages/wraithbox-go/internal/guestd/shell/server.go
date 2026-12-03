@@ -139,7 +139,7 @@ func (s *Server) serve(stream Stream, a *AgentStart) error {
 	var prog program // the shell, the helper's form of wb shell
 	if a != nil {
 		var rule string
-		if prog, rule = checkAgent(s.cfg.Agents, *a); rule != "" {
+		if prog, rule = s.agentProgram(ctx, id, *a); rule != "" {
 			return s.refuse(ctx, id, name, rule, true)
 		}
 	}
