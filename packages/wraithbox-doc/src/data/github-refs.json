@@ -5370,7 +5370,7 @@
 	},
 	"882": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd debug shell: reproduce a relay held by a guest that stopped reading",
 		"summary": "The security review of #855 (round 2, \"Not covered\") noted that the debug shell relay's readClient in wb-hostd likely has the defect #855 fixed for sessions: a guest that stops reading its stream holds the relay in a…"
 	},
@@ -5460,7 +5460,7 @@
 	},
 	"897": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Model credential placeholders: the control messages, the binding names, and wb-proxyd's draw and checks (M4.10a, part 1 of 3)",
 		"summary": "Package M4.10a of docs/implementation-plan.md, part 1 of 3."
 	},
@@ -6219,5 +6219,29 @@
 		"state": "open",
 		"title": "SEC06-repo-writes: GitLab project package registry writes pass the publishing deny",
 		"summary": "Follow-up of #564, from the security review of #1022 (finding F4)."
+	},
+	"1024": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(hostd): end a shell whose guest stopped reading",
+		"summary": "A debug shell whose guest side stopped reading could stay open forever after the user closed wb."
+	},
+	"1025": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): model credential placeholders, their control messages and Claude Code's bindings",
+		"summary": "This builds the pieces that keep the model credential out of the guest."
+	},
+	"1026": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb shell: the hangup wait after SIGHUP is the session bound (about 8 min), not the shell bound",
+		"summary": "Follow-up from the reviews of #1024 (#882): code review F3, security review F1."
+	},
+	"1027": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: a placeholder redraw at each restart or resume evicts the oldest placeholder from the scan set",
+		"summary": "Follow-up from the reviews of #1025 (#897): security review F1, code review F3."
 	}
 }
