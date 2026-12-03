@@ -29,6 +29,7 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/hwkey"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/secretstore"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/selfsandbox"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/sandbox"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/storeitem"
 )
 
@@ -57,25 +58,6 @@ const (
 // any test confines the process: under a profile the process can't read
 // its own signature (decision 7 on I505).
 var hostStore secretstore.Store
-
-// proxydProfile is wb-proxyd's profile as X23-sandboxed-daemons ran it
-// (i61), with the bundle's path as BUNDLE. wb-proxyd's own copy comes
-// with I512. This one is the test's, so the measurement doesn't depend
-// on that program.
-var proxydProfile = selfsandbox.Profile{
-	Name: "proxyd-host-test",
-	Text: `(version 1)
-(deny default)
-(allow network-outbound (remote tcp))
-(allow file-read-metadata (literal "/etc") (literal "/var"))
-(allow file-read* (literal "/private/etc/resolv.conf") (literal "/private/var/run/resolv.conf") (literal "/private/etc/hosts"))
-(allow network-outbound (remote udp "*:53"))
-(allow network-outbound (literal "/private/var/run/mDNSResponder"))
-(allow mach-lookup (global-name "com.apple.trustd.agent"))
-(allow file-read-metadata (literal (param "BUNDLE")))
-(allow mach-lookup (global-name "com.apple.securityd.xpc" "com.apple.ctkd.token-client"))
-`,
-}
 
 func TestMain(m *testing.M) {
 	var openErr error
@@ -273,7 +255,8 @@ func TestC02HostRestoreWrong(t *testing.T) {
 	}
 }
 
-// TestC02HostConfined confines the process with wb-proxyd's profile after
+// TestC02HostConfined confines the process with wb-proxyd's shipped
+// profile, sandbox.Profile, after
 // the store opened, then issues a CA, restores it in a new Authority,
 // signs a leaf, and deletes the item, all under the profile
 // (S04-03-self-sandboxing; C02-streams-and-tls, "CA key").
@@ -283,12 +266,16 @@ func TestC02HostConfined(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, err := filepath.EvalSymlinks(filepath.Join(filepath.Dir(exe), "..", ".."))
+	resolved, err := filepath.EvalSymlinks(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := sandbox.Bundle(resolved)
 	if err != nil {
 		t.Fatal(err)
 	}
 	vm, id := hostCA(t)
-	if err := selfsandbox.Confine(proxydProfile, map[string]string{"BUNDLE": bundle}); err != nil {
+	if err := selfsandbox.Confine(sandbox.Profile, map[string]string{sandbox.ParamBundle: bundle}); err != nil {
 		t.Fatalf("confine: %v", err)
 	}
 	der := hostIssue(t, hostAuthority(t), vm, id)

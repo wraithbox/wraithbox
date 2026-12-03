@@ -184,11 +184,11 @@ socket the report came on, and the report is dropped: the name is
 neither counted nor mapped.
 
 A name in `wb-hostd`'s set that `wb-proxyd` then refuses fails closed
-for egress: the second layer only admits fewer names. It doesn't for
-availability when the budget is at its maximum, 65,535 names. One such
-name in a full set is then the 65,536th, which `wb-hostd` refuses as a
-malformed record with `wildcard-count` ("Kept by `wb-hostd`"), and that
-ends `wb-proxyd` for every VM.
+for egress: the second layer only admits fewer names. The budget is at
+most 65,534 names, one below the 65,535 that `wb-hostd` keeps per VM,
+which leaves room for one such name in a full set ("Kept by
+`wb-hostd`"). Two or more in one period, with the budget within that
+many of its largest, still end `wb-proxyd` for every VM (I1001).
 
 Refused lookups never reach `wb-proxyd`, so its count is at most
 `wb-netd`'s.
@@ -213,6 +213,21 @@ The other records are malformed (`accounting-record-malformed`) when:
 - a mapping entry comes from `wb-proxyd`;
 - a debit or a `ProxydWildcardName` goes past 65,535 names per VM
   (`wildcard-count`). A repeated one counts once.
+
+The wildcard budget is at most 65,534, one below that bound. A policy
+file with a larger one is refused with `policy-value-invalid`, and an
+effective policy with `policy-bound`.
+
+`wb-hostd`'s set can hold a name its daemon didn't count: a debit
+written across a period start (S07-03-dns, "Wildcard budget"), or a
+name `wb-proxyd` refused after `wb-hostd` kept it ("Wildcard budget,
+second layer"). More than one can land between `wb-hostd`'s clear of
+the set and the daemon applying `ActivePeriodStart`. The cap leaves
+room for one uncounted name at a full budget, so one doesn't end
+`wb-netd` or `wb-proxyd` (SEC13-bounded-resources,
+SEC08-proj-isolation). Two or more in one period pass the bound and
+end the daemon when the budget is within that many of its largest
+(I1001). A name past the bound is still malformed.
 
 `wb-proxyd` can write a `ProxydWildcardName` just before a VM stops or
 restarts, and `wb-hostd` reads it after. Ending `wb-proxyd` for it

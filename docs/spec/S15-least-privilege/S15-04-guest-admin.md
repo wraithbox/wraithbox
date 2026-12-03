@@ -105,10 +105,17 @@ its sessions (S06-vm-lifecycle).
 4. It sends the old and new password to `wb-guestd`, on a host-guest
    connection of its own. That connection goes to a port below 1024
    that serves only this. It never reads from that connection.
-5. `wb-guestd`, as root, enables `wbadmin`. It runs `sysadminctl
-   -resetPasswordFor wbadmin -newPassword - -adminUser wbadmin
-   -adminPassword -` with both passwords on standard input. Then it
-   disables `wbadmin` again, and reports the result to `wb-hostd`.
+5. `wb-guestd`, as root and without a controlling terminal, enables
+   `wbadmin`. Then
+   `sysadminctl -resetPasswordFor wbadmin -newPassword - -adminUser wbadmin -adminPassword -`
+   reads both passwords from standard input, the new one on the first
+   line. `sysadminctl` exits 0 when it refuses, so
+   `dscl . -authonly wbadmin`, reading standard input, must then take
+   the new password and refuse the old one. Whatever the reset and
+   that check returned, `wb-guestd` disables `wbadmin` again, and
+   `dscl . -authonly` must refuse the new password with
+   `eDSAuthAccountDisabled`. It reports the result to `wb-hostd`, and
+   a failed check is a failed report ("Rotation failure").
 6. On success, `wb-hostd` marks the VM item current.
 
 The build VM rotates the same way, from the build password to the
@@ -147,8 +154,8 @@ Nothing from the data disk runs before rotation. `wb-guestd` starts no
 project process and no session until rotation has succeeded, and no
 user is logged in.
 
-`wbadmin` is enabled only during the reset, when nothing else runs
-that could use it. C09-guest-and-sessions has the conformance case.
+`wbadmin` is enabled only during the reset and its check, when nothing
+else runs that could use it. C09-guest-and-sessions has the conformance case.
 
 The build's SSH session relies on its channel, not on a host key. The
 channel is the build VM's own file-handle attachment to `wb-netd`'s

@@ -43,11 +43,22 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
 - **Host.** On a macOS older than 27, `wb-vmd` is refused with
   `vmd-host-unsupported` before `sandbox_init`, whatever its slot.
 - **Slot.** Start `wb-vmd` with `WB_VMD_SLOT` unset, with an unknown
-  value, with the `layer` slot, with its bundle a symbolic link to the
-  other slot's bundle, and with its bundle missing. See
-  `vmd-slot-missing`, `vmd-slot-unknown`, `vmd-slot-layer-unsupported`,
-  `vmd-slot-bundle-mismatch` and `vmd-bundle-missing` logged before
-  `sandbox_init`.
+  value, with its bundle a symbolic link to the other slot's bundle,
+  and with its bundle missing. See `vmd-slot-missing`,
+  `vmd-slot-unknown`, `vmd-slot-bundle-mismatch` and
+  `vmd-bundle-missing` logged before `sandbox_init`.
+- **Layer slot** (S04-04-vm-processes, "`wb-vmd-layer`";
+  `LayerSlotTests`, `LayerStartTests`). The `layer` slot resolves to
+  the build bundle under the real path of `<data>`, with no restore
+  image, and a layer bundle that links to the work slot's bundle is
+  refused with `vmd-slot-bundle-mismatch`. Its profile has the same
+  rules as the `work` and `isolated` profiles, and its parameters are
+  `BUNDLE` and `CACHE`. Under `sandbox-exec` with that profile and
+  those parameters, starting a program fails with EPERM. A start with
+  a MAC address, valid or not, is refused with
+  `vmd-layer-network-refused` before any device exists, and a start
+  without one boots the layer set, which has no network device, after
+  the device set check accepts it, and doesn't send a packet transport.
 - **Build slot** (S04-10-vmd-install, "`wb-vmd-install`", "The
   restore image"; `BuildSlotTests`). The `build` slot resolves to the
   build bundle and the real path of the restore image. The `work`
@@ -164,7 +175,10 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
 - **MAC address** (S06-06-devices-and-warm-start, "MAC address"). A
   multicast, a universally administered, a broadcast, a short, and an
   empty address are each refused with `vmd-mac-invalid`, and `Start`
-  refuses one before it builds a VM or sends a record.
+  refuses one before it builds a VM or sends a record. The `layer` slot
+  is the exception: its `mac_address` must be empty, and a non-empty
+  one is refused with `vmd-layer-network-refused` (S04-04-vm-processes,
+  "`wb-vmd-layer`"; "Layer slot", above).
 
 ### VM boot (needs-vm)
 
@@ -310,6 +324,15 @@ Spec: S04-09-netd-start.
 - **Started by `wb-hostd`.** In `internal/hostd/netdproc` on macOS, with the real `wb-netd`: `TestC11NetdStartAndStop` starts it, sends the start message and the first policy, sees the acknowledgment, and at the stop sees it exit 0 with `netd-stopped`. `TestNetdEndedExits`: a `wb-netd` ended with `netd-ended` exits. `TestStartRefused`: a transport that can't hand its descriptor on, a multicast or short MAC address, and a program that isn't `wb-netd` are each refused with `netd-start-failed`. `TestInheritedDescriptorNotPassed`: a descriptor without close-on-exec in `wb-hostd` is marked with `inherited-descriptor` and doesn't reach `wb-netd`, which starts. `TestNetdStopTimeoutKills`: a stopped `wb-netd` that doesn't exit after the control channel closed is killed with `netd-stop-timeout`.
 - **The VM's run** (`internal/hostd/vm`). `TestC11NetdStartsAndStopsWithTheRun`: the run's `wb-netd` gets the VM's MAC address and transport, is stopped before the transport copy closes, and its open accounting runs are in the stop record. `TestNetdStartFailedRefused`: a failed start refuses the VM start with `netd-start-failed`. `TestNetdExitStopsTheVM`: a `wb-netd` that exits during a run stops the VM with `netd-exited`. `TestNetdExitDuringStartStopsTheVM`: a `wb-netd` that exits before the VM is running still stops it with `netd-exited`. `TestNetdExitDuringStopKeepsTheStop`: an exit during a requested stop leaves that stop's `vm-stop` rule. `TestNetdPreparedBeforeTheVM`: the policy is loaded before the provider's start, and a failed load refuses the start with `netd-start-failed` before the VM starts.
 
+### `wb-proxyd`
+
+Spec: S04-13-proxyd-start.
+
+- **Start interface.** In `cmd/wb-proxyd` on macOS, the tests copy the test binary into a fake `wb-proxyd.app` helper bundle and start it the way `wb-hostd` is to start it. It gets descriptors 2 to 5 and no arguments, in an empty environment. `TestChildRefused`: an argument exits with `proxyd-arguments`, a path outside a helper bundle with `proxyd-bundle-unknown`, and a hard descriptor limit of 1024 with `proxyd-descriptor-limit`. No descriptors, a log file in place of the pipe, a pipe as descriptor 1, a stream socket as the control channel, a missing control, event or accounting channel, a pipe as the accounting channel, and an open descriptor 6 each exit with `proxyd-descriptor-invalid`. Each exits with status 1, and so does the read end of a pipe as the log, where the refusal can't be written.
+- **Confinement and serving** (S04-03-self-sandboxing, "`wb-proxyd` and the secret store on macOS"). `TestChildServes`: the confined process passes the deny probe, gets `EPERM` for a read of a file outside the profile and for a listen, and connects to a local test server. A stream for a generation `wb-hostd` didn't name is reset and its socket closed, and an allowed stream is reset with `proxyd-pipeline-missing`. Closing the control channel closes the hand-off socket and the event channel, and the process exits 0 with `proxyd-stopped`.
+- **End and accounting.** `TestCloseEventsFlushes`: the end flushes a record the event channel held back for longer than `eventchan.BlockAfter`. `TestAccounting` and `TestAccountingRefused`: a `ProxydWildcardName` reaches the accounting channel after the version records, and another version record, none within the version timeout, or a record from `wb-hostd` after its version record ends the channel with `control-message-refused`.
+- **Descriptor limit.** `TestRaise` and `TestRaiseHardLimit` in `internal/platform/fdlimit`: the soft limit is raised to the bound, and a hard limit below it fails with `ErrHardLimit`. `TestRaisePerProcLimit`: on macOS a limit above `kern.maxfilesperproc` fails with `ErrHardLimit` too. `TestDescriptorBound` in `cmd/wb-proxyd`: the bound counts every VM slot at the default caps, and `TestDescriptorBoundFigure` pins it on macOS to the figure in S04-13-proxyd-start.
+
 ### Supervision
 
 Spec: S04-07-supervision.
@@ -347,7 +370,7 @@ Spec: S04-07-supervision.
 
 ### VM manager
 
-Spec: S04-04-vm-processes, S06-07-slot-admission ("Other software"),
+Spec: S04-04-vm-processes, S06-07-slot-admission,
 S06-12-guest-agent ("Guest tools disk"), S05-03-management-commands
 ("`wb vm`"). Tests in `internal/hostd/vm`, with the fake provider and
 cloner of `internal/hostd/vm/vmtest`:
@@ -400,6 +423,27 @@ cloner of `internal/hostd/vm/vmtest`:
   manager holds it in has `Close` and no other method.
 - A stop with a fake session is refused with `vm-live-sessions`, and
   the refusal lists it.
+- **Lending the isolated slot** (S06-07-slot-admission). A lend with
+  the isolated VM stopped starts and stops nothing
+  (`TestC11LendWithIsolatedStopped`). A lend with it running and no
+  session stops it cold before `Lend` returns
+  (`TestC11LendStopsIdleIsolatedCold`). `Return` leaves it stopped,
+  and the lend doesn't stop or start the work VM
+  (`TestC11LendReturnLeavesIsolatedStopped`). A lend with a session, a
+  debug shell and an admin connection is refused with
+  `maintenance-vm-sessions`, which lists them
+  (`TestC11LendRefusedWithSessions`). A second lend is refused with
+  `maintenance-vm-running`, every start of the isolated VM during a
+  lend with `vm-slot-lent`, a start of the work VM isn't, and the
+  isolated VM starts after `Return` (`TestC11LentSlotIsReserved`).
+  Concurrent lends and isolated starts never leave both running
+  (`TestC11LendRacesIsolatedStarts`, with the race detector), and a
+  session that registers inside the lend's window reads a VM that
+  isn't running (`TestLendSessionAdmittedInLendWindow`). A lend without
+  either hook is refused with `slot-lend-unchecked`
+  (`TestLendRefusedWithoutHooks`). A
+  maintenance VM's start on the framework's limit is refused with
+  `vm-limit-other-software` (`TestC11MaintenanceStartOnLimit`).
 - **Tools disk**, in a temporary directory with a cloner that copies:
   `tools.img` is replaced before each start. A symbolic link at
   `tools.img` to a file outside the bundle is replaced, with the target

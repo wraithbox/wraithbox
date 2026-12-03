@@ -16,7 +16,8 @@ import (
 //  1. refused in refusing mode, with its rule;
 //  2. the audit writer's check, refused with audit-free-space or
 //     audit-write-failed (S09-11-audit);
-//  3. refused with vm-running while the slot is starting, running or
+//  3. refused with vm-slot-lent while a maintenance VM holds the slot,
+//     and with vm-running while the slot is starting, running or
 //     stopping;
 //  4. the bundle directory, created when it is missing;
 //  5. the data disk checks, and a new data disk when the slot has none
@@ -68,6 +69,13 @@ func (m *Manager) reserve(slot Slot) *Refusal {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec := m.slots[slot]
+	// The lend is checked first, so a start while the lend stops the
+	// isolated VM names the maintenance VM (S06-07-slot-admission, "The
+	// lent slot is reserved"). Every start goes through here: a
+	// session's, a debug shell's, a recovery's and `wb vm start`'s.
+	if rec.lease != nil {
+		return slotLentRefusal(rec, rec.lease)
+	}
 	if rec.phase != PhaseStopped {
 		return &Refusal{
 			Rule: RuleRunning, Slot: slot, Phase: rec.phase, Generation: rec.generation,
@@ -272,10 +280,12 @@ func forcedRefusal(slot Slot, generation uint64, cause string) *Refusal {
 }
 
 // abortStart ends a start that has its start record but no run: the
-// slot is stopped again, and the stop record says why, as a failure.
+// stop record says why, as a failure, and the slot is stopped again.
+// The record comes first, as in finish, so a start that follows at once
+// can't put its start record before this stop record (I983).
 func (m *Manager) abortStart(ctx context.Context, slot Slot, generation uint64, ref *Refusal) error {
-	m.unreserve(slot)
 	m.cfg.Audit.Record(audit.VMStopped(string(slot), generation, string(ref.Rule), "start failed", true))
+	m.unreserve(slot)
 	return m.refuse(ctx, "start", ref)
 }
 
@@ -428,11 +438,14 @@ func (m *Manager) watchNetwork(ctx context.Context, r *run, nr NetworkRun) {
 		// A run still starting stays starting: started sees it finishing.
 		rec.phase = PhaseStopping
 	}
+	// The stop record is accepted under m.mu, as in forceLocked: the VM
+	// may stop by itself once the lock is free, and its stop record must
+	// come after this one (I983).
+	m.cfg.Audit.Record(audit.VMStopping(string(r.slot), r.generation, string(RuleNetdExited), "wb-netd exited"))
 	m.mu.Unlock()
 	m.log.LogAttrs(ctx, slog.LevelWarn, "vm stop",
 		slog.String("rule", string(RuleNetdExited)), slog.String("decision", "stop-vm"),
 		slog.String("slot", string(r.slot)), slog.Uint64("generation", r.generation), slog.String("mode", "close"))
-	m.cfg.Audit.Record(audit.VMStopping(string(r.slot), r.generation, string(RuleNetdExited), "wb-netd exited"))
 	m.finish(ctx, r, endNetdExited)
 }
 
@@ -454,7 +467,7 @@ func (m *Manager) startFailed(ctx context.Context, r *run, ref *Refusal) *Refusa
 		rec.lastErr = cloneVMError(ref.VMError)
 	}
 	if ref.VMError.GetCode() == vzErrorVirtualMachineLimitExceeded {
-		ref = limitRefusal(ref, m.runningLocked(r.slot))
+		ref = limitRefusal(ref, m.runningLocked(r.slot), fmt.Sprintf("the %s VM", r.slot))
 	}
 	if r.rule == "" {
 		r.rule = ref.Rule
@@ -475,15 +488,16 @@ func (m *Manager) started(ctx context.Context, r *run) {
 	running := rec.run == r && rec.phase == PhaseStarting && !r.finishing && r.rule == ""
 	if running {
 		rec.phase = PhaseRunning
+		// The running record is accepted under m.mu, with the move to
+		// running: once the lock is free a stop may be accepted, and its
+		// vm stop record must come after this one (I983).
+		m.cfg.Audit.Record(audit.VMRunning(string(r.slot), r.generation, string(RuleStart)))
 	}
 	end := m.settleLocked(r)
 	m.mu.Unlock()
 	m.log.LogAttrs(ctx, slog.LevelInfo, "vm running",
 		slog.String("decision", "accept"), slog.String("slot", string(r.slot)),
 		slog.Uint64("generation", r.generation))
-	if running {
-		m.cfg.Audit.Record(audit.VMRunning(string(r.slot), r.generation, string(RuleStart)))
-	}
 	if running && m.cfg.OnRunning != nil {
 		m.cfg.OnRunning(r.slot, r.generation, r.ended)
 	}

@@ -62,12 +62,10 @@ So it never confines itself to a bundle its slot doesn't own
 (SEC08-proj-isolation). C11-host-daemons tests each rule.
 
 `wb-vmd-install` serves `build`. It has the install rules and the
-restore image check (S04-10-vmd-install). Until the layer build
-is built (V1-M7-image-build), `wb-vmd` refuses the `layer` slot
-(`vmd-slot-layer-unsupported`). `wb-vmd-layer` alone serves `layer`. It
-has no install rules and no restore image check, and it uses the build
-bundle too ("`wb-vmd-layer`", below). Until the recipe build is built,
-`wb-vmd` refuses the `recipe` slot as well
+restore image check (S04-10-vmd-install). `wb-vmd-layer` alone serves
+`layer`. It has no install rules and no restore image check, and it
+uses the build bundle too ("`wb-vmd-layer`", below). Until the recipe
+build is built, `wb-vmd` refuses the `recipe` slot
 (`vmd-slot-recipe-unsupported`), and `wb-vmd-recipe` alone serves it.
 
 ### Reaching an instance
@@ -102,8 +100,11 @@ in a fourth fixed entry, `wb-vmd-layer`:
 - Its instance cap is one. `wb-hostd` never starts it while
   `wb-vmd-install` runs, because the two share the bundle and one
   maintenance VM runs at a time (S06-07-slot-admission).
-- The VM it boots has no network device. `wb-guestd` gets the binary
-  over the host-guest socket. Only when the start call's Xcode flag is
+- The VM it boots has no network device, and no packet transport goes
+  to `wb-hostd`. A start call that names a MAC address is refused with
+  `vmd-layer-network-refused` before any device is created
+  (SEC05-default-deny). `wb-guestd` gets the binary over the
+  host-guest socket. Only when the start call's Xcode flag is
   set, it attaches `xcode.img` read-only (S06-14-xcode-image).
 - Its slot refuses provisioning options, and it logs
   `vmd-provisioning-refused`, as a session VM's `wb-vmd` does.

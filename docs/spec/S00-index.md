@@ -27,6 +27,7 @@ Wraith Box works and why.
 | S04-10-vmd-install | Installing macOS in `wb-vmd` | Draft |
 | S04-11-vmd-start | Starting `wb-vmd` | Draft |
 | S04-12-descriptor-passing | Passing Descriptors | Draft |
+| S04-13-proxyd-start | Starting `wb-proxyd` | Draft |
 | S05-cli | Command Line Interface | Draft |
 | S05-01-agent-commands | Agent Commands | Draft |
 | S05-02-exit-status-and-signals | Exit Status and Signals | Draft |
@@ -50,6 +51,7 @@ Wraith Box works and why.
 | S06-15-xcode-disk | The Xcode Disk | Draft |
 | S06-16-base-layer | The Base Layer | Draft |
 | S06-17-named-images | Named Images and Recipes | Draft |
+| S06-18-secret-scanner | Secret Scanner | Draft |
 | S07-egress-gateway | Egress Gateway | Draft |
 | S07-01-per-vm-policy | Enforced per VM | Draft |
 | S07-02-packet-path | Packet Path | Draft |

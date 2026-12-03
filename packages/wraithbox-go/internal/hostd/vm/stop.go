@@ -71,7 +71,6 @@ func (m *Manager) Stop(ctx context.Context, slot Slot) error {
 	m.log.LogAttrs(ctx, slog.LevelInfo, "vm stop",
 		slog.String("decision", "accept"), slog.String("rule", string(RuleStop)), slog.String("slot", string(slot)),
 		slog.Uint64("generation", generation))
-	m.cfg.Audit.Record(audit.VMStopping(string(slot), generation, string(RuleStop), "requested"))
 	// A caller that goes away doesn't leave the VM half stopped. The
 	// deadlines bound each step instead, the provider's calls included,
 	// and the last step closes the instance.
@@ -105,7 +104,7 @@ func (m *Manager) ForceStop(slot, cause string) {
 			"reason", "the VM has no run that isn't already ending")
 		return
 	}
-	r := forceLocked(rec, cause)
+	r := m.forceLocked(rec, cause)
 	m.mu.Unlock()
 	m.closeForced(slot, r, cause)
 }
@@ -126,14 +125,14 @@ func (m *Manager) ForceStopRun(slot string, generation uint64, cause string) {
 			"reason", "the slot has no run of this generation that isn't already ending")
 		return
 	}
-	r := forceLocked(rec, cause)
+	r := m.forceLocked(rec, cause)
 	m.mu.Unlock()
 	m.closeForced(slot, r, cause)
 }
 
-// forceLocked marks rec's run as forced to stop with cause, and returns
-// it. Callers hold m.mu.
-func forceLocked(rec *slotRecord, cause string) *run {
+// forceLocked marks rec's run as forced to stop with cause, accepts its
+// stop record, and returns it. Callers hold m.mu.
+func (m *Manager) forceLocked(rec *slotRecord, cause string) *run {
 	r := rec.run
 	r.rule = Rule(cause)
 	if rec.phase == PhaseRunning {
@@ -141,20 +140,25 @@ func forceLocked(rec *slotRecord, cause string) *run {
 		// isn't running.
 		rec.phase = PhaseStopping
 	}
+	// The stop record is accepted under m.mu, before the run can end.
+	// Once the lock is free the VM may stop by itself, finish records
+	// the run's stop, and a new start follows. A record accepted after
+	// that would put this run's stop after the next run's start (I983).
+	m.cfg.Audit.Record(audit.VMStopping(string(r.slot), r.generation, cause, cause))
 	return r
 }
 
-// closeForced logs and records the forced stop of r, and finishes r
-// without waiting for it.
+// closeForced logs the forced stop of r, and finishes r without
+// waiting for it.
 func (m *Manager) closeForced(slot string, r *run, cause string) {
 	m.log.Warn("vm stop", "rule", cause, "decision", "stop-vm", "slot", slot,
 		"generation", r.generation, "mode", "close")
-	m.cfg.Audit.Record(audit.VMStopping(slot, r.generation, cause, cause))
 	m.runs.Go(func() { m.finish(context.Background(), r, endForced) })
 }
 
-// beginStop moves a running slot to stopping, and returns its run and
-// the generation the stop requests carry.
+// beginStop moves a running slot to stopping, accepts the stop's
+// record, and returns its run and the generation the stop requests
+// carry.
 func (m *Manager) beginStop(slot Slot, sessions []Session) (*run, uint64, *Refusal) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -179,6 +183,10 @@ func (m *Manager) beginStop(slot Slot, sessions []Session) (*run, uint64, *Refus
 		return nil, 0, sessionsRefusal(slot, rec, sessions)
 	}
 	rec.phase = PhaseStopping
+	// The stop record is accepted under m.mu, as in forceLocked: the VM
+	// may stop by itself once the lock is free, and its stop record and a
+	// new start must come after this one (I983).
+	m.cfg.Audit.Record(audit.VMStopping(string(slot), rec.generation, string(RuleStop), "requested"))
 	return rec.run, rec.generation, nil
 }
 

@@ -67,6 +67,15 @@ An open `wb vm admin` connection blocks a lend as a session does, and a
 VM whose system disk the admin path marked is stopped cold, never
 saved (S15-05-admin-path, "Marked").
 
+`wb-hostd` can't save a VM's state before V1-M6-release-gate adds
+warm start and suspend. So the lend always stops a running isolated VM
+cold. A cold stop of a VM with no session doesn't lose work, and before
+then every start is cold anyway. V1-M6-release-gate adds the save, and
+the return restore of "The return" below.
+
+A lend while the isolated VM starts is refused with `vm-starting`. A
+lend while it stops waits until it has stopped.
+
 #### The return
 
 When the maintenance VM stops:
@@ -79,7 +88,8 @@ When the maintenance VM stops:
   start it afterward. A saved state left from an earlier idle suspend
   is kept unchanged for the next session.
 
-`wb-hostd` logs each lend and return with the rule that allowed it.
+`wb-hostd` logs each lend with `slot-lend` and each return with
+`slot-return`, with the case that allowed the lend.
 
 ### The lent slot is reserved
 
@@ -105,6 +115,11 @@ The return restore is the one start the lend allows. So a refusal
 names the build, never a VM outside Wraith Box ("Other software"
 below).
 
+`wb-hostd` holds a lend in memory only, so a `wb-hostd` restart ends
+it. The new `wb-hostd` has no maintenance VM: the maintenance VM's
+`wb-vmd` ends with the old `wb-hostd` (S04-07-supervision, "When `wb-hostd`
+stops"), so the slot is free again.
+
 ### A maintenance VM gets nothing of a session VM
 
 A maintenance VM never gets these of the work VM or the isolated VM:
@@ -128,16 +143,20 @@ Each refusal names the rule, what holds the slots, and how to free one
 (NFR06-explained-refusals). `wb-hostd` refuses:
 
 - a maintenance VM, while the isolated VM has a session that is
-  starting, running, paused or ending, a debug shell included. The
+  starting, running, paused or ending, a debug shell included, or an
+  open `wb vm admin` connection, with `maintenance-vm-sessions`. The
   refusal names each session with its state, the process ID of its
   `wb`, and how it ends. The refusal of `wb vm stop` does the same
   (S06-09-session-lifecycle, "Idle suspend");
-- a second maintenance VM while one runs. The refusal names the first,
-  and how long a build takes, about 7 minutes (X17-image-build);
+- a second maintenance VM while one runs, with
+  `maintenance-vm-running`. The refusal names the first, and how long
+  a build takes, about 7 minutes (X17-image-build);
 - any start or restore of the isolated VM while its slot is lent ("The
-  lent slot is reserved"). The refusal names the maintenance VM, and
-  says that the start works once the lend ends. A session isn't
-  queued.
+  lent slot is reserved"), with `vm-slot-lent`. The refusal names the
+  maintenance VM, and says that the start works once the lend ends. A
+  session isn't queued;
+- a maintenance VM, while `wb-hostd` can't list the isolated VM's sessions or
+  admin connections, with `slot-lend-unchecked`.
 
 ### Other software
 
@@ -147,9 +166,9 @@ when starting or restoring one of its own VMs fails on the
 Virtualization framework's limit of running VMs
 (`VZErrorVirtualMachineLimitExceeded` in `VZError.h`).
 
-`wb-hostd` then refuses the start with `vm-limit-other-software`. It
-matches the limit on the framework error's code, which `wb-vmd` passes
-on. `wb` then:
+`wb-hostd` then refuses the start with `vm-limit-other-software`, a
+maintenance VM's start as a session VM's. It matches the limit on the
+code of the framework error, which `wb-vmd` passes on. `wb` then:
 
 - says that a macOS VM outside Wraith Box holds a slot;
 - lists the VMs Wraith Box runs;

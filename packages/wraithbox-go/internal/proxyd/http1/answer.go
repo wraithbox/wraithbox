@@ -165,12 +165,8 @@ func (h *Handler) forwarded(s *stream.Inspected, req *httpreq.Request) func() {
 	return func() { h.log.LogAttrs(context.Background(), slog.LevelDebug, "request sent upstream", attrs...) }
 }
 
-// relayed logs the end of a WebSocket relay.
-func (h *Handler) relayed(s *stream.Inspected, closed bool, toUpstream, toGuest int64) {
-	how := "closed"
-	if !closed {
-		how = "ended by the hand-off"
-	}
+// relayed logs the end of a WebSocket relay, with how it ended.
+func (h *Handler) relayed(s *stream.Inspected, how string, toUpstream, toGuest int64) {
 	h.log.LogAttrs(context.Background(), slog.LevelInfo, "websocket relay ended",
 		streamAttrs(s, slog.String("how", how), slog.Int64("to_upstream", toUpstream), slog.Int64("to_guest", toGuest))...)
 }

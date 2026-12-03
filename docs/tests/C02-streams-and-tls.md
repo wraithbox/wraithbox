@@ -104,6 +104,14 @@ On macOS, `internal/proxyd/handoff` runs the `wb-proxyd` cases over
 socketpairs (`receiver_darwin_test.go`), and the reset that can't be
 sent with a fake channel (`TestResetSendFails`).
 
+`cmd/wb-proxyd` on macOS starts the program the way `wb-hostd` is to
+start it (S04-13-proxyd-start). `TestChildRefused` runs it under a descriptor
+limit of 1024 and sees `proxyd-descriptor-limit`. `TestChildServes`
+sends a stream for a generation `wb-hostd` didn't name, and sees it
+reset with `stream-handoff-refused` and its socket closed.
+`TestDescriptorBound` checks the bound of S07-20-handoff-sockets, "Who
+a failure is charged to", against the caps.
+
 `TestMalformedReportEndsOneNetd` in `internal/hostd/egress`
 (`crossvm_darwin_test.go`) runs `wb-hostd`'s side with a real
 `wb-proxyd` receiver over socketpairs. VM A's `wb-netd` sends a name
@@ -233,7 +241,14 @@ looked like, and reaches the audit hook.
   the wait returned (`TestStreamEndWaitsForWait`), and a raw relay holds
   `DescriptorsPerStream` descriptors (`TestDescriptorsPerStream`). A
   failed wait resets the stream with `stream-hangup-wait-failed`
-  (`TestC02HangUpWaitFailedRaw`), and on Windows the wait refuses
+  (`TestC02HangUpWaitFailedRaw`). Fill a raw relay toward an upstream
+  that doesn't read, after upstream ended and with `wb-netd`'s end
+  closed, or with it open, and see the write's bound reset the stream
+  with `upstream-write-timeout` and close upstream
+  (`TestC02UpstreamNotReadingRaw`, `TestC02UpstreamNotReadingNetdOpenRaw`). A pass relay
+  past the ServerHello does the same (`TestC02UpstreamNotReadingPass`). An inspected host's WebSocket
+  relay does the same (`TestC02HTTP1WebSocketUpstreamNotReading`).
+  On Windows the wait refuses
   (`TestWaitUnsupported`). A reset on the socket reads
   as `ErrPeerClosed` too (`TestHangUpReset`), and the hang-up check
   answers under a deny-all Seatbelt profile (`TestHungUpConfined`).
@@ -478,7 +493,7 @@ Spec: S09-06-ca-keys, "Valid CA".
     that signs a leaf the CA verifies (`TestC02HostIssueRoundTrip`).
     Overwrite the item with another CA's wrapped form, and see the CA
     set fail with `ca-key-restore` (`TestC02HostRestoreWrong`). Issue, restore and sign under
-    `wb-proxyd`'s profile as X23-sandboxed-daemons ran it
+    `wb-proxyd`'s shipped profile, `internal/proxyd/sandbox`
     (`TestC02HostConfined`). The bench step prints the leaf's
     signature with the Secure Enclave key beside the fake key's
     (`BenchmarkC02HostLeaf`, `BenchmarkLeaf`).

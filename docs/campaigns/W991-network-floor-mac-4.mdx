@@ -1,0 +1,389 @@
+---
+title: "Campaign 991: network floor, lane mac, fourth run"
+description: "The train makes wb-proxyd a confined program, removes guest credentials in its HTTP steps, lends the isolated VM's slot to a maintenance VM, bounds relay writes upstream, and designs the secret scanner."
+---
+
+**Ended 2026-12-03: The hours limit, 8.1 of 8 hours, after wave 4.** Train `train/991` in PR992. To veto a pull request on the train, comment `veto #<pr>` on PR992.
+
+## In short
+
+The train turns `wb-proxyd` into a confined program that checks what it inherits, and removes the guest's credentials in the proxy's HTTP steps. It lends the isolated VM's slot to a maintenance VM and puts a time limit on a relay's writes upstream. It also designs the secret scanner. Smaller fixes touch the order of the audit log, the layer slot, and the wildcard budget.
+
+- **`wb-proxyd` is a real program now, though `wb-hostd` doesn't start it yet.** It checks that it runs from its helper bundle and confines itself with a compiled-in profile that holds the self-sandboxing spec's list and no more. Then it refuses any descriptor outside its start interface and raises its open-file limit to 7,110, enough for both VM slots at their caps. It still resets each stream it's handed, because the pipeline comes next (I889). The start interface has a fourth descriptor, the accounting channel, which your decision didn't name, and which waits for you to confirm.
+- **The proxy's HTTP steps remove credentials the guest sends.** `Authorization`, `Proxy-Authorization`, and `Cookie` go on each inspected host, with the headers a host's profile names, whatever the guest's spelling. The step also removes cookies and OAuth scope headers from the responses of a host with a credential binding. Until the scan of query and body parameters exists, the proxy refuses each request to a GitLab, Gitea, or unknown git host. The step isn't wired into the program yet. Whether a cookie from a host without a binding counts as a finding waits for you (I1011).
+- **A maintenance VM can borrow the isolated VM's slot.** That way a third macOS VM never runs. A lend needs the isolated VM stopped or idle, stops an idle one cold, and refuses each start of the isolated VM while it lasts. The image build doesn't call it yet. In production `wb-hostd` refuses each lend until the host end of the admin path reports its connections (I811).
+- **A relay's write upstream has a time limit.** A raw or pass relay waits 90 s and an inspected host's WebSocket relay 30 s, and then the stream is reset with the new rule `upstream-write-timeout`. Before, an upstream that stopped reading held the stream's place under the cap without end. A related gap is filed at priority high: TLS writes that an upstream causes inside a response read (I1005).
+- **Rotating the admin password ran in a real guest, and the design changed.** `sysadminctl` exits 0 when it refuses a reset. The guest agent now confirms the new password with `dscl . -authonly` before it disables `wbadmin` again. On macOS 27.2 the secure token kept working through both rounds, and `ps` never showed a password. Both reviewers judged that a review brief wasn't needed.
+- **Audit records of a VM stop are written in the order things happened.** The stop's record goes in under the VM manager's lock with the decision, and a failed start records its end before it gives the slot back. The fix also covers the lend and the exit of `wb-netd`, beyond what the issue named.
+- **`wb-vmd` serves the layer slot without a network device.** A start there that names a MAC address gets `vmd-layer-network-refused` before any device exists, and the host doesn't start this slot yet.
+- **The largest wildcard budget drops from 65,535 names to 65,534.** At a full budget, one name that `wb-hostd` keeps and the daemon didn't count no longer ends `wb-proxyd` for both VMs. Two or more still do, and the fix for that waits for you (I1001).
+- **The secret scanner is designed.** A new spec page describes our own matcher over gitleaks' rule file, which the image seal and the two carry-ins share, and any scanner error fails closed. How much of the guest disk the seal reads, and whether the carry-ins skip archives, are open for you.
+- **The proxy refuses npm's advisory `POST` on purpose, and the guest turns npm's audit off.** Specs only. The guest agent sets `NPM_CONFIG_AUDIT=false` instead of the global npm configuration file you decided on, because the session's sandbox can't read that file.
+- **A VM run confirmed the trust base of Apple's command line tools.** `pkgutil --check-signature` refuses a package with any changed file, while `installer` alone installs one with a changed bill of materials. Specs only, and the guest agent doesn't get a file check of its own.
+
+Not merged: the matcher of the secret scanner (PR1010) is approved against the train. It fails the spell check until a change to the configuration of the spell check (PR1009) merges into `main` and `main` into the train.
+
+## What needs you
+
+- **The train's last CI run failed on Windows, in a test the train adds.** `TestC11LendStopsIdleIsolatedCold` came with PR996 and found that the isolated VM's run didn't end once, cold, in run 47036197846. The commit before passed. It is either a race in the test or an ordering defect in the lend on Windows. I1017 tracks it at priority high, and the train shouldn't merge until it is fixed or judged a test race. (I1017, PR996, PR1007)
+- **Merge PR1009 into `main`, then `main` into the train.** PR1009 leaves gitleaks' vendored rule file out of cspell and adds one word to the word list. It changes a harness path for an issue that wasn't picked, and the train can't carry it. Once the train has it, rerun the Docs check of PR1010, the scanner's matcher. Both reviews approved PR1010, and the Docs check is the one that fails. Both worktrees are kept. (PR1009, PR1010, I946)
+- **How much of the guest disk the seal's secret scan reads.** The spec reads `/Users`, the homes of root, `wbadmin`, and the toolchain user, `/opt/homebrew`, `/private/etc`, the three temporary folders, and, in a named image, each file the manifest comparison finds changed. Options: keep that, or read the whole area the sealing walk covers, with `/Library`, `/usr/local`, `/private/var/db`, and `/private/var/log`. The wider scope closes an open risk, a secret a build step leaves there. Its price is false matches on files macOS ships, and a scan time nobody has measured. The builder recommends the narrower scope. (S06-18-secret-scanner, I306)
+- **Whether the carry-ins skip archives.** The scanner refuses a zip, a tarball, or another archive unless the caller opts in. Each carry-in skips such a file, and the seal scans archives as raw bytes. Options: keep that strict default, or scan archives as raw bytes in the carry-ins too, which sends a zip that holds a key. The spec marks it open for you. (S06-18-secret-scanner, I306)
+- **What `wb-hostd` does with a wildcard name past its bound.** The new cap leaves room for one uncounted name per active period. The security review reproduced 2 to 5 names in the window when a period starts, and then `wb-hostd` ends the daemon. Options: option 2 of I796, where `wb-hostd` logs and drops such a name instead of ending the daemon, or the in-band marker of I809. Both change how a record past a SEC13-bounded-resources bound is treated. Outside tests, the code doesn't start a period yet. (I1001, I796, I809)
+- **Whether to bind the packages of Apple's command line tools by identifier.** The version floor bounds the main tools package alone. The security review found that a compromised download path can swap in any package Apple signed since 2019-04-17, which then runs Apple's root scripts in the base. One saved catalog lists 7,862 such packages from other products. Options: an allowlist of `com.apple.pkg.CLTools_*` identifiers, one package each and a version on every receipt, which is a new control, or accept the risk. (I999, S17-06-command-line-tools)
+- **Whether a cookie the guest sends back to a host without a binding is a credential finding.** Today each removed `Cookie` with a value is a finding. A client with a cookie jar on an allowed host then raises a steady, rate-limited stream of false findings. Narrowing that is a spec change. (I1011, S07-08-requests-and-credentials)
+- **Confirm the fourth start descriptor of `wb-proxyd`.** Decision 1 of I888 named descriptors 2 to 4. The pull request adds 5, the accounting channel. The hand-off receiver refuses a configuration without it, and the records spec already gives `wb-proxyd` an accounting socket of its own. Both reviewers confirmed it, and I891 has to pass it when `wb-hostd` starts the proxy. (PR1014, I888, S04-13-proxyd-start)
+- **Accept the new step 5 of the password rotation without a brief.** The guest agent runs the reset without a controlling terminal and checks it with `dscl . -authonly`. It then disables `wbadmin` whatever the reset returned, and checks the disable as well. The new step is stricter than the old one. Both reviewers judged that a review brief wasn't needed, and I924 builds it. (PR1012, S15-04-guest-admin)
+- **Accept an environment variable that turns npm's audit off, in place of a global file.** You decided on 2026-11-10 to set `audit=false` in the image's global npm configuration. The session's Seatbelt profile can't read `/usr/local/etc/npmrc`, and the builder rejected widening it as less strict. The spec uses the fallback from the triage comment of the same day instead. The variable also takes precedence over a project's `.npmrc`, and a repository can't turn audit back on. The choice comes from a reading of the profile, without a guest run. (PR1006, I565, S06-01-image-layers)
+- **Accept a guest agent without a package check of its own.** I868 asked for a check of the package's table of contents if `installer` didn't refuse a tampered package. `installer` does install one with a changed bill of materials. The `pkgutil` step that the design runs before any install refuses it, and the builder recorded the property as verified instead of writing a parser. The test that keeps this true on later macOS releases is I993, `needs-triage` and unlinked to I675, which writes the install code. The security review suggests making it part of I675. (PR994, I868, I993)
+- **Confirm priority high for the TLS write gap.** An upstream on an inspected TLS 1.3 host can hold a stream's place by sending `KeyUpdate` requests and never reading. `crypto/tls` writes the answers inside a response read without a deadline. The security review rated it medium, and the wave lead filed it `ready-for-agent` at priority high under the zero defects rule. (I1005, PR1003)
+- **A label for flaky tests.** `.github/labels.yml` lacks a `flaky` label, and the flaky Windows test I1016 carries `bug` and `needs-triage` instead. Options: add the label, or keep filing them as bugs.
+- **An issue for the silent failure of `app:bundle`, or none.** Train run 46974112616 failed in the Swift `app:bundle` step after it signed the tools disk binaries, without a message. Its rerun passed, and nobody filed an issue. I952 is related: it makes `app:bundle` fail with a reason where the tools disk goes wrong.
+- **A possible issue: header names that fold to framing names.** `Transfer.Encoding: chunked` next to `Content-Length` goes upstream with both fields. The name folding that matches credential headers doesn't apply to the framing fields. No known server frames on a folded name, and the code is already on `main`. Options: file it, or leave it. (PR1008, security F7)
+- **A sandbox rule for the proxy pipeline.** The upstream package calls `net.InterfaceAddrs`, which needs `sysctl-read` of `net.routetable`, a rule the self-sandboxing spec doesn't list for `wb-proxyd`. I889 has to change that spec first or avoid the call, and the builder commented there. (S04-03-self-sandboxing, I889)
+- **A split of the hand-off sockets spec.** The page has 299 lines, one under the limit. The records and bounds, image layers, requests and credentials, HTTP policy, and non-HTTP streams pages, which the train also touched, are at 299 too. (S07-20-handoff-sockets)
+- **A note on the brief about named images.** Its inferred evidence line, that `pkgutil` checks the table of contents alone, turned out wrong. The brief is a decided record, and the builder left it. Options: a one-line note that points to the spec of the command line tools, or leave it. (B150-named-images, S17-06-command-line-tools)
+- **A report to gitleaks.** Its global allowlist pattern `(?i)^true|false|null$` lacks a group. Any secret that holds `false`, begins with `true`, or ends in `null` is set aside: about one random token in a million. The vendored file can't be edited, and our overrides don't reach allowlists. The security review suggests you report it upstream. (PR1010, security F6)
+- **For the record, `wb-hostd` refuses a lend in production.** It sets the sessions hook but leaves the admin connections hook unset. Each lend is refused with `slot-lend-unchecked` until the host end of the admin path (I811) or the caller of the lend sets it. The campaign's notes name I614, which closed on 2026-11-29 after the guest end. Nothing to decide.
+
+## What changed where
+
+![The components the train touches. On the host, wb-proxyd changed in code three times: its HTTP steps remove the guest's credential headers, its relays bound each write upstream, and the program now confines itself, checks descriptors 2 to 5 and raises its descriptor limit, though wb-hostd doesn't start it yet. wb-hostd changed in code: the VM manager lends the isolated slot to a maintenance VM and writes a stop's audit record with its decision. The wildcard budget is capped at 65,534. wb-vmd serves the layer slot with no network device. The carry-ins in wb changed in spec. The secret scanner's matcher is open beside the train. Defects were found in the audit writer, in wb-netd's start descriptors, and in wb-proxyd's TLS reads. In the guest VM, wb-guestd changed in tests only, the seal's secret scan is newly designed, and the Command Line Tools install changed in spec. On the internet, upstream hosts and Apple's software CDN are unchanged, and the package registries changed in spec.](W991-network-floor-mac-4.svg)
+
+## The changes, largest first
+
+Leaving out generated code and index tables, the train changes 5,595 lines of Go and Swift, 3,583 of them in tests. It changes 757 lines of spec and 256 of test plan.
+
+### A matcher for the secret scanner, not merged
+
+*Code, not merged, waits for PR1009. Security: a parser of guest bytes in the image seal and of the user's files in the carry-ins (SEC04-no-guest-secrets, SEC10-audit, SEC13-bounded-resources). 1,413 lines of Go and 1,209 of tests. gitleaks' rule file of 3,209 lines and its license, vendored unchanged. 77 lines of spec and test plan.*
+
+**The problem.** The spec of the secret scanner, below, names our own Go matcher over gitleaks' rule file for the seal and the two carry-ins. The code didn't exist (I946).
+
+**What was built.** `internal/secretscan`, without a caller yet. `Scan` takes one file's path, a reader, and its stated size. It returns the rule that matched or an error, and never the matched bytes. The matcher keeps gitleaks' keywords, entropy thresholds, secret groups, allowlist patterns, and stop words. The matcher leaves out each feature that lets a whole file or line opt out: path allowlists, the path scope of a rule, line allowlists, and the `gitleaks:allow` comment. The matcher reads UTF-16. It decodes base64, hex, and percent runs in place, 5 deep, and a keyword in front of an encoded secret still counts. The rules are pinned at gitleaks v8.30.1, and `TestPinMatchesVendoredFile` fails on any edit. Go's `regexp` compiles all 306 patterns, and `overrides.toml` is empty at this pin.
+
+| Input | Result |
+|---|---|
+| a rule matches | `secret-scan-match`, with the rule ID |
+| content over 4 MiB | `secret-scan-too-large`, unread |
+| a scan past 60 s | `secret-scan-timeout` |
+| broken UTF-16, or a UTF-32 mark | `secret-scan-undecodable` |
+| a zip, tar, gzip, bzip2, xz, zstd, 7z, or RAR file, with a zip behind a stub | `secret-scan-archive`, unless the caller opts in |
+| rules that don't load, an unknown key, or an override for a pattern that compiles | `secret-scan-rules-invalid` |
+| content shorter than its stated size, or a failed read | an error, which fails closed |
+
+**Measured.** At the 4 MiB cap on an Apple M6, nested encodings 5 deep took 2.8 s, a run of random base64 took 32 to 33 s, and 4 MiB of Go source 5.6 s. Text with each rule's keyword after 512 random characters took 372 s, and such a file fails with `secret-scan-timeout`. One pattern over 4 MiB takes up to 7.3 s, the most a scan can overrun its deadline. The scan of our own Go module flags three files. `generic-api-key` matches a requirement ID after the word `secrets,` in a comment, and entitlement names after `Key =`. `hashicorp-tf-password` matches `AttrPassword = "Password"`, because the matcher leaves out the rule's Terraform path scope. A carry-in of those files would be refused.
+
+**Choices made, which you can veto:**
+
+- A decode pass after the first reads the text within 1 KiB of a run that decoded, and never more than the content. With in-place decoding alone, each pass read the whole text. The self-scan then took 135 s and timed out in CI. It now takes 3.4 s.
+- The deadline stays 60 s, above real files and the base64 case, below the keyword case.
+- `Scan` takes a reader and a size instead of the bytes of the issue's sketch. A file over the cap is refused unread.
+- The `generic-*` rules skip gitleaks' digit check. The check is in gitleaks' detector, outside the rule file, and it would let a secret without a digit through.
+- Content with a zip end record in its last 65,557 bytes counts as an archive.
+- The self-scan fails on a new match anywhere in `packages/wraithbox-go`, and another change can then fail this package's test.
+
+**Reviews.** In round 1 both reviews asked for changes with the same must-fix finding. The matcher scanned a decoded run alone, cut from its text. `SLACK_URL=https%3A%2F...` and a base64 Heroku key after `heroku:` passed, while their plain forms matched (security F1, medium). Round 2 approved the fix, decoding in place, and found that it multiplied the scan time (code F7, security F7). That led to the 1 KiB window above, which the re-check covered.
+
+**Not covered yet.** The callers: the seal (I671) and the carry-ins (I705, I707). The pin check in CI, the refresh task, and the Renovate manager (I947).
+
+### `wb-proxyd` becomes a program
+
+*Code and spec. Security: the start interface from `wb-hostd`, the confinement of the process that is to hold credentials and the CA key, and its descriptor table, which both VMs share (SEC12-least-privilege, SEC13-bounded-resources, SEC08-proj-isolation). 804 lines of Go changed and 1,243 of tests. 151 lines of spec and test plan, with a new page on how `wb-proxyd` starts.*
+
+**The problem.** The `main` of `wb-proxyd` printed "not implemented yet" and exited 2. The decisions of I888 asked for the shell around the pipeline: what the program inherits and checks, its descriptor limit, its profile, and its control loop (S04-13-proxyd-start).
+
+**What was built.** `cmd/wb-proxyd` runs its start in a fixed order and exits with a rule at the first failure:
+
+| Step | Refused with |
+|---|---|
+| record which of descriptors 2 to 5 are open and whether 0 and 1 are `/dev/null`, before anything opens one | |
+| any argument | `proxyd-arguments` |
+| a path other than `<dir>/wb-proxyd.app/Contents/MacOS/wb-proxyd` | `proxyd-bundle-unknown` |
+| confine itself and run the deny probe | the probe's refusal, or `proxyd-confine-failed` |
+| any descriptor above 5, a 0 or 1 other than `/dev/null`, a 2 other than a pipe open for writing, a 3 to 5 other than a connected datagram socket | `proxyd-descriptor-invalid` |
+| raise the open-file limit to 7,110 | `proxyd-descriptor-limit` |
+
+It then serves the control channel until `wb-hostd` closes it, and exits with `proxyd-stopped`. Any other end is `proxyd-failed`. In both cases it first closes its streams and flushes the event channel within 3 s. The program resets each stream that passes the hand-off checks with `proxyd-pipeline-missing`, and it connects to nothing upstream. The profile moved into `internal/proxyd/sandbox` with the same ten rules the host test of the CA key used. A new platform package, `internal/platform/fdlimit`, raises `RLIMIT_NOFILE`. On macOS it fails when the bound passes `kern.maxfilesperproc`.
+
+**Choices made, which you can veto:**
+
+- The fourth descriptor, 5, for the accounting channel, which "What needs you" asks you to confirm.
+- The descriptor bound is 2 × (1 + 3 × 1,024 + 64 + 2 + 254) + 6 + 254 + 64 = 7,110 on macOS. The 2 per slot are the message the decider holds and its duplicate, which the first count of 7,106 left out. The security review found the gap. The margin of 64 for its own descriptors is a constant in code, and `wb-netd` can't use it up.
+- The record of open descriptors comes first, because taking a channel duplicates it into the lowest free number. A start missing descriptor 4 used to take the control channel's duplicate as its event channel. `wb-netd` has the same gap (I1013).
+- The bundle check accepts any folder above the helper bundle. The host test of the CA key runs from a bundle of its own.
+
+**Reviews.** Both approved round 1. In the fold commit, the program checks descriptors 0 and 1, counts the held message in the bound, and checks `kern.maxfilesperproc`. It logs a confinement error with a rule, and the tests gained refusal rows for a missing control or accounting channel and a read-only log pipe. The security review noted for I889 that the profile's `(allow network-outbound (remote tcp))` lets loopback and the LAN through. The pipeline's code has to deny them for SEC05-default-deny.
+
+**Not covered yet.** `wb-hostd` doesn't start it (I891), and I889 builds the pipeline and its audit records. The walk for an extra descriptor ends at the soft limit (security F1, I1013). The confined run on real hardware needs the team-signed bundle.
+
+### The proxy removes credentials the guest sends
+
+*Code and spec. Security: request heads from the guest, a parser of guest bytes with a fuzz target, and response heads from the internet (SEC04-no-guest-secrets, SEC10-audit). 563 lines of Go changed and 778 of tests. 73 lines of spec and test plan.*
+
+**The problem.** The request steps had an empty place for removing credentials. A token the guest held somehow went upstream as sent (I894, S07-08-requests-and-credentials).
+
+**What was built.** A new package, `internal/proxyd/credstrip`, whose `Remover` is both the request step and a response step, one per VM. Header names match after the step folds case and turns each byte other than a letter or digit into `-`. `X.Api.Key` goes as `X-Api-Key` does.
+
+| On | Removed | Logged |
+|---|---|---|
+| each inspected host | `Authorization`, `Proxy-Authorization`, and `Cookie` | `credential-header-removed`, the name, and a field count |
+| the model API | also `X-Api-Key` | the same |
+| a git host by kind | GitHub `Authorization`, GitLab `Private-Token`, `Job-Token`, and `Deploy-Token` | the same |
+| a removed value nobody handed the guest | | `guest-credential-found`, rate-limited per VM and header, with the scheme from a fixed list or `unlisted` |
+| a response, header or trailer, from a host with a binding | `Set-Cookie`, `X-OAuth-Scopes`, `X-Accepted-OAuth-Scopes`, and `X-OAuth-Client-Id` | `set-cookie-bound-host` with the cookie's name, `credential-header-bound-host` |
+| a GitLab, Gitea, or unknown git host | the whole request, 403 | `http-step-missing`, until the parameter scan (I895) |
+| a profile without a table of credential places | the whole request, 500 | `http-step-missing` |
+
+The logs hold names and counts, never a value. The profiles, the values handed out, and the bindings come through three interfaces that later issues fill (I908). The step refuses a configuration that lacks any of them.
+
+**Choices made, which you can veto:**
+
+- The proxy refuses each request to a GitLab, Gitea, or unknown-kind git host until the scan of query and body parameters is built, which fails closed.
+- Each removed `Cookie` with a value is a finding until the values handed out are known. I1011 asks whether that should change.
+- Removal records skip the rate limit, at most seven per request. The wiring has to fit them under the records spec's 100 lines per second (I889).
+- The step removes and logs headers before the parameter refusal, and a finding is logged on a refused request too.
+
+**Reviews.** The code review approved round 1. The security review sent 37 crafted requests and 15 crafted responses through the real HTTP/1.1 loop. It asked for changes for one must-fix finding: a profile outside the three known ones got the three headers always removed and nothing more, and `X-Api-Key` went upstream (F1). It also found that one shared findings window let a decoy `Cookie` hide an `Authorization` finding (F2). The builder fixed both. Round 2 approved, after one more spec clause for a response field that a `Connection` header names, which the proxy drops before the step without a record.
+
+**Not covered yet.** HTTP/2 (I499), the wiring into `wb-proxyd` (I889), the parameter scan (I895), and the values and bindings (I908). Credentials dropped before the step, in a field a `Connection` names, a chunked trailer, or absolute-form userinfo, leave the log without a removal record, as the spec now says.
+
+### A maintenance VM borrows the isolated VM's slot
+
+*Code and spec. Security: the slot accounting that keeps two macOS VMs at most and keeps the isolated VM's data away from a build (NFR05-two-macos-vms, SEC08-proj-isolation). 360 lines of Go changed and 545 of tests. 62 lines of spec and test plan.*
+
+**The problem.** macOS allows two VMs, and the image build needs one while the work and isolated VMs may both run. The slot admission spec has the build borrow the isolated VM's slot, which the code didn't do (I656, S06-07-slot-admission).
+
+**What was built.** `Manager.Lend(ctx, owner)` in `internal/hostd/vm` returns a lease or a refusal. The check of sessions, debug shells, and admin connections and the move to stopping are one decision under the manager's lock. A session that starts at the same moment either blocks the lend or is refused itself.
+
+| The isolated VM | A lend |
+|---|---|
+| stopped | granted without a stop |
+| running idle, without a session, shell, or admin connection | stops it cold, then granted |
+| running with any of those | refused, `maintenance-vm-sessions`, listing what holds it |
+| starting | refused, `vm-starting` |
+| stopping | waits for the stop |
+| already lent | refused, `maintenance-vm-running` |
+| either hook unset | refused, `slot-lend-unchecked` |
+
+A held lease refuses each start of the isolated VM with `vm-slot-lent`, naming the build. The lend leaves the work VM alone. The lease holds none of the isolated VM's bundle, MAC address, or generation, and it ends at a restart of `wb-hostd`.
+
+**Choices made, which you can veto:**
+
+- An idle isolated VM is stopped cold. Saving its state comes with V1-M6-release-gate. The stop's audit records name the rule `slot-lend`.
+- A lend while the isolated VM starts is refused, and one while it stops waits.
+- An unset hook refuses the lend, and the check can't pass by default. Today that refuses each production lend.
+- A lend during `wb vm reset-data` is allowed, because the build never uses the isolated bundle.
+
+**Reviews.** The security review asked for changes with two must-fix findings. The hooks ran before the lock, and a session admitted between the two was stopped under it. The reviewer reproduced it with the real session registry (F1). An unset admin hook read as an empty list (F2). Round 2 approved the fixes after a stress run of about 19,000 refused and 600 granted lends without a violation. It asked that the hooks never block, since they now run under the lock.
+
+**Not covered yet.** The caller, the image build, and saving and restoring the isolated VM. `Stop` has the same window between its hook and its move to stopping (I997).
+
+### A relay's writes upstream have a time limit
+
+*Code and spec. Security: the stream from `wb-proxyd` to an upstream on the internet and the per-VM stream cap (SEC13-bounded-resources). 138 lines of Go changed and 209 of tests. 21 lines of spec and test plan.*
+
+**The problem.** A relay that copies the guest's bytes upstream blocked without end when the server stopped reading. While blocked it missed the guest's close too. The stream kept its place under the cap (I980, S07-20-handoff-sockets).
+
+**What was built.** Raw and pass relays bound each write upstream with `RelayWriteTimeout`, 90 s, the bound of the stream's own socket. An inspected host's WebSocket relay uses the 30 s bound its request writes already had. When a write passes its bound, the relay resets the stream and closes the upstream connection. It logs the refusal with `upstream-write-timeout` and check `write-deadline`. The gap sentence in the spec of the hand-off sockets is gone.
+
+**Choices made, which you can veto:**
+
+- A new rule, separate from `stream-write-timeout`. The log says which side stalled.
+- The bound applies to each whole write, as a deadline per write. An upstream that takes each write just inside it keeps a relay alive, about 3.5 minutes after `wb-netd` closes in the WebSocket case (security F4, left).
+
+**Reviews.** Both approved round 1. The security review found that the first version left an expired deadline on the TLS connection. A `KeyUpdate` answer after 30 s idle then failed, and the relay closed without a refusal (F2). It also found that a stall could end as a close instead of a reset (F3). The builder fixed both. The same review found an older gap of the same kind outside the diff, filed as I1005 at priority high.
+
+**Not covered yet.** The `KeyUpdate` writes inside a response read (I1005). A stream where neither side sends is still unbounded. The new test `TestC02HTTP1WebSocketUpstreamNotReading` failed twice on Windows with a close instead of a reset (I1016, "Friction").
+
+### Rotating the admin password, checked in a guest
+
+*Tests and spec. Security: the guest admin account and the disk's secure token (SEC11-root-gains-nothing, SEC04-no-guest-secrets). 389 lines of Go tests. 40 lines of spec and test plan.*
+
+**The question.** At first contact the guest agent, as root, enables `wbadmin`, resets its password with both passwords on standard input, and disables it. Does that keep the secure token working, and keep both passwords out of the process list (I922)?
+
+**What was measured.** A new in-guest test, `conformance/guestadmin`, ran twice on a fresh macOS 27.2 (26B123) guest from `vm:provision`. It rotates twice, and the second round proves the token unlocks with the first round's password. Each property held. `sysadminctl -resetPasswordFor` reads the new password first, then the old one. The token status and `listCryptoUsers` held after each step. In the first run, `ps -axww`, sampled about every 20 ms, showed the call in 126 of 133 samples and a password in none. The test also found that `sysadminctl` exits 0 when it refuses a reset. It prints `-14090`, and the password doesn't change.
+
+**What changed in the design.** In step 5 of the guest admin spec, `wb-guestd` runs without a controlling terminal and confirms the reset with `dscl . -authonly`: the new password is taken and the old one refused. It then disables `wbadmin` whatever the reset returned. Last, `dscl` must refuse the new password with `eDSAuthAccountDisabled`. A failed check fails the report.
+
+**Choices made, which you can veto:** the check is an in-guest test run with `sudo`, where I922 asked for a host-side VM test. I924 moves it onto its runner.
+
+**Not covered yet.** The rotation code itself (I924). `dscl . -authonly` proves the directory password, and leaves open whether the token moved with it. A later macOS that lets the two drift apart would pass the check (code F3, security F8, I924, I936).
+
+### Audit records of a VM stop are written in order
+
+*Code. Security: the order of the audit log (SEC10-audit). 61 lines of Go changed and 174 of tests. The spec is unchanged.*
+
+**The problem.** A stop decided under the VM manager's lock was recorded after the lock was released. A VM that stopped by itself in that window could get its "stopped" record written before the older "stop" record, and the next run's "start" too. A failed start gave its slot back before recording its end (I983, from the last campaign's security review).
+
+**What was built.** `Stop`, `ForceStop`, and `ForceStopRun` accept their record under the lock, in the critical section that moves the slot to stopping. `abortStart` writes its record, then frees the slot. `started` accepts the "running" record with the move to running. The lock order is the manager's, then the audit writer's, and the writer calls a forced stop only after it releases its own lock. A test-only `vm.Locked` checks that each record goes in with the lock held, because a test can't force the race.
+
+**Choices made, which you can veto:** the fix also covers the lend and the exit of `wb-netd`, which had the same gap. That goes a few lines each beyond the text of I983.
+
+**Reviews.** The code review approved round 1. The security review came a wave later, because the wave 3 lead didn't request it. It approved, and found an older defect in the audit writer: a failed write followed by a failed sync writes one record twice (I1015).
+
+**Not covered yet.** A test of the real audit writer with the real manager. Until one exists, a comment guards the lock order (security F2, left for lack of time before the wave's end).
+
+### `wb-vmd` serves the layer slot
+
+*Code and spec. Security: the layer VM gets the session VMs' profile and lacks a network device (SEC05-default-deny, SEC12-least-privilege, SEC08-proj-isolation). 51 lines of Swift and proto changed and 173 of tests. 48 lines of spec and test plan.*
+
+**The problem.** The build of the Claude Code layer boots its parent clone in the `layer` slot, and `wb-vmd` refused that slot at start (I678, S04-04-vm-processes).
+
+**What was built.** The slot uses the build bundle and the session VMs' sandbox profile without the install's rules, and skips the check for a restore image. `wb-vmd` refuses a start that names a MAC address, a malformed one included, with `vmd-layer-network-refused` as `PERMISSION_DENIED`. The check comes after the generation check and before it creates any device. A start without a MAC address boots a device set without a network and hands `wb-hostd` an empty packet transport.
+
+**Choices made, which you can veto:** the test runs `sandbox-exec` with the layer profile for the deny probe, because a Swift test can't confine itself. The probe of a running, confined `wb-vmd-layer` is untested (I1000).
+
+**Reviews.** The code review asked for one spec fix in round 1 and approved round 2. The security review found that `wb-vmd` accepts an extra descriptor above its start interface, on 6 or higher, in any slot (I998).
+
+**Not covered yet.** `wb-hostd` starting this slot, a real clone booted in it (I680), and the Xcode disk flag (I682).
+
+### A cap on the wildcard budget that leaves room for one name
+
+*Code and spec. Security: the accounting channels into `wb-hostd`, and what ends a daemon that both VMs share (SEC13-bounded-resources, SEC08-proj-isolation). 39 lines of Go and proto changed and 72 of tests. 37 lines of spec.*
+
+**The problem.** `wb-hostd` keeps up to 65,535 wildcard names for each VM. A name written just as a new active period starts can reach `wb-hostd`'s set without the daemon counting it. At the old largest budget that one name passed `wb-hostd`'s bound. `wb-hostd` read it as a malformed record and ended `wb-proxyd`, which cut both VMs off the network (I796).
+
+**What was built.** Your decision of 2026-11-29: `policy.MaxWildcardBudget` is 65,534, one under `egressmsg.MaxWildcardNames`. The policy refuses a larger budget with `policy-bound`, and the policy file with `policy-value-invalid`. `TestOverCountAtMaxBudget` fills the set with the budget plus one name, from both daemons, and sees the next name refused. The cap covers I809's case from `wb-netd` too.
+
+**Reviews.** The code review asked for one spec fix. The security review showed 2 to 5 names arriving in one period start. The spec now says so, and I1001 holds it for your decision.
+
+### The design of the secret scanner
+
+*Spec only. Security: what the image seal and the two carry-ins scan, and how each fails (SEC04-no-guest-secrets, SEC10-audit, SEC13-bounded-resources). 479 lines of spec and test plan, with a new page of 271 lines.*
+
+**The question.** On 2026-10-16 you chose our own matcher over gitleaks' rules (I306). The rejected options were gitleaks as a library and TruffleHog, which is AGPL. The spec had to say what the matcher reads, which features it keeps, what it reports, and what the seal scans.
+
+**What was written.** A page for the secret scanner and a section in the libraries spec on the vendored rules. The image build, the carry-ins, the configuration filter, the records spec, and FR04-carry-in point to the new page. The seal scans `/Users`, the homes of the three users, `/opt/homebrew`, `/private/etc`, the temporary folders, and, in a named image, what the manifest comparison finds changed. The seal fails on a match, a scanner error, an unreadable file, or a walk at its bound. `wb-hostd` refuses a malformed seal answer as a whole. A carry-in sends nothing when the scanner fails with anything but undecodable content or an archive.
+
+**Measured.** A throwaway matcher over 4,223 tracked files of this repository and three open source projects in Node, Go, and Python flagged 22. Of those, 6 were real, with 3 public client keys and 3 test private keys, and 16 false, 14 of them `generic-api-key`.
+
+**Choices made, which you can veto:**
+
+- The narrower seal scope, open for you.
+- Archives skipped in the carry-ins, open for you.
+- The matcher drops path allowlists, the path scope of rules, and `gitleaks:allow`, because each lets a whole file or line through. That gave 2 more false positives in the measurement.
+- The seal doesn't unpack archives. Unpacking guest archives as root adds attack surface.
+- A rule that Go's `regexp` rejects is rewritten in `overrides.toml`, never dropped.
+
+**Reviews.** In round 1 both reviews asked for changes. The first draft left the toolchain prefix out of the seal's scan, against S06-17-named-images, which says the scan reads it. A recipe step could then seal a token there (code F1, security F1). Round 2 approved.
+
+**Not covered yet.** Precision on a guest image, which the seal measures once it's built (I671). The matcher is PR1010, above.
+
+### The proxy refuses npm's advisory request on purpose
+
+*Spec only. Security: the package registries' deny of each method but `GET`, `HEAD`, and `OPTIONS` (SEC05-default-deny), unchanged, and now stated to cover read-like requests. 62 lines of spec and test plan.*
+
+On 2026-11-10 you decided to keep refusing npm's bulk advisory `POST`, which only reads. The HTTP policy spec now says so on purpose: the deny goes by method, and a list of read-only `POST` paths for each registry doesn't exist. In the spec of the image layers, `wb-guestd` sets `NPM_CONFIG_AUDIT=false` in each session, which "What needs you" asks you to accept. A test plan case sends the request with a user rule that allows it, and sees `registry-publish`. `npm install` stops printing a refused-audit warning, and stops reporting advisories too. The dependency gate takes over that signal once it's built (S07-12-dependency-gate). I672 writes the code. The code review took two rounds. The second made the decision record say which part was yours and which part came from the triage comment.
+
+### The installer probe of a tampered package
+
+*Spec only. Security: the trust base of Apple's command line tools in each base image. 40 lines of spec.*
+
+The builder changed bytes of single files inside two Apple packages from the 27.2 product, and kept the signed table of contents byte for byte. Then it installed each in a throwaway macOS 27.2 guest. `pkgutil --check-signature` refused each change with "checksum did not verify". `installer` alone refused a changed `PackageInfo` or payload, and installed a changed `Bom`. The design already runs the `pkgutil` step before any install. The spec of the command line tools now records the property as verified, and says the version floor bounds `CLTools_Executables.pkg` alone. "What needs you" asks you to accept a guest agent without a file check of its own. The security reviewer also saw a changed `Scripts` refused, on the host's 26B131 build. I675 writes the install code, and I993 is the test that keeps this true.
+
+### The spell check leaves out the vendored rules, not merged
+
+*Harness, against `main`. 7 lines of configuration.*
+
+PR1009 leaves `internal/secretscan/rules/gitleaks.toml` out of cspell by its full path, and cspell still checks the other TOML files. It adds `secretscan` to the word list. The code review asked for a fix to the body of the pull request, and approved round 2. It waits for you.
+
+## Review findings not resolved
+
+Security, most serious first:
+
+- **Medium, an upstream can hold a stream's place through `KeyUpdate` answers.** On an inspected TLS 1.3 host, `crypto/tls` writes each answer inside a response read without a write deadline. An upstream that never reads fills the socket after about 23,000 rounds, and the stream holds its place until the VM stops. The cost stays inside the VM's own stream cap. Older than this train. (PR1003, security F1, I1005)
+- **Low, two or more uncounted wildcard names in one period still end the daemon.** At a budget within that many of the cap, `wb-hostd` refuses the daemon's record. That ends `wb-proxyd` for both VMs, or `wb-netd` and its VM, without egress for the guest, and outside tests the code doesn't start a period yet. (PR1002, security F1, I1001)
+- **Low, `Stop` admits a session in the window before the slot moves to stopping.** The lend's fix leaves `Stop` alone, and the stop kills a session admitted in that window. (PR996, F1, I997)
+- **Low, `wb-vmd` accepts an extra inherited descriptor above its start interface, in any slot.** A spawner bug that leaks another VM's socket on descriptor 6 would leave it open in the layer instance. (PR995, security F3, I998)
+- **Low, a missing start descriptor of `wb-netd` passes on another channel's duplicate, and the walk for an extra descriptor stops at the soft limit.** The program shell of `wb-proxyd` avoids the first problem. (PR1014, security F1, I1013)
+- **Low, the audit writer writes a record twice after a failed write and then a failed sync.** The log keeps every record, and the case needs host I/O failures. (PR1007, security F1, I1015)
+- **Low, a comment alone guards the lock order between the VM manager and the audit writer.** A later change that makes a record block under the manager's lock would leave a record unwritten and a VM running. A test with the real writer and the real manager is missing. (PR1007, security F2, unfiled)
+- **Low, credential removal records and the warning about missing credential places skip the rate limit.** About 25 requests a second to an allowed host push `wb-proxyd` past the 100 log lines a second it shares between VMs. (PR1008, F3, deferred to I889)
+- **Low, `dscl . -authonly` proves the directory password, and leaves the secure token unchecked.** (PR1012, code F3 and security F8, I924, I936)
+- **Low, the probe of a running, confined `wb-vmd-layer` is untested.** It needs a VM. (PR995, code F3, I1000)
+- **Low, left as drops without an issue.** A bound per write lets a trickle upstream drain a closed relay for minutes (PR1003, F4). A `Set-Cookie` name up to 253 bytes is logged as sent, `Cookie2` goes upstream, and a framing field with a folded name goes upstream as well (PR1008, F5 to F7). `pkgutil` ignores bytes after a package's table of contents, which `installer` doesn't read (PR994, F4). An empty owner of a lend returns an error without a rule (PR996, F7). On the open matcher: a keyword spelled with the Kelvin sign skips `generic-api-key`, and gitleaks' global allowlist sets aside one random token in a million (PR1010, F5 and F6).
+
+Code and docs, left as optional:
+
+| Change | What can go wrong | Tracked |
+|---|---|---|
+| `wb-proxyd` program | Each clean exit logs a warning, and a late version record is logged twice | drop |
+| Slot lend | A nil check is missing on a run that can't be nil yet, and a test shows a wait with a 10 ms sleep | drop |
+| Layer slot | The build slot accepts and drops a MAC address, while the layer slot refuses one | drop |
+| Relay write bound | Comment and test wording | drop |
+| Wildcard cap | A test leaves the budget unset, and comment wording | drop |
+| Credential removal | A value of spaces would count as a finding with scheme `none` | drop |
+| Audit order | The test's lock check reports any holder, and comment wording | drop |
+| Rotation test | A reset faster than one `ps` sample fails the test, and so does a password without a newline | drop |
+| Rotation spec | Step 5 leaves out that the second line is the old password, used as the admin password | drop |
+| Scanner spec | Line wrapping | drop |
+| npm audit spec | The page on HTTP policy names SEC05-default-deny for the registry deny and SEC06-repo-writes elsewhere | a note on PR1006 |
+| Trust base | The wording of the payload's compression leaves out its outer framing | drop |
+| Matcher, open | Line wrapping, and the spec's time bound says the content is read whole, true of the first pass alone | drop |
+
+## Friction
+
+- **A flaky test from this train, on Windows.** PR1003 added `TestC02HTTP1WebSocketUpstreamNotReading/guest_closes_true`. It failed twice on the Windows Go leg with "the stream ended with close, want reset". The first failure was on PR1010's run at 2af0f94b in wave 3, without a rerun, because the next head passed. The second was on PR1014 in wave 4, and the rerun passed. I1016 records the second alone. Its guess is that Windows' loopback buffers take the whole 320 KiB, so that the writes upstream don't block. The repository lacks a `flaky` label.
+- **A silent failure on the train.** Train run 46974112616 failed in the Swift `app:bundle` step without a message, after it signed the tools disk binaries. The rerun passed, and nobody filed an issue. These two are the only reruns on the campaign's branches.
+- **A review that wasn't requested.** The wave 3 lead didn't request the security review that `comp:wb-hostd` needs for PR1007. The pull request waited a wave with an approved code review and green checks.
+- **A re-check comment the merge check didn't read.** The `re-checked:` comment on PR996 named the head commit on its second line, and the merge check reads first lines. The approved, green pull request waited a wave.
+- **A harness file the train can't carry.** The vendored rule file of the matcher fails the spell check. The fix is in `cspell.json`, a harness path, and PR1010 waits behind PR1009 against `main`.
+- **A test that timed out in CI.** After the in-place decoding, the self-scan of the Go module took 135 s and hit its deadline on the macOS leg of PR1010. That led to the 1 KiB window. The package's tests now take 98 s under the race detector.
+- **Spec pages at their limit.** Builders trimmed pages to stay under 300 lines in 4 commits, and split a paragraph under the word limit in one more. The design of the secret scanner went to a new page because the image build page was full. 14 spec pages are at 299 lines.
+- **Review rounds.** PR994, PR1003, PR1007, and PR1014 got both approvals in round 1. PR995, PR996, PR1002, PR1004, PR1006, PR1008, PR1009, PR1010, and PR1012 took a second round for a must-fix finding. A third round wasn't needed.
+- **VM runs.** The installer probe of PR994 and the rotation test of PR1012, twice, ran unattended in throwaway guests cloned from `dev/base` on macOS 27.2. Neither had trouble with the VM.
+- **The hours limit, by six minutes.** Wave 4 ended at 04:07 UTC, six minutes past its end time and the campaign's 8 hours. Its lead left one review finding without a builder for lack of time (PR1007, security F2). Every wave ran headless, and the manager's own session isn't metered. The permission system refused no command, and nobody vetoed a pull request.
+
+## Picks and harness changes
+
+Issues the maintainer picked for this campaign: none.
+
+Pull requests on the train that change a harness path or a dependency manifest:
+
+None.
+
+## The run
+
+<details>
+<summary>Budget, pull requests, and waves</summary>
+
+Campaign I991, started 2026-12-02 20:01 UTC. Rendered by `scripts/campaign.mjs` (docs/agents/campaigns.md), with the body above from the `train-reporter` agent.
+
+| Limit | Spent | Of |
+|---|---|---|
+| Hours | 8.8 | 8 |
+| Dollars | $194.83 | $300.00 |
+| Issues | 12 | 40 |
+| Pull requests | 13 | 40 |
+
+| Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
+|---|---|---|---|---|---|---|
+| PR994 | I868 | docs(spec): S17-06 trust base records the installer probe of a tampered CLT package | on the train | 1 | S06-16, S17-06 | 2 |
+| PR995 | I678 | feat(swift): serve the layer slot in wb-vmd, with no network device | on the train | 2 | S04-04, S06-06, `vmd.proto` | 13 |
+| PR996 | I656 | feat(hostd): lend the isolated VM's slot to a maintenance VM | on the train | 1 | S06-07 | 7 |
+| PR1002 | I796 | fix(go): cap the wildcard budget at 65,534 so a one-name over-count fits | on the train | 2 | S07-03, S07-06, `control.proto`, `policy.proto` | 11 |
+| PR1003 | I980 | fix(proxyd): bound a relay's writes upstream with upstream-write-timeout | on the train | 1 | S07-15, S07-20 | 13 |
+| PR1004 | I306 | docs(spec): S06-18 secret scanner over gitleaks' vendored rules | on the train | 2 | S00, S04-08, S06, S06-02, S06-18, S08-01, S10-01, S14, S14-03 | 11 |
+| PR1006 | I565, I565 | docs(spec): registry-publish refuses npm's advisory POST on purpose, the guest turns npm audit off | on the train | 2 | S06-01, S07-11 | 3 |
+| PR1007 | I983 | fix(hostd): accept a VM's stop record before its run can end | on the train | 1 | none | 6 |
+| PR1008 | I894 | feat(proxyd): remove guest credential headers, and credential response headers on bound hosts | on the train | 1 | S07-08 | 13 |
+| PR1009 | none | build(prose): leave the vendored secret scanner rules out of cspell | waiting for you (against `main`) | 2 | none | 2 |
+| PR1010 | I946 | feat(go): secret scanner matcher over gitleaks' vendored rules | open | 2 | S06-18 | 20 |
+| PR1012 | I922 | test(guestd): check wbadmin's enable, reset and disable in a guest | on the train | 2 | S15-04 | 4 |
+| PR1014 | I888 | feat(proxyd): the program shell: start descriptors, descriptor limit, compiled-in profile and control loop | on the train | 1 | S00, S04-03, S04-08, S04-09, S04-13, S07-20 | 31 |
+
+- First code review approved: 6 of 13 pull requests.
+- Code review rounds per reviewed pull request: 1.5.
+- Follow-ups filed: 10.
+- Flaky tests filed: I1016.
+- The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
+
+| Wave | Length | Cost | Issues | Pull requests | Session ended |
+|---|---|---|---|---|---|
+| 1 | 112 min | $39.54 | 3 | 3 | success |
+| 2 | 104 min | $47.46 | 3 | 3 | success |
+| 3 | 172 min | $66.69 | 4 | 5 | success |
+| 4 | 96 min | $41.15 | 3 | 2 | success |
+
+</details>

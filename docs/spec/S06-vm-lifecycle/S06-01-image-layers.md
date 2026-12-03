@@ -249,6 +249,13 @@ the shared `bin` back, so this is for reproducible sessions only.
 `wb-guestd` sets `NPM_CONFIG_PREFIX` to a folder in the home, because
 `npm -g` writes to the prefix by default.
 
+#### npm's audit
+
+`wb-guestd` sets `NPM_CONFIG_AUDIT=false` in the session's environment.
+`npm install` then doesn't send the bulk advisory `POST` that the
+`registry-publish` deny refuses (S07-11-http-policy, "package
+registries"). The setting isn't a control, and the deny is.
+
 #### Conflicts
 
 Homebrew can refuse a formula because a conflicting one is installed,
@@ -260,5 +267,33 @@ the session, names both formulae, and points to `--isolated`
 
 The prefix is on the system disk. So a new system disk loses what
 project layers added, and the next session start installs it again.
+
+## Decisions
+
+### npm's audit off, not a registry exception
+
+- **Why:** the `registry-publish` deny goes by method, because no list
+  of read-only `POST` paths exists for each registry, and keeping one
+  would follow every registry's changes.
+- **Rejected:**
+  - a named read-like `POST` path for each registry, held in every
+    mode (S07-11-http-policy, "package registries");
+  - a global npm configuration file, and widening
+    S13-02-filesystem-profile for it. npm looks for the file in the
+    prefix, which is in the home, and the session's Seatbelt profile
+    doesn't let it read `/usr/local/etc/` (S13-02-filesystem-profile,
+    "Profile").
+- **Cost:** npm's install-time advisory reports are off. A project or
+  user `.npmrc` can't turn them back on, because npm's environment
+  variables take precedence over both. `npm install --audit` or the user's own
+  environment can, and the deny then refuses the request. `npm audit
+  signatures` still runs, because it sends only `GET`. The host's
+  own reports are in S07-12-dependency-gate. T07-ungated-sources names
+  what gets neither.
+- **Decided:** I565. The maintainer's Decision of 2026-11-10 keeps the
+  deny and turns audit off in the guest's global npm configuration.
+  The maintainer's triage comment of the same day names
+  `NPM_CONFIG_AUDIT=false` in the session's environment as the
+  fallback, which this page uses because the file can't be read.
 
 **Status:** Draft

@@ -11,8 +11,7 @@ processes, the bounds on host work a guest can cause, and logs.
 inherited sockets of type `SOCK_SEQPACKET` or `SOCK_DGRAM`. macOS uses
 `SOCK_DGRAM` (C11-host-daemons, "Descriptor channels"), a socket per kind.
 
-- One record goes in one message. A record arrives whole or not at
-  all.
+- One record goes in one message, and arrives whole or not at all.
 - Each record is at most 4 KiB, in a fixed format (`AccountingRecord`).
 - `wb-hostd` parses them with `egressmsg.DecodeAccountingRecord`, which
   has a fuzz target (C11-host-daemons) and refuses another daemon's kind.
@@ -20,7 +19,7 @@ inherited sockets of type `SOCK_SEQPACKET` or `SOCK_DGRAM`. macOS uses
 `wb-hostd` treats these as a crash of the process that sent them: a
 malformed record, an oversized record, and one received with
 `MSG_TRUNC` (`accounting-record-malformed`). It ends that process, and
-counts the exit toward the restart limit. `wb-hostd` sends nothing on these sockets after its version record. A record or refused message from it after that ends `wb-netd`'s accounting channel, logged with `control-message-refused`, and later writes fail.
+counts the exit toward the restart limit. `wb-hostd` sends nothing on these sockets after its version record. A record or refused message from it after that ends the accounting channel it came on, logged with `control-message-refused`, and later writes fail.
 
 ### Accounting records
 
@@ -31,7 +30,7 @@ S04-07-supervision ("What a restart keeps", "The kept name mapping"):
 - each new or renewed `MappingEntry`, with its name and address;
 - each release (`MappingRelease`).
 
-From `wb-proxyd` they carry each `ProxydWildcardName`, which `wb-hostd` keeps in memory per VM
+From `wb-proxyd`, on its accounting channel (S04-13-proxyd-start, "Start interface"), they hold each `ProxydWildcardName`, which `wb-hostd` keeps in memory per VM
 and active period and gives back in `ProxydStart` (S07-06-name-mapping). They also carry the Go
 clock's accepted calibration point, each new verified tree head, and a `go-sumdb-inconsistent` finding.
 `wb-hostd` checks each of those, stamps it with its receipt time, keeps it in `state.db`, and passes it back at start (S07-13-publish-time, "Persisted state").
@@ -216,6 +215,7 @@ its limits before it merges.
 | Upstream name resolution | `wb-proxyd` | one lookup per stream, so bounded by the connections in flight | S07-05-stream-hand-off |
 | Leaf certificates | `wb-proxyd` | a leaf only for a name the VM resolved, cached per VM, CA and name, so at most the allowlisted names plus the wildcard budget | S09-06-ca-keys |
 | Pushes and fetches | `wb-hostd`, `wb-git` | the pack scanner's caps, git's memory limit, deadlines, one push per project at a time | S08-04-push-checks, "Pack scanner", and S08-05-push-limits, "Bounds" |
+| The image's files at sealing, and the secret scan's report | `wb-guestd`, `wb-hostd` | in `wb-guestd`, one file at a time, the cap of the secret scanner per file, a deadline per file and per seal, and memory of one file plus its decode passes and the rules, each over a limit failing the seal. In `wb-hostd`, a deadline on the answer, and a fixed number of findings per answer, each with a known rule, a rule ID in its own loaded set, and a path of at most 1024 bytes, shown escaped. Anything else refuses the whole answer with `seal-reply-invalid` | S06-18-secret-scanner, "The seal's scan" and "The seal's answer" |
 | Leftover-process results | `wb-hostd` | "Leftover-process limits", below | S06-10-leftover-processes, S06-11-reconnect-and-recovery ("Reconnect") and S06-09-session-lifecycle ("Deadlines") |
 | Recovery pushes | `wb-hostd`, `wb-git` | one per lost session, to its own branch only, under the same limits as other pushes | S06-11-reconnect-and-recovery, "Recovery" |
 | Approval requests | `wb-netd`, `wb-hostd`, `wb-prover` | 16 pending requests and 10 new requests a minute per VM, one open request per name, prover runs at once | S09-10-approval-flow, and S09-09-approvals |

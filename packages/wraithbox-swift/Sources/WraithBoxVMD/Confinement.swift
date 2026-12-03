@@ -5,7 +5,10 @@
 // `vmd-final-narrow.sb`, measured with the X18-vsock-handoff device set.
 // The build slot's profile adds the three install rules X30-installer-trust
 // measured, with a third parameter, the restore image's real path
-// (S04-10-vmd-install, "`wb-vmd-install`").
+// (S04-10-vmd-install, "`wb-vmd-install`"). The layer slot of
+// wb-vmd-layer gets the session VMs' profile with none of the install
+// rules, and the build bundle as BUNDLE (S04-04-vm-processes,
+// "`wb-vmd-layer`"; SEC12-least-privilege).
 import Darwin
 import WraithBoxVM
 

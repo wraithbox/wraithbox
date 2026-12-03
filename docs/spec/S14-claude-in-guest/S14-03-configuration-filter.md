@@ -74,15 +74,19 @@ none (S14-claude-in-guest, "Out of scope").
 
 `wb` scans each file it would send, the filtered `settings.json`
 included. It uses the secret scanner of the image seal
-(S06-02-image-build, "Sealing"), as it does for the working tree
+(S06-18-secret-scanner), with the file's path under
+`~/.claude/`, with archives refused, as it does for the working tree
 carry-in (S08-01-into-the-guest, "Carry-in scan").
 
 - A match skips its unit.
 - A file the scanner can't decode skips its unit.
+- An archive or a compressed file skips its unit
+  (`secret-scan-archive`).
 
-When no scanner is configured or chosen, or when the scanner fails or
-times out, `wb` sends none of the configuration. The session then
-starts without it and says why (SEC04-no-guest-secrets).
+When the scanner fails or times out, `wb` sends none of the
+configuration: any scanner error other than `secret-scan-undecodable`
+and `secret-scan-archive`, such as `secret-scan-timeout` or `secret-scan-rules-invalid`. The
+session then starts without it and says why (SEC04-no-guest-secrets).
 
 ### Total cap
 
@@ -93,8 +97,8 @@ total stays at most 16 MiB. A unit that would go over is skipped, and
 ### Reporting
 
 The session summary lists each skipped unit or dropped key with its
-reason. For a scanner match it gives the rule that matched, never the
-matched text.
+reason. For a scanner match it gives the rule ID that matched, never
+the matched text.
 
 Each path sent and each path skipped goes to `wb-hostd`'s audit
 writer, a skip with its rule (SEC10-audit).

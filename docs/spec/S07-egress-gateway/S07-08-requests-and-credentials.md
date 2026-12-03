@@ -152,6 +152,16 @@ whose flow needs cookies fails until a built-in profile for it allows
 them. Examples are a challenge page, or a download behind a session
 redirect.
 
+A header name matches after its ASCII case is folded and every byte
+other than a letter or a digit is read as `-`, as for the method
+overrides of S07-16-tls-and-tunnels. So `x-api-key` and `X.Api.Key`
+go as `X-Api-Key` does. Each removal is logged with the header's name
+and the rule `credential-header-removed`.
+
+The request form drops a field a `Connection` names, trailers, and
+an absolute-form target's userinfo before this step. A credential
+there doesn't go upstream, and isn't logged or reported as a finding.
+
 #### Parameters
 
 A request with a credential parameter that the profile names is
@@ -174,6 +184,11 @@ Names are compared after percent-decoding and JSON string decoding,
 with the profile's case rule. A repeated or empty occurrence counts,
 and so does the name followed by `[` (`private_token[]`).
 
+Until this scan is in place (I895), every request to a host whose
+profile names parameters is refused with a `403` and the rule
+`http-step-missing`. A host whose profile has no table of named places
+always gets a `500` with that rule.
+
 #### Injection and findings
 
 If the host has a credential binding, the binding's credential is then
@@ -188,8 +203,15 @@ injected (S09-policy-credentials-audit).
 A removed value can be neither a placeholder the guest was given nor
 the binding's fixed public value. That means the guest holds a
 credential from somewhere else. It is a detection finding
-(S09-policy-credentials-audit), with the scheme and the header or
-parameter name. Findings are rate-limited per VM.
+(S09-policy-credentials-audit) with the rule `guest-credential-found`,
+the header or parameter name, and for `Authorization` and
+`Proxy-Authorization` the scheme. Findings are rate-limited per VM
+and header name.
+
+The scheme is the value's first token, logged only when `wb-proxyd`
+lists that scheme and as `unlisted` otherwise, since a value with no
+scheme starts with the credential itself. An empty value is removed
+without a finding.
 
 Git LFS isn't in the git hosting profile (S08-workspace-and-git, "Out
 of scope"). On a host the user allows for it, LFS hands the client a
@@ -207,10 +229,15 @@ these headers from the response before it reaches the guest:
 - `X-OAuth-Scopes`, `X-Accepted-OAuth-Scopes` and `X-OAuth-Client-Id`,
   which describe the injected credential.
 
+They go from the trailers too. `wb-proxyd` sends the guest no trailer over
+HTTP/1.1, but the step still reads them to log each removal. A field a
+`Connection` names is dropped before the step, without a record.
+
 Each removal is logged with the header's name, never the value
-(SEC10-audit). For a cookie the log also names the cookie. The rule is
-`set-cookie-bound-host` for cookies, and
-`credential-header-bound-host` for the others.
+(SEC10-audit). For a cookie the log also names the cookie: the bytes
+before its first `=`, or none when it has no `=`, since some clients
+read those bytes as the cookie's value. The rule is `set-cookie-bound-host`
+for cookies, and `credential-header-bound-host` for the others.
 
 #### Named places
 

@@ -3,9 +3,9 @@
 **Purpose:** How guest images are built, how VMs are kept warm, how
 projects and sessions map onto guests, and what `wb-guestd` does.
 
-**Requirements:** FR02-any-repo, FR05-parallel-sessions to FR07-toolchain-manifest, FR11-port-forward to FR14-ephemeral, SEC01-separate-kernel, SEC02-no-host-fs-share, SEC08-proj-isolation, SEC11-root-gains-nothing, SEC13-bounded-resources, SEC15-no-guest-disk-mount, NFR01-startup to NFR05-two-macos-vms.
+**Requirements:** FR02-any-repo, FR05-parallel-sessions to FR07-toolchain-manifest, FR11-port-forward to FR14-ephemeral, SEC01-separate-kernel, SEC02-no-host-fs-share, SEC04-no-guest-secrets, SEC08-proj-isolation, SEC11-root-gains-nothing, SEC13-bounded-resources, SEC15-no-guest-disk-mount, NFR01-startup to NFR05-two-macos-vms.
 
-**Tests:** C09-guest-and-sessions, C11-host-daemons, C06-model-api
+**Tests:** C09-guest-and-sessions, C11-host-daemons, C06-model-api, C08-git
 
 Briefs: B16-warm-start, B20-guest-xcode, B42-trust-placement,
 B43-vm-slot-admission, B45-claude-in-guest, B46-session-lifecycle,
@@ -40,6 +40,7 @@ in S12-platforms.
 | S06-15-xcode-disk | How the host builds the read-only Xcode disk under the `wb-diskfmt` shim, and what the build records |
 | S06-16-base-layer | The minimal base: Apple's Command Line Tools from the host, and the toolchain user |
 | S06-17-named-images | Named images built from recipes: the recipe VM, its network, sealing and provenance |
+| S06-18-secret-scanner | The secret scanner of the image seal and the carry-ins: gitleaks' rules in Wraith Box's own matcher, what it reports, and its bounds |
 
 ## Out of scope
 

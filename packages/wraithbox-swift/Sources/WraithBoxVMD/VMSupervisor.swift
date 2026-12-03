@@ -60,6 +60,10 @@ public enum VMRule: String, Sendable, CaseIterable {
     /// A Start whose `mac_address` isn't six bytes of a locally
     /// administered unicast address.
     case macInvalid = "vmd-mac-invalid"
+    /// A Start in the layer slot whose `mac_address` isn't empty. The
+    /// layer VM has no network device (S04-04-vm-processes,
+    /// "`wb-vmd-layer`"; SEC05-default-deny).
+    case layerNetworkRefused = "vmd-layer-network-refused"
     /// The packet transport's socketpair couldn't be made or set up
     /// (S07-02-packet-path, "Packet transport").
     case networkFailed = "vm-network-failed"
@@ -221,7 +225,7 @@ public final class VMSupervisor {
                 .alreadyRunning, .failedPrecondition, "the VM is \(status.state.rawValue)")
         }
         try checkNewGeneration(generation)
-        let mac = try MACAddress(validating: macAddress)
+        let mac = try MACAddress(start: macAddress, slot: slot)
         var request = try bootRequest(cpuCount: cpuCount, memoryMiB: memoryMiB, mac: mac)
         let password = provisioning ? try readPassword() : nil
         // The bytes are wiped once the framework call has returned.

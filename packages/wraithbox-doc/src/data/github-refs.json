@@ -1894,7 +1894,7 @@
 	},
 	"306": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "S06-vm-lifecycle, S08-workspace-and-git, S14-claude-in-guest: the secret scanner",
 		"summary": "Three places scan for secrets with \"the secret scanner of the image seal\", and no spec says what that scanner is:"
 	},
@@ -3454,7 +3454,7 @@
 	},
 	"565": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "registry-publish refuses npm audit's bulk advisory POST",
 		"summary": "Review of #561 (#501) found that the registry-publish built-in deny refuses every method other than GET, HEAD and OPTIONS on a registry host."
 	},
@@ -4004,7 +4004,7 @@
 	},
 	"656": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: maintenance VM admission and the lend of the isolated VM's slot",
 		"summary": "Package IMG.2 of docs/implementation-plan.md, part 3 of 5 (IMG.2c)."
 	},
@@ -4136,7 +4136,7 @@
 	},
 	"678": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-vmd-layer: serve the layer slot, with no network device and no install rules",
 		"summary": "Package IMG.7 of docs/implementation-plan.md, part 3 of 5 (IMG.7c)."
 	},
@@ -4244,7 +4244,7 @@
 	},
 	"696": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Risky-path flagger: the matching rules in S08-09 and the Go flagger, with fuzz properties",
 		"summary": "Package M4.5 of docs/implementation-plan.md, part 1 of 3 (M4.5a)."
 	},
@@ -4845,7 +4845,7 @@
 	},
 	"796": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd: a kept wildcard set over-counted by one ends wb-proxyd when the budget is at its maximum",
 		"summary": "Found by the security review of #795 (finding F3, round 1)."
 	},
@@ -5286,7 +5286,7 @@
 	},
 	"868": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Probe whether installer refuses a CLT package with changed files under a kept signature",
 		"summary": "S17-06-command-line-tools, \"The trust base\" (from #150): wb-guestd checks Apple's signature over a Command Line Tools package's table of contents with pkgutil --check-signature, then installs it with installer."
 	},
@@ -5406,7 +5406,7 @@
 	},
 	"888": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: the program shell: start descriptors, descriptor limit, compiled-in profile and control loop (M3.12c, part 1 of 6)",
 		"summary": "Split from #512 (maintainer, 2026-11-30)."
 	},
@@ -5442,7 +5442,7 @@
 	},
 	"894": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: remove credential headers from guest requests and from responses on hosts with a binding (M3.6d, part 1 of 2)",
 		"summary": "Package M3.6d of docs/implementation-plan.md, part 1 of 2."
 	},
@@ -5610,7 +5610,7 @@
 	},
 	"922": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-guestd: check wbadmin's enable, reset and disable on a VM, the old #154 (IMG.4b, part 1 of 2)",
 		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4b part 1 of 2."
 	},
@@ -5802,13 +5802,13 @@
 	},
 	"954": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Campaign 2026-12-01 (V1-M3-network-floor, lane mac)",
 		"summary": "/campaign 5 --lane mac --vm-slots 2 --hours 10 --usd 300 --issues 40 --prs 40"
 	},
 	"955": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "Train 954: Campaign 2026-12-01 (V1-M3-network-floor, lane mac)",
 		"summary": "Train of campaign #954 (V1-M3-network-floor, lane mac)."
 	},
@@ -5826,7 +5826,7 @@
 	},
 	"958": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "fix(app): fail app:bundle where the tools disk goes wrong",
 		"summary": "The app bundle build could put a guest tools disk into the app that the final check then found empty: no guest agent, no root helper, no version stamp."
 	},
@@ -5874,7 +5874,7 @@
 	},
 	"966": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(go): add the risky-path flagger with its S08-09 matching rules",
 		"summary": "Returned work can change files that the host or CI runs on its own, so wb diff and the session summary will flag those paths for the user to read first."
 	},
@@ -5958,7 +5958,7 @@
 	},
 	"980": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: bound a relay's write upstream once its stream socket's writes are shut",
 		"summary": "In that state, if the guest has filled the relay toward an upstream that doesn't read, the relay blocks in its write upstream, and wb-netd's close of the socket isn't seen."
 	},
@@ -5976,7 +5976,7 @@
 	},
 	"983": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "hostd: record a VM's stop before giving its slot back in abortStart and Stop",
 		"summary": "Two low-severity audit ordering gaps in internal/hostd/vm, found by the security review of #978 (#815)."
 	},
@@ -5997,5 +5997,191 @@
 		"state": "merged",
 		"title": "fix(go): wait for hostservice test handlers before cleanup",
 		"summary": "A host-service test sometimes failed after its checks passed, because removing the test's temporary directory found a file that had just appeared in it."
+	},
+	"987": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S08-09: flag an embedded bare repository in returned work",
+		"summary": "Found by the security review of #966 (finding F7, round 1), and outside #696's scope: #696 fixed the list of rules, and this adds one."
+	},
+	"988": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S08-09: more files and fields the host runs, from the reviews of the risky-path flagger",
+		"summary": "Found by the code review (finding F5) and the security review (finding F9) of #966, round 1, and outside #696's scope: #696 decided the extent of the list of named files in S08-09-risky-changes."
+	},
+	"989": {
+		"kind": "issue",
+		"state": "open",
+		"title": "fix(go): riskpath misses names of rules below the target of a changed link",
+		"summary": "The risky-path flagger (internal/riskpath, S08-09-risky-changes, #696) doesn't look below the target of a changed link for the names of rules."
+	},
+	"990": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Risky-path flagger: design the link and limit rules from the open review findings of #966",
+		"summary": "The findings that four review rounds of #966 left open in the risky-path flagger (internal/riskpath, S08-09-risky-changes, #696)."
+	},
+	"991": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Campaign 2026-12-02 (V1-M3-network-floor, lane mac)",
+		"summary": "/campaign 6 --lane mac --vm-slots 2 --hours 8 --usd 300 --issues 40 --prs 40"
+	},
+	"992": {
+		"kind": "pr",
+		"state": "open",
+		"title": "Train 991: Campaign 2026-12-02 (V1-M3-network-floor, lane mac)",
+		"summary": "Train of campaign #991."
+	},
+	"993": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Test that wb-guestd refuses a CLT package with a changed Bom under a kept signature",
+		"summary": "I868 found that installer on macOS 27.2 (26B123) installs a Command Line Tools package whose Bom changed under a kept table of contents and signature."
+	},
+	"994": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): S17-06 trust base records the installer probe of a tampered CLT package",
+		"summary": "We tested in a throwaway macOS VM whether Apple's installer rejects a Command Line Tools package when someone changes the files inside it but keeps the signed table of contents."
+	},
+	"995": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(swift): serve the layer slot in wb-vmd, with no network device",
+		"summary": "wb-vmd now serves the layer slot that the Claude Code layer build will boot its parent clone in."
+	},
+	"996": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(hostd): lend the isolated VM's slot to a maintenance VM",
+		"summary": "The host daemon's VM manager can now lend the isolated VM's slot to a maintenance VM such as the image build, so that a third macOS VM never runs."
+	},
+	"997": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: Stop admits a session in the window before it moves the slot to stopping",
+		"summary": "Manager.Stop reads the session registry before it takes the manager's lock and moves the slot to stopping (packages/wraithbox-go/internal/hostd/vm/stop.go:60-67)."
+	},
+	"998": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-vmd: refuse inherited descriptors above the slot's highest",
+		"summary": "wb-vmd checks only descriptor 5 among the inherited descriptors (packages/wraithbox-swift/Sources/WraithBoxVMD/StartInterface.swift:66)."
+	},
+	"999": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Bind the CLT product's packages by identifier, not only by Apple's signature",
+		"summary": "S06-16-base-layer accepts any package whose pkgutil --check-signature status is signed Apple Software with the pinned chain and root."
+	},
+	"1000": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-vmd: test the deny probe of a running wb-vmd-layer",
+		"summary": "The security review of #995 (round 1) showed it can run without a VM."
+	},
+	"1001": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: late accounting writes over-count its wildcard set past the one name the budget cap leaves",
+		"summary": "What happens."
+	},
+	"1002": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(go): cap the wildcard budget at 65,534 so a one-name over-count fits",
+		"summary": "The largest wildcard budget a user can set drops by one, from 65,535 names to 65,534."
+	},
+	"1003": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(proxyd): bound a relay's writes upstream with upstream-write-timeout",
+		"summary": "A relay that copies the guest's bytes to an upstream server could block forever when that server stopped reading."
+	},
+	"1004": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): S06-18 secret scanner over gitleaks' vendored rules",
+		"summary": "The design now names the secret scanner that the image seal and both carry-ins share."
+	},
+	"1005": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: bound the TLS writes an inspected upstream causes during a response read",
+		"summary": "Follow-up of #980, from the security review of #1003 (finding F1, round 1)."
+	},
+	"1006": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): registry-publish refuses npm's advisory POST on purpose, the guest turns npm audit off",
+		"summary": "The proxy refuses every method other than GET, HEAD, and OPTIONS on a package registry, and that includes npm's bulk advisory POST, which only reads."
+	},
+	"1007": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(hostd): accept a VM's stop record before its run can end",
+		"summary": "When a VM stops, its audit stop records now always land in the log before anything the slot's next run writes."
+	},
+	"1008": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): remove guest credential headers, and credential response headers on bound hosts",
+		"summary": "The egress proxy now strips credentials the guest sends on every inspected host: Authorization, Proxy-Authorization and Cookie always, plus the extra headers a host's profile names, such as x-api-key on the model API…"
+	},
+	"1009": {
+		"kind": "pr",
+		"state": "open",
+		"title": "build(prose): leave the vendored secret scanner rules out of cspell",
+		"summary": "The secret scanner vendors gitleaks' rule file byte for byte at a pinned commit, and a test fails on any edit to it."
+	},
+	"1010": {
+		"kind": "pr",
+		"state": "open",
+		"title": "feat(go): secret scanner matcher over gitleaks' vendored rules",
+		"summary": "This adds the secret scanner's matcher: a pure Go package that checks one file's content and path against gitleaks' default rules, vendored at a pinned commit with a check that the file wasn't edited."
+	},
+	"1011": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S07-08: decide whether a guest Cookie sent back to an unbound host is a credential finding",
+		"summary": "The credential-header step from #894 (PR #1008) counts every non-empty Cookie value the guest sends as a guest-credential-found finding, as S07-08-requests-and-credentials says: a removed value that no one gave the…"
+	},
+	"1012": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "test(guestd): check wbadmin's enable, reset and disable in a guest",
+		"summary": "At first contact the guest agent, as root, turns the guest admin account on, resets its password with both passwords fed through standard input, and turns it off again."
+	},
+	"1013": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-netd: a missing start descriptor passes on another channel's duplicate",
+		"summary": "Found while building #888 (wb-proxyd's start interface)."
+	},
+	"1014": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): the program shell: start descriptors, descriptor limit, compiled-in profile and control loop",
+		"summary": "The egress proxy is now a real program instead of a placeholder."
+	},
+	"1015": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd audit writer: a failed write then a failed sync writes a record twice",
+		"summary": "From the security review of #1007 (F1, low, fold), found while testing #983's fail-closed path."
+	},
+	"1016": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Flaky on Windows: TestC02HTTP1WebSocketUpstreamNotReading/guest_closes_true ends with close, not reset",
+		"summary": "TestC02HTTP1WebSocketUpstreamNotReading/guest_closes_true in packages/wraithbox-go/internal/proxyd/http1 failed once on the Windows Go leg of #1014 (which doesn't change that package) and passed on a rerun of the…"
+	},
+	"1017": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: TestC11LendStopsIdleIsolatedCold fails on Windows, the isolated run didn't end once",
+		"summary": "Train CI run 47036197846 on train/991 (head 0a0c452f, a docs-only commit on top of e39570b0, which passed) failed in the Windows Go leg:"
 	}
 }

@@ -95,6 +95,27 @@ const (
 	// RuleDataDiskFailed: the data disk step failed without a rule of
 	// its own.
 	RuleDataDiskFailed Rule = "data-disk-failed"
+	// RuleMaintenanceSessions: a lend of the isolated slot while the
+	// isolated VM has a live session, a debug shell or an open `wb vm
+	// admin` connection (S06-07-slot-admission, "Refusals").
+	RuleMaintenanceSessions Rule = "maintenance-vm-sessions"
+	// RuleMaintenanceRunning: a lend while another maintenance VM holds
+	// the isolated slot.
+	RuleMaintenanceRunning Rule = "maintenance-vm-running"
+	// RuleSlotLent: a start of the isolated VM while a maintenance VM
+	// holds its slot (S06-07-slot-admission, "The lent slot is
+	// reserved").
+	RuleSlotLent Rule = "vm-slot-lent"
+	// RuleLendUnchecked: a lend while the Sessions or the
+	// AdminConnections hook is missing, so the manager can't tell that
+	// the isolated VM is free.
+	RuleLendUnchecked Rule = "slot-lend-unchecked"
+	// RuleSlotLend is logged and recorded, never returned: the rule of
+	// an accepted lend, and of the cold stop it makes.
+	RuleSlotLend Rule = "slot-lend"
+	// RuleSlotReturn is logged, never returned: the rule of a lease's
+	// return.
+	RuleSlotReturn Rule = "slot-return"
 	// RuleStart is recorded, never returned: the rule of an accepted
 	// start in its audit records.
 	RuleStart Rule = "vm-start"
@@ -130,8 +151,16 @@ type Refusal struct {
 	// Running lists the VMs Wraith Box runs, for
 	// vm-limit-other-software.
 	Running []Status
-	// Sessions lists the live sessions, for vm-live-sessions.
+	// Sessions lists the live sessions, for vm-live-sessions and
+	// maintenance-vm-sessions.
 	Sessions []Session
+	// Admin lists the open `wb vm admin` connections, for
+	// maintenance-vm-sessions.
+	Admin []AdminConnection
+	// Owner is the maintenance VM the refusal is about, such as "image
+	// build 7": the one that holds the slot for maintenance-vm-running
+	// and vm-slot-lent. Empty when none.
+	Owner string
 
 	err error
 }
@@ -208,6 +237,8 @@ var ownRules = map[Rule]bool{
 	RuleGenerationInvalid: true, RuleGenerationStale: true, RuleLimitOtherSoftware: true, RuleProviderFailed: true,
 	RuleGuestPort: true, RuleStartTimeout: true, RuleStoppedUnexpectedly: true,
 	RuleResetting: true, RuleDataDiskFailed: true, RuleStart: true, RuleStop: true,
+	RuleMaintenanceSessions: true, RuleMaintenanceRunning: true, RuleSlotLent: true,
+	RuleSlotLend: true, RuleSlotReturn: true, RuleLendUnchecked: true,
 }
 
 // foreignPrefixes are the rule prefixes of the data disk steps and of
@@ -297,8 +328,9 @@ func isRuleName(s string) bool {
 // framework's limit of running VMs. Wraith Box counts only its own VMs,
 // so the other one runs outside it. The manager doesn't retry, and
 // doesn't stop a VM of its own (S06-07-slot-admission, "Other
-// software").
-func limitRefusal(base *Refusal, running []Status) *Refusal {
+// software"). what names the VM that didn't start, such as "the work
+// VM".
+func limitRefusal(base *Refusal, running []Status, what string) *Refusal {
 	ours := "Wraith Box runs no other VM."
 	if len(running) > 0 {
 		names := make([]string, len(running))
@@ -310,7 +342,7 @@ func limitRefusal(base *Refusal, running []Status) *Refusal {
 	r := *base
 	r.Rule = RuleLimitOtherSoftware
 	r.Running = running
-	r.Message = fmt.Sprintf("the %s VM can't start: macOS runs at most two macOS VMs, and a macOS VM outside Wraith Box holds a slot. %s Quit the other VM, then start the %s VM again.",
-		base.Slot, ours, base.Slot)
+	r.Message = fmt.Sprintf("%s can't start: macOS runs at most two macOS VMs, and a macOS VM outside Wraith Box holds a slot. %s Quit the other VM, then start %s again.",
+		what, ours, what)
 	return &r
 }

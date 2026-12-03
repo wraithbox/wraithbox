@@ -40,7 +40,7 @@ func (h *Handler) pass(st *stream, first firstBytes) {
 	if !ok {
 		return
 	}
-	r := &relay{h: h, st: st, up: up}
+	r := h.newRelay(st, up)
 	if !r.sendHello(first.buf[:first.n], entry) {
 		return
 	}
@@ -51,8 +51,8 @@ func (h *Handler) pass(st *stream, first firstBytes) {
 	}
 	rest := append([]byte(nil), first.buf[first.n:]...)
 	r.run(
-		func() error { return r.checkedCopy(up, st.conn, &r.toUpstream, rest, p.nextClient) },
-		func() error { return r.checkedCopy(st.conn, up, &r.toGuest, nil, p.nextServer) },
+		func() error { return r.checkedCopy(r.up, st.conn, &r.toUpstream, rest, p.nextClient) },
+		func() error { return r.checkedCopy(st.conn, r.up, &r.toGuest, nil, p.nextServer) },
 	)
 }
 

@@ -24,8 +24,7 @@ The boundary check sees a host and port in `audit` as the whole host
 on that port, every method and path. So it passes only when the
 boundary allows every one (S09-01-policy-files, "Audit as the whole host").
 
-The built-in profiles are git hosting, model API and package
-registries.
+The built-in profiles are git hosting, model API, and package registries.
 
 #### Covered hosts
 
@@ -84,8 +83,7 @@ denies with `git-create-denied` (S07-19-request-decisions).
 GraphQL mutations are denied unless the operation name is allowlisted.
 This operation filter applies to every request to the GraphQL endpoint
 of a built-in host, whatever the source of the rule that allows it. A
-user or repository rule on that endpoint is a load error
-(S09-02-precedence).
+user or repository rule on that endpoint is a load error (S09-02-precedence).
 
 The prover can't model GraphQL rules. The boundary check sees each one
 as `POST` to its GraphQL path on its host. The boundary then limits
@@ -170,8 +168,7 @@ No policy file can allow a `POST` to a path that starts with the string
 - *Methods.* X01-model-credential recorded paths, not methods.
   `/v1/messages` and `/api/eval/` are allowed for `POST`, the others for
   `GET` and `HEAD`.
-- *Parts.* The profile has one part, `model`, with every allow rule
-  above.
+- *Parts.* The profile has one part, `model`, with every allow rule above.
 
 #### package registries
 
@@ -189,9 +186,12 @@ Metadata and downloads only. Publish and upload endpoints are denied.
     (X22-no-guest-credentials);
   - `formulae.brew.sh` read-only.
 
-Every method other than `GET`, `HEAD` and `OPTIONS` on a registry host
-is refused with `registry-publish`, whatever rule allows it. A request
-to `ghcr.io/token` is refused with `registry-token`.
+Every method other than `GET`, `HEAD`, and `OPTIONS` on a registry host
+is refused with `registry-publish` (SEC05-default-deny), whatever rule allows
+it. It goes by method: no list of read-only `POST` paths exists for each
+registry, and I565 rejected keeping one. So npm's bulk advisory `POST` is
+refused on purpose, and the guest turns npm's audit off (S06-01-image-layers,
+"npm's audit"). A request to `ghcr.io/token` is refused with `registry-token`.
 
 ### Deciding a request
 

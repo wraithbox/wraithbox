@@ -14,7 +14,7 @@
 // - at most 64 ports per endpoint, each 1 to 65535, none twice;
 // - at most 256 pass hosts, 256 raw TCP entries, 64 parts off, and 64
 //   projects of at most 64 repositories each;
-// - a wildcard budget of at most 65535;
+// - a wildcard budget of at most 65534;
 // - rule names of 1 to 128 bytes, reasons of 1 to 256, repositories of
 //   1 to 2048, and profile, kind and part names of 1 to 64, all
 //   printable ASCII (S09-01-policy-files, "Strings");
@@ -289,7 +289,7 @@ type EffectivePolicy struct {
 	// At most 256.
 	RawTcp []*RawTcpEntry `protobuf:"bytes,4,rep,name=raw_tcp,json=rawTcp,proto3" json:"raw_tcp,omitempty"`
 	// The new names the VM may resolve under wildcards in an active
-	// period (S07-03-dns, "Wildcard budget"). At most 65535. 0 allows
+	// period (S07-03-dns, "Wildcard budget"). At most 65534. 0 allows
 	// none.
 	WildcardBudget uint32 `protobuf:"varint,5,opt,name=wildcard_budget,json=wildcardBudget,proto3" json:"wildcard_budget,omitempty"`
 	// At most 64.

@@ -181,8 +181,8 @@ descriptor the `wb-netd`s of all VM slots can make it hold at once. Per
 slot that is its hand-off socket, three for each stream (`DescriptorsPerStream`),
 one for each message read but not yet decided under S07-05-stream-hand-off ("Caps"),
 and the most descriptors one message holds (S07-05-stream-hand-off, "Message form").
-A margin in code covers its own. If it can't, it logs `proxyd-descriptor-limit` and
-exits, as `wb-netd` does for a failed start check (S04-09-netd-start). So
+A margin covers its own (S04-13-proxyd-start, "Descriptor limit"). If it can't, it logs
+`proxyd-descriptor-limit` and exits, as `wb-netd` does for a failed start check. So
 one VM at its caps can't make the other's records arrive at a full
 descriptor table.
 
@@ -218,11 +218,11 @@ Each stream's socket is bounded in time where it can stall:
   half-closes it for the guest's FIN. A raw or pass relay also waits for `wb-netd`'s
   close while it doesn't read the socket, and drops the bytes not yet relayed
   (S12-01-platform-interfaces, "Socket hang-up"). When the wait fails, it resets the stream.
+- Each write of a raw, pass or WebSocket relay upstream has a deadline in code. When it passes,
+  `wb-proxyd` resets the stream and closes upstream (`upstream-write-timeout`), with `wb-netd`'s end open or closed (I980).
 
-A stream isn't bounded in time while neither side sends, or while a raw or pass relay's
-write blocks after upstream ended. Inspected streams have their own timeouts, but an
-inspected host's WebSocket relay has no write bound upstream (I980). Such a stream holds
-its place under S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
+A stream isn't bounded in time while neither side sends, and holds its place under S07-05-stream-hand-off ("Caps") and S07-02-packet-path ("Per-VM caps").
+An inspected TLS 1.3 upstream can still hold one: `crypto/tls` answers its KeyUpdate inside a read of a response body, with no bound on that write (I1005).
 
 ### Audit
 
@@ -236,7 +236,7 @@ is queued before the bytes it allows are forwarded.
 | Process | Rules it records |
 |---|---|
 | `wb-netd` | `handoff-send-failed`, `handoff-unavailable`, `handoff-socket-refused`, `stream-refused`, `stream-reset`, `guest-write-timeout`, `guest-write-failed`, `proxyd-stream-read-failed`, `handoff-socket-ended`, `proxyd-message-refused` |
-| `wb-proxyd` | `handoff-socket-refused`, `name-report-refused`, `stream-handoff-refused`, `fdchan-fd-table-full`, `address-conflict`, `stream-write-timeout`, `stream-hangup-wait-failed`, `stream-end-unrecorded`, and each rule of "Closing a socket" |
+| `wb-proxyd` | `handoff-socket-refused`, `name-report-refused`, `stream-handoff-refused`, `fdchan-fd-table-full`, `address-conflict`, `stream-write-timeout`, `upstream-write-timeout`, `stream-hangup-wait-failed`, `stream-end-unrecorded`, and each rule of "Closing a socket" |
 | `wb-hostd` | `proxyd-setup-failed`, `handoff-netd-ended`, `handoff-proxyd-ended`, `handoff-end-timeout`, `handoff-end-read-timeout`, `proxyd-records-lost` |
 
 `wb-hostd` writes its own decisions to the audit log itself. Some rules go only to the

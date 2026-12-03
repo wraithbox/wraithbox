@@ -110,13 +110,35 @@ system trust store. `wb-guestd` checks Apple's signature over the
 table of contents against a compiled-in Apple root before it installs
 anything (S06-16-base-layer, "Apple's signature").
 
-One property is still to be verified (I868): a package
-whose files were changed, with its table of contents and signature
-kept, fails `installer`. The table of contents holds the checksum of
-every file in the package. If `installer` checks them, a compromised
-`wb-download` or catalog can pick an older Apple package, which the
-floor bounds, but can't change one. If it doesn't, `wb-guestd` checks
-each file against the table of contents before the install.
+The table of contents holds the checksum of every file in the
+package, and `pkgutil --check-signature` refuses a package in which a
+file no longer matches its checksum. A compromised `wb-download` or
+catalog can still pick an older Apple package. The floor bounds how old
+only for `CLTools_Executables.pkg`, because step 5 of S06-16-base-layer,
+"The Command Line Tools", checks that one receipt. I868 verified the
+refusal on macOS 27.2 (26B123), with packages of product `142-50405`
+whose header, table of contents and signature were kept:
+
+- `pkgutil --check-signature` reports `package is invalid (checksum
+  did not verify)` and exits 1 when one file of the package changed,
+  whether `PackageInfo`, `Bom` or `Payload`. `wb-guestd` refuses that
+  status with `clt-signature-invalid`.
+- `installer` alone refuses a changed `PackageInfo` or `Payload`, and
+  installs a package whose `Bom` was changed. The signature check
+  catches the `Bom` change too, so it runs before any install
+  (S06-16-base-layer, "The Command Line Tools", step 3), and
+  `wb-guestd` doesn't check the files itself.
+- The review of PR994 saw `pkgutil --check-signature` refuse a changed
+  `Scripts` in `CLTools_Executables.pkg`, and a changed
+  bzip2-compressed `Bom` in an older SDK package, on macOS 27.2.1
+  (26B131), without running `installer`. Whether `installer` alone
+  refuses a changed `Scripts` isn't known.
+
+`CLTools_macOS_SDK.pkg` and `CLTools_SwiftBackDeploy.pkg`, the
+packages probed, store their files without compression in the archive.
+Each `Payload` is a stream of xz chunks without an integrity check of
+their own, so the archive's checksum is the only check on the bytes
+`installer` unpacks.
 
 ### Bounds
 

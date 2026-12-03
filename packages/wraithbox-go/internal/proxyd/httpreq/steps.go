@@ -23,19 +23,23 @@ type BodyStep interface {
 	Body(req *Request, body io.Reader) io.Reader
 }
 
-// ResponseStep changes the header fields of each response before it
-// goes to the guest, such as removing the credential headers of a host
-// with a binding (S07-08-requests-and-credentials, "Credential headers
-// in responses").
+// ResponseStep changes the fields of each response before they go to
+// the guest, such as removing the credential headers of a host with a
+// binding (S07-08-requests-and-credentials, "Credential headers in
+// responses"). Response takes the header fields, and Trailer the
+// trailer fields once the body has ended. A reader that sends no
+// trailers to the guest, such as HTTP/1.1's, still passes them to
+// Trailer, so the step sees and logs each field it would remove.
 type ResponseStep interface {
 	Response(req *Request, h http.Header)
+	Trailer(req *Request, h http.Header)
 }
 
 // Steps are the steps of S07-08-requests-and-credentials, "Order of the
 // steps", which every request passes in this order:
 //
 //  1. canonicalize, which this package does;
-//  2. RemoveCredentials (M3.6d);
+//  2. RemoveCredentials (internal/proxyd/credstrip);
 //  3. the checks on the head: the transfer coding, which this package
 //     does, then HeadChecks (the placeholder scan and
 //     `model-content-encoding`, M4.10);

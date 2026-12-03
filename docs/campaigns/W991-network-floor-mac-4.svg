@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 905" role="img" aria-label="The components the train touches. On the host, wb-proxyd changed in code three times: its HTTP steps remove the guest's credential headers, its relays bound each write upstream, and the program now confines itself, checks descriptors 2 to 5 and raises its descriptor limit, though wb-hostd doesn't start it yet. wb-hostd changed in code: the VM manager lends the isolated slot to a maintenance VM and writes a stop's audit record with its decision. The wildcard budget is capped at 65,534. wb-vmd serves the layer slot with no network device. The carry-ins in wb changed in spec. The secret scanner's matcher is open beside the train. Defects were found in the audit writer, in wb-netd's start descriptors, and in wb-proxyd's TLS reads. In the guest VM, wb-guestd changed in tests only, the seal's secret scan is newly designed, and the Command Line Tools install changed in spec. On the internet, upstream hosts and Apple's software CDN are unchanged, and the package registries changed in spec.">
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; }
+.box { fill: #ffffff; stroke: #77767b; stroke-width: 1.5; }
+.change-code { fill: #fde7c4; stroke: #c64600; stroke-width: 2.5; }
+.change-spec { fill: #e8eef8; stroke: #1c71d8; stroke-width: 2; }
+.change-new { fill: #e6f4ea; stroke: #26a269; stroke-width: 2; stroke-dasharray: 7 4; }
+.change-open { fill: #f6f5f4; stroke: #77767b; stroke-width: 2; stroke-dasharray: 3 3; }
+.change-bug { fill: #fbe3e4; stroke: #c01c28; stroke-width: 2.5; }
+.region { fill: none; stroke: #9a9996; stroke-width: 1.5; }
+.boundary { fill: none; stroke: #c01c28; stroke-width: 2; stroke-dasharray: 6 4; }
+.edge { fill: none; stroke: #5e5c64; stroke-width: 1.5; }
+.arrow { fill: #5e5c64; }
+.label { fill: #242428; font-weight: 600; }
+.note { fill: #3d3846; font-size: 12.5px; }
+.region-label { fill: #5e5c64; font-size: 13px; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+.box { fill: #343437; stroke: #9a9996; }
+.change-code { fill: #4a3214; stroke: #ffa348; }
+.change-spec { fill: #1f2d42; stroke: #62a0ea; }
+.change-new { fill: #1d3a28; stroke: #57e389; }
+.change-open { fill: #2e2e31; stroke: #9a9996; }
+.change-bug { fill: #4a1e22; stroke: #ff7b7b; }
+.region { stroke: #77767b; }
+.boundary { stroke: #ff7b7b; }
+.edge { stroke: #c0bfbc; }
+.arrow { fill: #c0bfbc; }
+.label { fill: #ffffff; }
+.note { fill: #deddda; }
+.region-label { fill: #c0bfbc; }
+}
+</style>
+<defs>
+<marker id="w991-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z" /></marker>
+</defs>
+<rect class="region" x="15" y="30" width="725" height="615" rx="10" />
+<text class="region-label" x="30" y="52">host, runs as the user</text>
+<rect class="region" x="760" y="30" width="225" height="615" rx="10" />
+<text class="region-label" x="775" y="52">internet</text>
+<rect class="boundary" x="15" y="675" width="725" height="150" rx="10" />
+<text class="region-label" x="30" y="697">macOS guest VM</text>
+<rect class="change-code" x="30" y="66" width="210" height="112" rx="6" />
+<text class="label" x="45" y="90">wb-hostd VM manager</text>
+<text class="note" x="45" y="110">lends the isolated slot</text>
+<text class="note" x="45" y="126">to a maintenance VM,</text>
+<text class="note" x="45" y="142">no caller yet,</text>
+<text class="note" x="45" y="158">905 lines with tests</text>
+<rect class="change-code" x="272" y="66" width="210" height="112" rx="6" />
+<text class="label" x="287" y="90">wb-hostd stop records</text>
+<text class="note" x="287" y="110">a stop's audit record is</text>
+<text class="note" x="287" y="126">written with its decision,</text>
+<text class="note" x="287" y="142">under the manager's lock,</text>
+<text class="note" x="287" y="158">235 lines with tests</text>
+<rect class="change-code" x="515" y="66" width="210" height="112" rx="6" />
+<text class="label" x="530" y="90">wb-proxyd HTTP steps</text>
+<text class="note" x="530" y="110">remove the guest's</text>
+<text class="note" x="530" y="126">credential headers, and</text>
+<text class="note" x="530" y="142">bound hosts' cookies,</text>
+<text class="note" x="530" y="158">1,341 lines with tests</text>
+<rect class="change-code" x="30" y="216" width="210" height="112" rx="6" />
+<text class="label" x="45" y="240">wb-vmd</text>
+<text class="note" x="45" y="260">serves the layer slot</text>
+<text class="note" x="45" y="276">with no network device,</text>
+<text class="note" x="45" y="292">refuses a MAC address,</text>
+<text class="note" x="45" y="308">224 lines with tests</text>
+<rect class="change-open" x="272" y="216" width="210" height="112" rx="6" />
+<text class="label" x="287" y="240">secret scanner</text>
+<text class="note" x="287" y="260">not merged: the matcher</text>
+<text class="note" x="287" y="276">over gitleaks' rules,</text>
+<text class="note" x="287" y="292">2,622 lines with tests,</text>
+<text class="note" x="287" y="308">3,209 lines of rules</text>
+<rect class="change-code" x="515" y="216" width="210" height="112" rx="6" />
+<text class="label" x="530" y="240">wb-proxyd relays</text>
+<text class="note" x="530" y="260">a write upstream gets</text>
+<text class="note" x="530" y="276">90 s, a WebSocket's 30 s,</text>
+<text class="note" x="530" y="292">then the stream is reset,</text>
+<text class="note" x="530" y="308">347 lines with tests</text>
+<rect class="change-bug" x="30" y="366" width="210" height="112" rx="6" />
+<text class="label" x="45" y="390">wb-hostd audit writer</text>
+<text class="note" x="45" y="410">found: a failed write,</text>
+<text class="note" x="45" y="426">then a failed sync,</text>
+<text class="note" x="45" y="442">writes a record twice</text>
+<text class="note" x="45" y="458">(I1015)</text>
+<rect class="change-code" x="272" y="366" width="210" height="112" rx="6" />
+<text class="label" x="287" y="390">wb-hostd accounting</text>
+<text class="note" x="287" y="410">wildcard budget capped</text>
+<text class="note" x="287" y="426">at 65,534, so one name</text>
+<text class="note" x="287" y="442">counted twice fits,</text>
+<text class="note" x="287" y="458">111 lines with tests</text>
+<rect class="change-bug" x="515" y="366" width="210" height="112" rx="6" />
+<text class="label" x="530" y="390">wb-proxyd TLS reads</text>
+<text class="note" x="530" y="410">found: KeyUpdate answers</text>
+<text class="note" x="530" y="426">have no write deadline</text>
+<text class="note" x="530" y="442">and can pin a stream</text>
+<text class="note" x="530" y="458">(I1005)</text>
+<rect class="change-spec" x="30" y="516" width="210" height="112" rx="6" />
+<text class="label" x="45" y="540">wb carry-ins</text>
+<text class="note" x="45" y="560">spec: archives skipped,</text>
+<text class="note" x="45" y="576">nothing sent when the</text>
+<text class="note" x="45" y="592">secret scanner fails,</text>
+<text class="note" x="45" y="608">no code yet</text>
+<rect class="change-bug" x="272" y="516" width="210" height="112" rx="6" />
+<text class="label" x="287" y="540">wb-netd</text>
+<text class="note" x="287" y="560">found: a missing start</text>
+<text class="note" x="287" y="576">descriptor passes on</text>
+<text class="note" x="287" y="592">another's duplicate</text>
+<text class="note" x="287" y="608">(I1013)</text>
+<rect class="change-code" x="515" y="516" width="210" height="112" rx="6" />
+<text class="label" x="530" y="540">wb-proxyd program</text>
+<text class="note" x="530" y="560">confined, checks its</text>
+<text class="note" x="530" y="576">descriptors, limit 7,110,</text>
+<text class="note" x="530" y="592">not started by wb-hostd,</text>
+<text class="note" x="530" y="608">2,047 lines with tests</text>
+<rect class="box" x="775" y="66" width="195" height="262" rx="6" />
+<text class="label" x="790" y="90">upstream hosts</text>
+<text class="note" x="790" y="110">unchanged: no guest</text>
+<text class="note" x="790" y="126">credential header</text>
+<text class="note" x="790" y="142">reaches them</text>
+<text class="note" x="790" y="174">GitLab, Gitea and</text>
+<text class="note" x="790" y="190">unknown git hosts are</text>
+<text class="note" x="790" y="206">refused until the</text>
+<text class="note" x="790" y="222">parameter scan (I895)</text>
+<text class="note" x="790" y="254">one that stops reading</text>
+<text class="note" x="790" y="270">gets its stream reset</text>
+<rect class="change-spec" x="775" y="366" width="195" height="112" rx="6" />
+<text class="label" x="790" y="390">package registries</text>
+<text class="note" x="790" y="410">spec: npm's advisory</text>
+<text class="note" x="790" y="426">POST stays refused,</text>
+<text class="note" x="790" y="442">the guest turns npm's</text>
+<text class="note" x="790" y="458">audit off</text>
+<rect class="box" x="775" y="516" width="195" height="112" rx="6" />
+<text class="label" x="790" y="540">Apple software CDN</text>
+<text class="note" x="790" y="560">unchanged: CLT</text>
+<text class="note" x="790" y="576">packages pass on</text>
+<text class="note" x="790" y="592">Apple's signature,</text>
+<text class="note" x="790" y="608">identifiers open (I999)</text>
+<rect class="change-code" x="30" y="712" width="210" height="100" rx="6" />
+<text class="label" x="45" y="736">wb-guestd</text>
+<text class="note" x="45" y="756">tests only: wbadmin's</text>
+<text class="note" x="45" y="772">rotation run in a guest,</text>
+<text class="note" x="45" y="788">step 5 now checks it,</text>
+<text class="note" x="45" y="804">389 lines</text>
+<rect class="change-new" x="272" y="712" width="210" height="100" rx="6" />
+<text class="label" x="287" y="736">seal's secret scan</text>
+<text class="note" x="287" y="756">designed: the homes,</text>
+<text class="note" x="287" y="772">the prefix, /private/etc</text>
+<text class="note" x="287" y="788">and the temp folders,</text>
+<text class="note" x="287" y="804">scope open for you</text>
+<rect class="change-spec" x="515" y="712" width="210" height="100" rx="6" />
+<text class="label" x="530" y="736">CLT install</text>
+<text class="note" x="530" y="756">spec: pkgutil's check is</text>
+<text class="note" x="530" y="772">verified to refuse any</text>
+<text class="note" x="530" y="788">changed file, no install</text>
+<text class="note" x="530" y="804">code yet (I675)</text>
+<path class="edge" d="M100,180 L100,214" marker-end="url(#w991-arrow)" />
+<text class="note" x="110" y="201">VM stops, lends</text>
+<path class="edge" d="M725,122 L773,122" marker-start="url(#w991-arrow)" marker-end="url(#w991-arrow)" />
+<path class="edge" d="M725,272 L773,272" marker-start="url(#w991-arrow)" marker-end="url(#w991-arrow)" />
+<path class="edge" d="M482,572 L513,572" marker-end="url(#w991-arrow)" />
+<path class="edge" d="M560,514 L560,497 L420,497 L420,480" marker-end="url(#w991-arrow)" />
+<text class="note" x="575" y="502">accounting, descriptor 5</text>
+<path class="edge" d="M377,675 L377,630" marker-end="url(#w991-arrow)" />
+<text class="note" x="387" y="665">guest network</text>
+<path class="edge" d="M872,630 L872,762 L727,762" marker-end="url(#w991-arrow)" />
+<text class="note" x="882" y="690">CLT packages,</text>
+<text class="note" x="882" y="706">via the host</text>
+<rect class="change-code" x="20" y="845" width="22" height="16" rx="3" />
+<text class="note" x="50" y="858">code changed on the train</text>
+<rect class="change-spec" x="225" y="845" width="22" height="16" rx="3" />
+<text class="note" x="255" y="858">spec changed, no code</text>
+<rect class="change-new" x="410" y="845" width="22" height="16" rx="3" />
+<text class="note" x="440" y="858">newly designed</text>
+<rect class="change-open" x="560" y="845" width="22" height="16" rx="3" />
+<text class="note" x="590" y="858">open beside the train</text>
+<rect class="change-bug" x="760" y="845" width="22" height="16" rx="3" />
+<text class="note" x="790" y="858">defect found</text>
+<rect class="box" x="20" y="875" width="22" height="16" rx="3" />
+<text class="note" x="50" y="888">unchanged, for context</text>
+<path class="edge" d="M225,883 L247,883" marker-end="url(#w991-arrow)" />
+<text class="note" x="255" y="888">a flow the changes touch</text>
+</svg>
