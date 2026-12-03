@@ -174,6 +174,9 @@ placeholder that fails a check is discarded. `wb-proxyd` then:
    names the VM and the binding, with the rule `placeholder-invalid`
    and the count of each failed check (SEC10-audit).
 
+> **Status note:** until I1032 puts the `placeholder-invalid` event on
+> the event channel, it is a `wb-proxyd` log record.
+
 ##### Random
 
 The random part comes from the OS's cryptographic random source
@@ -292,5 +295,4 @@ guest process is built from an allowlist.
 
 - **Decided:** I15 (B15-browser-login).
 
-**Status:** Draft. The `placeholder-invalid` event is a `wb-proxyd` log
-record until I1032 puts it on the event channel.
+**Status:** Draft
