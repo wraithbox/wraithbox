@@ -25,6 +25,7 @@ Not merged: the matcher of the secret scanner (PR1010) is approved against the t
 
 ## What needs you
 
+- **The train's last CI run failed on Windows, in a test the train adds.** `TestC11LendStopsIdleIsolatedCold` came with PR996 and found that the isolated VM's run didn't end once, cold, in run 47036197846. The commit before passed. It is either a race in the test or an ordering defect in the lend on Windows. I1017 tracks it at priority high, and the train shouldn't merge until it is fixed or judged a test race. (I1017, PR996, PR1007)
 - **Merge PR1009 into `main`, then `main` into the train.** PR1009 leaves gitleaks' vendored rule file out of cspell and adds one word to the word list. It changes a harness path for an issue that wasn't picked, and the train can't carry it. Once the train has it, rerun the Docs check of PR1010, the scanner's matcher. Both reviews approved PR1010, and the Docs check is the one that fails. Both worktrees are kept. (PR1009, PR1010, I946)
 - **How much of the guest disk the seal's secret scan reads.** The spec reads `/Users`, the homes of root, `wbadmin`, and the toolchain user, `/opt/homebrew`, `/private/etc`, the three temporary folders, and, in a named image, each file the manifest comparison finds changed. Options: keep that, or read the whole area the sealing walk covers, with `/Library`, `/usr/local`, `/private/var/db`, and `/private/var/log`. The wider scope closes an open risk, a secret a build step leaves there. Its price is false matches on files macOS ships, and a scan time nobody has measured. The builder recommends the narrower scope. (S06-18-secret-scanner, I306)
 - **Whether the carry-ins skip archives.** The scanner refuses a zip, a tarball, or another archive unless the caller opts in. Each carry-in skips such a file, and the seal scans archives as raw bytes. Options: keep that strict default, or scan archives as raw bytes in the carry-ins too, which sends a zip that holds a key. The spec marks it open for you. (S06-18-secret-scanner, I306)
@@ -351,7 +352,7 @@ Campaign I991, started 2026-12-02 20:01 UTC. Rendered by `scripts/campaign.mjs` 
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 8.5 | 8 |
+| Hours | 8.8 | 8 |
 | Dollars | $194.83 | $300.00 |
 | Issues | 12 | 40 |
 | Pull requests | 13 | 40 |
@@ -374,7 +375,7 @@ Campaign I991, started 2026-12-02 20:01 UTC. Rendered by `scripts/campaign.mjs` 
 
 - First code review approved: 6 of 13 pull requests.
 - Code review rounds per reviewed pull request: 1.5.
-- Follow-ups filed: 9.
+- Follow-ups filed: 10.
 - Flaky tests filed: I1016.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 

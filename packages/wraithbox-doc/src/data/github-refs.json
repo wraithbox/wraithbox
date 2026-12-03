@@ -6177,5 +6177,11 @@
 		"state": "open",
 		"title": "Flaky on Windows: TestC02HTTP1WebSocketUpstreamNotReading/guest_closes_true ends with close, not reset",
 		"summary": "TestC02HTTP1WebSocketUpstreamNotReading/guest_closes_true in packages/wraithbox-go/internal/proxyd/http1 failed once on the Windows Go leg of #1014 (which doesn't change that package) and passed on a rerun of the…"
+	},
+	"1017": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: TestC11LendStopsIdleIsolatedCold fails on Windows, the isolated run didn't end once",
+		"summary": "Train CI run 47036197846 on train/991 (head 0a0c452f, a docs-only commit on top of e39570b0, which passed) failed in the Windows Go leg:"
 	}
 }
