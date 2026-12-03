@@ -2951,9 +2951,9 @@ func (x *PlaceholderUnavailable) GetRule() string {
 // binding, after a suspend or a restart (S09-05-credentials, "Made by
 // `wb-proxyd`"). wb-proxyd checks each placeholder itself, so one that
 // fails its check is discarded and replaced and doesn't end the
-// channel. The checks are its form, that neither it nor the binding's
-// credential holds the other, and at most 8, the oldest dropped past
-// that (S09-05-credentials, "Checked when handed back").
+// channel. The checks are its form, that neither it nor any of the
+// VM's binding credentials holds the other, and at most 8, the oldest
+// dropped past that (S09-05-credentials, "Checked when handed back").
 type PlaceholderSet struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The VM slot, `work` or `isolated`.
