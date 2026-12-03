@@ -416,6 +416,55 @@ func TestControlHandBackLocked(t *testing.T) {
 	l.requireNoSecret(token)
 }
 
+// TestControlCheckedAtOtherVM: a set handed back for one VM while the
+// store is locked has its substring check run at another VM's request
+// that reads the store, which sends the first VM's fresh record before
+// its own answer (S09-05-credentials, "Checked when handed back").
+func TestControlCheckedAtOtherVM(t *testing.T) {
+	e := newEnv(t)
+	e.set(oauth, token)
+	e.fetchStatus(oauth, -25308)
+	l := newLoop(t, e)
+	substring := token[13 : 13+40]
+	l.handBack(substring)
+	e.fetchStatus(oauth, 0)
+	l.request("isolated", oauth)
+	fresh := l.record("work", oauth, kindOAuth)
+	l.record("isolated", oauth, kindOAuth)
+	if s := e.book.Set("work", oauth); !slices.Equal(s, []string{fresh}) {
+		t.Fatalf("work's set %q, want the fresh one alone", s)
+	}
+	if got := e.audit.all(); len(got) != 1 || got[0].VM != "work" || got[0].Substring != 1 {
+		t.Fatalf("events %+v", got)
+	}
+	l.requireNoSecret(token)
+}
+
+// TestControlStoredAfterHandBack: a credential stored after the
+// hand-back that holds a kept placeholder has it discarded at the next
+// request, and a fresh one drawn for it.
+func TestControlStoredAfterHandBack(t *testing.T) {
+	e := newEnv(t)
+	l := newLoop(t, e)
+	kept, err := placeholder.Draw(rand.Reader, []byte(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.handBack(kept)
+	e.set(oauth, kept)
+	l.request("work", oauth)
+	fresh := l.record("work", oauth, kindOAuth)
+	if p := l.record("work", oauth, kindOAuth); p != fresh || fresh == kept {
+		t.Fatal("the request didn't answer with the fresh placeholder")
+	}
+	if s := e.book.Set("work", oauth); slices.Contains(s, kept) {
+		t.Fatalf("set %q still holds the stored credential", s)
+	}
+	if got := e.audit.all(); len(got) != 1 || got[0].Substring != 1 || !got[0].Fresh {
+		t.Fatalf("events %+v", got)
+	}
+}
+
 // TestControlForgetAtStop: a stop's HandoffSocketEnd drops the VM's
 // placeholders, so the next request draws a new one.
 func TestControlForgetAtStop(t *testing.T) {
