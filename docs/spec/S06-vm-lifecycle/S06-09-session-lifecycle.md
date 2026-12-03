@@ -87,12 +87,42 @@ place of `claude`.
 
 #### The helper's form
 
-The helper is `wb-guestd`'s own executable, started with the one
-argument `session-helper`. `wb-guestd` checks that argument before any
-other start-up code, so a helper never updates, listens or stops
-processes. It starts as the project user, with the user's ID, primary
+The helper is `wb-guestd`'s own executable, started with the first
+argument `session-helper` and one of two forms after it:
+
+- `session-helper shell` runs a login `zsh`, for `wb shell`;
+- `session-helper agent <name> -- <args…>` runs the agent whose
+  command name is `<name>` (S14-00-claude-in-guest, "Agent interface"),
+  with the arguments after `--` unchanged.
+
+`wb-guestd` checks the first argument before any other start-up code.
+A helper never updates, listens, or stops processes. The helper
+takes only these two forms and runs nothing for any other list. It
+looks the name up in the agent interface. The agent's program runs by
+its absolute path, never through `PATH`, and gets that path as
+`argv[0]`.
+
+The helper starts as the project user, with the user's ID and primary
 group, and no other group. It refuses to run as root. Its program
 starts in the user's home directory.
+
+Before it starts an agent's helper, `wb-guestd` refuses the start:
+
+- with `agent-binary-unsafe`, unless `lstat` finds the program a
+  regular file owned by root and not writable by group or others, in
+  directories with the same properties from `/` down, none of them a
+  symbolic link. A project or the toolchain user could otherwise swap
+  it (S14-01-install, "Into the image"). The helper checks it again
+  before it starts it;
+- with `agent-env-name`, for an `agent_env` name the agent's Launch
+  doesn't list, or a name twice, and with `agent-env-value` for a value
+  that isn't 1 to 256 bytes of printable ASCII;
+- with `agent-unknown`, when the name isn't an agent's command name.
+
+The agent's environment is the session's allowlist as for a shell, the
+terminal variables (S16-03-around-the-stream, "Environment"), then the
+Launch variables, then the checked `agent_env`
+(S06-08-projects-and-sessions, "The environment").
 
 Before it starts the helper, `wb-guestd` checks the data mount
 (S06-05-disks, "Before every session start") and that the user is a project user

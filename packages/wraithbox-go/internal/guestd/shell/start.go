@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"sync/atomic"
 
 	terminalv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/terminal/v1"
@@ -20,7 +21,9 @@ type session struct {
 	id    string
 	user  users.User
 	setup *terminalv1.Setup
-	log   *slog.Logger
+	// prog is what the helper runs: the shell, or an agent.
+	prog program
+	log  *slog.Logger
 
 	// sid is the helper's PID, which is its POSIX session ID, read from
 	// the start, never from a report. 0 until the helper runs. M2 keeps
@@ -41,9 +44,9 @@ type session struct {
 	commands *os.File
 }
 
-func newSession(srv *Server, id string, u users.User, setup *terminalv1.Setup) *session {
+func newSession(srv *Server, id string, u users.User, setup *terminalv1.Setup, prog program) *session {
 	return &session{
-		srv: srv, id: id, user: u, setup: setup, gone: make(chan struct{}),
+		srv: srv, id: id, user: u, setup: setup, prog: prog, gone: make(chan struct{}),
 		log: srv.cfg.Log.With(slog.String("shell_id", id), slog.String("user", u.Name)),
 	}
 }
@@ -69,8 +72,11 @@ func (s *session) start(ctx context.Context, cfg Config) string {
 			slog.String("rule", RuleStartFailed), slog.String("error", err.Error()))
 		return RuleStartFailed
 	}
+	// The agent's variables come after the allowlist and the terminal
+	// variables (S06-08-projects-and-sessions, "The environment").
+	env := append(environment(s.user, s.terminalEnv(ctx, cfg)), s.prog.env...)
 	spec := sessionproc.HelperSpec{
-		Path: cfg.Helper[0], Args: cfg.Helper, Env: environment(s.user, s.terminalEnv(ctx, cfg)),
+		Path: cfg.Helper[0], Args: append(slices.Clone(cfg.Helper), s.prog.form.Argv()...), Env: env,
 		Files: child, Cred: cfg.Credential(s.user), Ctty: s.ctl != nil,
 	}
 	var startErr error

@@ -107,3 +107,51 @@ func TestCredentialBindings(t *testing.T) {
 		t.Error("a caller changed the next caller's bindings")
 	}
 }
+
+// TestCommand: the command name is claude, and the program is the path
+// the image installs the binary at (S14-00-claude-in-guest, "Agent
+// interface"; S14-01-install, "Into the image").
+func TestCommand(t *testing.T) {
+	c := New().Command()
+	if c.Name != "claude" || c.Program != "/usr/local/bin/claude" {
+		t.Errorf("command %+v", c)
+	}
+	if c.Program != New().Install().Releases[platform.MacOS].GuestPath {
+		t.Error("the started path isn't the installed path")
+	}
+	if a, ok := agent.Lookup([]agent.Agent{New()}, "claude"); !ok || a.Command() != c {
+		t.Error("Lookup doesn't find claude")
+	}
+	for _, name := range []string{"", "Claude", "claude ", "/usr/local/bin/claude"} {
+		if _, ok := agent.Lookup([]agent.Agent{New()}, name); ok {
+			t.Errorf("Lookup finds %q", name)
+		}
+	}
+}
+
+// TestLaunch: every session gets the two variables that turn off
+// nonessential traffic and updates, and the host may send only the
+// placeholder variable of each credential binding
+// (S06-08-projects-and-sessions, "The environment").
+func TestLaunch(t *testing.T) {
+	l := New().Launch()
+	wantEnv := []string{"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "DISABLE_UPDATES=1"}
+	if !slices.Equal(l.Env, wantEnv) {
+		t.Errorf("env %q, want %q", l.Env, wantEnv)
+	}
+	wantHost := []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"}
+	if !slices.Equal(l.HostVariables, wantHost) {
+		t.Errorf("host variables %q, want %q", l.HostVariables, wantHost)
+	}
+	var fromBindings []string
+	for _, b := range New().CredentialBindings() {
+		fromBindings = append(fromBindings, b.GuestVariable)
+	}
+	if !slices.Equal(l.HostVariables, fromBindings) {
+		t.Errorf("host variables %q aren't the bindings' %q", l.HostVariables, fromBindings)
+	}
+	l.Env[0], l.HostVariables[0] = "changed", "changed"
+	if n := New().Launch(); n.Env[0] != wantEnv[0] || n.HostVariables[0] != wantHost[0] {
+		t.Error("a caller changed the next caller's launch")
+	}
+}

@@ -1,0 +1,118 @@
+package shell
+
+import (
+	"bytes"
+	"context"
+	"log/slog"
+	"slices"
+
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
+	guestv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/guest/v1"
+)
+
+// The rules of an agent start's refusals (S06-09-session-lifecycle,
+// "The helper's form"). Each is in the Refusal and in wb-guestd's log.
+const (
+	// RuleAgentUnknown: no agent has the start's command name.
+	RuleAgentUnknown = "agent-unknown"
+	// RuleAgentEnvName: an agent_env name the agent's Launch doesn't
+	// list, or a name twice.
+	RuleAgentEnvName = "agent-env-name"
+	// RuleAgentEnvValue: an agent_env value that isn't 1 to 256 bytes of
+	// printable ASCII.
+	RuleAgentEnvValue = "agent-env-value"
+	// RuleAgentBinaryUnsafe: the agent's program fails ProgramCheck.
+	RuleAgentBinaryUnsafe = "agent-binary-unsafe"
+)
+
+// maxAgentEnvValue bounds an agent_env value, as guest.proto's
+// SessionStart says.
+const maxAgentEnvValue = 256
+
+// AgentStart is the agent part of a session start: the agent's command
+// name, its arguments as wb gave them, and the variables the host adds
+// (guest.proto, SessionStart).
+type AgentStart struct {
+	Name string
+	Args [][]byte
+	Env  []*guestv1.AgentEnv
+}
+
+// program is what a session's helper runs: its form, the variables the
+// agent adds to the session's environment, and the agent's program to
+// check before the start, "" for the shell.
+type program struct {
+	form    HelperForm
+	env     []string
+	checkAt string
+}
+
+// checkAgent checks an agent start against agents, and returns its
+// program, or the rule of the first problem. The environment it adds is
+// the agent's Launch variables, then the host's agent_env, each name of
+// which the Launch lists (S06-08-projects-and-sessions, "The
+// environment"; SEC04-no-guest-secrets: the host sends placeholders
+// only, under the credential bindings' names).
+func checkAgent(agents []agent.Agent, a AgentStart) (program, string) {
+	ag, ok := agent.Lookup(agents, a.Name)
+	if !ok || !validAgentName(a.Name) {
+		return program{}, RuleAgentUnknown
+	}
+	args := make([]string, 0, len(a.Args))
+	for _, arg := range a.Args {
+		// exec(2) can't pass a NUL byte, and wb-hostd checked for none.
+		if bytes.IndexByte(arg, 0) >= 0 {
+			return program{}, RuleStartInvalid
+		}
+		args = append(args, string(arg))
+	}
+	launch := ag.Launch()
+	env := slices.Clone(launch.Env)
+	seen := map[string]bool{}
+	for _, v := range a.Env {
+		name := v.GetName()
+		if !slices.Contains(launch.HostVariables, name) || seen[name] {
+			return program{}, RuleAgentEnvName
+		}
+		seen[name] = true
+		if !validAgentEnvValue(v.GetValue()) {
+			return program{}, RuleAgentEnvValue
+		}
+		env = append(env, name+"="+v.GetValue())
+	}
+	return program{
+		form:    HelperForm{Agent: a.Name, AgentArgs: args},
+		env:     env,
+		checkAt: ag.Command().Program,
+	}, ""
+}
+
+// validAgentEnvValue reports whether v is 1 to maxAgentEnvValue bytes of
+// printable ASCII.
+func validAgentEnvValue(v string) bool {
+	if v == "" || len(v) > maxAgentEnvValue {
+		return false
+	}
+	for _, c := range []byte(v) {
+		if c < 0x20 || c > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+// checkProgram checks the agent's program before the helper starts
+// (S06-09-session-lifecycle, "The helper's form"), and logs a refusal
+// with the reason and the rule. The shell has nothing to check.
+func (s *Server) checkProgram(ctx context.Context, id string, p program) string {
+	if p.checkAt == "" {
+		return ""
+	}
+	if _, err := s.cfg.ProgramCheck.Check(p.checkAt); err != nil {
+		s.cfg.Log.LogAttrs(ctx, slog.LevelWarn, "agent program unsafe",
+			slog.String("shell_id", id), slog.String("agent", p.form.Agent), slog.String("program", p.checkAt),
+			slog.String("rule", RuleAgentBinaryUnsafe), slog.String("decision", "refuse"), slog.String("error", err.Error()))
+		return RuleAgentBinaryUnsafe
+	}
+	return ""
+}
