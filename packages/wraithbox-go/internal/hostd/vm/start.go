@@ -488,15 +488,16 @@ func (m *Manager) started(ctx context.Context, r *run) {
 	running := rec.run == r && rec.phase == PhaseStarting && !r.finishing && r.rule == ""
 	if running {
 		rec.phase = PhaseRunning
+		// The running record is accepted under m.mu, with the move to
+		// running: once the lock is free a stop may be accepted, and its
+		// vm stop record must come after this one (I983).
+		m.cfg.Audit.Record(audit.VMRunning(string(r.slot), r.generation, string(RuleStart)))
 	}
 	end := m.settleLocked(r)
 	m.mu.Unlock()
 	m.log.LogAttrs(ctx, slog.LevelInfo, "vm running",
 		slog.String("decision", "accept"), slog.String("slot", string(r.slot)),
 		slog.Uint64("generation", r.generation))
-	if running {
-		m.cfg.Audit.Record(audit.VMRunning(string(r.slot), r.generation, string(RuleStart)))
-	}
 	if running && m.cfg.OnRunning != nil {
 		m.cfg.OnRunning(r.slot, r.generation, r.ended)
 	}
