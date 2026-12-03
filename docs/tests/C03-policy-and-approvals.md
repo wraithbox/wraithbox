@@ -153,6 +153,15 @@ Spec: S07-11-http-policy, "Profile parts".
   `graphql` part on, see the prover refuse the session start
   (S09-04-boundary-check, "Built-in profiles in the check").
 
+### Registry publish deny
+
+Spec: S07-11-http-policy, "package registries".
+
+- With a user rule that allows `POST` on `registry.npmjs.org`, send
+  npm's bulk advisory request,
+  `POST /-/npm/v1/security/advisories/bulk`, and see it refused with
+  `registry-publish`.
+
 ### Approvals
 
 Spec: S09-10-approval-flow.
