@@ -180,6 +180,7 @@ func FuzzControlMessage(f *testing.F) {
 	add(dirProxydToHostd, caLoadedMsg("work", 1), false)
 	add(dirProxydToHostd, caRestoreFailedMsg(nil), false)
 	add(dirProxydToHostd, caRemovedMsg(&egressv1.CaRemoved{Rule: RuleCARemovalRefused, Refused: []*egressv1.CaRemovalRefusal{{Index: 1, Check: CheckCAInRecord}}}), false)
+	seedPlaceholders(add)
 	f.Add([]byte{dirNetdToHostd}, false)
 	f.Fuzz(func(t *testing.T, in []byte, hasFD bool) {
 		if len(in) == 0 {
@@ -231,6 +232,10 @@ func requireControl(t *testing.T, m proto.Message, hasFD bool) {
 	case *egressv1.ProxydToHostd:
 		if requireCAReply(t, k) {
 			vm = "work"
+			break
+		}
+		if pvm, ok := requirePlaceholderReply(t, k); ok {
+			vm = pvm
 			break
 		}
 		vm, num = proxydReply(t, k)
@@ -333,6 +338,9 @@ func proxydControl(t *testing.T, k *egressv1.HostdToProxyd) (wantFD bool, vm str
 	t.Helper()
 	if requireCA(t, k) {
 		return false, "work", 1
+	}
+	if vm, ok := requirePlaceholder(t, k); ok {
+		return false, vm, 1
 	}
 	if p := k.GetActivePeriodStart(); p != nil {
 		return false, p.GetVm(), 1

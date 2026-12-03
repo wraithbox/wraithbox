@@ -103,7 +103,7 @@ func ClosedCharge(rule, check string) (Charge, bool) {
 // control channel, and whether a descriptor came with it, against the
 // comments in control.proto. The start, a hand-off socket and a policy
 // change each take exactly one descriptor, and the CA messages,
-// ActivePeriodStart and HandoffSocketEnd none.
+// ActivePeriodStart, HandoffSocketEnd and the placeholder messages none.
 func DecodeHostdToProxyd(record []byte, hasFD bool) (*egressv1.HostdToProxyd, *Refusal) {
 	m := &egressv1.HostdToProxyd{}
 	if r := decode(record, m); r != nil {
@@ -129,6 +129,10 @@ func DecodeHostdToProxyd(record []byte, hasFD bool) (*egressv1.HostdToProxyd, *R
 		r = activePeriodStart(k.ActivePeriodStart, hasFD)
 	case *egressv1.HostdToProxyd_HandoffSocketEnd:
 		r = handoffSocketEnd(k.HandoffSocketEnd, hasFD)
+	case *egressv1.HostdToProxyd_PlaceholderRequest:
+		r = placeholderRequest(k.PlaceholderRequest, hasFD)
+	case *egressv1.HostdToProxyd_PlaceholderSet:
+		r = placeholderSet(k.PlaceholderSet, hasFD)
 	default:
 		r = refuse(CheckMessageForm, "kind", "no kind set")
 	}
@@ -180,7 +184,8 @@ func DecodeHostdToNetd(record []byte, hasFD bool) (*egressv1.HostdToNetd, *Refus
 // wb-proxyd's control channel, and whether a descriptor came with it.
 // No kind takes a descriptor. Whether the VM, generation and sequence
 // match what wb-hostd sent is wb-hostd's check, and so is whether a CA
-// reply answers a CA message wb-hostd sent (internal/hostd/carecord).
+// reply answers a CA message wb-hostd sent (internal/hostd/carecord), or a
+// placeholder answer a request.
 func DecodeProxydToHostd(record []byte, hasFD bool) (*egressv1.ProxydToHostd, *Refusal) {
 	m := &egressv1.ProxydToHostd{}
 	if r := decode(record, m); r != nil {
@@ -204,6 +209,10 @@ func DecodeProxydToHostd(record []byte, hasFD bool) (*egressv1.ProxydToHostd, *R
 		r = caRemoved(k.CaRemoved, hasFD)
 	case *egressv1.ProxydToHostd_HandoffSocketEnded:
 		r = handoffSocketEnded(k.HandoffSocketEnded, hasFD)
+	case *egressv1.ProxydToHostd_PlaceholderRecord:
+		r = placeholderRecord(k.PlaceholderRecord, hasFD)
+	case *egressv1.ProxydToHostd_PlaceholderUnavailable:
+		r = placeholderUnavailable(k.PlaceholderUnavailable, hasFD)
 	default:
 		r = refuse(CheckMessageForm, "kind", "no kind set")
 	}
