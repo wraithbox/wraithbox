@@ -14,6 +14,10 @@ import (
 // platforms fail clearly").
 var errUnsupported = fmt.Errorf("fdchan: descriptor channels on linux: %w", errors.ErrUnsupported)
 
+// MaxMessageFDs is 0 on linux: no message arrives while the channel isn't
+// built. The channel sets it when it is.
+const MaxMessageFDs = 0
+
 // Channel is one end of a descriptor channel. On linux it isn't built.
 type Channel struct{}
 

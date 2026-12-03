@@ -37,7 +37,7 @@ interface reaches `wb-netd`. A walk that fails refuses the start with
 
 The hand-off socket to `wb-proxyd` isn't among them. It comes on the
 control channel, after the start message (S04-07-supervision, "New
-hand-off sockets"). `wb-proxyd` doesn't run yet (I512), so for now no
+hand-off sockets"). `wb-hostd` doesn't start `wb-proxyd` yet (I891), so for now no
 `wb-netd` gets one. Each stream hand-off then fails because there is no
 socket, and no stream leaves the VM.
 

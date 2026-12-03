@@ -168,7 +168,7 @@ resolver files and `mDNSResponder` as in S17-03-downloads
 `Contents/Helpers/wb-proxyd.app`. Certificate checks against the
 system roots need the metadata read of that directory, with
 `com.apple.trustd.agent`. `wb-proxyd` works the path out before it
-confines itself.
+confines itself (S04-13-proxyd-start, "Profile").
 
 The profile denies files, listening, starting programs, UDP other than
 DNS, and the login keychain (X23-sandboxed-daemons, I61).
@@ -176,7 +176,7 @@ DNS, and the login keychain (X23-sandboxed-daemons, I61).
 ### Daemon logs
 
 These write their logs to an inherited pipe or socket to `wb-hostd`:
-`wb-netd`, `wb-vmd`, `wb-guestadmin`, `wb-build-ssh`, `wb-diskfmt`,
+`wb-netd`, `wb-proxyd`, `wb-vmd`, `wb-guestadmin`, `wb-build-ssh`, `wb-diskfmt`,
 `wb-release-check` and `wb-download`. `wb-hostd` frames, attributes and
 rate-limits each line. None of them holds a descriptor on any file in
 `<logs>` or `<data>` for its log.

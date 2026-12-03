@@ -181,8 +181,8 @@ descriptor the `wb-netd`s of all VM slots can make it hold at once. Per
 slot that is its hand-off socket, three for each stream (`DescriptorsPerStream`),
 one for each message read but not yet decided under S07-05-stream-hand-off ("Caps"),
 and the most descriptors one message holds (S07-05-stream-hand-off, "Message form").
-A margin in code covers its own. If it can't, it logs `proxyd-descriptor-limit` and
-exits, as `wb-netd` does for a failed start check (S04-09-netd-start). So
+A margin covers its own (S04-13-proxyd-start, "Descriptor limit"). If it can't, it logs
+`proxyd-descriptor-limit` and exits, as `wb-netd` does for a failed start check. So
 one VM at its caps can't make the other's records arrive at a full
 descriptor table.
 

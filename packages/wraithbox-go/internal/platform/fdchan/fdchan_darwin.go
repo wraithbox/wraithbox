@@ -26,6 +26,13 @@ const (
 	// message. A test fails when the limit changes.
 	kernelMaxFDs = 254
 
+	// MaxMessageFDs is the most descriptors one message can install in
+	// the receiver before Recv refuses it and closes them: kernelMaxFDs.
+	// A process's descriptor limit counts this many for each message it
+	// may be receiving (S07-20-handoff-sockets, "Who a failure is charged
+	// to").
+	MaxMessageFDs = kernelMaxFDs
+
 	// controlRoomFDs is how many descriptors the control buffer holds:
 	// four times kernelMaxFDs, so a later macOS that raises the limit
 	// still fits, or at least ends the channel instead of leaking quietly.
