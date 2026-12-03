@@ -229,15 +229,15 @@ these headers from the response before it reaches the guest:
 - `X-OAuth-Scopes`, `X-Accepted-OAuth-Scopes` and `X-OAuth-Client-Id`,
   which describe the injected credential.
 
-They go from the trailers too. `wb-proxyd` sends the guest no
-trailer over HTTP/1.1, but the step still reads them to log each removal.
+They go from the trailers too. `wb-proxyd` sends the guest no trailer over
+HTTP/1.1, but the step still reads them to log each removal. A field a
+`Connection` names is dropped before the step, without a record.
 
 Each removal is logged with the header's name, never the value
 (SEC10-audit). For a cookie the log also names the cookie: the bytes
 before its first `=`, or none when it has no `=`, since some clients
-read those bytes as the cookie's value. The rule is
-`set-cookie-bound-host` for cookies, and
-`credential-header-bound-host` for the others.
+read those bytes as the cookie's value. The rule is `set-cookie-bound-host`
+for cookies, and `credential-header-bound-host` for the others.
 
 #### Named places
 
