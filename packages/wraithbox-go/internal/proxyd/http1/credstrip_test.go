@@ -192,9 +192,9 @@ func TestC05HeadersRemoved(t *testing.T) {
 // fake holds is removed and logged, and is no finding.
 func TestC05KnownValueNoFinding(t *testing.T) {
 	o := newOrigin(t, nil)
-	e := credEnv(t, o, credstrip.Config{Known: fakeKnown{"Bearer wbph_placeholder": true}})
+	e := credEnv(t, o, credstrip.Config{Known: fakeKnown{"Bearer " + secret: true}})
 	g := e.start(stream.ModeInspect)
-	g.send("GET /r HTTP/1.1\r\nHost: example.com\r\nAuthorization: Bearer wbph_placeholder\r\n\r\n")
+	g.send("GET /r HTTP/1.1\r\nHost: example.com\r\nAuthorization: Bearer " + secret + "\r\n\r\n")
 	if resp := g.response(); resp.StatusCode != 200 {
 		t.Fatalf("got %d, want 200", resp.StatusCode)
 	}
@@ -205,6 +205,7 @@ func TestC05KnownValueNoFinding(t *testing.T) {
 	if n := e.count("rule=" + credstrip.RuleGuestCredential); n != 0 {
 		t.Errorf("%d findings for a known value:\n%s", n, e.logs.String())
 	}
+	e.wantNoSecret()
 }
 
 // TestC05FindingsRateLimited: past the VM's rate limit, findings aren't
@@ -240,12 +241,32 @@ func TestC05ParameterProfileRefused(t *testing.T) {
 				o := newOrigin(t, nil)
 				e := credEnv(t, o, credstrip.Config{Profiles: fakeProfile{profile: builtin.GitHosting, kind: kind}})
 				g := e.start(mode)
-				g.send(get("/group/project.git/info/refs"))
+				g.send("GET /group/project.git/info/refs HTTP/1.1\r\nHost: " + testName + "\r\nPrivate-Token: " + secret + "\r\n\r\n")
 				e.wantRefusal(g, mode, http.StatusForbidden, httpreq.RuleStepMissing)
 				e.wantLog("parameter scan")
 				e.wantNoUpstream(o)
+				e.wantNoSecret()
 			})
 		}
+	}
+}
+
+// TestC05UnknownProfileRefused: a host whose profile the step has no
+// credential places for is refused with a 500 and http-step-missing, in
+// both modes, and nothing goes upstream, so no header that profile might
+// name leaves wb-proxyd.
+func TestC05UnknownProfileRefused(t *testing.T) {
+	for _, mode := range modes {
+		t.Run(mode.String(), func(t *testing.T) {
+			o := newOrigin(t, nil)
+			e := credEnv(t, o, credstrip.Config{Profiles: fakeProfile{profile: "container-registries"}})
+			g := e.start(mode)
+			g.send("GET /v2/ HTTP/1.1\r\nHost: " + testName + "\r\nX-Api-Key: " + secret + "\r\n\r\n")
+			e.wantRefusal(g, mode, http.StatusInternalServerError, httpreq.RuleStepMissing)
+			e.wantLog("container-registries")
+			e.wantNoUpstream(o)
+			e.wantNoSecret()
+		})
 	}
 }
 
@@ -333,4 +354,5 @@ func TestC05UnboundHostSetCookie(t *testing.T) {
 	if n := e.count("bound-host"); n != 0 {
 		t.Errorf("%d removal records without a binding:\n%s", n, e.logs.String())
 	}
+	e.wantNoSecret()
 }

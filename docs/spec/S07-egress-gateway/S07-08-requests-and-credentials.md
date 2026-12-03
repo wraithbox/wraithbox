@@ -158,6 +158,10 @@ overrides of S07-16-tls-and-tunnels. So `x-api-key` and `X.Api.Key`
 go as `X-Api-Key` does. Each removal is logged with the header's name
 and the rule `credential-header-removed`.
 
+The request form drops a field a `Connection` names, trailers, and
+an absolute-form target's userinfo before this step. A credential
+there doesn't go upstream, and isn't logged or reported as a finding.
+
 #### Parameters
 
 A request with a credential parameter that the profile names is
@@ -182,7 +186,8 @@ and so does the name followed by `[` (`private_token[]`).
 
 Until this scan is in place (I895), every request to a host whose
 profile names parameters is refused with a `403` and the rule
-`http-step-missing`, so no parameter credential goes upstream.
+`http-step-missing`. A host whose profile has no table of named places
+always gets a `500` with that rule.
 
 #### Injection and findings
 
@@ -200,7 +205,8 @@ the binding's fixed public value. That means the guest holds a
 credential from somewhere else. It is a detection finding
 (S09-policy-credentials-audit) with the rule `guest-credential-found`,
 the header or parameter name, and for `Authorization` and
-`Proxy-Authorization` the scheme. Findings are rate-limited per VM.
+`Proxy-Authorization` the scheme. Findings are rate-limited per VM
+and header name.
 
 The scheme is the value's first token, logged only when `wb-proxyd`
 lists that scheme and as `unlisted` otherwise, since a value with no
@@ -223,9 +229,8 @@ these headers from the response before it reaches the guest:
 - `X-OAuth-Scopes`, `X-Accepted-OAuth-Scopes` and `X-OAuth-Client-Id`,
   which describe the injected credential.
 
-They go from the response's trailers too, which a client library
-can merge into its headers. Over HTTP/1.1 no trailer reaches the
-guest, but the step still reads them, so each removal is logged.
+They go from the trailers too. `wb-proxyd` sends the guest no
+trailer over HTTP/1.1, but the step still reads them to log each removal.
 
 Each removal is logged with the header's name, never the value
 (SEC10-audit). For a cookie the log also names the cookie: the bytes

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/dnsname"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy/builtin"
@@ -82,8 +83,8 @@ func TestNamedPlaces(t *testing.T) {
 		{builtin.PackageRegistries, builtin.NoKind, nil, nil, false},
 	}
 	for _, tc := range cases {
-		got := placesFor(tc.profile, tc.kind)
-		if !sameSet(got.headers, tc.headers) || !sameSet(got.params, tc.params) ||
+		got, ok := placesFor(tc.profile, tc.kind)
+		if !ok || !sameSet(got.headers, tc.headers) || !sameSet(got.params, tc.params) ||
 			(len(tc.params) > 0 && got.paramsCaseSensitive != tc.caseSensitive) {
 			t.Errorf("%s/%s: got %+v", tc.profile, tc.kind, got)
 		}
@@ -230,5 +231,76 @@ func TestResponseManyCookies(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "more_cookies=5") {
 		t.Errorf("no count of the rest:\n%s", log.String())
+	}
+}
+
+// TestUnknownProfileRefused: a host whose profile has no places here is
+// refused with a 500 and http-step-missing, logged with the rule and the
+// profile, after the headers every host loses were removed.
+func TestUnknownProfileRefused(t *testing.T) {
+	var log bytes.Buffer
+	r := newRemover(t, oneProfile{profile: "container-registries"}, NoBindings{}, &log)
+	req := request(t)
+	req.Header["X-Api-Key"] = []string{"k"}
+	req.Header["Authorization"] = []string{"Bearer x"}
+	ref := r.Apply(req)
+	if ref == nil || ref.Status != http.StatusInternalServerError || ref.Rule != httpreq.RuleStepMissing {
+		t.Fatalf("got %v, want a 500 with %s", ref, httpreq.RuleStepMissing)
+	}
+	if req.Header.Get("Authorization") != "" {
+		t.Errorf("Authorization left: %v", req.Header)
+	}
+	if out := log.String(); !strings.Contains(out, "rule="+httpreq.RuleStepMissing) ||
+		!strings.Contains(out, "container-registries") {
+		t.Errorf("no record of the unknown profile:\n%s", out)
+	}
+}
+
+// TestEveryCatalogProfileKnown: every profile and kind in the built-in
+// catalog has places, and each header they name has a findings window.
+func TestEveryCatalogProfileKnown(t *testing.T) {
+	names := headerNames()
+	for _, e := range builtin.Entries() {
+		pl, ok := placesFor(e.Profile, e.Kind)
+		if !ok {
+			t.Errorf("%s: profile %s/%s has no places", e.Host, e.Profile, e.Kind)
+		}
+		for _, h := range pl.headers {
+			if !slices.Contains(names, h) {
+				t.Errorf("%s: %s has no findings window", e.Host, h)
+			}
+		}
+	}
+}
+
+// TestFindingsPerHeader: findings on two headers inside one window are
+// both logged, so a decoy `Cookie` doesn't hide an `Authorization`.
+func TestFindingsPerHeader(t *testing.T) {
+	var log bytes.Buffer
+	r, err := New(Config{
+		VM: "work", Profiles: oneProfile{}, Known: NothingKnown{}, Bindings: NoBindings{},
+		Log: slog.New(slog.NewTextHandler(&log, nil)), FindingWindow: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Cookie", "Cookie", "Authorization"} {
+		req := request(t)
+		req.Header[name] = []string{"v"}
+		if ref := r.Apply(req); ref != nil {
+			t.Fatalf("refused: %v", ref)
+		}
+	}
+	out := log.String()
+	for _, name := range []string{"Cookie", "Authorization"} {
+		got := 0
+		for line := range strings.SplitSeq(out, "\n") {
+			if strings.Contains(line, RuleGuestCredential) && strings.Contains(line+" ", "header="+name+" ") {
+				got++
+			}
+		}
+		if got != 1 {
+			t.Errorf("%d findings on %s, want 1:\n%s", got, name, out)
+		}
 	}
 }
