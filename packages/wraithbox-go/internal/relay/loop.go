@@ -440,6 +440,12 @@ func (r *relay) terminalStop() {
 	}
 	if !r.interactive {
 		r.sendSignal(terminalv1.Signal_SIGNAL_TSTP)
+		// A SIGHUP while the send was held must not leave wb stopped
+		// with nobody to continue it.
+		r.catchHangup()
+		if r.hungUp {
+			return
+		}
 		r.giveBack()
 		r.stopSelf()
 		return
@@ -490,6 +496,9 @@ func (r *relay) giveBack() {
 // SIGCONT, cont sets it all up again.
 func (r *relay) stop() {
 	r.cancelStopTimer()
+	// A SIGHUP that came while the loop was held must not leave wb
+	// stopped with nobody to continue it.
+	r.catchHangup()
 	if r.hungUp || r.selfStopped {
 		return
 	}
