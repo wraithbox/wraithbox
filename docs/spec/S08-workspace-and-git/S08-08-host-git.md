@@ -102,8 +102,9 @@ name: `receive.fsck.<msg-id>=error`, or `fetch.fsck.<msg-id>=error`.
   `gitmodulesParse` (X07-git-round-trip). Naming each check doesn't
   depend on that rule, or on the level a later git gives a check.
 - The list is one constant in the Go code that `wb-hostd` and `wb`
-  share. Git ignores a `receive.fsck.<msg-id>` it doesn't know,
-  without an error, so a misspelled ID would drop a check silently. A unit test pins the
+  share. Git only warns about a `receive.fsck.<msg-id>` it doesn't
+  know, on standard error, and runs without that check. So a
+  misspelled ID would drop a check. A unit test pins the
   list against `fsck.h` of git 2.54.0 (C08-git).
 
 `extraHeaderEntry` stays off, at git's default `IGNORE`. It reports a
@@ -116,7 +117,7 @@ refuse a tag that another tool wrote, for no check gained.
 
 ### Hooks
 
-No git run of Wraith Box runs a hook from a repository. Each one sets
+No git run of this spec runs a hook from a repository. Each one sets
 `core.hooksPath` to the absolute path of a directory in the read-only
 installed bundle:
 
@@ -130,10 +131,10 @@ installed bundle:
 `/dev/null` isn't used. On Windows that path doesn't exist
 (S12-platforms).
 
-`wb-hostd` checks at start that the empty hooks directory is a
-directory and doesn't hold an entry, as it checks the other one
-(S08-04-push-checks). `wb` checks the same with `lstat` before each
-git run, and also that it isn't a symbolic link. A failed check refuses
+`wb-hostd` checks at start, with `lstat`, that the empty hooks
+directory is a directory and not a symbolic link, and that it doesn't
+hold an entry, as it checks the other one (S08-04-push-checks). `wb`
+makes the same checks before each git run. A failed check refuses
 the push or the command, with the rule.
 
 ### Environment of `wb`'s git runs
@@ -144,9 +145,8 @@ update (S08-02-export-repository), `wb land` and `wb diff`
 "Resolving the key". That is `HOME` from the user database,
 `XDG_CONFIG_HOME` from the login environment, `TMPDIR` and `LC_ALL=C`.
 Each page adds the variables its run needs, such as
-`GIT_NO_LAZY_FETCH=1`. No
-`GIT_*` variable from the user's shell or a `.envrc` reaches git
-(SEC03-no-host-exec). So a `HOME` or `GIT_CONFIG_*` set there can't
+`GIT_NO_LAZY_FETCH=1`. No `GIT_*` variable from the user's shell or a
+`.envrc` reaches git (SEC03-no-host-exec). So a `HOME` or `GIT_CONFIG_*` set there can't
 point git at a configuration in a hostile checkout, whose
 `uploadpack.packObjectsHook` would run during a fetch.
 

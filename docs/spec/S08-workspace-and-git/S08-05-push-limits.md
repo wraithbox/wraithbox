@@ -48,10 +48,22 @@ its ref update.
   once and never queues.
 - The time a push waits for the lock counts against its own
   connection deadline ("Bounds").
-- `wb-hostd` releases the lock only after the git child has exited,
-  also after a kill, so no cleanup starts while it still writes.
+- After taking the lock, `wb-hostd` checks again that the session is
+  live (S08-03-pushes, "Ref restriction"). A session becomes ended or
+  discarded only under this lock.
+- `wb-hostd` releases the lock only after the git child and every
+  process it started have exited, also after a kill. `receive-pack`
+  starts `index-pack` and the pre-receive check, which can still run
+  after it exits. The shim starts git in its own process group, or a
+  job object on Windows, and `wb-hostd` signals and waits for the
+  whole group. No
+  cleanup then starts while one of them still writes.
 - The cleanup after `wb discard` prunes. It takes the same lock
   (S08-07-repository-lifecycle).
+- Once `wb-hostd` needs the lock for a discard or a shrink
+  (S08-07-repository-lifecycle), it starts no further push of that
+  project until that work is done. Queued pushes then can't hold off
+  the host's own work past the push that holds the lock.
 
 ### Landing size cap
 

@@ -11,14 +11,48 @@ The git gateway runs git on data the guest sends. That git starts
 through `wb-launcher` as `wb-git`: a shim that applies a profile for
 one repository and then runs git.
 
-The launcher table has two fixed entries, so the subcommand is never a
-free string:
+The launcher table has three fixed entries, so the subcommand is never
+a free string:
 
 - `wb-git-receive`, for `git receive-pack`;
-- `wb-git-upload`, for `git upload-pack`.
+- `wb-git-upload`, for `git upload-pack`;
+- `wb-git-landing`, for the maintenance of `landing.git`
+  ("`wb-git-landing`" below).
 
-Besides its program, a `wb-git` request holds one field: the
-repository.
+Besides its program, a `wb-git-receive` or `wb-git-upload` request
+holds the repository and two fixed-form fields:
+
+- the session ID. It must pass the session ID check of
+  S08-03-pushes ("Ref restriction"). `wb-git` builds the
+  `hideRefs` patterns from it (S08-02-export-repository,
+  S08-03-pushes);
+- the protocol version, an enum of `0`, `1` and `2`
+  (S08-01-into-the-guest, "Protocol version"). `wb-git` sets
+  `GIT_PROTOCOL` from it.
+
+### `wb-git-landing`
+
+Landing maintenance never runs as a child of `wb-hostd`. It runs
+through `wb-git-landing`, under the `wb-git-receive` profile. A
+request holds the repository and one operation from a fixed enum, each
+with its inputs in a fixed form:
+
+| Operation | Inputs | Git runs |
+|---|---|---|
+| repack | none | `git repack -a -d -l` (S08-05-push-limits) |
+| prune | none | `git prune --expire=now` |
+| shrink copy | the list of `export.git` refs to delete, each a full ref name that passes `git check-ref-format` | `git rev-list --objects` piped into `git pack-objects` (S08-07-repository-lifecycle, "Shrinking the selection") |
+| ref delete | the session ID, checked as above | deletes the refs under `refs/heads/wb/<session-id>/` (S08-07-repository-lifecycle, "Discard") |
+
+`wb-git` builds every git argument from these inputs. No operation
+takes a free string.
+
+### The field checks
+
+`wb-launcher` checks each field of a request, and the shim checks them
+again before it runs git. A field that fails either check refuses the
+request, and the refusal is logged with the rule. The session ID check
+is the one of the Go package `internal/sessionid`.
 
 ### The repository check
 
@@ -30,8 +64,8 @@ It accepts the repository only if it equals, after cleaning,
 `<real path of the projects root>/<id>/<basename>` (I41, I67):
 
 - `<id>` is in the project ID format;
-- `<basename>` is `landing.git` for `wb-git-receive`, and `export.git`
-  for `wb-git-upload`.
+- `<basename>` is `landing.git` for `wb-git-receive` and
+  `wb-git-landing`, and `export.git` for `wb-git-upload`.
 
 It never resolves the request string itself, which would follow a
 symbolic link an attacker placed. The shim repeats the same check
