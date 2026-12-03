@@ -34,7 +34,7 @@ var selfScanExceptions = map[string]string{
 // TestSelfScan is C08-git's case that a run of the scanner over
 // packages/wraithbox-go matches nothing outside selfScanExceptions:
 // the test secrets are built at run time, and no other file holds one.
-// It skips bin/, where the build puts the binaries.
+// It skips the build's output, which the repository ignores.
 func TestSelfScan(t *testing.T) {
 	if testing.Short() {
 		t.Skip("scans the whole module")
@@ -69,8 +69,14 @@ func TestSelfScan(t *testing.T) {
 	}
 }
 
+// buildDirs are the directories that .gitignore names for build output,
+// such as bin/ for the binaries and .build/ for the conformance tests.
+var buildDirs = map[string]bool{
+	"bin": true, ".build": true, "build": true, "dist": true, "out": true, "coverage": true,
+}
+
 // moduleFiles returns the paths of the regular files under root, from
-// root and with forward slashes, without bin/.
+// root and with forward slashes, without the directories in buildDirs.
 func moduleFiles(root string) ([]string, error) {
 	var files []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -82,7 +88,7 @@ func moduleFiles(root string) ([]string, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if d.IsDir() && rel == "bin" {
+		if d.IsDir() && rel != "." && buildDirs[d.Name()] {
 			return filepath.SkipDir
 		}
 		if d.Type().IsRegular() {
