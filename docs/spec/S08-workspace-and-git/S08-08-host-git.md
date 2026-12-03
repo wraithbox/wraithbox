@@ -1,9 +1,9 @@
 # S08-08 - Host Git
 
 **Purpose:** Which git binary runs on the host, the oldest version
-Wraith Box accepts, where that is checked, and the settings that every
-git run on the host uses: the object checks, the hooks directory,
-`wb`'s git environment, and what git tells the guest about itself.
+Wraith Box accepts, and where that is checked. Also the settings that
+every git run on the host uses: the object checks, the hooks directory,
+`wb`'s git environment, and what git tells the guest.
 
 ## Design
 
@@ -141,9 +141,10 @@ the push or the command, with the rule.
 `wb` runs git as the user, outside any profile. Its runs for the export
 update (S08-02-export-repository), `wb land` and `wb diff`
 (S08-06-landing-on-the-host) use the environment of S05-04-naming,
-"Resolving the key": `HOME` from the user database, `XDG_CONFIG_HOME`
-from the login environment, `TMPDIR` and `LC_ALL=C`, plus the variables
-that page names for each run, such as `GIT_NO_LAZY_FETCH=1`. No
+"Resolving the key". That is `HOME` from the user database,
+`XDG_CONFIG_HOME` from the login environment, `TMPDIR` and `LC_ALL=C`.
+Each page adds the variables its run needs, such as
+`GIT_NO_LAZY_FETCH=1`. No
 `GIT_*` variable from the user's shell or a `.envrc` reaches git
 (SEC03-no-host-exec). So a `HOME` or `GIT_CONFIG_*` set there can't
 point git at a configuration in a hostile checkout, whose
