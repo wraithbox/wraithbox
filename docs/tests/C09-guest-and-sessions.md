@@ -502,7 +502,9 @@ guest:
   its rule (`TestCheckFrame`, `TestRelayFailures`, `TestRelayAfterExit`,
   `TestRelayStoppedRepeat`, `FuzzGuestShellFrame`).
 - Have a guest ignore the hangup, and see the stream cancelled after
-  the hangup delay and its margin (`TestRelayHangupTimeout`).
+  the hangup delay and its margin (`TestRelayHangupTimeout`). Have the
+  guest stop reading, close `wb`, and see the hangup and the stream
+  cancelled after the same wait (`TestRelayGuestStopsReading`).
 - Drop the link, and see the shell lost and its user killed on the next
   link only (`TestRelayLost`, `TestLostKillsOnNextLink`,
   `TestLostKillRetried`).

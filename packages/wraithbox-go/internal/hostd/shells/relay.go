@@ -153,8 +153,14 @@ func (rl *relay) logDropped(st *loopState) {
 
 // loop reads the guest's frames. Once the shell's end is known it reads
 // on until the guest stream closes, HangupWait at most.
+//
+// It takes the end of wb's stream context as a hangup too: readClient
+// can be held in a send to a guest that stopped reading, and then never
+// sees wb go. The hangup arms HangupWait, and its cancel frees the send
+// (S06-09-session-lifecycle, "Closing the terminal ends the session";
+// SEC13-bounded-resources).
 func (rl *relay) loop(frames <-chan guestRecv, st *loopState) Outcome {
-	hungUp := rl.hungUp
+	hungUp, clientDone := rl.hungUp, rl.Client.Context().Done()
 	for {
 		select {
 		case res := <-frames:
@@ -167,6 +173,9 @@ func (rl *relay) loop(frames <-chan guestRecv, st *loopState) Outcome {
 		case <-hungUp:
 			hungUp = nil
 			st.arm(rl.After)
+		case <-clientDone:
+			clientDone = nil
+			rl.hangup(RuleHangup, "wb's stream ended")
 		case <-st.deadline:
 			return rl.timeout(st.out)
 		}
@@ -368,8 +377,9 @@ func (rl *relay) readGuest() <-chan guestRecv {
 // readClient passes wb's frames to the guest. When wb's stream ends for
 // any reason, or wb sends a hangup or a message that isn't a frame, it
 // has the guest hang up the shell (S06-09-session-lifecycle, "Closing
-// the terminal ends the session"). That is the only way a closed wb
-// ends a shell: no keepalive or idle timeout applies.
+// the terminal ends the session"). That, and the loop's watch of wb's
+// stream context while readClient is held in a send, are the only ways
+// a closed wb ends a shell: no keepalive or idle timeout applies.
 func (rl *relay) readClient() {
 	for {
 		req, err := rl.Client.Recv()
