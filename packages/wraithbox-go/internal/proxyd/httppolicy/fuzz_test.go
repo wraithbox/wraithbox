@@ -133,10 +133,11 @@ func checkAllowed(t *testing.T, e *Engine, r Request, d Decision) {
 func (e *Engine) brokenBuiltin(c call) string {
 	h := c.host
 	lower := strings.ToLower(c.path)
-	for _, dn := range h.denies {
-		if dn.Match(c.req.Host, c.method, lower) || dn.Match(c.req.Host, c.method, denyStem(lower)) {
-			return "built-in deny " + dn.Name
-		}
+	stem := denyStem(lower)
+	if i := slices.IndexFunc(h.denies, func(dn builtin.Deny) bool {
+		return dn.Match(c.req.Host, c.method, lower) || dn.Match(c.req.Host, c.method, stem)
+	}); i >= 0 {
+		return "built-in deny " + h.denies[i].Name
 	}
 	switch {
 	case oracleAdmin(c):
