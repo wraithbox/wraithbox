@@ -5406,7 +5406,7 @@
 	},
 	"888": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: the program shell: start descriptors, descriptor limit, compiled-in profile and control loop (M3.12c, part 1 of 6)",
 		"summary": "Split from #512 (maintainer, 2026-11-30)."
 	},
@@ -5610,7 +5610,7 @@
 	},
 	"922": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-guestd: check wbadmin's enable, reset and disable on a VM, the old #154 (IMG.4b, part 1 of 2)",
 		"summary": "Package IMG.4 of docs/implementation-plan.md, IMG.4b part 1 of 2."
 	},
@@ -5976,7 +5976,7 @@
 	},
 	"983": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "hostd: record a VM's stop before giving its slot back in abortStart and Stop",
 		"summary": "Two low-severity audit ordering gaps in internal/hostd/vm, found by the security review of #978 (#815)."
 	},
@@ -6120,7 +6120,7 @@
 	},
 	"1007": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "fix(hostd): accept a VM's stop record before its run can end",
 		"summary": "When a VM stops, its audit stop records now always land in the log before anything the slot's next run writes."
 	},
@@ -6147,5 +6147,35 @@
 		"state": "open",
 		"title": "S07-08: decide whether a guest Cookie sent back to an unbound host is a credential finding",
 		"summary": "The credential-header step from #894 (PR #1008) counts every non-empty Cookie value the guest sends as a guest-credential-found finding, as S07-08-requests-and-credentials says: a removed value that no one gave the…"
+	},
+	"1012": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "test(guestd): check wbadmin's enable, reset and disable in a guest",
+		"summary": "At first contact the guest agent, as root, turns the guest admin account on, resets its password with both passwords fed through standard input, and turns it off again."
+	},
+	"1013": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-netd: a missing start descriptor passes on another channel's duplicate",
+		"summary": "Found while building #888 (wb-proxyd's start interface)."
+	},
+	"1014": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): the program shell: start descriptors, descriptor limit, compiled-in profile and control loop",
+		"summary": "The egress proxy is now a real program instead of a placeholder."
+	},
+	"1015": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd audit writer: a failed write then a failed sync writes a record twice",
+		"summary": "From the security review of #1007 (F1, low, fold), found while testing #983's fail-closed path."
+	},
+	"1016": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Flaky on Windows: TestC02HTTP1WebSocketUpstreamNotReading/guest_closes_true ends with close, not reset",
+		"summary": "TestC02HTTP1WebSocketUpstreamNotReading/guest_closes_true in packages/wraithbox-go/internal/proxyd/http1 failed once on the Windows Go leg of #1014 (which doesn't change that package) and passed on a rerun of the…"
 	}
 }
