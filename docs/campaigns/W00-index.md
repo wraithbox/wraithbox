@@ -23,4 +23,4 @@ report, and it reaches `main` and this site when its train merges.
 | W849-network-floor-mac-2 | Campaign 849: network floor, lane mac, second run | Ended 2026-11-29: The maintainer ended the campaign after wave 3 and I869, which the manager session built outside the waves. |
 | W954-network-floor-mac-3 | Campaign 954: network floor, lane mac, third run | Ended 2026-12-02: All eight picked bugs merged into the train after wave 4, as the maintainer asked |
 | W991-network-floor-mac-4 | Campaign 991: network floor, lane mac, fourth run | Ended 2026-12-03: The hours limit, 8.1 of 8 hours, after wave 4 |
-| W1018-claude-end-to-end-mac | Campaign 1018: claude end to end, lane mac | Running |
+| W1018-claude-end-to-end-mac | Campaign 1018: claude end to end, lane mac | Ended 2026-12-03: Train CI failed after wave 3: S06-09-session-lifecycle is over the 300-line limit (I1036) |

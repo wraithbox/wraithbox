@@ -467,7 +467,7 @@
 	},
 	"72": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "S08-workspace-and-git: pin the host git configuration of the round trip",
 		"summary": "The security review of #69 listed host git settings that the X07-git-round-trip spike (spikes/x07-git-round-trip/host/host.go on spike/x07-git-round-trip) left implicit or non-portable."
 	},
@@ -5484,7 +5484,7 @@
 	},
 	"901": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: answer placeholder requests and check handed-back sets on the control channel (M4.10a, part 3 of 3)",
 		"summary": "Package M4.10a of docs/implementation-plan.md, part 3 of 3."
 	},
@@ -5544,7 +5544,7 @@
 	},
 	"911": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-guestd: start the agent through the session helper, with its binary checked and its environment built (M4.12a, part 1 of 3)",
 		"summary": "Package M4.12a of docs/implementation-plan.md, part 1 of 3."
 	},
@@ -5562,7 +5562,7 @@
 	},
 	"914": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb claude: the command in wb, the first-session warning, and the binding name check in wb cred set (M4.12a, part 3 of 3)",
 		"summary": "Package M4.12a of docs/implementation-plan.md, part 3 of 3."
 	},
@@ -6243,5 +6243,59 @@
 		"state": "open",
 		"title": "wb-proxyd: a placeholder redraw at each restart or resume evicts the oldest placeholder from the scan set",
 		"summary": "Follow-up from the reviews of #1025 (#897): security review F1, code review F3."
+	},
+	"1028": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): S08 pins the host git configuration of the round trip",
+		"summary": "The spec of the git round trip now pins the git settings the spike left implicit."
+	},
+	"1029": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(guestd): start the agent through the session helper, with its binary checked and its environment built",
+		"summary": "The guest daemon can now start the agent, not only a login shell, through the session helper in a new agent form that names the agent and passes the user's arguments through unchanged."
+	},
+	"1030": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(wb): wb claude, the first-session warning, and the binding check of wb cred set",
+		"summary": "wb claude now runs Claude Code in the project's VM."
+	},
+	"1031": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: open the secret store at start and wire the placeholder handler",
+		"summary": "internal/proxyd/modelcred.Handler answers PlaceholderRequest and PlaceholderSet, but cmd/wb-proxyd (serve.go) doesn't build it: it opens no secret store and sets no handoff.Config.Placeholders."
+	},
+	"1032": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: carry the placeholder-invalid 5019 event on the event channel",
+		"summary": "S09-05-credentials (\"Checked when handed back\") asks for a Device Config State Change (5019) event with the rule placeholder-invalid, once per handed-back set with discards, that names the VM and the binding."
+	},
+	"1033": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): answer placeholder requests and check handed-back sets on the control channel",
+		"summary": "The proxy now answers the host daemon's requests for a VM's model-credential placeholder."
+	},
+	"1034": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb: host git runs use the empty hooks directory instead of the null device",
+		"summary": "Follow-up of #72, from the reviews of #1028 (code review F2, security review F7 (c))."
+	},
+	"1035": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-launcher: kill a wb-git instance and its process group on request",
+		"summary": "Follow-up of #72, from the round 2 reviews of #1028 (code review F9, security review F12)."
+	},
+	"1036": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S06-09-session-lifecycle is over the 300-line spec limit on train/1018",
+		"summary": "CI on train/1018 fails in the Docs job (run 47079925777, head 7e6bdcc0)."
 	}
 }
