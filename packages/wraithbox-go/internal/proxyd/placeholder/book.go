@@ -116,7 +116,8 @@ func keepNewest(set []string) []string {
 
 // Discard is one placeholder of a handed-back set that failed a check.
 type Discard struct {
-	// Index is its position in the handed-back set, from 0.
+	// Index is its position in the handed-back set, from 0. The Book's
+	// own placeholders that HandBack keeps after the set come after it.
 	Index int
 	// Check is CheckForm or CheckSubstring.
 	Check string
@@ -126,12 +127,16 @@ type Discard struct {
 type HandBack struct {
 	// Kept is the binding's set now, oldest first.
 	Kept []string
-	// Discarded are the placeholders that failed a check, each logged
-	// with RuleInvalid.
+	// Discarded are the placeholders that failed a check, counted on one
+	// log record with RuleInvalid.
 	Discarded []Discard
 	// Duplicates is how many entries that passed repeated a later one,
 	// and were kept once, at the later place.
 	Duplicates int
+	// Own is how many of the Book's own placeholders the set lacked and
+	// that were kept after it: draws wb-hostd hadn't recorded when it
+	// sent the set.
+	Own int
 	// Dropped is how many of the oldest were dropped past MaxKept, after
 	// the fresh draw.
 	Dropped int
@@ -140,14 +145,37 @@ type HandBack struct {
 	Fresh string
 }
 
+// Counts returns how many placeholders failed each check.
+func (h HandBack) Counts() (form, substring int) {
+	for _, d := range h.Discarded {
+		if d.Check == CheckForm {
+			form++
+		} else {
+			substring++
+		}
+	}
+	return form, substring
+}
+
 // HandBack takes the set of placeholders wb-hostd kept for the VM's
-// binding, oldest first, checks each against cred, the binding's
-// credential, and replaces the VM's set of the binding with the result
-// (S09-05-credentials, "Checked when handed back"). One that fails its
-// form or overlaps cred is discarded and logged with RuleInvalid and the
-// check, never the placeholder. A value that passes more than once is
-// kept once, at its last place. When one was discarded, a fresh one is
-// drawn for cred and becomes the newest. Then the oldest past MaxKept
+// binding, oldest first, and replaces the VM's set of the binding with
+// the ones that pass the checks (S09-05-credentials, "Checked when
+// handed back"). cred is the binding's credential, and others are the
+// VM's other binding credentials that wb-proxyd fetched. A placeholder
+// that fails its form, or overlaps cred or one of others, is discarded.
+// The discards are logged on one record with RuleInvalid and the count
+// of each check, never a placeholder. A value that passes more than once
+// is kept once, at its last place.
+//
+// The Book's own placeholders of the binding that come after the newest
+// one the set holds, all of them when it holds none, are kept after the
+// set. They are draws wb-hostd hadn't recorded when it sent the set, as
+// when a hand-back crosses a request's record. They are checked as the
+// set is.
+//
+// When one was discarded and cred isn't empty, a fresh one is drawn for
+// cred and becomes the newest. With an empty cred, as for a binding
+// whose store read failed, none is drawn. Then the oldest past MaxKept
 // are dropped. The set's HMAC is kept when its newest is the one the
 // Book drew, and set for cred with a fresh draw.
 //
@@ -158,25 +186,44 @@ type HandBack struct {
 // stored, and HandBack returns the error with no fresh one. The VM then
 // has no placeholder for cred, and the caller must serve no stream of
 // that VM after the error.
-func (b *Book) HandBack(ctx context.Context, vm, binding string, set []string, cred []byte) (HandBack, error) {
-	if len(cred) == 0 {
-		return HandBack{}, ErrEmptyCredential
-	}
+func (b *Book) HandBack(ctx context.Context, vm, binding string, set []string, cred []byte, others ...[]byte) (HandBack, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	kept, res := checkSet(set, cred)
-	for _, d := range res.Discarded {
-		b.log.LogAttrs(ctx, slog.LevelWarn, "handed-back placeholder discarded",
-			slog.String("vm", vm), slog.String("binding", binding), slog.Int("index", d.Index),
-			slog.String("rule", RuleInvalid), slog.String("check", d.Check))
+	return b.handBack(ctx, "placeholder set handed back", slotBinding{vm, binding}, set, cred, others)
+}
+
+// Recheck runs HandBack's checks on the VM's own set of the binding.
+// wb-proxyd calls it when a set was handed back while the store couldn't
+// be read, so its substring check waited until wb-proxyd had the
+// binding (S09-05-credentials, "Checked when handed back").
+func (b *Book) Recheck(ctx context.Context, vm, binding string, cred []byte, others ...[]byte) (HandBack, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	k := slotBinding{vm, binding}
+	var set []string
+	if e := b.sets[k]; e != nil {
+		set = slices.Clone(e.placeholders)
+	}
+	return b.handBack(ctx, "placeholder set checked again", k, set, cred, others)
+}
+
+// handBack is HandBack with b.mu held. msg is its summary log record.
+func (b *Book) handBack(ctx context.Context, msg string, k slotBinding, set []string, cred []byte, others [][]byte) (HandBack, error) {
+	own := b.ownAfter(k, set)
+	kept, res := checkSet(append(slices.Clone(set), own...), append([][]byte{cred}, others...))
+	res.Own = len(own)
+	if form, substring := res.Counts(); form+substring > 0 {
+		b.log.LogAttrs(ctx, slog.LevelWarn, "handed-back placeholders discarded",
+			slog.String("vm", k.vm), slog.String("binding", k.binding), slog.String("rule", RuleInvalid),
+			slog.Int(CheckForm, form), slog.Int(CheckSubstring, substring))
 	}
 	var mac []byte
 	var drawErr error
-	if len(res.Discarded) > 0 {
+	if len(res.Discarded) > 0 && len(cred) > 0 {
 		p, err := Draw(b.random, cred)
 		if err != nil {
 			b.log.LogAttrs(ctx, slog.LevelError, "placeholder not drawn",
-				slog.String("vm", vm), slog.String("binding", binding), slog.String("error", err.Error()))
+				slog.String("vm", k.vm), slog.String("binding", k.binding), slog.String("error", err.Error()))
 			drawErr = err
 		} else {
 			kept = append(kept, p)
@@ -185,19 +232,44 @@ func (b *Book) HandBack(ctx context.Context, vm, binding string, set []string, c
 	}
 	res.Dropped = max(0, len(kept)-MaxKept)
 	kept = keepNewest(kept)
-	b.replace(slotBinding{vm, binding}, kept, mac)
+	b.replace(k, kept, mac)
 	res.Kept = slices.Clone(kept)
-	b.log.LogAttrs(ctx, slog.LevelInfo, "placeholder set handed back",
-		slog.String("vm", vm), slog.String("binding", binding), slog.Int("received", len(set)),
-		slog.Int("discarded", len(res.Discarded)), slog.Int("duplicates", res.Duplicates),
-		slog.Int("dropped", res.Dropped), slog.Int("kept", len(kept)), slog.Bool("fresh", res.Fresh != ""))
+	b.log.LogAttrs(ctx, slog.LevelInfo, msg,
+		slog.String("vm", k.vm), slog.String("binding", k.binding), slog.Int("received", len(set)),
+		slog.Int("discarded", len(res.Discarded)), slog.Int("duplicates", res.Duplicates), slog.Int("own", res.Own),
+		slog.Int("dropped", res.Dropped), slog.Int("kept", len(kept)), slog.Bool("fresh", res.Fresh != ""),
+		slog.Bool("credential", len(cred) > 0), slog.Int("other_credentials", len(others)))
 	return res, drawErr
 }
 
+// ownAfter returns the Book's placeholders of k that come after the
+// newest one set holds, or all of them when set holds none. It leaves
+// out any that set holds, so one that failed a check stays out. b.mu
+// is held.
+func (b *Book) ownAfter(k slotBinding, set []string) []string {
+	e := b.sets[k]
+	if e == nil {
+		return nil
+	}
+	from := 0
+	for i, p := range e.placeholders {
+		if slices.Contains(set, p) {
+			from = i + 1
+		}
+	}
+	var own []string
+	for _, p := range e.placeholders[from:] {
+		if !slices.Contains(set, p) {
+			own = append(own, p)
+		}
+	}
+	return own
+}
+
 // checkSet returns the placeholders of set that pass Check against
-// cred, oldest first and each value once at its last place, and a
+// creds, oldest first and each value once at its last place, and a
 // HandBack with the ones that failed and the count of duplicates.
-func checkSet(set []string, cred []byte) ([]string, HandBack) {
+func checkSet(set []string, creds [][]byte) ([]string, HandBack) {
 	last := make(map[string]int, len(set))
 	for i, p := range set {
 		last[p] = i
@@ -205,7 +277,7 @@ func checkSet(set []string, cred []byte) ([]string, HandBack) {
 	var res HandBack
 	kept := make([]string, 0, len(set))
 	for i, p := range set {
-		if check := Check(p, cred); check != "" {
+		if check := Check(p, creds...); check != "" {
 			res.Discarded = append(res.Discarded, Discard{Index: i, Check: check})
 			continue
 		}
@@ -231,6 +303,25 @@ func (b *Book) replace(k slotBinding, kept []string, mac []byte) {
 		mac = old.mac
 	}
 	b.sets[k] = &entry{placeholders: kept, mac: mac}
+}
+
+// Forget drops every placeholder and HMAC the Book holds for the VM. The
+// control loop calls it at the VM's stop, a suspend too: wb-proxyd keeps
+// no placeholder state of its own past it, and wb-hostd hands the set
+// back before the VM's next hand-off socket (S09-05-credentials, "Made
+// by `wb-proxyd`").
+func (b *Book) Forget(ctx context.Context, vm string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	dropped := 0
+	for k := range b.sets {
+		if k.vm == vm {
+			delete(b.sets, k)
+			dropped++
+		}
+	}
+	b.log.LogAttrs(ctx, slog.LevelInfo, "placeholders forgotten at the VM's stop",
+		slog.String("vm", vm), slog.Int("bindings", dropped))
 }
 
 // Set returns the VM's placeholders of the binding, oldest first, for
