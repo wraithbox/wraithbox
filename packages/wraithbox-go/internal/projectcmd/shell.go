@@ -145,11 +145,11 @@ func watchOpen(cancel context.CancelFunc, sigs <-chan tty.Signal, log *slog.Logg
 			case tty.Interrupt, tty.Quit, tty.Terminate, tty.Hangup:
 				cancel()
 				if err := <-done; err != nil {
-					log.Info("wb shell: the open cancelled", "signal", s.String(), "err", err.Error())
+					log.Info("wb: the open cancelled", "signal", s.String(), "err", err.Error())
 				}
 				return s, nil
 			case tty.WindowChange, tty.TerminalStop, tty.Continue:
-				log.Info("wb shell: a signal during the open dropped", "signal", s.String())
+				log.Info("wb: a signal during the open dropped", "signal", s.String())
 			}
 		}
 	}

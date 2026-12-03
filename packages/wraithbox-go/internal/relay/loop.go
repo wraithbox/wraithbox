@@ -447,6 +447,11 @@ func (r *relay) terminalStop() {
 			return
 		}
 		r.giveBack()
+		// The same for a SIGHUP during giveBack's input drain.
+		r.catchHangup()
+		if r.hungUp {
+			return
+		}
 		r.stopSelf()
 		return
 	}
@@ -504,6 +509,12 @@ func (r *relay) stop() {
 	}
 	r.giveBack()
 	r.restoreMode()
+	// The input drain in giveBack waits up to DrainTimeout, and a SIGHUP
+	// in that span must not leave wb stopped either.
+	r.catchHangup()
+	if r.hungUp {
+		return
+	}
 	r.selfStopped = true
 	if err := r.cfg.StopSelf(); err != nil {
 		r.log.Error("relay: wb can't stop itself", "err", err)

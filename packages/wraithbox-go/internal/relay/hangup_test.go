@@ -2,6 +2,7 @@ package relay
 
 import (
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -272,6 +273,66 @@ func TestHangupWaitEnded(t *testing.T) {
 	if n := aborts.Load(); n != 0 {
 		t.Errorf("%d aborts after the stream ended", n)
 	}
+}
+
+// hangupOnWrite is standard output that closes a relay's hangupSig at
+// its first write, as watchSignals does at a SIGHUP: a SIGHUP that
+// comes while stop gives the terminal back.
+type hangupOnWrite struct {
+	r    *relay
+	once sync.Once
+}
+
+func (w *hangupOnWrite) Write(p []byte) (int, error) {
+	w.once.Do(func() { close(w.r.hangupSig) })
+	return len(p), nil
+}
+
+// TestStopAfterHangup: stop never stops wb after a SIGHUP, whether the
+// SIGHUP came before stop or while it gave the terminal back, with the
+// input drain's wait. A stopped wb would have nobody to continue it.
+// Without each catchHangup in stop and terminalStop, its case stops wb.
+// Standard output is a terminal in each, so the give-back writes its
+// reset there.
+func TestStopAfterHangup(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		during bool
+		ttys   TTYs
+	}{
+		{"before stop, interactive", false, allTTYs},
+		{"during the give-back, interactive", true, allTTYs},
+		{"before stop, output only", false, TTYs{Stdout: true}},
+		{"during the give-back, output only", true, TTYs{Stdout: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, tc.ttys)
+			h.cfg.defaults()
+			r := hangUpAround(h, tc.during)
+			if tc.ttys.Interactive() {
+				r.stop()
+			} else {
+				r.terminalStop()
+			}
+			if h.e.index("stop-self", "") >= 0 || !r.hungUp {
+				t.Errorf("hung up %t, events %v", r.hungUp, h.e.all())
+			}
+		})
+	}
+}
+
+// hangUpAround returns h's relay with its SIGHUP already come, or, when
+// during is set, coming at the first write to standard output.
+func hangUpAround(h *harness, during bool) *relay {
+	if !during {
+		r := newRelay(h.cfg)
+		close(r.hangupSig)
+		return r
+	}
+	w := &hangupOnWrite{}
+	h.cfg.Stdout = w
+	w.r = newRelay(h.cfg)
+	return w.r
 }
 
 // TestHangupWaitValue: wb waits longer than wb-hostd's ending deadline,
