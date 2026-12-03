@@ -3,6 +3,7 @@ package secretscan
 import (
 	"slices"
 	"sort"
+	"strings"
 )
 
 // The parsed rule file. readRuleFile reads the TOML document as a map
@@ -211,8 +212,12 @@ func readOverride(t map[string]any) (string, overrideConfig, error) {
 	if err := checkKeys(t, overrideKeys, where); err != nil {
 		return "", ov, err
 	}
-	if _, err := optString(t, "reason", where); err != nil {
+	reason, err := optString(t, "reason", where)
+	if err != nil {
 		return "", ov, err
+	}
+	if strings.TrimSpace(reason) == "" {
+		return "", ov, rulesInvalid("%s: it has no reason", where)
 	}
 	if ov.regex, err = optString(t, "regex", where); err != nil {
 		return "", ov, err
