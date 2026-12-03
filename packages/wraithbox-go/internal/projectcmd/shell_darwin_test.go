@@ -235,11 +235,11 @@ func TestShellHangupWait(t *testing.T) {
 	if call.ctx.Err() == nil || !r.hostd.closed {
 		t.Errorf("call cancelled %v, connection closed %v; want both", call.ctx.Err() != nil, r.hostd.closed)
 	}
-	if !strings.Contains(h.log.String(), relay.RuleHangupWait) {
-		t.Errorf("log %s doesn't name %s", h.log.String(), relay.RuleHangupWait)
+	if !strings.Contains(h.log.String(), relay.RuleHangupDeadline) {
+		t.Errorf("log %s doesn't name %s", h.log.String(), relay.RuleHangupDeadline)
 	}
-	if !strings.Contains(r.stderr, "(rule "+relay.RuleHangupWait+")") {
-		t.Errorf("stderr %q doesn't name %s", r.stderr, relay.RuleHangupWait)
+	if !strings.Contains(r.stderr, "(rule "+relay.RuleHangupDeadline+")") {
+		t.Errorf("stderr %q doesn't name %s", r.stderr, relay.RuleHangupDeadline)
 	}
 }
 

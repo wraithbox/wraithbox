@@ -56,7 +56,7 @@ func TestHangupWait(t *testing.T) {
 			if code != ExitFailure || aborts.Load() != 1 {
 				t.Fatalf("exit status %d, %d aborts; want 255 and 1", code, aborts.Load())
 			}
-			if !strings.Contains(h.logs.String(), "rule="+RuleHangupWait) {
+			if !strings.Contains(h.logs.String(), "rule="+RuleHangupDeadline) {
 				t.Errorf("log %q doesn't name the rule", h.logs.String())
 			}
 			wantHangupReport(t, h, tc.ttys)
@@ -72,8 +72,8 @@ func wantHangupReport(t *testing.T, h *harness, ttys TTYs) {
 		}
 		return
 	}
-	if l := h.lastLine(); !strings.HasPrefix(l, "wraith box:") || !strings.Contains(l, RuleHangupWait) {
-		t.Errorf("last line %q doesn't name %s", l, RuleHangupWait)
+	if l := h.lastLine(); !strings.HasPrefix(l, "wraith box:") || !strings.Contains(l, RuleHangupDeadline) {
+		t.Errorf("last line %q doesn't name %s", l, RuleHangupDeadline)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestHangupWaitHeldSend(t *testing.T) {
 	if code := h.wait(t); code != ExitFailure || aborts.Load() != 1 {
 		t.Fatalf("exit status %d, %d aborts; want 255 and 1", code, aborts.Load())
 	}
-	if !strings.Contains(h.logs.String(), "rule="+RuleHangupWait) {
+	if !strings.Contains(h.logs.String(), "rule="+RuleHangupDeadline) {
 		t.Errorf("log %q doesn't name the rule", h.logs.String())
 	}
 }
