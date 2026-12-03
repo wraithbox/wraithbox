@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"io"
 	"math/rand/v2"
 	"net/url"
@@ -98,6 +99,38 @@ func TestEncodedSecretsMatch(t *testing.T) {
 	}
 }
 
+// TestDecodedInPlace is C08-git's case for a run decoded in its text:
+// the keyword before an encoded run stays plain, and the rule needs it
+// next to the decoded secret, as gitleaks' decoding at the pin gives.
+func TestDecodedInPlace(t *testing.T) {
+	rng := rand.New(rand.NewPCG(10, 946))
+	slashed := func(n int) string {
+		b := []byte(randomToken(rng, n))
+		b[n/3], b[2*n/3] = '/', '+'
+		return string(b)
+	}
+	uuid := func() string {
+		const hexDigits = "0123456789abcdef"
+		b := make([]byte, 36)
+		for i := range b {
+			b[i] = hexDigits[rng.IntN(16)]
+		}
+		b[8], b[13], b[18], b[23] = '-', '-', '-', '-'
+		return string(b)
+	}
+	pat := secretFor(t, "github-pat", 11)
+	cases := map[string]string{
+		"percent-encoded base64 secret": "client_secret=" + url.QueryEscape(slashed(28)+"=="),
+		"percent-encoded webhook URL":   "hook=" + url.QueryEscape(secretFor(t, "slack-webhook-url", 12)),
+		"percent-encoded secret key":    "aws_secret_access_key=" + url.QueryEscape(slashed(40)),
+		"base64 of a UUID":              "heroku: " + base64.StdEncoding.EncodeToString([]byte(uuid())),
+		"one percent-encoded letter":    "%" + hex.EncodeToString([]byte(pat[:1])) + pat[1:],
+	}
+	for name, content := range cases {
+		mustMatch(t, name, "file", []byte(content), false)
+	}
+}
+
 func evenLength(s string) []byte {
 	if len(s)%2 == 1 {
 		s += "\n"
@@ -182,6 +215,47 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// failingReader returns its bytes and then err.
+type failingReader struct {
+	data []byte
+	err  error
+}
+
+func (f *failingReader) Read(p []byte) (int, error) {
+	if len(f.data) == 0 {
+		return 0, f.err
+	}
+	n := copy(p, f.data)
+	f.data = f.data[n:]
+	return n, nil
+}
+
+// TestContentThatDoesntFit checks that a scan fails, and never comes
+// back clean, when the content can't be read, is missing, or ends
+// before its size. A path rule still matches without content.
+func TestContentThatDoesntFit(t *testing.T) {
+	readErr := errors.New("disk on fire")
+	cases := map[string]Input{
+		"failing reader": {Path: "f", Size: 8, Content: &failingReader{data: []byte("abc"), err: readErr}},
+		"nil content":    {Path: "f", Size: 8},
+		"short content":  {Path: "f", Size: 8, Content: strings.NewReader("abc")},
+	}
+	for name, in := range cases {
+		res, err := Scan(context.Background(), in)
+		if err == nil || res.Matched || RuleOf(err) != "" {
+			t.Errorf("%s: scan = %+v, %v; want a read error", name, res, err)
+		}
+	}
+	res, err := Scan(context.Background(), Input{Path: "f", Size: 8, Content: &failingReader{err: readErr}})
+	if !errors.Is(err, readErr) {
+		t.Errorf("failing reader: scan = %+v, %v; want the reader's error", res, err)
+	}
+	res, err = Scan(context.Background(), Input{Path: "cert.p12", Size: 8})
+	if err != nil || res.RuleID != "pkcs12-file" {
+		t.Errorf("a .p12 path without content: scan = %+v, %v; want pkcs12-file", res, err)
+	}
+}
+
 // TestTooLarge is C08-git's case for the cap: content over MaxSize
 // gives secret-scan-too-large, and none of it is read. Content longer
 // than its stated size is cut off once it passes the cap.
@@ -231,8 +305,10 @@ func TestTimeout(t *testing.T) {
 	if RuleOf(err) != RuleTimeout {
 		t.Fatalf("scan past its deadline: %v, want %s", err, RuleTimeout)
 	}
-	// One call of the first rules over 4 MiB takes well under a second
-	// on a laptop. The bound leaves room for the race detector.
+	// One pattern's call over 4 MiB can take up to 7.3 s on an Apple M6
+	// (S06-18-secret-scanner, "Bounds"), and the scan overruns its
+	// deadline by at most one call. The bound leaves room for a slower machine
+	// and the race detector.
 	if elapsed > deadline+30*time.Second {
 		t.Errorf("the scan ended %v after it started, its deadline was %v", elapsed, deadline)
 	}
@@ -285,13 +361,15 @@ func archives(t *testing.T, secret string) map[string][]byte {
 	tail := []byte("\n" + secret + "\n")
 	with := func(magic ...byte) []byte { return append(magic, tail...) }
 	return map[string][]byte{
-		"zip":   z.Bytes(),
-		"tar":   tb.Bytes(),
-		"gzip":  g.Bytes(),
-		"bzip2": with('B', 'Z', 'h', '9', 0x31, 0x41, 0x59, 0x26, 0x53, 0x59),
-		"xz":    with(0xFD, '7', 'z', 'X', 'Z', 0x00),
-		"zstd":  with(0x28, 0xB5, 0x2F, 0xFD),
-		"7z":    with('7', 'z', 0xBC, 0xAF, 0x27, 0x1C),
-		"rar":   with('R', 'a', 'r', '!', 0x1A, 0x07, 0x01, 0x00),
+		"zip": z.Bytes(),
+		// A self-extracting zip: a stub before the zip file.
+		"zip after a stub": append([]byte("#!/bin/sh\nexit 0\n"), z.Bytes()...),
+		"tar":              tb.Bytes(),
+		"gzip":             g.Bytes(),
+		"bzip2":            with('B', 'Z', 'h', '9', 0x31, 0x41, 0x59, 0x26, 0x53, 0x59),
+		"xz":               with(0xFD, '7', 'z', 'X', 'Z', 0x00),
+		"zstd":             with(0x28, 0xB5, 0x2F, 0xFD),
+		"7z":               with('7', 'z', 0xBC, 0xAF, 0x27, 0x1C),
+		"rar":              with('R', 'a', 'r', '!', 0x1A, 0x07, 0x01, 0x00),
 	}
 }

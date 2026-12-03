@@ -56,11 +56,14 @@ const MaxSize = 4 << 20
 // FileTimeout is the deadline of one file's scan, on top of the
 // caller's own deadline for the whole run (S06-18-secret-scanner,
 // "Bounds"). BenchmarkScanWorstCase, at MaxSize on an Apple M6, took
-// 3.8 s for nested encodings and 374 s for text that holds every
-// rule's keywords between runs of word characters. 4 MiB of Go source
-// took 5.6 s. The deadline is far above the first and last, so a real
-// file finishes on a slower machine too, and text built to make every
-// rule run fails closed with RuleTimeout (SEC13-bounded-resources).
+// 2.7 s for nested encodings, 33 s for one run of random base64, and
+// 441 s for text that holds every rule's keywords between runs of word
+// characters. 4 MiB of Go source took 12 s, and one pattern's call
+// took up to 7.3 s. The scan checks the deadline between calls, so it
+// can end up to one call after it. The deadline is above the Go source
+// and base64 cases, so a real file finishes on a slower machine too,
+// and text built to make every rule run fails closed with RuleTimeout
+// (SEC13-bounded-resources).
 const FileTimeout = 60 * time.Second
 
 // Input is one file for Scan.
@@ -74,7 +77,10 @@ type Input struct {
 	Size int64
 	// Content is the file's content. Scan reads at most MaxSize+1
 	// bytes of it, and gives RuleTooLarge when there are more than
-	// MaxSize.
+	// MaxSize. It fails when Content is nil or ends before Size bytes,
+	// unless Size is 0. A clean result is only about the bytes Scan
+	// read, so a caller that sends the file on must send those bytes,
+	// not read the file again.
 	Content io.Reader
 	// ScanArchives scans an archive as raw bytes, without unpacking it.
 	// Only the seal sets it. Otherwise an archive gives RuleArchive
@@ -106,7 +112,8 @@ func (e *Error) Error() string {
 }
 
 // RuleOf returns the rule of err when it is an *Error, and "" otherwise.
-// A read error of Input.Content isn't an *Error.
+// A read error of Input.Content, or content that doesn't fit its Size,
+// isn't an *Error.
 func RuleOf(err error) string {
 	if e, ok := errors.AsType[*Error](err); ok {
 		return e.Rule
@@ -168,9 +175,9 @@ func scan(ctx context.Context, load func() (*ruleSet, error), timeout time.Durat
 		return Result{}, err
 	}
 	s := newScanState(ctx, set)
-	id, err := s.scanText(content, 0)
+	id, err := s.scanText(content)
 	if id == "" && err == nil && decoded != nil {
-		id, err = s.scanText(decoded, 0)
+		id, err = s.scanText(decoded)
 	}
 	if err != nil {
 		return Result{}, err
@@ -186,6 +193,9 @@ func readCapped(in Input) ([]byte, error) {
 		return nil, tooLarge()
 	}
 	if in.Content == nil {
+		if in.Size > 0 {
+			return nil, errors.New("secretscan: the content is nil and its size isn't 0")
+		}
 		return nil, nil
 	}
 	var buf bytes.Buffer
@@ -198,6 +208,9 @@ func readCapped(in Input) ([]byte, error) {
 	}
 	if n > MaxSize {
 		return nil, tooLarge()
+	}
+	if n < in.Size {
+		return nil, fmt.Errorf("secretscan: the content ended after %d of its %d bytes", n, in.Size)
 	}
 	return buf.Bytes(), nil
 }
