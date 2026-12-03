@@ -30,6 +30,10 @@ such as `github` or `aws`.
 - The same secret in base64, in hex and percent-encoded matches. So
   does a secret in UTF-16 text with a byte order mark, and one in the
   middle of binary bytes.
+- A run is decoded in its text: a secret whose keyword stays plain
+  before the encoded part matches, such as a percent-encoded secret
+  after `client_secret=`, a base64 UUID after `heroku:`, and a token
+  whose first letter alone is percent-encoded.
 - The byte order mark of UTF-16 followed by an ASCII secret, of even
   length, matches: the raw bytes are scanned as well as the decoded
   form.
@@ -51,12 +55,14 @@ such as `github` or `aws`.
 - Every scan gives `secret-scan-rules-invalid` when the embedded
   rules don't parse, hold a pattern RE2 rejects, or are empty. So
   does each of these: an unknown key in a rule, in an allowlist, and at
-  the top level, such as `targetRules`; a `regexTarget` or `condition`
-  value the matcher doesn't know; and an override for a rule whose
-  upstream pattern compiles.
+  the top level, such as `targetRules`, and a `regexTarget` or
+  `condition` value the matcher doesn't know. So does an override
+  without a reason, and one of a pattern whose upstream form compiles,
+  also when the rule's other pattern doesn't.
 - By default, a zip, a tar, and a gzip, bzip2, xz, zstd,
   7z and RAR file each give `secret-scan-archive` under a name without
-  their extension, and a text file named `.zip` is scanned. With the
+  their extension, and so does a zip file after a stub, as a
+  self-extracting zip has. A text file named `.zip` is scanned. With the
   seal's opt-out, each is scanned as raw bytes.
 - `wb-hostd`'s reader of the seal's answer, fed hostile answers: one
   finding over the bound, a path of 1025 bytes, a path of escape
@@ -75,9 +81,9 @@ such as `github` or `aws`.
 - A deadline that passes during a scan of a file at the cap ends it
   within one pattern's call. No goroutine of the scan is left running.
 - A benchmark scans a file at the matcher's cap that holds every
-  rule's keywords between long runs of word characters, and one of
-  nested encodings for the decode passes, and records the time and
-  the allocations.
+  rule's keywords between long runs of word characters, one of
+  nested encodings for the decode passes, and one run of random
+  base64, and records the time and the allocations.
 - A run of the scanner over `packages/wraithbox-go` doesn't match
   outside the files the test lists, each with the rule it matches and
   why it isn't a secret. At I946 the list held test data, `go.sum`,

@@ -20,6 +20,10 @@ var archiveMagic = []struct {
 	{"RAR", []byte("Rar!\x1A\x07\x01\x00")},
 }
 
+// zipEndSearch is how far from the end a zip reader looks for the end
+// of the central directory: its 22 bytes and a comment of up to 65,535.
+const zipEndSearch = 22 + 65535
+
 // tarMagicOffset is where a POSIX or GNU tar header has "ustar".
 const tarMagicOffset = 257
 
@@ -30,6 +34,9 @@ func archiveFormat(content []byte) string {
 		if bytes.HasPrefix(content, a.magic) {
 			return a.format
 		}
+	}
+	if hasZipEnd(content) {
+		return "zip"
 	}
 	if isBzip2(content) {
 		return "bzip2"
@@ -50,4 +57,12 @@ func isBzip2(content []byte) bool {
 	block := content[4:10]
 	return bytes.Equal(block, []byte{0x31, 0x41, 0x59, 0x26, 0x53, 0x59}) ||
 		bytes.Equal(block, []byte{0x17, 0x72, 0x45, 0x38, 0x50, 0x90})
+}
+
+// hasZipEnd finds the signature of a zip file's end of central
+// directory where a zip reader looks for it. A self-extracting zip or a
+// zip after any other prefix starts with something else, and its tools
+// still unpack it.
+func hasZipEnd(content []byte) bool {
+	return bytes.Contains(content[max(0, len(content)-zipEndSearch):], []byte("PK\x05\x06"))
 }

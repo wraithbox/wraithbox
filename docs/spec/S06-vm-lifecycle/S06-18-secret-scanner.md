@@ -108,7 +108,9 @@ By default the matcher refuses archives. The content of a zip file
 (which includes Office documents and JAR files), a tar file, or a
 gzip, bzip2, xz, zstd, 7z or RAR file isn't scanned, and the result
 is `secret-scan-archive`. The format is known by its content, not by
-the file name. A carry-in caller that doesn't set an option still can't send
+the file name. A zip file is also known by the end of its central
+directory, so a self-extracting zip with a stub before it is refused
+too. A carry-in caller that doesn't set an option still can't send
 an archive. The seal alone opts out, and scans an archive as raw
 bytes, without unpacking it.
 
@@ -126,7 +128,8 @@ scan then fails with `secret-scan-rules-invalid` on any of these:
 - a key the matcher doesn't know, at any level, or a value of
   `regexTarget` or `condition` it doesn't know;
 - an empty rule set;
-- an override for a rule whose upstream pattern compiles.
+- an override of a pattern whose upstream form compiles, checked for
+  each pattern of a rule, or an override without a reason.
 
 A test loads the embedded rules, and CI fails before a build ships
 them. When a refresh brings a pattern that RE2 rejects, the same
@@ -191,7 +194,9 @@ that copy. The seal fails on every result but a clean one.
   configuration copy, or a seal. Go's `regexp` takes no context. The
   matcher checks the deadline between calls, and each call runs one
   pattern over one bounded input: the content, which the cap bounds,
-  or one decoded run. A scan overruns by one call at most. The content
+  or the content with its encoded runs decoded in place, which is no
+  longer. A scan overruns by one call at most, and one call over 4 MiB
+  took up to 7.3 seconds on an Apple M6 (I946). The content
   isn't cut into pieces, because a match across a cut, such as a long
   private key, would be lost. Past either deadline, the scan fails
   with `secret-scan-timeout`. A running scan is never abandoned to
@@ -208,13 +213,14 @@ Linear time is still slow per byte. A throwaway matcher of I306 took
 Mac. With no keyword check, all 221 patterns took 39 to 110 seconds
 for 1 MiB, by the kind of text (I306).
 
-The package's benchmark at its cap of 4 MiB, on an Apple M6, took 3.8 seconds for nested encodings
-and 374 seconds for text that holds every rule's keywords between runs
-of word characters. Each used 34 MB. 4 MiB of Go source took 5.6
-seconds (I946). The deadline per file is well above real files and
-below the keyword case: text built to make every rule run fails
-closed with `secret-scan-timeout`, as a file over the cap fails with
-`secret-scan-too-large`.
+The package's benchmark at its cap of 4 MiB, on an Apple M6, took 2.7
+seconds for nested encodings, 33 seconds for one run of random base64,
+and 441 seconds for text that holds every rule's keywords between runs
+of word characters. Each used 42 to 56 MB. 4 MiB of Go source took 12
+seconds (I946). The deadline per file is above real files and the
+base64 case, and below the keyword case: text built to make every rule
+run fails closed with `secret-scan-timeout`, as a file over the cap
+fails with `secret-scan-too-large`.
 
 ### Open risks
 

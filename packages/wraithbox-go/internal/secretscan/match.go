@@ -6,9 +6,9 @@ import (
 	"math"
 )
 
-// maxDecodeDepth is how many times a run is decoded within a decoded
-// run: gitleaks' default of --max-decode-depth (S06-18-secret-scanner,
-// "What it reads").
+// maxDecodeDepth is how many times a text is decoded again after its
+// runs were decoded: gitleaks' default of --max-decode-depth
+// (S06-18-secret-scanner, "What it reads").
 const maxDecodeDepth = 5
 
 // scanState is one scan's state. Its buffers are reused across the
@@ -24,8 +24,9 @@ type scanState struct {
 	// secret is the current candidate's secret in lower case, for the
 	// stop words.
 	secret []byte
-	// decoded holds one decoded run per depth.
-	decoded [maxDecodeDepth + 1][]byte
+	// decoded holds the texts of the decode passes. A pass reads one and
+	// writes the other.
+	decoded [2][]byte
 }
 
 func newScanState(ctx context.Context, set *ruleSet) *scanState {
@@ -42,33 +43,54 @@ func (s *scanState) check() error {
 	return nil
 }
 
-// scanText runs every rule over text, then over each encoded run in it,
-// decoded, down to maxDecodeDepth. It returns the ID of the first rule
-// that matches, or "".
-func (s *scanState) scanText(text []byte, depth int) (string, error) {
-	id, err := s.matchRules(text)
-	if id != "" || err != nil || depth >= maxDecodeDepth {
-		return id, err
+// scanText runs every rule over text. Then, as gitleaks does, it
+// decodes each encoded run in place, so a run's decoded form keeps the
+// text around it, such as the keyword before it, and runs every rule
+// over the whole decoded text again. It decodes at most maxDecodeDepth
+// times, and stops when no run decodes. It returns the ID of the first
+// rule that matches, or "".
+func (s *scanState) scanText(text []byte) (string, error) {
+	for depth := 0; ; depth++ {
+		id, err := s.matchRules(text)
+		if id != "" || err != nil || depth >= maxDecodeDepth {
+			return id, err
+		}
+		next, decoded, err := s.decodeInPlace(s.decoded[depth%2][:0], text)
+		s.decoded[depth%2] = next
+		if err != nil || !decoded {
+			return "", err
+		}
+		text = next
 	}
+}
+
+// decodeInPlace appends text to dst with each encoded run replaced by
+// its decoded form, and reports whether any run decoded. A run that
+// doesn't decode stays as it is. Every decoded form is shorter than its
+// run, so the text never grows (S06-18-secret-scanner, "Bounds").
+func (s *scanState) decodeInPlace(dst, text []byte) ([]byte, bool, error) {
+	decoded := false
 	pos := 0
 	for pos < len(text) {
 		if err := s.check(); err != nil {
-			return "", err
+			return dst, false, err
 		}
 		loc := encodedRun.FindIndex(text[pos:])
 		if loc == nil {
-			return "", nil
+			break
 		}
 		start, end := pos+loc[0], pos+loc[1]
-		s.decoded[depth+1] = decodeRun(s.decoded[depth+1][:0], text[start:end])
-		if len(s.decoded[depth+1]) > 0 {
-			if id, err := s.scanText(s.decoded[depth+1], depth+1); id != "" || err != nil {
-				return id, err
-			}
+		dst = append(dst, text[pos:start]...)
+		n := len(dst)
+		dst = decodeRun(dst, text[start:end])
+		if len(dst) == n {
+			dst = append(dst, text[start:end]...)
+		} else {
+			decoded = true
 		}
 		pos = end
 	}
-	return "", nil
+	return append(dst, text[pos:]...), decoded, nil
 }
 
 // matchRules runs each rule whose keywords are in text over it, in the

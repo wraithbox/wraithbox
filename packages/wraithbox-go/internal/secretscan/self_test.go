@@ -34,6 +34,8 @@ var selfScanExceptions = map[string]string{
 // TestSelfScan is C08-git's case that a run of the scanner over
 // packages/wraithbox-go matches nothing outside selfScanExceptions:
 // the test secrets are built at run time, and no other file holds one.
+// An excepted file is scanned with every rule but its own, so a real
+// secret in it still fails the test.
 // It skips the build's output, which the repository ignores.
 func TestSelfScan(t *testing.T) {
 	if testing.Short() {
@@ -47,26 +49,52 @@ func TestSelfScan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[string]bool{}
+	set := mustRules(t)
 	for _, rel := range files {
-		res, err := scanFile(filepath.Join(root, filepath.FromSlash(rel)), rel)
+		load := defaultRules
+		if id, ok := selfScanExceptions[rel]; ok {
+			load = without(set, id)
+		}
+		res, err := scanFile(load, filepath.Join(root, filepath.FromSlash(rel)), rel)
 		switch {
 		case err != nil:
 			t.Errorf("%s: %v", rel, err)
-		case res.Matched && selfScanExceptions[rel] != res.RuleID:
-			t.Errorf("%s matches %s", rel, res.RuleID)
 		case res.Matched:
-			seen[rel] = true
+			t.Errorf("%s matches %s", rel, res.RuleID)
 		}
 	}
 	// A change to one of these files can end its match. The test only
 	// logs it, so that change doesn't fail here, and the next change
 	// to this test removes the entry.
-	for rel := range selfScanExceptions {
-		if !seen[rel] {
-			t.Logf("%s is listed as an exception and no longer matches", rel)
+	for rel, id := range selfScanExceptions {
+		res, err := scanFile(only(set, ruleByID(t, set, id)), filepath.Join(root, filepath.FromSlash(rel)), rel)
+		if err != nil || !res.Matched {
+			t.Logf("%s is listed as an exception of %s and no longer matches it", rel, id)
 		}
 	}
+}
+
+// without returns a rule set with every rule of set but the one with
+// this ID, so an excepted file is still scanned with the other rules.
+func without(set *ruleSet, id string) func() (*ruleSet, error) {
+	rest := &ruleSet{global: set.global, keywords: set.keywords}
+	for i := range set.rules {
+		if set.rules[i].id != id {
+			rest.rules = append(rest.rules, set.rules[i])
+		}
+	}
+	return func() (*ruleSet, error) { return rest, nil }
+}
+
+func ruleByID(t *testing.T, set *ruleSet, id string) *rule {
+	t.Helper()
+	for i := range set.rules {
+		if set.rules[i].id == id {
+			return &set.rules[i]
+		}
+	}
+	t.Fatalf("no rule %s", id)
+	return nil
 }
 
 // buildDirs are the directories that .gitignore names for build output,
@@ -99,7 +127,7 @@ func moduleFiles(root string) ([]string, error) {
 	return files, err
 }
 
-func scanFile(path, rel string) (Result, error) {
+func scanFile(load func() (*ruleSet, error), path, rel string) (Result, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return Result{}, err
@@ -109,5 +137,5 @@ func scanFile(path, rel string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Scan(context.Background(), Input{Path: rel, Size: info.Size(), Content: f})
+	return scan(context.Background(), load, FileTimeout, Input{Path: rel, Size: info.Size(), Content: f})
 }
