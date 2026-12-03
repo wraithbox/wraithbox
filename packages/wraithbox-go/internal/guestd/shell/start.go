@@ -95,8 +95,11 @@ func (s *session) start(ctx context.Context, cfg Config) string {
 		_, _ = s.helper.Wait()
 		close(s.gone)
 	}()
+	// The agent's name and the names of the host's agent_env, never
+	// their values.
 	s.log.LogAttrs(ctx, slog.LevelInfo, "shell started",
 		slog.Int("helper_pid", s.helper.Pid), slog.Bool("interactive", s.ctl != nil),
+		slog.String("agent", s.prog.form.Agent), slog.Any("agent_env", s.prog.hostNames),
 		slog.String("decision", "start"))
 	return ""
 }

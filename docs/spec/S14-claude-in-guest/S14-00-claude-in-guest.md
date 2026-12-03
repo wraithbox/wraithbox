@@ -72,10 +72,11 @@ after `--` unchanged.
 
 Before the helper starts, `wb-guestd` refuses the start:
 
-- with `agent-binary-unsafe`, unless `lstat` finds the program a
-  regular file owned by root and not writable by group or others, in
-  directories with the same properties from `/` down, and none of them
-  a symbolic link. A project or the toolchain user could otherwise swap
+- with `agent-binary-unsafe`, unless `lstat` finds the program an
+  executable regular file without the setuid or setgid bit. The agent
+  runs as the project user and doesn't gain the owner's rights. The program and
+  each directory from `/` down must be owned by root and writable by
+  root alone, and none may be a symbolic link. A project or the toolchain user could otherwise swap
   it (S14-01-install, "Into the image"). The helper checks it again
   before it starts it;
 - with `agent-env-name` for an `agent_env` name that Launch doesn't

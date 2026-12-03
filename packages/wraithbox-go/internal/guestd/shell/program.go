@@ -31,7 +31,8 @@ var errProgramUnsafe = errors.New("agent program unsafe")
 // Check checks the agent's program, an absolute guest path, with lstat
 // from c's root down: every directory and the program must be owned by
 // c's owner, not writable by group or others, and not a symbolic link,
-// and the program must be a regular file. A program that fails it could
+// and the program must be an executable regular file without the setuid
+// or setgid bit. A program that fails it could
 // be swapped by a project user or the toolchain user, so the start is
 // refused (S14-01-install, "Into the image"; SEC08-proj-isolation). It
 // returns the path to start the program by.
@@ -80,6 +81,12 @@ func (c ProgramCheck) unsafe(info fs.FileInfo, dir bool) string {
 		return "not a regular file"
 	case mode.Perm()&0o022 != 0:
 		return fmt.Sprintf("mode %v, writable by its group or others", mode.Perm())
+	case !dir && mode&(fs.ModeSetuid|fs.ModeSetgid) != 0:
+		// The agent runs as the project user, never with the program
+		// owner's rights (SEC12-least-privilege).
+		return "setuid or setgid"
+	case !dir && mode.Perm()&0o111 == 0:
+		return "not executable"
 	}
 	uid, err := fileowner.UID(info)
 	if err != nil {

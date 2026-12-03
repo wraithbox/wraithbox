@@ -8,6 +8,7 @@ import (
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
 	guestv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/guest/v1"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd/procs"
 )
 
 // The rules of an agent start's refusals (S14-00-claude-in-guest,
@@ -39,52 +40,67 @@ type AgentStart struct {
 }
 
 // program is what a session's helper runs: its form, the variables the
-// agent adds to the session's environment, and the agent's program to
-// check before the start, "" for the shell.
+// agent adds to the session's environment, the names of those the host
+// sent, and the agent's program to check before the start.
 type program struct {
-	form    HelperForm
-	env     []string
-	checkAt string
+	form      HelperForm
+	env       []string
+	hostNames []string
+	checkAt   string
 }
 
 // checkAgent checks an agent start against agents, and returns its
-// program, or the rule of the first problem. The environment it adds is
-// the agent's Launch variables, then the host's agent_env, each name of
+// program, or the rule of the first problem and what it refused: the
+// agent's or the variable's name. The environment it adds is the
+// agent's Launch variables, then the host's agent_env, each name of
 // which the Launch lists (S06-08-projects-and-sessions, "The
 // environment"; SEC04-no-guest-secrets: the host sends placeholders
 // only, under the credential bindings' names).
-func checkAgent(agents []agent.Agent, a AgentStart) (program, string) {
+func checkAgent(agents []agent.Agent, a AgentStart) (prog program, rule, refused string) {
 	ag, ok := agent.Lookup(agents, a.Name)
 	if !ok || !validAgentName(a.Name) {
-		return program{}, RuleAgentUnknown
+		return program{}, RuleAgentUnknown, a.Name
 	}
 	args := make([]string, 0, len(a.Args))
 	for _, arg := range a.Args {
 		// exec(2) can't pass a NUL byte, and wb-hostd checked for none.
 		if bytes.IndexByte(arg, 0) >= 0 {
-			return program{}, RuleStartInvalid
+			return program{}, RuleStartInvalid, a.Name
 		}
 		args = append(args, string(arg))
 	}
 	launch := ag.Launch()
 	env := slices.Clone(launch.Env)
-	seen := map[string]bool{}
+	var names []string
 	for _, v := range a.Env {
 		name := v.GetName()
-		if !slices.Contains(launch.HostVariables, name) || seen[name] {
-			return program{}, RuleAgentEnvName
+		if !slices.Contains(launch.HostVariables, name) || slices.Contains(names, name) {
+			return program{}, RuleAgentEnvName, name
 		}
-		seen[name] = true
 		if !validAgentEnvValue(v.GetValue()) {
-			return program{}, RuleAgentEnvValue
+			return program{}, RuleAgentEnvValue, name
 		}
+		names = append(names, name)
 		env = append(env, name+"="+v.GetValue())
 	}
 	return program{
-		form:    HelperForm{Agent: a.Name, AgentArgs: args},
-		env:     env,
-		checkAt: ag.Command().Program,
-	}, ""
+		form:      HelperForm{Agent: a.Name, AgentArgs: args},
+		env:       env,
+		hostNames: names,
+		checkAt:   ag.Command().Program,
+	}, "", ""
+}
+
+// agentProgram checks an agent start, and logs a refusal with the rule
+// and the agent or variable it refused, never a value.
+func (s *Server) agentProgram(ctx context.Context, id string, a AgentStart) (program, string) {
+	prog, rule, refused := checkAgent(s.cfg.Agents, a)
+	if rule != "" {
+		s.cfg.Log.LogAttrs(ctx, slog.LevelWarn, "agent start refused",
+			slog.String("shell_id", procs.Label(id)), slog.String("agent", procs.Label(a.Name)),
+			slog.String("refused", procs.Label(refused)), slog.String("rule", rule), slog.String("decision", "refuse"))
+	}
+	return prog, rule
 }
 
 // validAgentEnvValue reports whether v is 1 to maxAgentEnvValue bytes of
@@ -103,14 +119,15 @@ func validAgentEnvValue(v string) bool {
 
 // checkProgram checks the agent's program before the helper starts
 // (S14-00-claude-in-guest, "Starting the agent"), and logs a refusal
-// with the reason and the rule. The shell has nothing to check.
+// with the reason and the rule. The shell's form has nothing to check,
+// and an agent's program is always checked, an empty path too.
 func (s *Server) checkProgram(ctx context.Context, id string, p program) string {
-	if p.checkAt == "" {
+	if p.form.Agent == "" {
 		return ""
 	}
 	if _, err := s.cfg.ProgramCheck.Check(p.checkAt); err != nil {
 		s.cfg.Log.LogAttrs(ctx, slog.LevelWarn, "agent program unsafe",
-			slog.String("shell_id", id), slog.String("agent", p.form.Agent), slog.String("program", p.checkAt),
+			slog.String("shell_id", procs.Label(id)), slog.String("agent", p.form.Agent), slog.String("program", p.checkAt),
 			slog.String("rule", RuleAgentBinaryUnsafe), slog.String("decision", "refuse"), slog.String("error", err.Error()))
 		return RuleAgentBinaryUnsafe
 	}
