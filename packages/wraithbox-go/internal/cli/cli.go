@@ -110,6 +110,14 @@ func Parse(args []string) (Invocation, error) {
 	return inv, nil
 }
 
+// LoginCodeWarning is the warning of S14-04-commands-and-endpoints,
+// "Warning": `wb help` prints it, and `wb claude` at a project's first
+// session. A login or setup-token code pasted into a guest can't be
+// redeemed through wb-proxyd, but the guest can send it out to be
+// redeemed elsewhere (T19-pasted-login-code; SEC04-no-guest-secrets).
+const LoginCodeWarning = "Warning: never paste a login or setup-token code into a guest. The guest can send it out, " +
+	"and it can be redeemed elsewhere. Store the model credential on the host with wb cred set instead."
+
 // Help returns the top-level help text.
 func Help() string {
 	var b strings.Builder
@@ -125,5 +133,6 @@ func Help() string {
 		fmt.Fprintf(&b, "  %-10s %s\n", c.Name, c.Summary)
 	}
 	b.WriteString("\nExample: wb --isolated claude --resume\n")
+	b.WriteString("\n" + LoginCodeWarning + "\n")
 	return b.String()
 }

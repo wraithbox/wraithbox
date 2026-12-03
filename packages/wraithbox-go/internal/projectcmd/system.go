@@ -10,6 +10,7 @@ import (
 
 	hostdv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/hostd/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion/grpccreds"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/localipc"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/paths"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/relay"
@@ -41,16 +42,21 @@ func PathsEnv(log *slog.Logger, p paths.Paths) Env {
 		DialShell: func(context.Context) (ShellHostd, error) {
 			return dial(log, p.Run)
 		},
+		DialSession: func(context.Context) (SessionHostd, error) {
+			return dial(log, p.Run)
+		},
+		Host:     platform.Detect(),
 		Terminal: relay.System,
 		Lookup:   os.LookupEnv,
 		Log:      log,
 	}
 }
 
-// grpcHostd is the ShellHostd of a gRPC connection to wb-hostd.
+// grpcHostd is the ShellHostd and SessionHostd of a gRPC connection to wb-hostd.
 type grpcHostd struct {
 	hostdv1.ProjectServiceClient
 	hostdv1.ShellServiceClient
+	hostdv1.SessionServiceClient
 	conn *grpc.ClientConn
 }
 
@@ -65,7 +71,8 @@ func dial(log *slog.Logger, run string) (*grpcHostd, error) {
 		return nil, err
 	}
 	return &grpcHostd{
-		ProjectServiceClient: hostdv1.NewProjectServiceClient(conn), ShellServiceClient: hostdv1.NewShellServiceClient(conn), conn: conn,
+		ProjectServiceClient: hostdv1.NewProjectServiceClient(conn), ShellServiceClient: hostdv1.NewShellServiceClient(conn),
+		SessionServiceClient: hostdv1.NewSessionServiceClient(conn), conn: conn,
 	}, nil
 }
 

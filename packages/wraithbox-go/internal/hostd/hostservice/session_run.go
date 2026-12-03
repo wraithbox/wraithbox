@@ -49,7 +49,13 @@ func (s *SessionServer) run(ctx context.Context, stream hostdv1.SessionService_S
 		slog.Uint64("generation", generation), slog.String("user", name), slog.String("agent", r.open.GetAgent()),
 	}, peerAttrs(ctx)...)
 	s.logger().LogAttrs(ctx, slog.LevelInfo, "session open", attrs...)
-	opened := &hostdv1.SessionOpened{SessionId: r.sh.ID, ProjectName: r.project.Name, GuestUser: name, Vm: string(r.slot)}
+	opened := &hostdv1.SessionOpened{
+		SessionId: r.sh.ID, ProjectName: r.project.Name, GuestUser: name, Vm: string(r.slot),
+		// No session returns its work until M4.7b (#703) builds the
+		// return path, and wb says so before the relay.
+		ReturnsWork:  false,
+		FirstSession: s.firstSession(ctx, r),
+	}
 	if err := stream.Send(&hostdv1.SessionResponse{Msg: &hostdv1.SessionResponse_Opened{Opened: opened}}); err != nil {
 		// wb went before the session started: nothing ran.
 		s.end(ctx, stream, r, nil, sessionEnd{failure: &shells.Failure{Rule: sessions.RuleHangup, Message: "wb went before the session started."}})
@@ -86,6 +92,26 @@ func (s *SessionServer) run(ctx context.Context, stream hostdv1.SessionService_S
 		Log:      s.logger(), After: s.After,
 	}
 	s.end(ctx, stream, r, relay, s.settle(ctx, r, relay.Run()))
+}
+
+// firstSession reports whether the project has no earlier session that
+// reached the guest, for the login code warning wb prints at a
+// project's first session (S14-04-commands-and-endpoints, "Warning").
+// When state.db can't answer, it reports true: an extra warning is the
+// safe side of an unknown.
+func (s *SessionServer) firstSession(ctx context.Context, r *sessionRun) bool {
+	var earlier bool
+	err := s.Store.Projects(context.WithoutCancel(ctx), func(tx *state.ProjectTx) error {
+		var err error
+		earlier, err = tx.ReachedGuest(r.project.ID, r.sh.ID)
+		return err
+	})
+	if err != nil {
+		s.logger().LogAttrs(ctx, slog.LevelError, "session history not read", slog.String("rule", RuleInternal),
+			slog.String("decision", "warn"), slog.String("session_id", r.sh.ID), slog.String("error", err.Error()))
+		return true
+	}
+	return !earlier
 }
 
 // settle is the end of a relay's outcome. An accepted report's WIP

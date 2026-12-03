@@ -643,3 +643,37 @@ func TestPlaceRefusedWithSession(t *testing.T) {
 		t.Fatalf("message = %s", msg)
 	}
 }
+
+// TestSessionFirstSession (C09 "Session lifecycle"): the opened message
+// of a project's first session sets first_session, for the login code
+// warning (S14-04-commands-and-endpoints, "Warning"), and the next
+// session's doesn't. An earlier start that failed before the guest
+// doesn't count. returns_work is false in each, until M4.7b.
+func TestSessionFirstSession(t *testing.T) {
+	f := newSessions(t, nil)
+	failed := "foo-20261021-1412-aaaa"
+	err := f.pf.db.Projects(t.Context(), func(tx *state.ProjectTx) error {
+		if err := tx.InsertSession(state.Session{ID: failed, ProjectID: f.projectID, Slot: "work", State: state.SessionStarting, Started: time.Now()}); err != nil {
+			return err
+		}
+		return tx.EndSession(failed, state.SessionEnd{Ended: time.Now(), FailureRule: hostservice.RuleSessionStartTimeout})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, false} {
+		stream, resp, err := f.open(t.Context(), t, sessionReq(f.openMsg()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := resp.GetOpened()
+		if o.GetFirstSession() != want || o.GetReturnsWork() {
+			t.Fatalf("session %d: opened %+v, want first_session %t and no returns_work", i+1, o, want)
+		}
+		<-f.guest.starts
+		recvSession(t, stream)
+		sendClientFrame(t, stream, inputHi)
+		recvSession(t, stream)
+		wantEnded(t, stream, o.GetSessionId())
+	}
+}

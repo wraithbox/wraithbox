@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/appbundle"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/credset"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
@@ -222,8 +223,24 @@ type harness struct {
 	noCore int
 }
 
+// testAgent declares the bindings in names. The tests of the binding check
+// use internal/agent/claude's, and the rest the names they store.
+type testAgent struct {
+	agent.Agent
+	names []string
+}
+
+func (a testAgent) CredentialBindings() []agent.CredentialBinding {
+	var out []agent.CredentialBinding
+	for _, n := range a.names {
+		out = append(out, agent.CredentialBinding{Binding: n})
+	}
+	return out
+}
+
 // testEnv is an Env for a macOS host, with wb in b and stdin as its
-// standard input, which isn't a terminal.
+// standard input, which isn't a terminal. Its agent declares the
+// bindings x and github.
 func testEnv(t *testing.T, b bundle, stdin io.Reader) *harness {
 	t.Helper()
 	h := &harness{}
@@ -241,6 +258,7 @@ func testEnv(t *testing.T, b bundle, stdin io.Reader) *harness {
 		ReadTeam:  func(context.Context, string) (string, error) { return team, nil },
 		Log:       slog.New(slog.NewJSONHandler(&h.log, nil)),
 		Version:   testVersion,
+		Agent:     testAgent{names: []string{"x", "github"}},
 		NoCore: func() error {
 			h.noCore++
 			return nil
