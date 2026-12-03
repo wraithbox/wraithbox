@@ -24,8 +24,7 @@ The boundary check sees a host and port in `audit` as the whole host
 on that port, every method and path. So it passes only when the
 boundary allows every one (S09-01-policy-files, "Audit as the whole host").
 
-The built-in profiles are git hosting, model API, and package
-registries.
+The built-in profiles are git hosting, model API, and package registries.
 
 #### Covered hosts
 
@@ -187,12 +186,12 @@ Metadata and downloads only. Publish and upload endpoints are denied.
     (X22-no-guest-credentials);
   - `formulae.brew.sh` read-only.
 
-Every method other than `GET`, `HEAD` and `OPTIONS` on a registry host
-is refused with `registry-publish`, whatever rule allows it. A `POST`
-that only reads, such as npm's bulk advisory request, is refused on
-purpose, because its body sends guest data out (I565). The guest turns
-npm's audit off instead (S06-01-image-layers, "npm's audit").
-A request to `ghcr.io/token` is refused with `registry-token`.
+Every method other than `GET`, `HEAD`, and `OPTIONS` on a registry host
+is refused with `registry-publish`, whatever rule allows it. A `POST` that
+only reads, such as npm's bulk advisory request, is refused on purpose,
+because its body sends guest data out (I565). The guest turns npm's audit
+off instead (S06-01-image-layers, "npm's audit"). A request to
+`ghcr.io/token` is refused with `registry-token`.
 
 ### Deciding a request
 
