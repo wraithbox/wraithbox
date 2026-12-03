@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
 	guestv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/guest/v1"
 	terminalv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/terminal/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd/procs"
@@ -66,8 +67,15 @@ type Config struct {
 	// Dropped reports whether a stream with the context ended because
 	// the link to the host dropped.
 	Dropped func(ctx context.Context) bool
-	// Helper is the session helper's path and whole argument list.
+	// Helper is the session helper's path and its argument list up to
+	// the form, which the session adds (S06-09-session-lifecycle, "The
+	// helper's form").
 	Helper []string
+	// Agents are the agents Agent can start.
+	Agents []agent.Agent
+	// ProgramCheck is where an agent's program must be, and whose. The
+	// zero value is production's.
+	ProgramCheck ProgramCheck
 	// Credential is the user a helper runs as. nil runs it as wb-guestd,
 	// which only tests do.
 	Credential func(users.User) *sessionproc.Cred
@@ -100,6 +108,21 @@ func New(cfg Config) *Server {
 // Shell runs one shell, and returns when it has ended. It returns a
 // *Refusal when it refused the start, before any frame.
 func (s *Server) Shell(stream Stream) error {
+	return s.serve(stream, nil)
+}
+
+// Agent runs one session of the agent a names, through the helper's
+// agent form, and returns when it has ended. The stream's first request
+// names the session's id, user and terminal setup, as for Shell. It
+// returns a *Refusal when it refused the start, before any frame
+// (S06-09-session-lifecycle, "The helper's form").
+func (s *Server) Agent(stream Stream, a AgentStart) error {
+	return s.serve(stream, &a)
+}
+
+// serve runs one session of the shell, or of the agent a names when a
+// isn't nil.
+func (s *Server) serve(stream Stream, a *AgentStart) error {
 	ctx := stream.Context()
 	req, err := stream.Recv()
 	if err != nil {
@@ -113,6 +136,13 @@ func (s *Server) Shell(stream Stream) error {
 	if rule := checkStart(id, name, start.GetSetup()); rule != "" {
 		return s.refuse(ctx, id, name, rule, true)
 	}
+	var prog program // the shell, the helper's form of wb shell
+	if a != nil {
+		var rule string
+		if prog, rule = checkAgent(s.cfg.Agents, *a); rule != "" {
+			return s.refuse(ctx, id, name, rule, true)
+		}
+	}
 	// Nothing runs as a project user without a checked data mount
 	// (guest.proto, MountData; S06-05-disks, "Mounting the data volume").
 	if rule := s.cfg.MountCheck(ctx); rule != "" {
@@ -122,7 +152,10 @@ func (s *Server) Shell(stream Stream) error {
 	if rule != "" {
 		return s.refuse(ctx, id, name, rule, false)
 	}
-	sn, rule := s.reserve(id, u, start.GetSetup())
+	if rule := s.checkProgram(ctx, id, prog); rule != "" {
+		return s.refuse(ctx, id, name, rule, false)
+	}
+	sn, rule := s.reserve(id, u, start.GetSetup(), prog)
 	if rule != "" {
 		return s.refuse(ctx, id, name, rule, false)
 	}
@@ -166,13 +199,13 @@ func (s *Server) user(ctx context.Context, name string) (users.User, string) {
 }
 
 // reserve claims the shell id.
-func (s *Server) reserve(id string, u users.User, setup *terminalv1.Setup) (*session, string) {
+func (s *Server) reserve(id string, u users.User, setup *terminalv1.Setup, prog program) (*session, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.open[id]; ok {
 		return nil, RuleIDInUse
 	}
-	sn := newSession(s, id, u, setup)
+	sn := newSession(s, id, u, setup, prog)
 	s.open[id] = sn
 	return sn, ""
 }

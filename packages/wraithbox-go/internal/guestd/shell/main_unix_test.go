@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent/claude"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/sessionproc"
 )
 
@@ -55,16 +57,10 @@ func rawHelper(mode string) int {
 // exit hooks: under go test -cover, os.Exit would write a coverage
 // warning to the standard error the tests compare.
 func TestMain(m *testing.M) {
-	if len(os.Args) == 3 {
+	if len(os.Args) >= 3 {
 		switch os.Args[1] {
 		case testHelperArg:
-			exe, err := os.Executable()
-			if err != nil {
-				syscall.Exit(1)
-			}
-			syscall.Exit(runHelper(helperConfig{
-				path: exe, args: []string{exe, testProgramArg, os.Args[2]}, tempDir: sessionproc.UserTempDir,
-			}))
+			syscall.Exit(testHelper(os.Args[2], os.Args[3:]))
 		case testProgramArg:
 			syscall.Exit(testProgram(os.Args[2]))
 		case testRawHelperArg:
@@ -74,6 +70,47 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// testHelper runs the session helper with form, the arguments after
+// mode. It parses form as HelperMain does. The shell form runs the test
+// program in mode, in place of zsh. The agent form runs Claude Code's
+// program under the temporary root mode, which the test owns: a copy of
+// this executable that agentRoot installed.
+func testHelper(mode string, form []string) int {
+	f, err := ParseHelperArgs(form)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "wb session helper: %v\n", err)
+		return 1
+	}
+	if f.Agent != "" {
+		cfg, err := helperFor(form, []agent.Agent{claude.New()}, ProgramCheck{Root: mode, Owner: uint32(os.Getuid())})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "wb session helper: %v\n", err)
+			return 1
+		}
+		return runHelper(cfg)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return 1
+	}
+	return runHelper(helperConfig{
+		path: exe, args: []string{exe, testProgramArg, mode}, tempDir: sessionproc.UserTempDir,
+	})
+}
+
+// programs are the test programs that have a function of their own, by
+// mode.
+var programs = map[string]func() int{
+	"info":         programInfo,
+	"signals":      programSignals,
+	"stop":         programStop,
+	"kill-self":    programKillSelf,
+	"setsid-child": programSetsidChild,
+	"epipe":        programEPIPE,
+	"env":          programEnv,
+	"args":         programArgs,
+}
+
 // testProgram is the program of a test shell. mode names what it does.
 func testProgram(mode string) int {
 	if code, ok := strings.CutPrefix(mode, "exit:"); ok {
@@ -81,15 +118,10 @@ func testProgram(mode string) int {
 		n, _ := strconv.Atoi(code)
 		return n
 	}
+	if p, ok := programs[mode]; ok {
+		return p()
+	}
 	switch mode {
-	case "info":
-		return programInfo()
-	case "signals":
-		return programSignals()
-	case "stop":
-		return programStop()
-	case "kill-self":
-		return programKillSelf()
 	case "ignore-hup":
 		signal.Ignore(syscall.SIGHUP)
 		fmt.Println("ready")
@@ -97,20 +129,14 @@ func testProgram(mode string) int {
 	case "sleep":
 		fmt.Println("ready")
 		time.Sleep(time.Hour)
-	case "setsid-child":
-		return programSetsidChild()
 	case "cat":
 		_, _ = io.Copy(os.Stdout, os.Stdin)
 		fmt.Fprintln(os.Stderr, "stdin eof")
 		return 0
-	case "epipe":
-		return programEPIPE()
 	case "stderr":
 		fmt.Fprint(os.Stdout, "to-out")
 		fmt.Fprint(os.Stderr, "to-err")
 		return 0
-	case "env":
-		return programEnv()
 	case "tty-stat":
 		var st syscall.Stat_t
 		if err := syscall.Fstat(0, &st); err != nil {
@@ -208,6 +234,15 @@ func programEnv() int {
 	wd, _ := os.Getwd()
 	fmt.Fprintln(w, "cwd="+wd)
 	_ = w.Flush()
+	return 0
+}
+
+// programArgs is an agent's program: it prints its whole argument
+// list, one quoted argument a line.
+func programArgs() int {
+	for _, a := range os.Args {
+		fmt.Printf("%q\n", a)
+	}
 	return 0
 }
 

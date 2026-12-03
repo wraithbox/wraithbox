@@ -11,17 +11,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/sessionproc"
 )
 
-// HelperArg is the one argument that makes wb-guestd's executable run
-// as a session helper (S06-09-session-lifecycle, "Session helper").
-// cmd/wb-guestd checks it before any other start-up code.
-const HelperArg = "session-helper"
-
-// helperConfig is what the helper runs. Production runs /bin/zsh -l.
-// Tests run a test program through their own entry point, which the
-// production build doesn't have.
+// helperConfig is what the helper runs. Production runs /bin/zsh -l, or
+// an agent's program. Tests run a test program through their own entry
+// point, which the production build doesn't have.
 type helperConfig struct {
 	path string
 	args []string
@@ -32,10 +28,46 @@ type helperConfig struct {
 // tempDirWait bounds the read of the user's temporary directory.
 const tempDirWait = 5 * time.Second
 
-// HelperMain runs the session helper, and returns its exit code: 0
-// after it reported its program's end, 1 when it didn't start it.
-func HelperMain() int {
-	return runHelper(helperConfig{path: shellPath, args: []string{"zsh", "-l"}, tempDir: sessionproc.UserTempDir})
+// HelperMain runs the session helper with args, its arguments after
+// HelperArg, and returns its exit code: 0 after it reported its
+// program's end, 1 when it didn't start it. agents are the agents its
+// agent form may name.
+func HelperMain(args []string, agents []agent.Agent) int {
+	cfg, err := helperFor(args, agents, ProgramCheck{})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "wb session helper: %v\n", err)
+		return 1
+	}
+	return runHelper(cfg)
+}
+
+// helperFor returns what the helper runs for args
+// (S06-09-session-lifecycle, "The helper's form"): a login zsh for the
+// shell form, and for the agent form the agent's program, by its
+// absolute path, with the form's arguments. The helper checks the
+// program again, as the user, before it starts it
+// (S14-01-install, "Into the image"). argv[0] is the program's guest
+// path.
+func helperFor(args []string, agents []agent.Agent, check ProgramCheck) (helperConfig, error) {
+	form, err := ParseHelperArgs(args)
+	if err != nil {
+		return helperConfig{}, err
+	}
+	if form.Agent == "" {
+		return helperConfig{path: shellPath, args: []string{"zsh", "-l"}, tempDir: sessionproc.UserTempDir}, nil
+	}
+	a, ok := agent.Lookup(agents, form.Agent)
+	if !ok {
+		return helperConfig{}, fmt.Errorf("no agent %q", form.Agent)
+	}
+	prog := a.Command().Program
+	path, err := check.Check(prog)
+	if err != nil {
+		return helperConfig{}, err
+	}
+	return helperConfig{
+		path: path, args: append([]string{prog}, form.AgentArgs...), tempDir: sessionproc.UserTempDir,
+	}, nil
 }
 
 // runHelper is the session helper. wb-guestd started it as the project

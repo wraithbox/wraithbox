@@ -33,14 +33,25 @@ Agent-specific code is in one Go package per agent,
 `internal/agent/claude`. `wb`, `wb-hostd` and `wb-guestd` call it only
 through the interface in `internal/agent`. An agent supplies:
 
-- **Command.** The agent command name for `wb` (`claude`, S05-01-agent-commands), and the program `wb-guestd` starts.
+- **Command.** The agent command name for `wb` (`claude`, S05-01-agent-commands), and the program `wb-guestd` starts. The program is the
+  install's guest path, `/usr/local/bin/claude`, one constant for both,
+  so the installed path and the started path can't differ. The agent
+  form of the session helper names the agent by its command name, and
+  `wb-guestd` refuses a program that fails its check with
+  `agent-binary-unsafe` (S06-09-session-lifecycle, "The helper's
+  form").
 - **Install.** How the image build gets and checks the agent's build
   (S14-01-install).
 - **Configuration carry-in.** Which of the user's files reach the
   guest, and the filter they pass (S14-02-user-configuration).
 - **Launch.** The environment variables `wb-guestd` adds to the
   session's allowlist, and the state the agent keeps per project
-  (S06-08-projects-and-sessions, "Claude Code in the guest").
+  (S06-08-projects-and-sessions, "Claude Code in the guest"). For
+  Claude Code the variables are `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`
+  and `DISABLE_UPDATES=1`. Launch also lists the names the host may send
+  in a session start's `agent_env`: the guest variables of the
+  credential bindings. `wb-guestd` refuses any other name with
+  `agent-env-name`.
 - **Guest instructions.** The managed instructions file the image
   installs, and its text (S14-04-commands-and-endpoints, "Guest
   instructions").

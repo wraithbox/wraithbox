@@ -481,6 +481,34 @@ place of `zsh`:
 - `FuzzGuestTerm`: an arbitrary `TERM` is kept only as a well-formed
   name with an entry, and becomes `xterm-256color` otherwise.
 
+The agent start through the session helper (S06-09-session-lifecycle,
+"The helper's form"), unit tests in `internal/guestd/shell` on darwin
+and linux. They run unprivileged. A copy of the test program is
+`/usr/local/bin/claude` under a temporary root of the tests' own user:
+
+- See the agent's exact environment: the session's allowlist, the
+  terminal variables, Launch's two variables and the placeholder the
+  host sent, in the home directory (`TestAgentEnvironment`).
+- See the program get its guest path as `argv[0]` and the start's
+  arguments byte for byte (`TestAgentArgs`).
+- Send an unknown agent, an argument with a NUL byte, an `agent_env`
+  name Launch doesn't list or a name twice, and a value out of bounds.
+  Make the program or a directory above it writable by its group or
+  others. Replace the program or a directory with a symbolic link, or
+  remove the program. See each refused with its rule, `agent-env-name`
+  and `agent-binary-unsafe` among them, and nothing started
+  (`TestAgentRefusals`, `TestProgramCheckOwner`).
+- See the helper take only `session-helper shell` and
+  `session-helper agent <name> -- <args…>`, `wb shell` still run
+  `session-helper shell`, and the helper check the program again
+  itself (`TestParseHelperArgs`, `TestShellFormArgv`, `TestHelperFor`).
+- `FuzzHelperArgs`: an argument list the helper takes is exactly the
+  form it parsed. Its agent name is valid, and no argument has a NUL
+  byte.
+
+Claude Code's Command and Launch, unit tests in
+`internal/agent/claude` (`TestCommand`, `TestLaunch`).
+
 Debug shells in V1-M2 (S06-08-projects-and-sessions, "Debug shells in
 V1-M2"), unit tests of `wb-hostd` in `internal/hostd/shells`,
 `internal/hostd/hostservice` and `internal/hostd/guestconn`, with a fake
