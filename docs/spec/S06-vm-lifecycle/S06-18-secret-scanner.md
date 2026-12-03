@@ -99,8 +99,10 @@ The matcher takes one file at a time: its content and its path.
 - When the content starts with the byte order mark of UTF-16, it also
   scans the content decoded to UTF-8. UTF-16 that doesn't decode is
   undecodable, and so is content that starts with the mark of UTF-32.
-- As gitleaks does by default, it scans the decoded form of each
-  base64, hex or percent-encoded run as well, up to a fixed depth.
+- As gitleaks does by default, it decodes each encoded run in place
+  and scans it with the text around it. It does this again on the
+  result, up to a fixed depth. A run is base64, hex, or text with
+  percent escapes.
 - The path is only for the rules that match a file by its path, such
   as `pkcs12-file`.
 
@@ -108,7 +110,9 @@ By default the matcher refuses archives. The content of a zip file
 (which includes Office documents and JAR files), a tar file, or a
 gzip, bzip2, xz, zstd, 7z or RAR file isn't scanned, and the result
 is `secret-scan-archive`. The format is known by its content, not by
-the file name. A carry-in caller that doesn't set an option still can't send
+the file name. A zip file is also known by the end of its central
+directory, so a self-extracting zip with a stub before it is refused
+too. A carry-in caller that doesn't set an option still can't send
 an archive. The seal alone opts out, and scans an archive as raw
 bytes, without unpacking it.
 
@@ -126,7 +130,8 @@ scan then fails with `secret-scan-rules-invalid` on any of these:
 - a key the matcher doesn't know, at any level, or a value of
   `regexTarget` or `condition` it doesn't know;
 - an empty rule set;
-- an override for a rule whose upstream pattern compiles.
+- an override of a pattern whose upstream form compiles, checked for
+  each pattern of a rule, or an override without a reason.
 
 A test loads the embedded rules, and CI fails before a build ships
 them. When a refresh brings a pattern that RE2 rejects, the same
@@ -190,12 +195,15 @@ that copy. The seal fails on every result but a clean one.
 - **Time:** a deadline per file, and one per run: a carry-in, a
   configuration copy, or a seal. Go's `regexp` takes no context. The
   matcher checks the deadline between calls, and each call runs one
-  pattern over one bounded input: the content, which the cap bounds,
-  or one decoded run. A scan overruns by one call at most. The content
-  isn't cut into pieces, because a match across a cut, such as a long
-  private key, would be lost. Past either deadline, the scan fails
-  with `secret-scan-timeout`. A running scan is never abandoned to
-  run on in the background.
+  pattern over one bounded input. A scan overruns by one call at most.
+  The content isn't cut into pieces, because a match across a cut,
+  such as a long private key, would be lost. Past either deadline, the
+  scan fails with `secret-scan-timeout`. A running scan is never
+  abandoned to run on in the background.
+- **Decode passes:** the first pass reads the content, which the cap
+  bounds. A pass after it reads the last pass's text with its runs
+  decoded, but only within 1 KiB of a run that decoded. Its text is
+  never longer than the content.
 - **Memory:** one file's content with its decode passes, and the
   compiled rules. The number of candidates a pattern finds doesn't
   change it.
@@ -206,8 +214,23 @@ seal, and has a fuzz target (C08-git, "Fuzzing").
 Linear time is still slow per byte. A throwaway matcher of I306 took
 8 to 12 seconds for a 1 MB file of base64 text on an Apple Silicon
 Mac. With no keyword check, all 221 patterns took 39 to 110 seconds
-for 1 MiB, by the kind of text (I306). The package's benchmark on that worst
-case at its cap sets the deadlines (I946).
+for 1 MiB, by the kind of text (I306).
+
+The package's benchmark ran at its cap of 4 MiB on an Apple M6. It
+took 2.8 seconds for nested encodings and 33 seconds for one run of
+random base64, and 27 seconds with a percent escape after that run.
+Text with an escape nested five deep on every line makes each pass
+read the whole text, and took 11 seconds. Text that holds every rule's
+keywords between runs of word characters took 372 seconds. Each used
+42 to 78 MB. 4 MiB of Go source took 5.6 seconds (I946).
+
+One pattern's call over 4 MiB took up to 7.3 seconds, which is how far
+a scan can overrun its deadline. The deadline per file is above real
+files and every case but the keyword one. Text built to make every
+rule run fails closed with `secret-scan-timeout`, as a file over the
+cap fails with `secret-scan-too-large`. Such text with escapes on
+every line makes each of the six passes read the whole text, and fails
+the same way.
 
 ### Open risks
 

@@ -1,0 +1,23 @@
+# Wraith Box's rewrites of the vendored rules that Go's regexp (RE2)
+# can't compile, keyed by rule ID (S06-18-secret-scanner, "Rules and
+# features"; S10-01-libraries, "Secret scanner rules"). The vendored
+# file stays byte-equal to its pin, so a refresh is a plain copy.
+#
+# An override replaces only a pattern whose upstream form doesn't
+# compile, and needs a reason. An override of a pattern that compiles,
+# of a pattern the rule doesn't have, without a reason, for a rule
+# ID the vendored file doesn't have, or with a key the matcher doesn't
+# know fails loading, and every scan then fails with
+# secret-scan-rules-invalid. At the pin every pattern compiles, so this
+# file has no override.
+#
+# The form of one override:
+#
+# [[overrides]]
+# id = "<rule ID>"
+# reason = "<what RE2 rejects in the upstream pattern>"
+# regex = '''<the rule's content pattern, rewritten for RE2>'''
+# path = '''<the rule's path pattern, rewritten for RE2>'''
+#
+# regex and path are each optional, and at least one is set. reason
+# isn't blank.
