@@ -64,7 +64,8 @@ git's command line:
 
 - `fetch.fsckObjects=true` and `transfer.fsckObjects=true`;
 - each check that `receive-pack` sets to an error, set to an error here
-  too (`fetch.fsck.<msg-id>=error`).
+  too (`fetch.fsck.<msg-id>=error`), from the same list
+  (S08-08-host-git, "Object checks").
 
 A failed check refuses the land, and the fetch doesn't update a ref in
 the user's repository. This repeats the checks of the push, for objects
@@ -72,10 +73,12 @@ that reached `landing.git` another way (SEC03-no-host-exec).
 
 ### Fetch settings
 
-The fetch runs with `core.hooksPath=/dev/null`,
-`maintenance.auto=false` and `gc.auto=0` on git's command line. Git
+Git's command line for the fetch sets `core.hooksPath` to the empty
+hooks directory (S08-08-host-git, "Hooks"), with
+`core.fsmonitor=false`, `maintenance.auto=false` and `gc.auto=0`. Git
 then doesn't run a hook or maintenance in the user's repository during
-it.
+it. Its environment is that of S08-08-host-git ("Environment of `wb`'s
+git runs").
 
 Only the local transport is allowed:
 
@@ -117,11 +120,13 @@ in the user's repository.
 4. It runs the same checks and the same fetch into the scratch
    repository.
 5. It runs `git --no-pager diff` and `git --no-pager log` there, with
-   `--no-ext-diff`, `--no-textconv` and `core.hooksPath=/dev/null`.
+   `--no-ext-diff`, `--no-textconv` and `core.hooksPath` set to the
+   empty hooks directory.
    `git log` also gets `--no-show-signature`.
 6. It removes the scratch repository when it is done.
 
-Every git command in the scratch repository runs with
+Every git command in the scratch repository runs in the environment of
+S08-08-host-git ("Environment of `wb`'s git runs"), with
 `GIT_NO_LAZY_FETCH=1`. A missing object then never makes git fetch it
 from a promisor remote of the user's repository.
 

@@ -26,6 +26,14 @@ refusals. It cleans while no other push to the repository runs:
    `packed-refs.lock` at the repository's root.
 3. It runs `git repack -a -d -l` and `git prune --expire=now`.
 
+`-l` keeps the repack from copying into `landing.git` the objects it
+borrows from `export.git`.
+
+Every git run of this cleanup, and of the other landing maintenance
+(S08-07-repository-lifecycle), goes through the `wb-git-landing` entry
+of the launcher, under the receive profile (S04-06-git-confinement).
+Landing maintenance never runs as a child of `wb-hostd`.
+
 ### Landing lock
 
 A per-project lock in `wb-hostd` serializes the pushes to one landing
@@ -33,6 +41,17 @@ repository and its cleanup. Sessions share the repository
 (FR05-parallel-sessions). Without the lock, a cleanup could prune a
 concurrent push's objects in the moment between leaving quarantine and
 its ref update.
+
+- `wb-hostd` checks a push's request before the push waits for the
+  lock: the service, the protocol version, and the session and project
+  of "Ref restriction" (S08-03-pushes). A bad request is refused at
+  once and never queues.
+- The time a push waits for the lock counts against its own
+  connection deadline ("Bounds").
+- `wb-hostd` releases the lock only after the git child has exited,
+  also after a kill, so no cleanup starts while it still writes.
+- The cleanup after `wb discard` prunes. It takes the same lock
+  (S08-07-repository-lifecycle).
 
 ### Landing size cap
 

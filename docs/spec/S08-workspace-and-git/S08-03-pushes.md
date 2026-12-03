@@ -24,10 +24,13 @@ fetches (S08-01-into-the-guest).
 
 - Repository hooks are disabled. `core.hooksPath` is the absolute path
   of a hooks directory in the read-only installed bundle. That
-  directory holds only the pre-receive check (S08-04-push-checks).
+  directory holds only the pre-receive check (S08-04-push-checks,
+  S08-08-host-git, "Hooks").
   `receive.procReceiveRefs` is unset.
-- Every object check (`fsck`) is an error, including the checks git
-  only reports by default.
+- `receive.fsckObjects=true`, and each object check set to an error
+  by name, `receive.fsck.<msg-id>=error`, including the checks git only
+  reports by default. S08-08-host-git ("Object checks") lists which,
+  and why `extraHeaderEntry` stays off.
 - Deletes, push options and signed pushes (`push-cert`) are refused.
 - `receive.unpackLimit=1`, so every push goes through `index-pack`.
 - `pack.threads=1`.
@@ -37,6 +40,11 @@ fetches (S08-01-into-the-guest).
   byte (104857601). Its children inherit it. Git then refuses each
   allocation above it before making it (X28-git-alloc-limit,
   S08-04-push-checks).
+- `receive.hideRefs=refs/`, followed by
+  `receive.hideRefs=!refs/heads/wb/<session-id>/` ("Ref restriction").
+- `GIT_USER_AGENT` at a fixed string, and
+  `transfer.advertiseSID=false`, so the guest doesn't learn the host's
+  git version (S08-08-host-git, "What git tells the guest").
 
 Git reads a `GIT_ALLOC_LIMIT` of `0` as no limit. So the value is never
 computed from a setting that can be zero. The environment builder in
@@ -56,6 +64,25 @@ ref is under `refs/heads/wb/<session-id>/`, where `<session-id>` is:
 A push to an ended or discarded session's branch is refused and logged
 with the rule (SEC06-repo-writes). So is a push to another project's
 or another VM's branch.
+
+The session, the project and the VM come from `wb-hostd`'s own state
+for the host-guest connection the request arrived on, never from bytes
+the guest sends. The VM is the one the connection is for. A git
+request names its project (S04-02-vm-provider, "Requests from the
+guest") and its session. Those names only select among the live
+sessions that `wb-hostd`'s state ties to that VM, and a pair that
+matches none refuses the request. The session ID, the project ID, and
+the repository path that reach git and `wb-git` are the values from
+that state, not the guest's copy.
+
+Before it builds the prefix `refs/heads/wb/<session-id>/` and the
+`hideRefs` patterns, `wb-hostd` checks the session ID against the
+session ID format of S05-04-naming ("Session id and branch"), as the
+Go package `internal/sessionid` checks it. That check allows only
+letters, digits, `.`, `_` and `-`, and refuses `..`. So the ID can't add a `/` that would make the prefix or a
+pattern cover another session's refs. An ID that fails the check refuses the
+push with the rule, before git starts. The `wb-git` shim checks it
+again (S04-06-git-confinement).
 
 The filter also checks the form of each command:
 
@@ -78,7 +105,12 @@ The filter is a parser of guest bytes, so it has a fuzz target
 (C08-git). It logs each ref it allows or refuses with the rule.
 
 `receive.hideRefs` restricts the same refs inside git as a second
-layer, and hides other sessions' branches.
+layer, and hides other sessions' branches. Git can't update a hidden
+ref, so the pattern for the pushing session's own branches is needed:
+without it, every second push to a session branch fails. Git strips
+the pattern's trailing `/`. The pattern then also matches
+`refs/heads/wb/<session-id>` itself, which the filter refuses
+(X07-git-round-trip).
 
 ### Git's standard error
 
