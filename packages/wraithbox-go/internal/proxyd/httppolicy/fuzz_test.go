@@ -71,6 +71,8 @@ func FuzzHTTPDecision(f *testing.F) {
 		{"POST", "/api/v4/projects/123/repository/files/git-upload-pack", "", 5, 443, false},
 		{"POST", "/api/v1/repos/victim/repo/contents/git-upload-pack", "", 12, 443, false},
 		{"POST", "/repos/acme/app/forks;x", "", 1, 443, false},
+		{"PUT", "/api/v4/projects/group%2fsub%2fproj/variables/TOKEN", "", 5, 443, false},
+		{"POST", "/Repos/acme/app/Hooks;x", "", 1, 443, false},
 		{"get", "/a/../b", "", 15, 80, false},
 	} {
 		f.Add(s.method, s.path, s.query, s.host, s.port, s.ws)

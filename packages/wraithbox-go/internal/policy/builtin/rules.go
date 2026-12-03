@@ -17,6 +17,10 @@ const (
 	// RuleCreate denies gists, repository creation and forks
 	// (S07-11-http-policy, "git hosting", SEC06-repo-writes).
 	RuleCreate = "git-create-denied"
+	// RuleAdmin denies the repository administration API, for a
+	// repository in the project set too (S07-11-http-policy,
+	// "Repository administration", SEC06-repo-writes).
+	RuleAdmin = "git-admin-denied"
 	// RuleRegistryToken denies `ghcr.io/token` to the guest
 	// (S07-10-anonymous-credentials).
 	RuleRegistryToken = "registry-token"
@@ -162,6 +166,28 @@ var (
 	giteaArchives = []string{"/*/*/archive/**", "/api/v1/repos/*/*/archive/**"}
 )
 
+// The repository administration API of each kind, under the API path
+// of a repository (S07-11-http-policy, "Repository administration",
+// SEC06-repo-writes). The adminWrites are denied for writes: deploy
+// keys and tokens, collaborators, members and teams, which give access
+// past the session; hooks, integrations and push mirrors, which send
+// what the forge holds past SEC05-default-deny; and a transfer. The
+// ciSecrets are denied with every method, as a read of a CI variable
+// returns its value. The writes on a repository's own path, which
+// delete it or change its visibility, are in denyTable.
+var (
+	githubAdminWrites = under("/repos/*/*", "keys", "hooks", "collaborators", "invitations", "transfer")
+	githubCISecrets   = under("/repos/*/*",
+		"actions/secrets", "actions/variables", "dependabot/secrets", "codespaces/secrets",
+		"environments/*/secrets", "environments/*/variables")
+	gitlabAdminWrites = under("/api/v4/projects/*",
+		"deploy_keys", "deploy_tokens", "access_tokens", "hooks", "integrations", "services",
+		"remote_mirrors", "members", "invitations", "access_requests", "share", "transfer")
+	gitlabCISecrets  = under("/api/v4/projects/*", "variables")
+	giteaAdminWrites = under("/api/v1/repos/*/*", "keys", "hooks", "push_mirrors", "collaborators", "teams", "transfer")
+	giteaCISecrets   = under("/api/v1/repos/*/*", "actions/secrets", "actions/variables")
+)
+
 // denyTable holds the built-in denies of the covered hosts. The writes
 // outside the project set and the registry writes are decided in code
 // (wb-proxyd's httppolicy), because they depend on the method and the
@@ -178,15 +204,26 @@ var denyTable = concat(
 	denies("api.github.com", RuleCreate, "*", "/gists", "/gists/**"),
 	denies("api.github.com", RuleCreate, "POST",
 		"/user/repos", "/orgs/*/repos", "/repos/*/*/forks", "/repos/*/*/generate"),
+	// The administration API, which the `rest` write rules would allow
+	// on a repository in the project set (SEC06-repo-writes).
+	denies("api.github.com", RuleAdmin, writeMethods, "/repos/*/*"),
+	denies("api.github.com", RuleAdmin, writeMethods, githubAdminWrites...),
+	denies("api.github.com", RuleAdmin, "*", githubCISecrets...),
 	denies("gitlab.com", RuleArchive, "*", gitlabArchives...),
 	denies("gitlab.com", RuleCreate, "*", "/api/v4/snippets", "/api/v4/snippets/**"),
 	denies("gitlab.com", RuleCreate, "POST",
 		"/api/v4/projects", "/api/v4/projects/user/*", "/api/v4/projects/import",
 		"/api/v4/projects/*/fork", "/api/v4/projects/*/fork/**"),
+	denies("gitlab.com", RuleAdmin, writeMethods, "/api/v4/projects/*"),
+	denies("gitlab.com", RuleAdmin, writeMethods, gitlabAdminWrites...),
+	denies("gitlab.com", RuleAdmin, "*", gitlabCISecrets...),
 	denies("codeberg.org", RuleArchive, "*", giteaArchives...),
 	denies("codeberg.org", RuleCreate, "POST",
 		"/api/v1/user/repos", "/api/v1/orgs/*/repos", "/api/v1/repos/migrate",
 		"/api/v1/repos/*/*/forks", "/api/v1/repos/*/*/generate"),
+	denies("codeberg.org", RuleAdmin, writeMethods, "/api/v1/repos/*/*"),
+	denies("codeberg.org", RuleAdmin, writeMethods, giteaAdminWrites...),
+	denies("codeberg.org", RuleAdmin, "*", giteaCISecrets...),
 	// The event log, with `;` parameters a server may strip
 	// (S07-11-http-policy, "model API", "Event log denied").
 	denies("api.anthropic.com", RuleEventLog, "*",
@@ -205,6 +242,16 @@ func concat[T any](lists ...[]T) []T {
 	var out []T
 	for _, l := range lists {
 		out = append(out, l...)
+	}
+	return out
+}
+
+// under returns, for each name, the path prefix/name and every path
+// below it.
+func under(prefix string, names ...string) []string {
+	out := make([]string, 0, 2*len(names))
+	for _, n := range names {
+		out = append(out, prefix+"/"+n, prefix+"/"+n+"/**")
 	}
 	return out
 }

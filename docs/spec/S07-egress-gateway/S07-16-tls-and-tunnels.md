@@ -165,8 +165,8 @@ the rule `audit-allowed` and the rule it broke
 `audit` too. Among them:
 
 - the built-in denies of S07-19-request-decisions: `model-path-escape`,
-  `git-archive`, `git-create-denied`, `model-event-log`,
-  `registry-token`, `registry-publish` and
+  `git-archive`, `git-create-denied`, `git-admin-denied`,
+  `model-event-log`, `registry-token`, `registry-publish` and
   `git-write-outside-project-set`;
 - `profile-part-off` and `graphql-operation`;
 - the request form refusals: `http-method-form`, `http-path-form`,
