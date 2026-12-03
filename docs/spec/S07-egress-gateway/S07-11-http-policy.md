@@ -187,11 +187,11 @@ Metadata and downloads only. Publish and upload endpoints are denied.
   - `formulae.brew.sh` read-only.
 
 Every method other than `GET`, `HEAD`, and `OPTIONS` on a registry host
-is refused with `registry-publish`, whatever rule allows it. A `POST` that
-only reads, such as npm's bulk advisory request, is refused on purpose,
-because its body sends guest data out (I565). The guest turns npm's audit
-off instead (S06-01-image-layers, "npm's audit"). A request to
-`ghcr.io/token` is refused with `registry-token`.
+is refused with `registry-publish` (SEC05-default-deny), whatever rule allows
+it. It goes by method: no list of read-only `POST` paths exists for each
+registry, and I565 rejected keeping one. So npm's bulk advisory `POST` is
+refused on purpose, and the guest turns npm's audit off (S06-01-image-layers,
+"npm's audit"). A request to `ghcr.io/token` is refused with `registry-token`.
 
 ### Deciding a request
 

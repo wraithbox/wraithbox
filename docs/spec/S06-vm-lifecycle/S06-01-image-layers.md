@@ -280,15 +280,26 @@ project layers added, and the next session start installs it again.
 
 ### npm's audit off, not a registry exception
 
-- **Why:** a `POST` body sends guest data to the registry, and an
-  exception would need a list of read-only `POST` paths for each
-  registry.
-- **Rejected:** a named read-like `POST` path for each registry, held
-  in every mode (S07-11-http-policy, "package registries"). Also a
-  global npm configuration file, which the session can't read
-  ("npm's audit").
-- **Cost:** `npm audit` can't run in a session.
-- **Decided:** I565, maintainer's decision of 2026-11-10, with its
-  fallback of 2026-11-10.
+- **Why:** the `registry-publish` deny goes by method, because no list
+  of read-only `POST` paths exists for each registry, and keeping one
+  would follow every registry's changes.
+- **Rejected:**
+  - a named read-like `POST` path for each registry, held in every
+    mode (S07-11-http-policy, "package registries");
+  - a global npm configuration file, which the session's Seatbelt
+    profile doesn't let it read ("npm's audit"), and widening
+    S13-02-filesystem-profile for it.
+- **Cost:** npm's install-time advisory reports are off. A project or
+  user `.npmrc` can't turn them back on, because npm reads the
+  environment variable before both. `npm install --audit` or the user's own
+  environment can, and the deny then refuses the request. `npm audit
+  signatures` still runs, because it sends only `GET`. The host's
+  own reports are in S07-12-dependency-gate. T07-ungated-sources names
+  what gets neither.
+- **Decided:** I565. The maintainer's Decision of 2026-11-10 keeps the
+  deny and turns audit off in the guest's global npm configuration.
+  The maintainer's triage comment of the same day names
+  `NPM_CONFIG_AUDIT=false` in the session's environment as the
+  fallback, which this page uses because the file can't be read.
 
 **Status:** Draft
