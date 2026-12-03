@@ -159,6 +159,19 @@ func (l *loop) request(vm, name string) {
 	}}, nil)
 }
 
+// waitFor waits until done reports true, as a message queued on a VM's
+// worker runs after send returns.
+func (l *loop) waitFor(what string, done func() bool) {
+	l.t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !done() {
+		if time.Now().After(deadline) {
+			l.t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 // handBack sends the work VM's PlaceholderSet of the OAuth binding.
 func (l *loop) handBack(set ...string) {
 	l.t.Helper()
@@ -427,6 +440,7 @@ func TestControlCheckedAtOtherVM(t *testing.T) {
 	l := newLoop(t, e)
 	substring := token[13 : 13+40]
 	l.handBack(substring)
+	l.waitFor("work's hand-back", func() bool { return e.book.Unchecked("work", oauth) })
 	e.fetchStatus(oauth, 0)
 	l.request("isolated", oauth)
 	fresh := l.record("work", oauth, kindOAuth)
@@ -451,6 +465,7 @@ func TestControlStoredAfterHandBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.handBack(kept)
+	l.waitFor("work's hand-back", func() bool { return slices.Contains(e.book.Set("work", oauth), kept) })
 	e.set(oauth, kept)
 	l.request("work", oauth)
 	fresh := l.record("work", oauth, kindOAuth)

@@ -19,6 +19,8 @@ import (
 // name, or the rule of a store that couldn't be read.
 type creds struct {
 	values map[string][]byte
+	// missing names the bindings whose item the store doesn't have.
+	missing []string
 	// rule is RulePlaceholderStoreLocked or RulePlaceholderStoreReadFailed
 	// when a fetch failed for anything but a missing item, and then
 	// values is empty.
@@ -59,6 +61,7 @@ func (h *Handler) fetch(ctx context.Context) creds {
 		case err == nil:
 			c.values[b.Name] = v
 		case errors.Is(err, secretstore.ErrNotFound):
+			c.missing = append(c.missing, b.Name)
 		case errors.Is(err, secretstore.ErrLocked):
 			locked = true
 		default:
@@ -76,6 +79,16 @@ func (h *Handler) fetch(ctx context.Context) creds {
 		c.values = map[string][]byte{}
 	}
 	return c
+}
+
+// read returns the value of every binding read, with an empty value
+// for a missing item, for CheckAll.
+func (c creds) read() map[string][]byte {
+	out := maps.Clone(c.values)
+	for _, n := range c.missing {
+		out[n] = nil
+	}
+	return out
 }
 
 // found returns the binding whose item exists, or the rule when none or
@@ -123,7 +136,7 @@ func (h *Handler) Request(ctx context.Context, m *egressv1.PlaceholderRequest) h
 		h.answerUnavailable(ctx, &a, vm, asked, c.rule)
 		return a
 	}
-	h.checkAll(ctx, &a, c.values)
+	h.checkAll(ctx, &a, c.read())
 	b, rule := h.found(c)
 	if rule != "" {
 		h.answerUnavailable(ctx, &a, vm, asked, rule)
@@ -179,14 +192,17 @@ func (h *Handler) HandBack(ctx context.Context, m *egressv1.PlaceholderSet) hand
 	}
 	res, _ := h.book.HandBack(ctx, vm, b.Name, m.GetPlaceholders(), c.values[b.Name], c.others(b.Name)...)
 	h.checked(ctx, &a, vm, b, res)
-	h.checkAll(ctx, &a, c.values)
+	h.checkAll(ctx, &a, c.read())
 	return a
 }
 
 // CheckAll runs the checks of every set the Book holds, of every VM,
 // against values, the model credential's values by binding name that
 // were just read from the store (S09-05-credentials, "Checked when
-// handed back": checked when wb-proxyd has the binding). Each discard
+// handed back": checked when wb-proxyd has the binding). The caller
+// passes every binding of the model credential, with an empty value
+// for a missing item: a set whose binding values leaves out keeps its
+// unchecked mark (Book.CheckAll). Each discard
 // gets an Event, a fresh one drawn is sent as a record, and a VM with a
 // discard and no fresh draw is held. Request and HandBack call it after
 // each fetch that read the store. The injection fetch (#908) calls it

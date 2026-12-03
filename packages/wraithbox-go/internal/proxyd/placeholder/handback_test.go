@@ -128,6 +128,30 @@ func TestCheckAllEveryVM(t *testing.T) {
 	}
 }
 
+// TestCheckAllKeepsUnchecked: a CheckAll whose values leave out the
+// set's binding, or are empty, doesn't mark the set checked, also when
+// it discards a placeholder against another binding's value. One that
+// has the binding, with an empty value for a missing item, does.
+func TestCheckAllKeepsUnchecked(t *testing.T) {
+	e := newEnv(t)
+	good := draws(t, 2, token)
+	e.book.HandBackUnchecked(t.Context(), "work", binding, good)
+	other := []byte("prefix-" + good[0] + "-suffix")
+	for _, values := range []map[string][]byte{nil, {}, {"anthropic-api-key": []byte(apiKey)}, {"anthropic-api-key": other}} {
+		e.book.CheckAll(t.Context(), values)
+		if !e.book.Unchecked("work", binding) {
+			t.Fatalf("values %q marked the set checked", values)
+		}
+	}
+	if s := e.book.Set("work", binding); !slices.Equal(s, good[1:]) {
+		t.Fatalf("set %q, want the overlap discarded", s)
+	}
+	e.book.CheckAll(t.Context(), map[string][]byte{binding: nil})
+	if e.book.Unchecked("work", binding) {
+		t.Fatal("a missing item didn't mark the set checked")
+	}
+}
+
 // TestCheckAllFailedNewest: a check that discards the newest
 // placeholder doesn't keep it as one of the Book's own draws.
 func TestCheckAllFailedNewest(t *testing.T) {

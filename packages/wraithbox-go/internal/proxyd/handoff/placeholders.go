@@ -59,6 +59,10 @@ type PlaceholderAnswer struct {
 	// refuses its new ones with RulePlaceholderHeld. False releases it:
 	// it has its placeholder again. A VM the map doesn't name keeps its
 	// hold as it is. The holds come first, before the replies are sent.
+	// A hold for another VM is computed on this message's worker, so it
+	// may land after that VM's stop or its next draw: it then holds a VM
+	// that has its placeholder, until its next request releases it or
+	// its stop, which fails closed.
 	Hold map[string]bool
 	// Err refuses the message with CheckPlaceholderBinding, which ends
 	// the control channel, as control.proto says for a message the
