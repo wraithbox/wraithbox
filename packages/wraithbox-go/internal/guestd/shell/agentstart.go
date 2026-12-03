@@ -10,8 +10,8 @@ import (
 	guestv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/guest/v1"
 )
 
-// The rules of an agent start's refusals (S06-09-session-lifecycle,
-// "The helper's form"). Each is in the Refusal and in wb-guestd's log.
+// The rules of an agent start's refusals (S14-00-claude-in-guest,
+// "Starting the agent"). Each is in the Refusal and in wb-guestd's log.
 const (
 	// RuleAgentUnknown: no agent has the start's command name.
 	RuleAgentUnknown = "agent-unknown"
@@ -102,7 +102,7 @@ func validAgentEnvValue(v string) bool {
 }
 
 // checkProgram checks the agent's program before the helper starts
-// (S06-09-session-lifecycle, "The helper's form"), and logs a refusal
+// (S14-00-claude-in-guest, "Starting the agent"), and logs a refusal
 // with the reason and the rule. The shell has nothing to check.
 func (s *Server) checkProgram(ctx context.Context, id string, p program) string {
 	if p.checkAt == "" {

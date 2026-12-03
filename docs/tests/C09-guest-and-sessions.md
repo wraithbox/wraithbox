@@ -13,7 +13,8 @@ S06-08-projects-and-sessions ("Removing a home"),
 S06-09-session-lifecycle,
 S06-10-leftover-processes,
 S06-12-guest-agent ("Update at start"),
-S13-guest-confinement, S15-04-guest-admin, S15-05-admin-path
+S13-guest-confinement, S14-00-claude-in-guest ("Starting the agent"),
+S15-04-guest-admin, S15-05-admin-path
 
 ## Fuzzing
 

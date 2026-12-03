@@ -13,7 +13,7 @@ import (
 )
 
 // ProgramCheck is where an agent's program must be, and whose
-// (S06-09-session-lifecycle, "The helper's form"; S14-01-install, "Into
+// (S14-00-claude-in-guest, "Starting the agent"; S14-01-install, "Into
 // the image"). The zero value is production's: the guest's own root,
 // and root as the owner. Tests set a temporary root, which they own.
 type ProgramCheck struct {
