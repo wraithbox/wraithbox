@@ -131,7 +131,8 @@ type Config struct {
 	// it returns: the caller passes the cancel of the call's context.
 	// Run calls it when it stops waiting after SIGHUP, from another
 	// goroutine than Run's. Without it, a Send that a peer which stopped
-	// reading holds keeps Run waiting.
+	// reading holds would keep Run waiting, so Run refuses a Stream
+	// without an Abort with RuleNoAbort.
 	Abort func()
 
 	// DrainTimeout, StopWait and HangupWait replace drainTimeout,
@@ -151,9 +152,6 @@ func (c *Config) defaults() {
 	}
 	if c.HangupWait == 0 {
 		c.HangupWait = hangupWait
-	}
-	if c.Abort == nil {
-		c.Abort = func() {}
 	}
 	if c.StopSelf == nil {
 		c.StopSelf = func() error { return nil }
@@ -179,6 +177,14 @@ func Run(cfg Config) (code int) {
 	cfg.defaults()
 	if CheckCharset(cfg.Charset, cfg.Log) != nil {
 		return refuse(cfg, (&CharsetError{Charset: cfg.Charset}).Line())
+	}
+	if cfg.Stream != nil && cfg.Abort == nil {
+		// Without Abort, the wait after SIGHUP can't free a held Send
+		// (S05-02-exit-status-and-signals, "Hangup"), so Run fails
+		// closed (SEC13-bounded-resources).
+		f := failure{rule: RuleNoAbort, message: "internal error: the terminal relay has no way to end its call"}
+		cfg.Log.Error("relay: refused, no Abort for the stream", "rule", RuleNoAbort)
+		return refuse(cfg, f.line())
 	}
 	r := newRelay(cfg)
 	defer r.recoverPanic(&code)

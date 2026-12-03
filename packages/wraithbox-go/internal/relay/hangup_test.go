@@ -8,6 +8,8 @@ import (
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/sessions"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/tty"
+
+	terminalv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/terminal/v1"
 )
 
 // shortHangupWait stands in for hangupWait in the tests.
@@ -96,6 +98,82 @@ func TestHangupWaitHeldSend(t *testing.T) {
 		t.Fatalf("exit status %d, %d aborts; want 255 and 1", code, aborts.Load())
 	}
 	if !strings.Contains(h.logs.String(), "rule="+RuleHangupDeadline) {
+		t.Errorf("log %q doesn't name the rule", h.logs.String())
+	}
+}
+
+// TestHangupWaitHeldLoop: the loop is already held in the Send of an
+// earlier input frame when SIGHUP comes, as when a guest floods
+// terminal queries and stops reading, so the replies fill wb-hostd's
+// window. The wait starts outside the loop, and its abort frees the
+// held Send.
+func TestHangupWaitHeldLoop(t *testing.T) {
+	h := newHarness(t, allTTYs)
+	h.cfg.HangupWait = shortHangupWait
+	h.stream.held = make(chan struct{})
+	h.stream.heldIn = make(chan *terminalv1.ClientFrame, 1)
+	aborts := h.abortOnce(func() {
+		close(h.stream.held)
+		close(h.stream.frames)
+	})
+	h.start()
+	h.e.waitOut(t, "wb: ")
+	before := len(h.e.text("stdout"))
+	h.typeIn("x")
+	select {
+	case f := <-h.stream.heldIn:
+		if got := kind(f); got != "input x" {
+			t.Fatalf("held frame %q, want the input", got)
+		}
+	case <-time.After(waitLimit):
+		t.Fatal("the input's send never started")
+	}
+	h.sigs <- tty.WindowChange
+	h.sigs <- tty.Hangup
+	if code := h.wait(t); code != ExitFailure || aborts.Load() != 1 {
+		t.Fatalf("exit status %d, %d aborts; want 255 and 1", code, aborts.Load())
+	}
+	if !strings.Contains(h.logs.String(), "rule="+RuleHangupDeadline) {
+		t.Errorf("log %q doesn't name the rule", h.logs.String())
+	}
+	if after := h.e.text("stdout")[before:]; after != "" {
+		t.Errorf("after SIGHUP the terminal got %q", after)
+	}
+}
+
+// TestHangupWaitExitWaiting: an exit frame that waits when the wait
+// runs out wins over it.
+func TestHangupWaitExitWaiting(t *testing.T) {
+	h := newHarness(t, allTTYs)
+	h.cfg.defaults()
+	r := newRelay(h.cfg)
+	// The stream's goroutine holds the frame it read until the loop
+	// takes it, as a buffer of one does here.
+	r.frames = make(chan received, 1)
+	r.frames <- received{frame: exitCode(129)}
+	if e := r.onGaveUp(); e.code != 129 || e.fail != nil {
+		t.Errorf("exit status %d, failure %v; want 129 and none", e.code, e.fail)
+	}
+	if !r.hungUp {
+		t.Error("the relay may still write to the terminal")
+	}
+}
+
+// TestNoAbort: Run refuses a stream without an Abort, fail closed,
+// before it reads a frame.
+func TestNoAbort(t *testing.T) {
+	h := newHarness(t, TTYs{})
+	h.cfg.Abort = nil
+	h.start()
+	if code := h.wait(t); code != ExitFailure || !strings.Contains(h.lastLine(), RuleNoAbort) {
+		t.Errorf("exit status %d, last line %q", code, h.lastLine())
+	}
+	select {
+	case <-h.stream.closed:
+	default:
+		t.Error("the stream wasn't closed")
+	}
+	if !strings.Contains(h.logs.String(), "rule="+RuleNoAbort) {
 		t.Errorf("log %q doesn't name the rule", h.logs.String())
 	}
 }
