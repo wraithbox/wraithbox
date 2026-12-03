@@ -208,7 +208,9 @@ A stream message of the wrong form is malformed (S07-06-name-mapping).
 - the copy has no entry for the address;
 - the VM's current effective policy no longer allows the entry's
   name, or doesn't allow the port for it;
-- a cap below is reached (`stream-cap`).
+- a cap below is reached (`stream-cap`);
+- the VM is held because its placeholder draw failed
+  (`placeholder-held`, S09-05-credentials, "Model credential").
 
 It then sends a `StreamReset` for the stream id and closes the
 descriptor. It logs the refusal with the rule `stream-handoff-refused`

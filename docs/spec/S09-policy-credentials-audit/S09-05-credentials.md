@@ -139,7 +139,12 @@ binding, with the VM's state. It:
   S04-07-supervision, "Restarting a daemon").
 
 `wb-proxyd` drops the binding at suspend as before. It doesn't keep
-placeholder state of its own past it.
+placeholder state of its own past it: the VM's stop end
+(S07-21-vm-end) drops its placeholders and HMACs. A locked store is
+answered `store-locked` at once, and `wb-hostd` waits for the unlock.
+After a failed draw, `wb-proxyd` resets the VM's streams and refuses
+new ones with `placeholder-held` (S07-05-stream-hand-off, "Streams")
+until a request gets a placeholder or the stop end.
 
 ##### Checked when handed back
 
@@ -151,16 +156,20 @@ scans for it:
   fixed in code). It is either random throughout, or the fixed prefix
   ("Shape") followed by at least 32 random characters;
 - neither it nor any of the VM's binding credentials is a substring of
-  the other. That is checked when `wb-proxyd` has the binding;
+  the other. While the store can't be read, this check waits for the
+  VM's next message that reads it;
 - at most 8 placeholders per binding per VM. The oldest is dropped past
   that.
 
-A placeholder that fails a check is discarded. `wb-proxyd` then:
+Draws newer than the set's newest are checked and kept with it. A
+placeholder that fails a check is discarded. `wb-proxyd` then:
 
-1. draws a fresh one;
+1. draws a fresh one, when it has the credential;
 2. sends `wb-hostd` its record;
-3. logs a Device Config State Change (5019) event that names the VM
-   and the binding, with the rule `placeholder-invalid` (SEC10-audit).
+3. logs, once per set, a Device Config State Change (5019) event that
+   names the VM and the binding, with the rule `placeholder-invalid`
+   and the count of each failed check (SEC10-audit). Until the event
+   channel has a message for it, a log record stands for it.
 
 ##### Random
 

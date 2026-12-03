@@ -17,8 +17,8 @@ const MaxKept = 8
 
 // RuleInvalid is the rule of a handed-back placeholder that failed a
 // check: it is discarded and a fresh one drawn (S09-05-credentials,
-// "Checked when handed back"). wb-proxyd logs it on a 5019 event that
-// names the VM and the binding (#901).
+// "Checked when handed back"). internal/proxyd/modelcred reports it on
+// a 5019 event that names the VM and the binding, one per set.
 const RuleInvalid = "placeholder-invalid"
 
 // keyLen is the length of the HMAC key, the output size of SHA-256.
