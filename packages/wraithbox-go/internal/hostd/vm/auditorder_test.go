@@ -49,20 +49,28 @@ func TestAuditFailedStartRecordedBeforeSlotStopped(t *testing.T) {
 	}
 }
 
-// lockCheckAudit keeps every record. At each vm stop record it notes
-// whether the manager's lock is held, and has the VM stop by itself
-// before it keeps the record: the moment where a record accepted
-// outside the lock would land after the run's stop record.
+// lockCheckAudit keeps every record. At each vm running and vm stop
+// record it notes whether the manager's lock is held. At a vm stop
+// record it has the VM stop by itself before it keeps the record: the
+// moment where a record accepted outside the lock would land after the
+// run's stop record.
 type lockCheckAudit struct {
 	*audittest.Recorder
 	provider *vmtest.Provider
 	m        *vm.Manager
 
-	mu     sync.Mutex
-	locked []bool
+	mu      sync.Mutex
+	locked  []bool
+	running []bool
 }
 
 func (a *lockCheckAudit) Record(r audit.Record) {
+	if r.Message() == "vm running" {
+		locked := vm.Locked(a.m)
+		a.mu.Lock()
+		a.running = append(a.running, locked)
+		a.mu.Unlock()
+	}
 	if r.Message() == "vm stop" {
 		locked := vm.Locked(a.m)
 		a.mu.Lock()
@@ -79,10 +87,18 @@ func (a *lockCheckAudit) stops() []bool {
 	return slices.Clone(a.locked)
 }
 
+func (a *lockCheckAudit) runs() []bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.running)
+}
+
 // Each way a run is stopped accepts its vm stop record while it holds
 // the manager's lock, in the decision that moves the slot to stopping.
 // A VM that stops by itself just then can't put its stop record, or the
-// next run's start record, before the vm stop record (I983).
+// next run's start record, before the vm stop record. The vm running
+// record is accepted under the lock too, with the move to running, so a
+// stop can't put its vm stop record before it (I983).
 func TestAuditStopAcceptedWithTheDecision(t *testing.T) {
 	cases := []struct {
 		name string
@@ -126,6 +142,9 @@ func TestAuditStopAcceptedWithTheDecision(t *testing.T) {
 			}
 			if err := m.Start(t.Context(), c.slot); err != nil {
 				t.Fatalf("start after the stop: %v", err)
+			}
+			if got := a.runs(); !slices.Equal(got, []bool{true, true}) {
+				t.Errorf("vm running records accepted with the lock held: %v, want [true true]", got)
 			}
 			want := []string{"data disk made", "vm start", "vm running", "vm stop", "vm stopped", "vm start", "vm running"}
 			if got := h.audit.Messages(); !slices.Equal(got, want) {
