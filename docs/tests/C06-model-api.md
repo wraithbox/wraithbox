@@ -77,8 +77,9 @@ and the handed-back set with the store fake: `TestTwoVMs`,
 `TestNineChangesLeaveEight`, `TestHandBackDiscards`,
 `TestHandBackOtherCredential`, `TestHandBackKeepsOwnDraws`,
 `TestHandBackWithoutCredential`, `TestHandBackDisjointSets`,
-`TestCheckAllEveryVM`, `TestCheckAllFailedNewest` and `TestForget`. `internal/proxyd/modelcred` runs `wb-proxyd`'s control
-loop against a fake `wb-hostd` end and the store fake:
+`TestCheckAllEveryVM`, `TestCheckAllKeepsUnchecked`,
+`TestCheckAllFailedNewest` and `TestForget`.
+`internal/proxyd/modelcred` runs `wb-proxyd`'s control loop against a fake `wb-hostd` end and the store fake:
 `TestControlRecord`, `TestControlUnavailable`,
 `TestControlChangedCredential`, `TestControlHandBack`,
 `TestControlHandBackOtherCredential`, `TestControlHandBackLocked`,

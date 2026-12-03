@@ -187,9 +187,11 @@ func TestDiscardWithoutDraw(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		setup func(e *env)
+		// fix makes the store answer the next request.
+		fix func(e *env)
 	}{
-		{"locked", func(e *env) { e.set(oauth, token); e.fetchStatus(oauth, -25308) }},
-		{"item missing", func(e *env) { e.set(apiKeyBn, apiKey) }},
+		{"locked", func(e *env) { e.set(oauth, token); e.fetchStatus(oauth, -25308) }, func(e *env) { e.fetchStatus(oauth, 0) }},
+		{"item missing", func(e *env) { e.set(apiKeyBn, apiKey) }, func(e *env) { e.remove(apiKeyBn); e.set(oauth, token) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEnv(t)
@@ -200,6 +202,10 @@ func TestDiscardWithoutDraw(t *testing.T) {
 			}
 			if got := e.audit.all(); len(got) != 1 || got[0].Form != 1 || got[0].Fresh {
 				t.Fatalf("events %+v", got)
+			}
+			tc.fix(e)
+			if a := e.h.Request(t.Context(), &egressv1.PlaceholderRequest{Vm: "work", Binding: oauth}); !maps.Equal(a.Hold, map[string]bool{"work": false}) {
+				t.Fatalf("request answer %+v, want a release", a)
 			}
 		})
 	}

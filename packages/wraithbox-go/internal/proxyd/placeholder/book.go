@@ -236,9 +236,11 @@ type Checked struct {
 // fetch that read the store, so a set is checked whenever wb-proxyd
 // has the binding, also when the credential was stored or changed
 // after the set was handed back (S09-05-credentials, "Checked when
-// handed back"). A set that passes is left as it is, and marked
-// checked. It returns the sets that had a discard, in VM and binding
-// order.
+// handed back"). A missing item has a key with an empty value. A set
+// that passes is left as it is. A set is marked checked only when values
+// has its binding: one whose binding values leaves out, as an empty
+// values does, keeps its unchecked mark, also after a discard. It
+// returns the sets that had a discard, in VM and binding order.
 func (b *Book) CheckAll(ctx context.Context, values map[string][]byte) []Checked {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -256,8 +258,10 @@ func (b *Book) CheckAll(ctx context.Context, values map[string][]byte) []Checked
 	var out []Checked
 	for _, k := range keys {
 		e := b.sets[k]
+		_, read := values[k.binding]
+		unchecked := e.unchecked && !read
 		if _, res := checkSet(e.placeholders, all); len(res.Discarded) == 0 {
-			e.unchecked = false
+			e.unchecked = unchecked
 			continue
 		}
 		var others [][]byte
@@ -267,6 +271,9 @@ func (b *Book) CheckAll(ctx context.Context, values map[string][]byte) []Checked
 			}
 		}
 		res, err := b.handBack(ctx, "placeholder set checked again", k, slices.Clone(e.placeholders), values[k.binding], others)
+		if e := b.sets[k]; e != nil {
+			e.unchecked = unchecked
+		}
 		out = append(out, Checked{VM: k.vm, Binding: k.binding, HandBack: res, Err: err})
 	}
 	return out
