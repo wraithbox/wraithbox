@@ -389,7 +389,21 @@ Spec: S06-01-image-layers, "Toolchain prefix", X20-shared-homebrew.
 
 ### The guest admin password
 
-Spec: S15-least-privilege.
+Spec: S15-least-privilege, S15-04-guest-admin ("One password per VM").
+
+As root in a guest that `mise run vm:provision` made, in
+`conformance/guestadmin`, with `WB_CONFORMANCE_ADMIN_USER` naming the
+SSH user, which holds the volume's only secure token as `wbadmin` does,
+and its password on standard input:
+
+- `TestAdminRotation`: enable, reset and disable, twice, the second
+  round with the first round's password as the admin password. After
+  each step the token is enabled and `diskutil apfs listCryptoUsers /`
+  lists the user. `dscl . -authonly` refuses the old password and takes
+  the new one, and refuses both once the user is disabled. `ps -axww`,
+  read every 10 ms during each reset, never shows either password. A
+  reset with a wrong admin password is refused, and the password
+  stays.
 
 At first contact, with a data disk whose project homes hold a
 LaunchAgent and a login item:
