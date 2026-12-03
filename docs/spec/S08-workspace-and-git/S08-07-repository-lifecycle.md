@@ -108,7 +108,8 @@ the prune ends.
 1. `wb` sends `wb-hostd` the exact list of refs to delete. The fetch
    has already moved the plain names. The objects their old tips reach
    stay in `export.git` until the prune.
-2. `wb-hostd` checks each name with `git check-ref-format`.
+2. `wb-hostd` checks each name, and the `wb-git-landing` shim checks
+   it again (S04-06-git-confinement, "`wb-git-landing`").
 3. `wb-hostd` copies into `landing.git` the objects that its session
    refs reach and the remaining refs don't. It runs `git rev-list
    --objects` of the session refs, with `--not` and every ref of

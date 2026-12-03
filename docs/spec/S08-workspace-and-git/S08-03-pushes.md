@@ -77,10 +77,11 @@ guest's copy.
 
 After a push takes the landing lock, and before git starts, `wb-hostd`
 reads the session's state again. It refuses the push with the rule
-when the session is no longer live. A session becomes ended or
-discarded only under the landing lock of its project
-(S08-05-push-limits, "Landing lock"). So a push that waited for the lock never writes the
-branch of a session that ended or was discarded meanwhile.
+when the session is no longer live. A discard takes the landing lock
+of the project, and a session ends only while no push that names it
+runs (S08-05-push-limits, "Landing lock"). So a push that waited for
+the lock never writes the branch of a session that ended or was
+discarded meanwhile.
 
 Before it builds the prefix `refs/heads/wb/<session-id>/` and the
 `hideRefs` patterns, `wb-hostd` runs the session ID check. A session

@@ -41,11 +41,25 @@ with its inputs in a fixed form:
 |---|---|---|
 | repack | none | `git repack -a -d -l` (S08-05-push-limits) |
 | prune | none | `git prune --expire=now` |
-| shrink copy | the list of `export.git` refs to delete, each a full ref name that passes `git check-ref-format` | `git rev-list --objects` piped into `git pack-objects` (S08-07-repository-lifecycle, "Shrinking the selection") |
+| shrink copy | the list of `export.git` refs to delete (below) | `git rev-list --objects` piped into `git pack-objects` (S08-07-repository-lifecycle, "Shrinking the selection") |
 | ref delete | the session ID, checked as above | deletes the refs under `refs/heads/wb/<session-id>/` (S08-07-repository-lifecycle, "Discard") |
 
 `wb-git` builds every git argument from these inputs. No operation
 takes a free string.
+
+The ref list of a shrink copy reaches the shim on a descriptor that
+`wb-hostd` hands over, as `wb-prover` gets its documents. A count cap
+bounds the list, and its value is in the code. Each name:
+
+- starts with `refs/` and is at most 1024 bytes;
+- passes a Go copy of git's ref name rules (`git check-ref-format`),
+  which also refuses a component that starts with `-`;
+- is one of `export.git`'s own refs. The shim reads those itself, and
+  refuses the request when a name isn't one of them.
+
+The shim never passes a name as a git argument. It feeds
+`git rev-list` its revisions on standard input: the session refs,
+then `--not` and every ref of `export.git` not on the list.
 
 ### The field checks
 
@@ -72,7 +86,11 @@ symbolic link an attacker placed. The shim repeats the same check
 before it calls `sandbox_init`.
 
 The repository becomes the shim's profile parameter and git's one path
-argument. This is a bounded exception to "no arguments". The Seatbelt
+argument. This is a bounded exception to "no arguments". The session
+ID, the protocol version and the landing operation reach the shim as
+arguments next to the repository, and belong to the same bounded
+exception of S04-03-self-sandboxing. The launcher and the shim each
+check them ("The field checks"). The Seatbelt
 match on the resolved path is the control that matters. The path check
 is defense in depth (X23-sandboxed-daemons).
 
