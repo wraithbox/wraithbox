@@ -90,7 +90,7 @@ rule allows it (SEC06-repo-writes). GitHub compares owner and
 repository names without regard to case, and the other forges compare
 them as they are. The port isn't compared. The gists, creation and fork denies are logged
 with the rule `git-create-denied`, and the repository administration
-deny (S07-11-http-policy, "Repository administration") with
+deny (S07-22-repo-administration) with
 `git-admin-denied`. Both hold for a repository in the project set too.
 
 ## Decisions

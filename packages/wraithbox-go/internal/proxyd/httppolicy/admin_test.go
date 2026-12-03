@@ -9,8 +9,8 @@ import (
 )
 
 // adminRequests are the repository administration API calls of each
-// forge, on a repository of the project set (S07-11-http-policy,
-// "Repository administration", SEC06-repo-writes).
+// forge, on a repository of the project set (S07-22-repo-administration,
+// SEC06-repo-writes).
 var adminRequests = []string{
 	// GitHub: acme/app.
 	"POST api.github.com/repos/acme/app/keys",

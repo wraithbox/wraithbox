@@ -74,14 +74,12 @@ has a session in the VM.
   from each project's host repository remotes, plus explicit
   additions. Any process in the VM can then write to them
   (T11-shared-vm-grants).
-- Gists, repository creation and forks are denied.
-- The repository administration API is denied, for a repository of
-  the project set too ("Repository administration").
+- Gists, repository creation, forks, and the repository administration
+  API are denied (S07-22-repo-administration).
 
 A write outside the project set is refused with
-`git-write-outside-project-set` (S07-19-request-decisions). The denies
-of gists, creation, and forks are logged with `git-create-denied`, and
-the administration deny with `git-admin-denied`.
+`git-write-outside-project-set`, and the gists, creation and fork
+denies with `git-create-denied` (S07-19-request-decisions).
 
 GraphQL mutations are denied unless the operation name is allowlisted.
 This operation filter applies to every request to the GraphQL endpoint
@@ -104,34 +102,6 @@ for GitLab.
   they are guarded hosts (S07-07-hosts-and-modes, "pass").
 - They can't be pass hosts or have a raw TCP entry. So SSH to them
   always meets the first-byte check (S07-15-non-http-streams, "SSH").
-
-##### Repository administration
-
-These calls outlast the session or reach past SEC05-default-deny, so
-no policy allows them (SEC06-repo-writes). `{repo}` is the API path
-of a repository: `/repos/{owner}/{repo}` on `api.github.com`,
-`/api/v4/projects/{id}` on `gitlab.com`, and
-`/api/v1/repos/{owner}/{repo}` on Gitea and Forgejo. The deny matches
-`{repo}` itself, and each name below as `{repo}/{name}` with every
-path under it.
-
-| What | GitHub | GitLab | Gitea and Forgejo |
-|---|---|---|---|
-| repository delete and visibility change | `{repo}` itself | `{repo}` itself | `{repo}` itself |
-| deploy keys and tokens | `keys` | `deploy_keys`, `deploy_tokens`, `access_tokens` | `keys` |
-| hooks and push mirrors | `hooks` | `hooks`, `integrations`, `services`, `remote_mirrors` | `hooks`, `push_mirrors` |
-| collaborators and members | `collaborators`, `invitations` | `members`, `invitations`, `access_requests`, `share` | `collaborators`, `teams` |
-| transfer | `transfer` | `transfer` | `transfer` |
-| CI variables and secrets | `actions/secrets`, `actions/variables`, `dependabot/secrets`, `codespaces/secrets`, `environments/*/secrets`, `environments/*/variables` | `variables` | `actions/secrets`, `actions/variables` |
-
-- The deny refuses the writes `POST`, `PUT`, `PATCH` and `DELETE`,
-  and allows reads, except on the CI variables and secrets: there
-  it refuses every method, because a read of a variable returns its
-  value.
-- The deny matches as every built-in deny does: in lowercase, on the
-  stem, and with an encoded `/` inside its segment
-  (S07-19-request-decisions). It comes before the check of the project
-  set, so a GitLab project named by its numeric id meets it too.
 
 #### model API
 
@@ -326,15 +296,5 @@ Built-in profiles are split into parts a user can turn off, and
 turning a part off only narrows.
 
 - **Decided:** I35 (B35-openshell-artifacts).
-
-### Repository administration
-
-The administration API of a forge is a built-in deny that holds in
-every mode, for a repository of the project set too.
-
-- **Why:** a deploy key or a collaborator keeps write access after the
-  session ends, and a hook or a push mirror sends what the forge holds
-  to any host.
-- **Decided:** I564.
 
 **Status:** Draft
