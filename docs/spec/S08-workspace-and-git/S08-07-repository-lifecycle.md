@@ -33,7 +33,10 @@ another `wb land --branch` still work. No cleanup follows `wb land`.
 
 After each `wb discard`, `wb-hostd` runs the landing cleanup, repack and
 prune, under the landing lock (S08-05-push-limits, "Cleanup after a
-failed push"). The audit log keeps the session's entries.
+failed push"). The audit log keeps the session's entries. The ref
+deletes of step 2 and the cleanup run through `wb-git-landing`
+(S04-06-git-confinement), with the session ID checked against the
+session ID format of S05-04-naming.
 
 ### Export lock
 
@@ -110,7 +113,8 @@ the prune ends.
    refs reach and the remaining refs don't. It runs `git rev-list
    --objects` of the session refs, with `--not` and every ref of
    `export.git` not on the list, piped into `git pack-objects` without
-   `--local`. `landing.git` then holds every object its refs need that
+   `--local`, both through `wb-git-landing` (S04-06-git-confinement).
+   `landing.git` then holds every object its refs need that
    the prune can remove.
 4. `wb-hostd` acknowledges the list.
 5. `wb` deletes exactly the refs on the list. Then it runs `git repack

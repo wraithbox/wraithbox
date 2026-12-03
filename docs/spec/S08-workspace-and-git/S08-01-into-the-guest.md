@@ -61,6 +61,13 @@ resolves them, with `git remote get-url --all`, which applies
   Each withheld URL goes to `wb-hostd`'s audit writer with its reason
   (SEC10-audit).
 
+A withheld URL goes to the summary and the audit record only after the
+cleaning removed its user name, password, query string, and fragment.
+For a URL the cleaner can't parse, they hold the remote's name and the
+reason, and leave the URL out. The cleaner can't find the credential
+in such a URL to remove it, and an audit record mustn't hold a
+credential (S15-least-privilege).
+
 The guest pushes to the cleaned URL. Nothing else from the
 repository's configuration reaches the guest: no `pushurl`,
 `pushInsteadOf`, `insteadOf`, `proxy`, `http.<url>.extraHeader` or
