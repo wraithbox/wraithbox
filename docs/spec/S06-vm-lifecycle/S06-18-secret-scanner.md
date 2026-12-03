@@ -99,8 +99,10 @@ The matcher takes one file at a time: its content and its path.
 - When the content starts with the byte order mark of UTF-16, it also
   scans the content decoded to UTF-8. UTF-16 that doesn't decode is
   undecodable, and so is content that starts with the mark of UTF-32.
-- As gitleaks does by default, it scans the decoded form of each
-  base64, hex or percent-encoded run as well, up to a fixed depth.
+- As gitleaks does by default, it decodes each encoded run in place
+  and scans it with the text around it. It does this again on the
+  result, up to a fixed depth. A run is base64, hex, or text with
+  percent escapes.
 - The path is only for the rules that match a file by its path, such
   as `pkcs12-file`.
 
@@ -193,12 +195,15 @@ that copy. The seal fails on every result but a clean one.
 - **Time:** a deadline per file, and one per run: a carry-in, a
   configuration copy, or a seal. Go's `regexp` takes no context. The
   matcher checks the deadline between calls, and each call runs one
-  pattern over one bounded input: the content, which the cap bounds,
-  or the content with its encoded runs decoded in place, which is no
-  longer. A scan overruns by one call at most. The content isn't cut into pieces, because a match across a cut, such as a long
-  private key, would be lost. Past either deadline, the scan fails
-  with `secret-scan-timeout`. A running scan is never abandoned to
-  run on in the background.
+  pattern over one bounded input. A scan overruns by one call at most.
+  The content isn't cut into pieces, because a match across a cut,
+  such as a long private key, would be lost. Past either deadline, the
+  scan fails with `secret-scan-timeout`. A running scan is never
+  abandoned to run on in the background.
+- **Decode passes:** the first pass reads the content, which the cap
+  bounds. A pass after it reads the last pass's text with its runs
+  decoded, but only within 1 KiB of a run that decoded. Its text is
+  never longer than the content.
 - **Memory:** one file's content with its decode passes, and the
   compiled rules. The number of candidates a pattern finds doesn't
   change it.
@@ -212,15 +217,20 @@ Mac. With no keyword check, all 221 patterns took 39 to 110 seconds
 for 1 MiB, by the kind of text (I306).
 
 The package's benchmark ran at its cap of 4 MiB on an Apple M6. It
-took 2.7 seconds for nested encodings, 33 seconds for one run of random
-base64, and 441 seconds for text that holds every rule's keywords
-between runs of word characters. Each used 42 to 56 MB. One pattern's
-call over 4 MiB took up to 7.3 seconds, which is how far a scan can
-overrun its deadline. 4 MiB of Go source took 12
-seconds (I946). The deadline per file is above real files and the
-base64 case, and below the keyword case: text built to make every rule
-run fails closed with `secret-scan-timeout`, as a file over the cap
-fails with `secret-scan-too-large`.
+took 2.8 seconds for nested encodings and 33 seconds for one run of
+random base64, and 27 seconds with a percent escape after that run.
+Text with an escape nested five deep on every line makes each pass
+read the whole text, and took 11 seconds. Text that holds every rule's
+keywords between runs of word characters took 372 seconds. Each used
+42 to 78 MB. 4 MiB of Go source took 5.6 seconds (I946).
+
+One pattern's call over 4 MiB took up to 7.3 seconds, which is how far
+a scan can overrun its deadline. The deadline per file is above real
+files and every case but the keyword one. Text built to make every
+rule run fails closed with `secret-scan-timeout`, as a file over the
+cap fails with `secret-scan-too-large`. Such text with escapes on
+every line makes each of the six passes read the whole text, and fails
+the same way.
 
 ### Open risks
 

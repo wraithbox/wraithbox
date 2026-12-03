@@ -126,6 +126,11 @@ func TestDecodedInPlace(t *testing.T) {
 		"base64 of a UUID":              "heroku: " + base64.StdEncoding.EncodeToString([]byte(uuid())),
 		"one percent-encoded letter":    "%" + hex.EncodeToString([]byte(pat[:1])) + pat[1:],
 	}
+	// The passes after the first read only the text near a decoded run.
+	// A secret far from the content's start and from another decoded run
+	// still matches.
+	far := strings.Repeat("plain text. ", 500)
+	cases["far from another run"] = "a%20b\n" + far + "\n" + cases["percent-encoded base64 secret"] + "\n" + far + "\nc%20d"
 	for name, content := range cases {
 		mustMatch(t, name, "file", []byte(content), false)
 	}
