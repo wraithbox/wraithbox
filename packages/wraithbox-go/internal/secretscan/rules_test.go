@@ -55,6 +55,12 @@ func TestPinMatchesVendoredFile(t *testing.T) {
 	}
 }
 
+// ov returns an override file with one override of rule r, with a
+// reason and the given keys.
+func ov(keys string) string {
+	return "[[overrides]]\nid = \"r\"\nreason = \"RE2\"\n" + keys + "\n"
+}
+
 // TestBrokenRulesFailEveryScan feeds the loader broken rule files and
 // checks that every scan then fails with secret-scan-rules-invalid
 // (S06-18-secret-scanner, "Rules and features"; C08-git).
@@ -81,11 +87,16 @@ func TestBrokenRulesFailEveryScan(t *testing.T) {
 		{"same id twice", goodRule + goodRule, "", "the ID is there twice"},
 		{"secret group out of range", "[[rules]]\nid = \"r\"\nregex = '''(x)'''\nsecretGroup = 2\n", "", "secret group 2 isn't in the pattern"},
 		{"wrong type", "[[rules]]\nid = \"r\"\nregex = 5\n", "", "regex isn't a string"},
-		{"override of a rule that compiles", goodRule, "[[overrides]]\nid = \"r\"\nregex = '''y'''\n", "the upstream patterns compile"},
-		{"override of no rule", goodRule, "[[overrides]]\nid = \"other\"\nregex = '''y'''\n", "has no rule with this ID"},
-		{"override that doesn't compile", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\n", "[[overrides]]\nid = \"r\"\nregex = '''(?=y)'''\n", "the pattern doesn't compile"},
-		{"unknown key in an override", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\n", "[[overrides]]\nid = \"r\"\nregex = '''x'''\nflags = \"i\"\n", "override r: unknown key"},
-		{"override sets nothing", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\n", "[[overrides]]\nid = \"r\"\n", "sets neither regex nor path"},
+		{"override of a rule that compiles", goodRule, ov("regex = '''y'''"), "the upstream pattern compiles"},
+		{"override of a path that compiles", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\npath = '''a'''\n", ov("regex = '''x'''\npath = '''b'''"), "the upstream path pattern compiles"},
+		{"override of a pattern that compiles", "[[rules]]\nid = \"r\"\nregex = '''x'''\npath = '''(?!a)'''\n", ov("regex = '''y'''\npath = '''b'''"), "the upstream pattern compiles"},
+		{"override of a missing path", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\n", ov("regex = '''x'''\npath = '''b'''"), "the rule has no path pattern to replace"},
+		{"override without a reason", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\n", "[[overrides]]\nid = \"r\"\nregex = '''x'''\n", "override r: it has no reason"},
+		{"override with a blank reason", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\n", "[[overrides]]\nid = \"r\"\nreason = \" \"\nregex = '''x'''\n", "override r: it has no reason"},
+		{"override of no rule", goodRule, "[[overrides]]\nid = \"other\"\nreason = \"r\"\nregex = '''y'''\n", "has no rule with this ID"},
+		{"override that doesn't compile", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\n", ov("regex = '''(?=y)'''"), "override r: the pattern doesn't compile"},
+		{"unknown key in an override", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\n", ov("regex = '''x'''\nflags = \"i\""), "override r: unknown key"},
+		{"override sets nothing", "[[rules]]\nid = \"r\"\nregex = '''(?=x)'''\n", ov(""), "sets neither regex nor path"},
 		{"overrides don't parse", goodRule, "[[overrides]\n", "the overrides don't parse"},
 	}
 	for _, tc := range cases {
