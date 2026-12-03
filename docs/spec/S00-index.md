@@ -27,6 +27,7 @@ Wraith Box works and why.
 | S04-10-vmd-install | Installing macOS in `wb-vmd` | Draft |
 | S04-11-vmd-start | Starting `wb-vmd` | Draft |
 | S04-12-descriptor-passing | Passing Descriptors | Draft |
+| S04-13-proxyd-start | Starting `wb-proxyd` | Draft |
 | S05-cli | Command Line Interface | Draft |
 | S05-01-agent-commands | Agent Commands | Draft |
 | S05-02-exit-status-and-signals | Exit Status and Signals | Draft |
