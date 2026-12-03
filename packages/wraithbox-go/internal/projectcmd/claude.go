@@ -105,12 +105,20 @@ func RunClaude(ctx context.Context, env Env, dir string, flags SessionFlags, arg
 	if err != nil {
 		return c.reportSession(err)
 	}
+	var notes []string
 	if s.FirstSession {
-		fmt.Fprintln(env.Stderr, cli.LoginCodeWarning)
+		notes = append(notes, cli.LoginCodeWarning)
 	}
 	if !s.ReturnsWork {
-		fmt.Fprintln(env.Stderr, noWorkLine)
+		notes = append(notes, noWorkLine)
 	}
+	for _, n := range notes {
+		fmt.Fprintln(env.Stderr, n)
+	}
+	// The guest's output can clear the lines off the screen, so the
+	// relay prints them again after its reset (S05-01-agent-commands,
+	// "First run").
+	cfg.Notes = notes
 	// After SIGHUP the relay waits a bounded time for the last frame,
 	// then cancels the call, and the deferred Close closes the
 	// connection (S05-02-exit-status-and-signals, "Hangup").

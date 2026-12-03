@@ -149,6 +149,11 @@ session that failed before it reached the guest doesn't count. The user
 then sees the warning at the session that runs. `wb help` prints
 the warning too.
 
+The guest's output can clear the screen. When the session ends, `wb`
+prints the warning again after the relay's terminal reset, ahead of
+any `wraith box:` failure line (S16-03-around-the-stream). It does the
+same for the no-work line below.
+
 #### No returned work yet
 
 Until the return path is built (I703), a session returns no work: its

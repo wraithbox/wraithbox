@@ -87,7 +87,9 @@ through a link.
 `anthropic-api-key` for Claude Code. Any other name exits 2 with
 `cred-binding-unknown` before `set` reads anything, and the refusal
 names the declared bindings. A value never goes to a binding that
-nothing reads. `rm` takes any name of the binding form, so a binding an
+nothing reads. Once `credential_bindings` is built (S09-01-policy-files,
+"Extension keys"), `set` also takes a binding that a policy file
+declares. `rm` takes any name of the binding form, so a binding an
 older build declared can still be removed.
 
 `set` sets its core file limit to 0, then reads the value from a prompt

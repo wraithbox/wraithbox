@@ -24,13 +24,14 @@ import (
 const testSessionID = "myrepo-20261021-1412-k3f9"
 
 // sessionCall is a SessionService.Session call that answers the open
-// with waits, then opened, then ends the session with exit status 3.
-// With held set, it closes waiting and answers nothing until the call's
-// context ends.
+// with waits, then opened, then output when set, then ends the session
+// with exit status 3. With held set, it closes waiting and answers
+// nothing until the call's context ends.
 type sessionCall struct {
 	grpc.ClientStream
 	waits    []*hostdv1.SessionWaiting
 	opened   *hostdv1.SessionOpened
+	output   *terminalv1.Output
 	held     bool
 	waiting  chan struct{}
 	signals  chan tty.Signal
@@ -56,7 +57,15 @@ func (c *sessionCall) Recv() (*hostdv1.SessionResponse, error) {
 	if c.received <= len(c.waits) {
 		return &hostdv1.SessionResponse{Msg: &hostdv1.SessionResponse_Waiting{Waiting: c.waits[c.received-1]}}, nil
 	}
-	switch c.received - len(c.waits) {
+	step := c.received - len(c.waits)
+	if c.output != nil && step == 2 {
+		f := &terminalv1.ServerFrame{Frame: &terminalv1.ServerFrame_Output{Output: c.output}}
+		return &hostdv1.SessionResponse{Msg: &hostdv1.SessionResponse_Frame{Frame: f}}, nil
+	}
+	if c.output != nil && step > 2 {
+		step--
+	}
+	switch step {
 	case 1:
 		return &hostdv1.SessionResponse{Msg: &hostdv1.SessionResponse_Opened{Opened: c.opened}}, nil
 	case 2:
@@ -207,6 +216,30 @@ func TestClaudeLines(t *testing.T) {
 		}
 		if got := strings.Contains(r.stderr, cli.LoginCodeWarning); got != first {
 			t.Errorf("first %v: warning printed %v\n%s", first, got, r.stderr)
+		}
+	}
+}
+
+// TestClaudeLinesAfterGuest (C09): a guest whose output clears the
+// screen doesn't erase the login code warning or the no-work line, which
+// wb prints again after the relay.
+func TestClaudeLinesAfterGuest(t *testing.T) {
+	h := newHarness(t)
+	repo := newRepo(t, filepath.Join(h.root, "myrepo"), "first", "")
+	h.mustStart(repo)
+	call := sessionOpened(true)
+	call.output = &terminalv1.Output{Stream: terminalv1.Stream_STREAM_STDERR, Data: []byte("\x1b[2J\x1b[Hguest screen\n")}
+	r := h.claude(repo, call, utf8Charset, SessionFlags{})
+	if r.code != 3 {
+		t.Fatalf("exit %d, want 3\n%s", r.code, r.stderr)
+	}
+	guest := strings.Index(r.stderr, "guest screen")
+	if guest == -1 {
+		t.Fatalf("stderr %q misses the guest's output", r.stderr)
+	}
+	for _, s := range []string{cli.LoginCodeWarning, noWorkLine} {
+		if strings.Count(r.stderr, s) != 2 || strings.LastIndex(r.stderr, s) < guest {
+			t.Errorf("stderr %q doesn't print %q before and after the guest's output", r.stderr, s)
 		}
 	}
 }

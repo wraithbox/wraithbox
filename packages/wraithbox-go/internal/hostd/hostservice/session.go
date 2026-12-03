@@ -278,7 +278,7 @@ func flagUnavailable(msg string) *projectRefusal {
 func sessionSlot(p state.Project, f *hostdv1.SessionFlags) (vm.Slot, error) {
 	if f.GetIsolated() && p.Placement == state.PlacementWork {
 		return "", flagUnavailable(fmt.Sprintf("wb claude --isolated for project %s, which is placed in the work VM, arrives with M4.7b (#703). "+
-			"Run it without --isolated.", p.Name))
+			"To run its sessions in the isolated VM, run wb project place isolated in the repository.", p.Name))
 	}
 	return slotOfPlacement(p.Placement)
 }

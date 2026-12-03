@@ -26,8 +26,9 @@ const (
 var ErrSessionOpened = errors.New("relay: wb-hostd's answer isn't a session within bounds")
 
 // errEndedID is returned by a session stream's Recv when SessionEnded
-// names another session than the one that opened.
-var errEndedID = errors.New("a session end for another session")
+// names another session than the one that opened. It wraps errNotFrame,
+// so that the relay ends with that rule, not with stream-broken.
+var errEndedID = fmt.Errorf("%w: a session end for another session", errNotFrame)
 
 // Session is the agent session wb-hostd opened, with each text field
 // stripped of the escaped set (S16-03-around-the-stream, "Guest text
@@ -152,13 +153,18 @@ func (s *sessionStream) Send(f *terminalv1.ClientFrame) error {
 
 // Recv returns the next server frame. A wait or a second opened
 // message, an end without its exit or failure, and an end for another
-// session are errors, which end the relay with 255.
+// session are errors, which end the relay with 255. So is an exit or
+// failure inside a frame: a session ends only with SessionEnded, which
+// carries its id.
 func (s *sessionStream) Recv() (*terminalv1.ServerFrame, error) {
 	resp, err := s.c.Recv()
 	if err != nil {
 		return nil, err
 	}
 	if f := resp.GetFrame(); f != nil {
+		if f.GetExit() != nil || f.GetFailure() != nil {
+			return nil, errNotFrame
+		}
 		return f, nil
 	}
 	ended := resp.GetEnded()
