@@ -11,6 +11,11 @@ import (
 // (S06-18-secret-scanner, "What it reads").
 const maxDecodeDepth = 5
 
+// decodeContext is how many bytes before and after a decoded run a
+// decode pass keeps, so a rule still sees a keyword or a prefix that
+// stayed plain next to the run (S06-18-secret-scanner, "Bounds").
+const decodeContext = 1024
+
 // scanState is one scan's state. Its buffers are reused across the
 // texts of the scan, so the scan allocates per text and per candidate,
 // never per byte (S06-18-secret-scanner, "Bounds").
@@ -24,9 +29,14 @@ type scanState struct {
 	// secret is the current candidate's secret in lower case, for the
 	// stop words.
 	secret []byte
-	// decoded holds the texts of the decode passes. A pass reads one and
-	// writes the other.
-	decoded [2][]byte
+	// decoded holds a decode pass's output: its input with each run
+	// decoded in place.
+	decoded []byte
+	// window holds the parts of decoded around the runs that decoded,
+	// which the rules run over and the next pass reads.
+	window []byte
+	// spans are the start and end in decoded of each run that decoded.
+	spans [][2]int
 }
 
 func newScanState(ctx context.Context, set *ruleSet) *scanState {
@@ -45,35 +55,42 @@ func (s *scanState) check() error {
 
 // scanText runs every rule over text. Then, as gitleaks does, it
 // decodes each encoded run in place, so a run's decoded form keeps the
-// text around it, such as the keyword before it, and runs every rule
-// over the whole decoded text again. It decodes at most maxDecodeDepth
-// times, and stops when no run decodes. It returns the ID of the first
-// rule that matches, or "".
+// text around it, such as the keyword before it. The rules run again
+// over the parts of that text within decodeContext bytes of a run that
+// decoded, and not over the rest, which the last pass already read
+// unchanged. Each pass reads only what the last one kept, so a pass
+// reads at most the content, and a file with few encoded runs is read
+// once in full (S06-18-secret-scanner, "Bounds"). It decodes at most
+// maxDecodeDepth times, and stops when no run decodes. It returns the ID
+// of the first rule that matches, or "".
 func (s *scanState) scanText(text []byte) (string, error) {
 	for depth := 0; ; depth++ {
 		id, err := s.matchRules(text)
 		if id != "" || err != nil || depth >= maxDecodeDepth {
 			return id, err
 		}
-		next, decoded, err := s.decodeInPlace(s.decoded[depth%2][:0], text)
-		s.decoded[depth%2] = next
+		decoded, err := s.decodeInPlace(text)
 		if err != nil || !decoded {
 			return "", err
 		}
-		text = next
+		s.keepAroundSpans()
+		text = s.window
 	}
 }
 
-// decodeInPlace appends text to dst with each encoded run replaced by
-// its decoded form, and reports whether any run decoded. A run that
-// doesn't decode stays as it is. Every decoded form is shorter than its
-// run, so the text never grows (S06-18-secret-scanner, "Bounds").
-func (s *scanState) decodeInPlace(dst, text []byte) ([]byte, bool, error) {
-	decoded := false
+// decodeInPlace sets s.decoded to text with each encoded run replaced by
+// its decoded form, records where each decoded run is in s.spans, and
+// reports whether any run decoded. A run that doesn't decode stays as it
+// is. Every decoded form is shorter than its run, so the text never
+// grows (S06-18-secret-scanner, "Bounds"). text may be s.window, which
+// this doesn't write.
+func (s *scanState) decodeInPlace(text []byte) (bool, error) {
+	dst := s.decoded[:0]
+	s.spans = s.spans[:0]
 	pos := 0
 	for pos < len(text) {
 		if err := s.check(); err != nil {
-			return dst, false, err
+			return false, err
 		}
 		loc := encodedRun.FindIndex(text[pos:])
 		if loc == nil {
@@ -86,11 +103,37 @@ func (s *scanState) decodeInPlace(dst, text []byte) ([]byte, bool, error) {
 		if len(dst) == n {
 			dst = append(dst, text[start:end]...)
 		} else {
-			decoded = true
+			s.spans = append(s.spans, [2]int{n, len(dst)})
 		}
 		pos = end
 	}
-	return append(dst, text[pos:]...), decoded, nil
+	dst = append(dst, text[pos:]...)
+	s.decoded = dst
+	return len(s.spans) > 0, nil
+}
+
+// keepAroundSpans sets s.window to the parts of s.decoded within
+// decodeContext bytes of a decoded run, in order. Parts that touch are
+// joined, and a newline separates the others, so no match spans two of
+// them.
+func (s *scanState) keepAroundSpans() {
+	w := s.window[:0]
+	end := -1
+	for _, sp := range s.spans {
+		lo := max(0, sp[0]-decodeContext)
+		hi := min(len(s.decoded), sp[1]+decodeContext)
+		switch {
+		case lo <= end:
+			w = append(w, s.decoded[end:max(end, hi)]...)
+		case end >= 0:
+			w = append(w, '\n')
+			fallthrough
+		default:
+			w = append(w, s.decoded[lo:hi]...)
+		}
+		end = max(end, hi)
+	}
+	s.window = w
 }
 
 // matchRules runs each rule whose keywords are in text over it, in the

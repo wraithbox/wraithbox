@@ -33,7 +33,9 @@ such as `github` or `aws`.
 - A run is decoded in its text: a secret whose keyword stays plain
   before the encoded part matches, such as a percent-encoded secret
   after `client_secret=`, a base64 UUID after `heroku:`, and a token
-  whose first letter alone is percent-encoded.
+  whose first letter alone is percent-encoded. So does a secret between
+  long plain lines and far from the other encoded runs, which a pass
+  after the first reads only near the runs that decoded.
 - The byte order mark of UTF-16 followed by an ASCII secret, of even
   length, matches: the raw bytes are scanned as well as the decoded
   form.
@@ -82,8 +84,10 @@ such as `github` or `aws`.
   within one pattern's call. No goroutine of the scan is left running.
 - A benchmark scans a file at the matcher's cap that holds every
   rule's keywords between long runs of word characters, one of
-  nested encodings for the decode passes, and one run of random
-  base64, and records the time and the allocations.
+  nested encodings for the decode passes, one run of random base64
+  with and without a percent escape after it, and lines that each end
+  in an escape nested five deep. It records the time and the
+  allocations.
 - A run of the scanner over `packages/wraithbox-go` doesn't match
   outside the files the test lists, each with the rule it matches and
   why it isn't a secret. At I946 the list held test data, `go.sum`,
