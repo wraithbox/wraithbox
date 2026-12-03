@@ -1,7 +1,9 @@
 # S08-08 - Host Git
 
 **Purpose:** Which git binary runs on the host, the oldest version
-Wraith Box accepts, and where that is checked.
+Wraith Box accepts, and where that is checked. Also the settings that
+every git run on the host uses: the object checks, the hooks directory,
+`wb`'s git environment, and what git tells the guest.
 
 ## Design
 
@@ -73,6 +75,9 @@ below the minimum. The message names the binary, its version, and the
 minimum (NFR06-explained-refusals). The decision goes to the audit log
 with the rule.
 
+Raising the oldest accepted version also reviews the list of object
+checks below against the new version's `fsck.h`.
+
 ### Kept on top
 
 These stay, whatever the version:
@@ -81,6 +86,85 @@ These stay, whatever the version:
   size limit, and `GIT_ALLOC_LIMIT` (S08-03-pushes);
 - the pack scanner (S08-04-push-checks).
 
+### Object checks
+
+`receive-pack` (S08-03-pushes) and the fetch of `wb land` and `wb diff`
+(S08-06-landing-on-the-host) set each object check to an error by
+name: `receive.fsck.<msg-id>=error`, or `fetch.fsck.<msg-id>=error`.
+
+- The list holds every message ID that `fsck.h` of the oldest accepted
+  git version reports for an object: a commit, tree, tag or blob, with
+  the `.gitmodules` and `.gitattributes` checks. It leaves out the IDs
+  that only `git refs verify` reports, such as `badRefContent` and
+  `packedRefUnsorted`.
+- `receive.fsckObjects` alone makes a warning an error, but leaves the
+  checks that git only reports as info off, such as `badFilemode` and
+  `gitmodulesParse` (X07-git-round-trip). Naming each check doesn't
+  depend on that rule, or on the level a later git gives a check.
+- The list is one constant in the Go code that `wb-hostd` and `wb`
+  share. Git only warns about a `receive.fsck.<msg-id>` it doesn't
+  know, on standard error, and runs without that check. So a
+  misspelled ID would drop a check. A unit test pins the
+  list against `fsck.h` of git 2.54.0 (C08-git).
+
+`extraHeaderEntry` stays off, at git's default `IGNORE`. It reports a
+header after `tagger` in a tag object. Git's object format allows
+headers git doesn't know. `fsck.h` lists the check as ignored unless a
+caller raises it, and `fsck.c` notes that such a line can be a custom
+header. Only `git mktag` raises it. No git
+command that the round trip runs reads such a header. An error would
+refuse a tag that another tool wrote, for no check gained.
+
+### Hooks
+
+No git run of this spec runs a hook from a repository. Each one sets
+`core.hooksPath` to the absolute path of a directory in the read-only
+installed bundle:
+
+- `receive-pack` uses the hooks directory that holds only the
+  pre-receive check (S08-03-pushes, S08-04-push-checks);
+- every other git run uses the empty hooks directory, which doesn't
+  hold a file. That covers `upload-pack`, the landing maintenance, and
+  every git run of `wb` in this spec (S08-02-export-repository,
+  S08-06-landing-on-the-host).
+
+`/dev/null` isn't used. On Windows that path doesn't exist
+(S12-platforms).
+
+`wb-hostd` checks at start, with `lstat`, that the empty hooks
+directory is a directory and not a symbolic link, and that it doesn't
+hold an entry, as it checks the other one (S08-04-push-checks). `wb`
+makes the same checks before each git run. A failed check refuses
+the push or the command, with the rule.
+
+### Environment of `wb`'s git runs
+
+`wb` runs git as the user, outside any profile. Its runs for the export
+update (S08-02-export-repository), `wb land` and `wb diff`
+(S08-06-landing-on-the-host) use the environment of S05-04-naming,
+"Resolving the key". That is `HOME` from the user database,
+`XDG_CONFIG_HOME` from the login environment, `TMPDIR` and `LC_ALL=C`.
+Each page adds the variables its run needs, such as
+`GIT_NO_LAZY_FETCH=1`. No `GIT_*` variable from the user's shell or a
+`.envrc` reaches git (SEC03-no-host-exec). So a `HOME` or `GIT_CONFIG_*` set there can't
+point git at a configuration in a hostile checkout, whose
+`uploadpack.packObjectsHook` would run during a fetch.
+
+These runs also set `core.fsmonitor=false`, `maintenance.auto=false`
+and `gc.auto=0`.
+
+### What git tells the guest
+
+`upload-pack` and `receive-pack` advertise an `agent=` capability. By
+default git sends `git/<version>-<OS name>`, such as `git/2.54.0-Darwin`.
+That tells the guest the host's git version, and so which of git's
+known bugs the host has.
+
+`wb-git` sets `GIT_USER_AGENT` to a fixed string in their environment.
+The advertisement then doesn't hold the version, and git leaves the OS
+name off when that variable is set. `transfer.advertiseSID=false` is on
+their command line, so they don't advertise a session ID of git's own.
+
 ## Decisions
 
 ### Require a minimum git, don't ship one
@@ -88,6 +172,15 @@ These stay, whatever the version:
 - **Why:** git is GPL-2.0, and S10-tech-stack allows only permissive
   licenses.
 - **Decided:** B41-git-data-scope, item 4.
+
+### Override the `agent=` advertisement
+
+`wb-git` advertises a fixed agent string, not git's version.
+
+- **Why:** the version tells a guest which git bugs to aim at on the
+  host. Git's client only prints the server's agent string in verbose
+  output (`fetch-pack.c`), so nothing depends on it. This is the
+  strict option of I72, which left the choice open.
 
 ### `git receive-pack` in V1
 

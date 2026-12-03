@@ -31,6 +31,7 @@ TCP stream to an allowed name goes on to `wb-proxyd`, the stream path.
 | S07-05-stream-hand-off | How a stream passes from `wb-netd` to `wb-proxyd`, and why `wb-netd` can only narrow |
 | S07-20-handoff-sockets | The life of a VM's hand-off socket: its number, both acknowledgments, closing, charges, restarts and audit |
 | S07-21-vm-end | How a VM's sockets end in `wb-proxyd`, and how its last event records reach the stop record |
+| S07-22-repo-administration | The calls that administer a repository on a forge, refused in the project set too: keys, hooks, members, transfer, delete, visibility, and CI variables |
 | S07-06-name-mapping | `wb-proxyd`'s checked copy of the name mapping: reports, releases, replay and the second wildcard count |
 | S07-07-hosts-and-modes | Name binding, the upstream address rule, the inspect, pass and audit modes, and guarded hosts |
 | S07-08-requests-and-credentials | The request form, and credential replacement |

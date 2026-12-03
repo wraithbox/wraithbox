@@ -467,7 +467,7 @@
 	},
 	"72": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "S08-workspace-and-git: pin the host git configuration of the round trip",
 		"summary": "The security review of #69 listed host git settings that the X07-git-round-trip spike (spikes/x07-git-round-trip/host/host.go on spike/x07-git-round-trip) left implicit or non-portable."
 	},
@@ -3448,7 +3448,7 @@
 	},
 	"564": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "SEC06-repo-writes: decide whether in-set repository administration API calls are denied",
 		"summary": "Review of #561 (#501) found that SEC06-repo-writes, as written, allows every repository-mutating API call on a repository in the project set, administration calls included."
 	},
@@ -5231,7 +5231,7 @@
 	},
 	"859": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd sessions: a hangup frame behind a send to a guest that stopped reading is never read (decision)",
 		"summary": "A guest that stops reading its Session stream holds wb-hostd's readClient in a send, so it never reads wb's hangup frame."
 	},
@@ -5370,7 +5370,7 @@
 	},
 	"882": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd debug shell: reproduce a relay held by a guest that stopped reading",
 		"summary": "The security review of #855 (round 2, \"Not covered\") noted that the debug shell relay's readClient in wb-hostd likely has the defect #855 fixed for sessions: a guest that stops reading its stream holds the relay in a…"
 	},
@@ -5460,7 +5460,7 @@
 	},
 	"897": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Model credential placeholders: the control messages, the binding names, and wb-proxyd's draw and checks (M4.10a, part 1 of 3)",
 		"summary": "Package M4.10a of docs/implementation-plan.md, part 1 of 3."
 	},
@@ -5484,7 +5484,7 @@
 	},
 	"901": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-proxyd: answer placeholder requests and check handed-back sets on the control channel (M4.10a, part 3 of 3)",
 		"summary": "Package M4.10a of docs/implementation-plan.md, part 3 of 3."
 	},
@@ -5544,7 +5544,7 @@
 	},
 	"911": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-guestd: start the agent through the session helper, with its binary checked and its environment built (M4.12a, part 1 of 3)",
 		"summary": "Package M4.12a of docs/implementation-plan.md, part 1 of 3."
 	},
@@ -5562,7 +5562,7 @@
 	},
 	"914": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb claude: the command in wb, the first-session warning, and the binding name check in wb cred set (M4.12a, part 3 of 3)",
 		"summary": "Package M4.12a of docs/implementation-plan.md, part 3 of 3."
 	},
@@ -6024,15 +6024,15 @@
 	},
 	"991": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Campaign 2026-12-02 (V1-M3-network-floor, lane mac)",
 		"summary": "/campaign 6 --lane mac --vm-slots 2 --hours 8 --usd 300 --issues 40 --prs 40"
 	},
 	"992": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "Train 991: Campaign 2026-12-02 (V1-M3-network-floor, lane mac)",
-		"summary": "Train of campaign #991."
+		"summary": "Report: /campaigns/w991-network-floor-mac-4/ (docs/campaigns/W991-network-floor-mac-4.mdx)."
 	},
 	"993": {
 		"kind": "issue",
@@ -6183,5 +6183,119 @@
 		"state": "open",
 		"title": "wb-hostd: TestC11LendStopsIdleIsolatedCold fails on Windows, the isolated run didn't end once",
 		"summary": "Train CI run 47036197846 on train/991 (head 0a0c452f, a docs-only commit on top of e39570b0, which passed) failed in the Windows Go leg:"
+	},
+	"1018": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Campaign 2026-12-03 (V1-M4-claude-end-to-end, lane mac)",
+		"summary": "/campaign 4 --lane mac --vm-slots 2 --hours 8 --usd 300 --issues 40 --prs 40 --milestone V1-M4-claude-end-to-end"
+	},
+	"1019": {
+		"kind": "pr",
+		"state": "open",
+		"title": "Train 1018: Campaign 2026-12-03 (V1-M4-claude-end-to-end, lane mac)",
+		"summary": "Train of campaign #1018 (V1-M4-claude-end-to-end, lane mac)."
+	},
+	"1020": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(wb): bound the wait for the last frame after SIGHUP",
+		"summary": "After the terminal hangs up, wb sends a hangup to the host and waits for the session to end."
+	},
+	"1021": {
+		"kind": "issue",
+		"state": "open",
+		"title": "SEC06-repo-writes: decide whether more repository settings calls join git-admin-denied",
+		"summary": "Follow-up of #564."
+	},
+	"1022": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): deny the repository administration API (#564)",
+		"summary": "The egress proxy now refuses the calls that administer a repository on GitHub, GitLab and Gitea, even for a repository the session may push to."
+	},
+	"1023": {
+		"kind": "issue",
+		"state": "open",
+		"title": "SEC06-repo-writes: GitLab project package registry writes pass the publishing deny",
+		"summary": "Follow-up of #564, from the security review of #1022 (finding F4)."
+	},
+	"1024": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(hostd): end a shell whose guest stopped reading",
+		"summary": "A debug shell whose guest side stopped reading could stay open forever after the user closed wb."
+	},
+	"1025": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): model credential placeholders, their control messages and Claude Code's bindings",
+		"summary": "This builds the pieces that keep the model credential out of the guest."
+	},
+	"1026": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb shell: the hangup wait after SIGHUP is the session bound (about 8 min), not the shell bound",
+		"summary": "Follow-up from the reviews of #1024 (#882): code review F3, security review F1."
+	},
+	"1027": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: a placeholder redraw at each restart or resume evicts the oldest placeholder from the scan set",
+		"summary": "Follow-up from the reviews of #1025 (#897): security review F1, code review F3."
+	},
+	"1028": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): S08 pins the host git configuration of the round trip",
+		"summary": "The spec of the git round trip now pins the git settings the spike left implicit."
+	},
+	"1029": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(guestd): start the agent through the session helper, with its binary checked and its environment built",
+		"summary": "The guest daemon can now start the agent, not only a login shell, through the session helper in a new agent form that names the agent and passes the user's arguments through unchanged."
+	},
+	"1030": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(wb): wb claude, the first-session warning, and the binding check of wb cred set",
+		"summary": "wb claude now runs Claude Code in the project's VM."
+	},
+	"1031": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: open the secret store at start and wire the placeholder handler",
+		"summary": "internal/proxyd/modelcred.Handler answers PlaceholderRequest and PlaceholderSet, but cmd/wb-proxyd (serve.go) doesn't build it: it opens no secret store and sets no handoff.Config.Placeholders."
+	},
+	"1032": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: carry the placeholder-invalid 5019 event on the event channel",
+		"summary": "S09-05-credentials (\"Checked when handed back\") asks for a Device Config State Change (5019) event with the rule placeholder-invalid, once per handed-back set with discards, that names the VM and the binding."
+	},
+	"1033": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(proxyd): answer placeholder requests and check handed-back sets on the control channel",
+		"summary": "The proxy now answers the host daemon's requests for a VM's model-credential placeholder."
+	},
+	"1034": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb: host git runs use the empty hooks directory instead of the null device",
+		"summary": "Follow-up of #72, from the reviews of #1028 (code review F2, security review F7 (c))."
+	},
+	"1035": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-launcher: kill a wb-git instance and its process group on request",
+		"summary": "Follow-up of #72, from the round 2 reviews of #1028 (code review F9, security review F12)."
+	},
+	"1036": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S06-09-session-lifecycle is over the 300-line spec limit on train/1018",
+		"summary": "CI on train/1018 fails in the Docs job (run 47079925777, head 7e6bdcc0)."
 	}
 }

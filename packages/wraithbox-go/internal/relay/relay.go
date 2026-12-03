@@ -53,6 +53,20 @@ const (
 	// it gives the terminal back anyway (S05-02-exit-status-and-signals,
 	// "Job control").
 	stopWait = time.Second
+	// endingWait is wb-hostd's deadline for ending a session: 7 minutes
+	// from the hangup to the report (S04-08-records-and-bounds,
+	// S06-09-session-lifecycle, "Deadlines"). It is EndingWait of
+	// internal/hostd/sessions, which a test compares.
+	endingWait = 7 * time.Minute
+	// hangupMargin is how much longer than endingWait wb waits after
+	// SIGHUP. wb counts from its own hangup frame, which reaches
+	// wb-hostd a little later, and a session that ends at its deadline
+	// still sends its last frame. A minute covers both.
+	hangupMargin = time.Minute
+	// hangupWait is how long wb waits for the last frame after SIGHUP
+	// before it closes its connection to wb-hostd
+	// (S05-02-exit-status-and-signals, "Hangup"; SEC13-bounded-resources).
+	hangupWait = endingWait + hangupMargin
 )
 
 // Stream is wb's end of a terminal stream: the frames after the first
@@ -113,9 +127,23 @@ type Config struct {
 
 	Log *slog.Logger
 
-	// DrainTimeout and StopWait replace drainTimeout and stopWait when
-	// set, for tests.
-	DrainTimeout, StopWait time.Duration
+	// Abort ends the call of Stream, so that a Send or Recv waiting on
+	// it returns: the caller passes the cancel of the call's context.
+	// Run calls it when it stops waiting after SIGHUP, from another
+	// goroutine than Run's. Without it, a Send that a peer which stopped
+	// reading holds would keep Run waiting, so Run refuses a Stream
+	// without an Abort with RuleNoAbort.
+	Abort func()
+
+	// Notes are lines the caller printed before Run, which the report
+	// prints again after the terminal reset, ahead of a `wraith box:`
+	// failure line: the guest's output can clear them off the screen
+	// (S05-01-agent-commands, "First run").
+	Notes []string
+
+	// DrainTimeout, StopWait and HangupWait replace drainTimeout,
+	// stopWait and hangupWait when set, for tests.
+	DrainTimeout, StopWait, HangupWait time.Duration
 }
 
 func (c *Config) defaults() {
@@ -127,6 +155,9 @@ func (c *Config) defaults() {
 	}
 	if c.StopWait == 0 {
 		c.StopWait = stopWait
+	}
+	if c.HangupWait == 0 {
+		c.HangupWait = hangupWait
 	}
 	if c.StopSelf == nil {
 		c.StopSelf = func() error { return nil }
@@ -152,6 +183,14 @@ func Run(cfg Config) (code int) {
 	cfg.defaults()
 	if CheckCharset(cfg.Charset, cfg.Log) != nil {
 		return refuse(cfg, (&CharsetError{Charset: cfg.Charset}).Line())
+	}
+	if cfg.Stream != nil && cfg.Abort == nil {
+		// Without Abort, the wait after SIGHUP can't free a held Send
+		// (S05-02-exit-status-and-signals, "Hangup"), so Run fails
+		// closed (SEC13-bounded-resources).
+		f := failure{rule: RuleNoAbort, message: "internal error: the terminal relay has no way to end its call"}
+		cfg.Log.Error("relay: refused, no Abort for the stream", "rule", RuleNoAbort)
+		return refuse(cfg, f.line())
 	}
 	r := newRelay(cfg)
 	defer r.recoverPanic(&code)

@@ -35,6 +35,26 @@ const (
 	signatureFile = "manifest.json.sig"
 )
 
+// Name is Claude Code's agent command name (S05-01-agent-commands).
+const Name = "claude"
+
+// GuestPath is where the image installs Claude Code, and the program
+// wb-guestd starts, by that absolute path and never through PATH
+// (S14-01-install, "Into the image"). Install and Command both use it,
+// so the installed path and the started path can't differ.
+const GuestPath = "/usr/local/bin/claude"
+
+// The variables every Claude Code session gets
+// (S06-08-projects-and-sessions, "The environment").
+// CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC turns off updates, telemetry,
+// error reporting and feature flag fetching, and DISABLE_UPDATES blocks
+// every update path, claude update included. They aren't the control.
+// wb-proxyd is ("The variables aren't the control").
+const (
+	envNoNonessentialTraffic = "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"
+	envNoUpdates             = "DISABLE_UPDATES=1"
+)
+
 // guestInstructionsPath is Claude Code's managed policy path for
 // CLAUDE.md on a macOS guest (S14-04-commands-and-endpoints, "Guest
 // instructions").
@@ -60,11 +80,50 @@ GUI login session.
   V1 can't run it, instead of working around it.
 `
 
+// The binding names of the model credential, one per kind
+// (S09-05-credentials, "Credential kinds"; S14-00-claude-in-guest,
+// "Agent interface"). A user stores the credential with
+// `wb cred set <name>`.
+const (
+	bindingOAuthToken = "claude-oauth-token" //nolint:gosec // G101: a binding name, not a credential
+	bindingAPIKey     = "anthropic-api-key"  //nolint:gosec // G101: a binding name, not a credential
+)
+
+// The guest variables that hold the placeholder of each kind, the ones
+// Claude Code reads (S09-05-credentials, "Credential kinds").
+const (
+	variableOAuthToken = "CLAUDE_CODE_OAUTH_TOKEN" //nolint:gosec // G101: the name of a variable, not a credential
+	variableAPIKey     = "ANTHROPIC_API_KEY"       //nolint:gosec // G101: the name of a variable, not a credential
+)
+
 // claude is Claude Code as an agent.Agent.
 type claude struct{}
 
 // New returns Claude Code as an agent.Agent.
 func New() agent.Agent { return claude{} }
+
+// Command is the command name claude, and the program at GuestPath
+// (S14-00-claude-in-guest, "Agent interface").
+func (claude) Command() agent.Command {
+	return agent.Command{Name: Name, Program: GuestPath}
+}
+
+// Launch adds the two variables that turn off Claude Code's
+// nonessential traffic and its updates, and lets the host send the
+// placeholder variable of each credential binding
+// (S06-08-projects-and-sessions, "The environment"). Each call returns
+// new slices.
+func (c claude) Launch() agent.Launch {
+	bindings := c.CredentialBindings()
+	names := make([]string, 0, len(bindings))
+	for _, b := range bindings {
+		names = append(names, b.GuestVariable)
+	}
+	return agent.Launch{
+		Env:           []string{envNoNonessentialTraffic, envNoUpdates},
+		HostVariables: names,
+	}
+}
 
 // Install is how the image build gets and checks a Claude Code release
 // (S14-01-install).
@@ -76,7 +135,7 @@ func (claude) Install() agent.Install {
 				Signature:  signatureFile,
 				Platform:   "darwin-arm64",
 				BinaryName: "claude",
-				GuestPath:  "/usr/local/bin/claude",
+				GuestPath:  GuestPath,
 			},
 		},
 		ReleaseKey:     bytes.Clone(releaseKey),
@@ -88,4 +147,15 @@ func (claude) Install() agent.Install {
 // (S14-04-commands-and-endpoints, "Guest instructions").
 func (claude) GuestInstructions() agent.GuestInstructions {
 	return agent.GuestInstructions{Path: guestInstructionsPath, Text: guestInstructionsText}
+}
+
+// CredentialBindings are Claude Code's two kinds of model credential: a
+// long-lived token in CLAUDE_CODE_OAUTH_TOKEN, and an API key in
+// ANTHROPIC_API_KEY (S09-05-credentials, "Credential kinds"). Each call
+// returns a new slice.
+func (claude) CredentialBindings() []agent.CredentialBinding {
+	return []agent.CredentialBinding{
+		{Kind: agent.KindOAuthToken, Binding: bindingOAuthToken, GuestVariable: variableOAuthToken},
+		{Kind: agent.KindAPIKey, Binding: bindingAPIKey, GuestVariable: variableAPIKey},
+	}
 }

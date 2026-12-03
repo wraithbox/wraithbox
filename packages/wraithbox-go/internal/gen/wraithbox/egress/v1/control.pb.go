@@ -141,6 +141,62 @@ func (Mode) EnumDescriptor() ([]byte, []int) {
 	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{0}
 }
 
+// CredentialKind is the kind of a stored model credential
+// (S09-05-credentials, "Credential kinds"). It decides the guest
+// variable that holds the placeholder. CREDENTIAL_KIND_UNSPECIFIED, and
+// a value this build doesn't know, are refused with the check
+// `message-form`.
+type CredentialKind int32
+
+const (
+	CredentialKind_CREDENTIAL_KIND_UNSPECIFIED CredentialKind = 0
+	// A long-lived token from `claude setup-token`.
+	CredentialKind_CREDENTIAL_KIND_OAUTH_TOKEN CredentialKind = 1
+	// An API key.
+	CredentialKind_CREDENTIAL_KIND_API_KEY CredentialKind = 2
+)
+
+// Enum value maps for CredentialKind.
+var (
+	CredentialKind_name = map[int32]string{
+		0: "CREDENTIAL_KIND_UNSPECIFIED",
+		1: "CREDENTIAL_KIND_OAUTH_TOKEN",
+		2: "CREDENTIAL_KIND_API_KEY",
+	}
+	CredentialKind_value = map[string]int32{
+		"CREDENTIAL_KIND_UNSPECIFIED": 0,
+		"CREDENTIAL_KIND_OAUTH_TOKEN": 1,
+		"CREDENTIAL_KIND_API_KEY":     2,
+	}
+)
+
+func (x CredentialKind) Enum() *CredentialKind {
+	p := new(CredentialKind)
+	*p = x
+	return p
+}
+
+func (x CredentialKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CredentialKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_wraithbox_egress_v1_control_proto_enumTypes[1].Descriptor()
+}
+
+func (CredentialKind) Type() protoreflect.EnumType {
+	return &file_wraithbox_egress_v1_control_proto_enumTypes[1]
+}
+
+func (x CredentialKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CredentialKind.Descriptor instead.
+func (CredentialKind) EnumDescriptor() ([]byte, []int) {
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{1}
+}
+
 // HostdToProxyd is what wb-hostd sends wb-proxyd.
 type HostdToProxyd struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -155,6 +211,8 @@ type HostdToProxyd struct {
 	//	*HostdToProxyd_CaRemove
 	//	*HostdToProxyd_ActivePeriodStart
 	//	*HostdToProxyd_HandoffSocketEnd
+	//	*HostdToProxyd_PlaceholderRequest
+	//	*HostdToProxyd_PlaceholderSet
 	Kind          isHostdToProxyd_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -278,6 +336,24 @@ func (x *HostdToProxyd) GetHandoffSocketEnd() *HandoffSocketEnd {
 	return nil
 }
 
+func (x *HostdToProxyd) GetPlaceholderRequest() *PlaceholderRequest {
+	if x != nil {
+		if x, ok := x.Kind.(*HostdToProxyd_PlaceholderRequest); ok {
+			return x.PlaceholderRequest
+		}
+	}
+	return nil
+}
+
+func (x *HostdToProxyd) GetPlaceholderSet() *PlaceholderSet {
+	if x != nil {
+		if x, ok := x.Kind.(*HostdToProxyd_PlaceholderSet); ok {
+			return x.PlaceholderSet
+		}
+	}
+	return nil
+}
+
 type isHostdToProxyd_Kind interface {
 	isHostdToProxyd_Kind()
 }
@@ -327,6 +403,16 @@ type HostdToProxyd_HandoffSocketEnd struct {
 	HandoffSocketEnd *HandoffSocketEnd `protobuf:"bytes,9,opt,name=handoff_socket_end,json=handoffSocketEnd,proto3,oneof"`
 }
 
+type HostdToProxyd_PlaceholderRequest struct {
+	// No descriptor.
+	PlaceholderRequest *PlaceholderRequest `protobuf:"bytes,10,opt,name=placeholder_request,json=placeholderRequest,proto3,oneof"`
+}
+
+type HostdToProxyd_PlaceholderSet struct {
+	// No descriptor.
+	PlaceholderSet *PlaceholderSet `protobuf:"bytes,11,opt,name=placeholder_set,json=placeholderSet,proto3,oneof"`
+}
+
 func (*HostdToProxyd_ProxydStart) isHostdToProxyd_Kind() {}
 
 func (*HostdToProxyd_HandoffSocket) isHostdToProxyd_Kind() {}
@@ -345,6 +431,10 @@ func (*HostdToProxyd_ActivePeriodStart) isHostdToProxyd_Kind() {}
 
 func (*HostdToProxyd_HandoffSocketEnd) isHostdToProxyd_Kind() {}
 
+func (*HostdToProxyd_PlaceholderRequest) isHostdToProxyd_Kind() {}
+
+func (*HostdToProxyd_PlaceholderSet) isHostdToProxyd_Kind() {}
+
 // ProxydToHostd is what wb-proxyd sends wb-hostd.
 type ProxydToHostd struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -358,6 +448,8 @@ type ProxydToHostd struct {
 	//	*ProxydToHostd_CaRestoreFailed
 	//	*ProxydToHostd_CaRemoved
 	//	*ProxydToHostd_HandoffSocketEnded
+	//	*ProxydToHostd_PlaceholderRecord
+	//	*ProxydToHostd_PlaceholderUnavailable
 	Kind          isProxydToHostd_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -472,6 +564,24 @@ func (x *ProxydToHostd) GetHandoffSocketEnded() *HandoffSocketEnded {
 	return nil
 }
 
+func (x *ProxydToHostd) GetPlaceholderRecord() *PlaceholderRecord {
+	if x != nil {
+		if x, ok := x.Kind.(*ProxydToHostd_PlaceholderRecord); ok {
+			return x.PlaceholderRecord
+		}
+	}
+	return nil
+}
+
+func (x *ProxydToHostd) GetPlaceholderUnavailable() *PlaceholderUnavailable {
+	if x != nil {
+		if x, ok := x.Kind.(*ProxydToHostd_PlaceholderUnavailable); ok {
+			return x.PlaceholderUnavailable
+		}
+	}
+	return nil
+}
+
 type isProxydToHostd_Kind interface {
 	isProxydToHostd_Kind()
 }
@@ -516,6 +626,16 @@ type ProxydToHostd_HandoffSocketEnded struct {
 	HandoffSocketEnded *HandoffSocketEnded `protobuf:"bytes,8,opt,name=handoff_socket_ended,json=handoffSocketEnded,proto3,oneof"`
 }
 
+type ProxydToHostd_PlaceholderRecord struct {
+	// No descriptor.
+	PlaceholderRecord *PlaceholderRecord `protobuf:"bytes,9,opt,name=placeholder_record,json=placeholderRecord,proto3,oneof"`
+}
+
+type ProxydToHostd_PlaceholderUnavailable struct {
+	// No descriptor.
+	PlaceholderUnavailable *PlaceholderUnavailable `protobuf:"bytes,10,opt,name=placeholder_unavailable,json=placeholderUnavailable,proto3,oneof"`
+}
+
 func (*ProxydToHostd_HandoffSocketAck) isProxydToHostd_Kind() {}
 
 func (*ProxydToHostd_PolicyAck) isProxydToHostd_Kind() {}
@@ -531,6 +651,10 @@ func (*ProxydToHostd_CaRestoreFailed) isProxydToHostd_Kind() {}
 func (*ProxydToHostd_CaRemoved) isProxydToHostd_Kind() {}
 
 func (*ProxydToHostd_HandoffSocketEnded) isProxydToHostd_Kind() {}
+
+func (*ProxydToHostd_PlaceholderRecord) isProxydToHostd_Kind() {}
+
+func (*ProxydToHostd_PlaceholderUnavailable) isProxydToHostd_Kind() {}
 
 // HostdToNetd is what wb-hostd sends a wb-netd.
 type HostdToNetd struct {
@@ -2610,11 +2734,295 @@ func (x *CaRemovalRefusal) GetCheck() string {
 	return ""
 }
 
+// PlaceholderRequest asks wb-proxyd for a VM's placeholder of a binding,
+// at a session start that needs one (S04-08-records-and-bounds,
+// "Placeholder records"). wb-proxyd answers with a PlaceholderRecord or
+// a PlaceholderUnavailable. For the model credential, the binding is
+// one of the two binding names of S09-05-credentials, "Credential
+// kinds". wb-proxyd answers with the kind whose item exists, so the
+// answer may name the other binding.
+type PlaceholderRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The VM slot, `work` or `isolated`.
+	Vm string `protobuf:"bytes,1,opt,name=vm,proto3" json:"vm,omitempty"`
+	// The binding name.
+	Binding       string `protobuf:"bytes,2,opt,name=binding,proto3" json:"binding,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceholderRequest) Reset() {
+	*x = PlaceholderRequest{}
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceholderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceholderRequest) ProtoMessage() {}
+
+func (x *PlaceholderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceholderRequest.ProtoReflect.Descriptor instead.
+func (*PlaceholderRequest) Descriptor() ([]byte, []int) {
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *PlaceholderRequest) GetVm() string {
+	if x != nil {
+		return x.Vm
+	}
+	return ""
+}
+
+func (x *PlaceholderRequest) GetBinding() string {
+	if x != nil {
+		return x.Binding
+	}
+	return ""
+}
+
+// PlaceholderRecord gives wb-hostd one placeholder wb-proxyd drew or
+// holds for a VM: the answer to a PlaceholderRequest, or a fresh one
+// drawn after a placeholder of a PlaceholderSet failed its check
+// (S09-05-credentials, "Checked when handed back").
+type PlaceholderRecord struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The VM slot, `work` or `isolated`.
+	Vm string `protobuf:"bytes,1,opt,name=vm,proto3" json:"vm,omitempty"`
+	// The binding name of the stored credential's kind.
+	Binding string `protobuf:"bytes,2,opt,name=binding,proto3" json:"binding,omitempty"`
+	// The stored credential's kind.
+	Kind CredentialKind `protobuf:"varint,3,opt,name=kind,proto3,enum=wraithbox.egress.v1.CredentialKind" json:"kind,omitempty"`
+	// The placeholder, in the form of S09-05-credentials, "Checked when
+	// handed back": 32 to 256 characters, either letters and digits only,
+	// or the prefix `sk-ant-`, 1 to 8 lowercase letters or digits and `-`,
+	// followed by at least 32 letters and digits. Another form is a
+	// malformed record (S04-08-records-and-bounds, "Placeholder records"),
+	// refused with the check `message-form`.
+	Placeholder   string `protobuf:"bytes,4,opt,name=placeholder,proto3" json:"placeholder,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceholderRecord) Reset() {
+	*x = PlaceholderRecord{}
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceholderRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceholderRecord) ProtoMessage() {}
+
+func (x *PlaceholderRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceholderRecord.ProtoReflect.Descriptor instead.
+func (*PlaceholderRecord) Descriptor() ([]byte, []int) {
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *PlaceholderRecord) GetVm() string {
+	if x != nil {
+		return x.Vm
+	}
+	return ""
+}
+
+func (x *PlaceholderRecord) GetBinding() string {
+	if x != nil {
+		return x.Binding
+	}
+	return ""
+}
+
+func (x *PlaceholderRecord) GetKind() CredentialKind {
+	if x != nil {
+		return x.Kind
+	}
+	return CredentialKind_CREDENTIAL_KIND_UNSPECIFIED
+}
+
+func (x *PlaceholderRecord) GetPlaceholder() string {
+	if x != nil {
+		return x.Placeholder
+	}
+	return ""
+}
+
+// PlaceholderUnavailable says wb-proxyd has no placeholder for a
+// PlaceholderRequest, and why.
+type PlaceholderUnavailable struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As in the PlaceholderRequest.
+	Vm string `protobuf:"bytes,1,opt,name=vm,proto3" json:"vm,omitempty"`
+	// As in the PlaceholderRequest.
+	Binding string `protobuf:"bytes,2,opt,name=binding,proto3" json:"binding,omitempty"`
+	// `store-locked`: the secret store is locked, and the session start
+	// waits (S15-03-access-rules, rule 7). `store-read-failed`: the fetch
+	// failed. `model-credential-missing`: neither binding of the model
+	// credential holds an item. `model-credential-ambiguous`: both do.
+	// `placeholder-draw-failed`: the draw failed: the credential is
+	// empty, every draw overlapped it, or the random source failed.
+	// Another value is refused with the check `message-form`.
+	Rule          string `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceholderUnavailable) Reset() {
+	*x = PlaceholderUnavailable{}
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceholderUnavailable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceholderUnavailable) ProtoMessage() {}
+
+func (x *PlaceholderUnavailable) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceholderUnavailable.ProtoReflect.Descriptor instead.
+func (*PlaceholderUnavailable) Descriptor() ([]byte, []int) {
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *PlaceholderUnavailable) GetVm() string {
+	if x != nil {
+		return x.Vm
+	}
+	return ""
+}
+
+func (x *PlaceholderUnavailable) GetBinding() string {
+	if x != nil {
+		return x.Binding
+	}
+	return ""
+}
+
+func (x *PlaceholderUnavailable) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+// PlaceholderSet hands wb-proxyd a VM's kept placeholders of one
+// binding, after a suspend or a restart (S09-05-credentials, "Made by
+// `wb-proxyd`"). wb-proxyd checks each placeholder itself, so one that
+// fails its check is discarded and replaced and doesn't end the
+// channel. The checks are its form, that neither it nor any of the
+// VM's binding credentials holds the other, and at most 8, the oldest
+// dropped past that (S09-05-credentials, "Checked when handed back").
+type PlaceholderSet struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The VM slot, `work` or `isolated`.
+	Vm string `protobuf:"bytes,1,opt,name=vm,proto3" json:"vm,omitempty"`
+	// The binding name.
+	Binding string `protobuf:"bytes,2,opt,name=binding,proto3" json:"binding,omitempty"`
+	// The placeholders, oldest first, at least 1. The last is the newest,
+	// the one in the guest's environment.
+	Placeholders  []string `protobuf:"bytes,3,rep,name=placeholders,proto3" json:"placeholders,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceholderSet) Reset() {
+	*x = PlaceholderSet{}
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceholderSet) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceholderSet) ProtoMessage() {}
+
+func (x *PlaceholderSet) ProtoReflect() protoreflect.Message {
+	mi := &file_wraithbox_egress_v1_control_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceholderSet.ProtoReflect.Descriptor instead.
+func (*PlaceholderSet) Descriptor() ([]byte, []int) {
+	return file_wraithbox_egress_v1_control_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *PlaceholderSet) GetVm() string {
+	if x != nil {
+		return x.Vm
+	}
+	return ""
+}
+
+func (x *PlaceholderSet) GetBinding() string {
+	if x != nil {
+		return x.Binding
+	}
+	return ""
+}
+
+func (x *PlaceholderSet) GetPlaceholders() []string {
+	if x != nil {
+		return x.Placeholders
+	}
+	return nil
+}
+
 var File_wraithbox_egress_v1_control_proto protoreflect.FileDescriptor
 
 const file_wraithbox_egress_v1_control_proto_rawDesc = "" +
 	"\n" +
-	"!wraithbox/egress/v1/control.proto\x12\x13wraithbox.egress.v1\x1a$wraithbox/egress/v1/accounting.proto\"\x92\x05\n" +
+	"!wraithbox/egress/v1/control.proto\x12\x13wraithbox.egress.v1\x1a$wraithbox/egress/v1/accounting.proto\"\xbe\x06\n" +
 	"\rHostdToProxyd\x12E\n" +
 	"\fproxyd_start\x18\x01 \x01(\v2 .wraithbox.egress.v1.ProxydStartH\x00R\vproxydStart\x12K\n" +
 	"\x0ehandoff_socket\x18\x02 \x01(\v2\".wraithbox.egress.v1.HandoffSocketH\x00R\rhandoffSocket\x12H\n" +
@@ -2624,8 +3032,11 @@ const file_wraithbox_egress_v1_control_proto_rawDesc = "" +
 	"\tca_accept\x18\x06 \x01(\v2\x1d.wraithbox.egress.v1.CaAcceptH\x00R\bcaAccept\x12<\n" +
 	"\tca_remove\x18\a \x01(\v2\x1d.wraithbox.egress.v1.CaRemoveH\x00R\bcaRemove\x12X\n" +
 	"\x13active_period_start\x18\b \x01(\v2&.wraithbox.egress.v1.ActivePeriodStartH\x00R\x11activePeriodStart\x12U\n" +
-	"\x12handoff_socket_end\x18\t \x01(\v2%.wraithbox.egress.v1.HandoffSocketEndH\x00R\x10handoffSocketEndB\x06\n" +
-	"\x04kind\"\xfd\x04\n" +
+	"\x12handoff_socket_end\x18\t \x01(\v2%.wraithbox.egress.v1.HandoffSocketEndH\x00R\x10handoffSocketEnd\x12Z\n" +
+	"\x13placeholder_request\x18\n" +
+	" \x01(\v2'.wraithbox.egress.v1.PlaceholderRequestH\x00R\x12placeholderRequest\x12N\n" +
+	"\x0fplaceholder_set\x18\v \x01(\v2#.wraithbox.egress.v1.PlaceholderSetH\x00R\x0eplaceholderSetB\x06\n" +
+	"\x04kind\"\xbe\x06\n" +
 	"\rProxydToHostd\x12U\n" +
 	"\x12handoff_socket_ack\x18\x01 \x01(\v2%.wraithbox.egress.v1.HandoffSocketAckH\x00R\x10handoffSocketAck\x12?\n" +
 	"\n" +
@@ -2636,7 +3047,10 @@ const file_wraithbox_egress_v1_control_proto_rawDesc = "" +
 	"\x11ca_restore_failed\x18\x06 \x01(\v2$.wraithbox.egress.v1.CaRestoreFailedH\x00R\x0fcaRestoreFailed\x12?\n" +
 	"\n" +
 	"ca_removed\x18\a \x01(\v2\x1e.wraithbox.egress.v1.CaRemovedH\x00R\tcaRemoved\x12[\n" +
-	"\x14handoff_socket_ended\x18\b \x01(\v2'.wraithbox.egress.v1.HandoffSocketEndedH\x00R\x12handoffSocketEndedB\x06\n" +
+	"\x14handoff_socket_ended\x18\b \x01(\v2'.wraithbox.egress.v1.HandoffSocketEndedH\x00R\x12handoffSocketEnded\x12W\n" +
+	"\x12placeholder_record\x18\t \x01(\v2&.wraithbox.egress.v1.PlaceholderRecordH\x00R\x11placeholderRecord\x12f\n" +
+	"\x17placeholder_unavailable\x18\n" +
+	" \x01(\v2+.wraithbox.egress.v1.PlaceholderUnavailableH\x00R\x16placeholderUnavailableB\x06\n" +
 	"\x04kind\"\x91\x03\n" +
 	"\vHostdToNetd\x12?\n" +
 	"\n" +
@@ -2787,11 +3201,31 @@ const file_wraithbox_egress_v1_control_proto_rawDesc = "" +
 	"\arefused\x18\x03 \x03(\v2%.wraithbox.egress.v1.CaRemovalRefusalR\arefused\">\n" +
 	"\x10CaRemovalRefusal\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x14\n" +
-	"\x05check\x18\x02 \x01(\tR\x05check*,\n" +
+	"\x05check\x18\x02 \x01(\tR\x05check\">\n" +
+	"\x12PlaceholderRequest\x12\x0e\n" +
+	"\x02vm\x18\x01 \x01(\tR\x02vm\x12\x18\n" +
+	"\abinding\x18\x02 \x01(\tR\abinding\"\x98\x01\n" +
+	"\x11PlaceholderRecord\x12\x0e\n" +
+	"\x02vm\x18\x01 \x01(\tR\x02vm\x12\x18\n" +
+	"\abinding\x18\x02 \x01(\tR\abinding\x127\n" +
+	"\x04kind\x18\x03 \x01(\x0e2#.wraithbox.egress.v1.CredentialKindR\x04kind\x12 \n" +
+	"\vplaceholder\x18\x04 \x01(\tR\vplaceholder\"V\n" +
+	"\x16PlaceholderUnavailable\x12\x0e\n" +
+	"\x02vm\x18\x01 \x01(\tR\x02vm\x12\x18\n" +
+	"\abinding\x18\x02 \x01(\tR\abinding\x12\x12\n" +
+	"\x04rule\x18\x03 \x01(\tR\x04rule\"^\n" +
+	"\x0ePlaceholderSet\x12\x0e\n" +
+	"\x02vm\x18\x01 \x01(\tR\x02vm\x12\x18\n" +
+	"\abinding\x18\x02 \x01(\tR\abinding\x12\"\n" +
+	"\fplaceholders\x18\x03 \x03(\tR\fplaceholders*,\n" +
 	"\x04Mode\x12\x14\n" +
 	"\x10MODE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
-	"MODE_BUILD\x10\x01B\xf5\x01\n" +
+	"MODE_BUILD\x10\x01*o\n" +
+	"\x0eCredentialKind\x12\x1f\n" +
+	"\x1bCREDENTIAL_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bCREDENTIAL_KIND_OAUTH_TOKEN\x10\x01\x12\x1b\n" +
+	"\x17CREDENTIAL_KIND_API_KEY\x10\x02B\xf5\x01\n" +
 	"\x17com.wraithbox.egress.v1B\fControlProtoP\x01Z^github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1;egressv1\xa2\x02\x03WEX\xaa\x02\x13Wraithbox.Egress.V1\xca\x02\x13Wraithbox\\Egress\\V1\xe2\x02\x1fWraithbox\\Egress\\V1\\GPBMetadata\xea\x02\x15Wraithbox::Egress::V1b\x06proto3"
 
 var (
@@ -2806,80 +3240,90 @@ func file_wraithbox_egress_v1_control_proto_rawDescGZIP() []byte {
 	return file_wraithbox_egress_v1_control_proto_rawDescData
 }
 
-var file_wraithbox_egress_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_wraithbox_egress_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_wraithbox_egress_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_wraithbox_egress_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_wraithbox_egress_v1_control_proto_goTypes = []any{
-	(Mode)(0),                   // 0: wraithbox.egress.v1.Mode
-	(*HostdToProxyd)(nil),       // 1: wraithbox.egress.v1.HostdToProxyd
-	(*ProxydToHostd)(nil),       // 2: wraithbox.egress.v1.ProxydToHostd
-	(*HostdToNetd)(nil),         // 3: wraithbox.egress.v1.HostdToNetd
-	(*NetdToHostd)(nil),         // 4: wraithbox.egress.v1.NetdToHostd
-	(*ProxydStart)(nil),         // 5: wraithbox.egress.v1.ProxydStart
-	(*ProxydStartPayload)(nil),  // 6: wraithbox.egress.v1.ProxydStartPayload
-	(*WildcardNames)(nil),       // 7: wraithbox.egress.v1.WildcardNames
-	(*NetdStart)(nil),           // 8: wraithbox.egress.v1.NetdStart
-	(*NetdStartPayload)(nil),    // 9: wraithbox.egress.v1.NetdStartPayload
-	(*HandoffSocket)(nil),       // 10: wraithbox.egress.v1.HandoffSocket
-	(*BuildConnect)(nil),        // 11: wraithbox.egress.v1.BuildConnect
-	(*BuildSocket)(nil),         // 12: wraithbox.egress.v1.BuildSocket
-	(*BuildConnectFailed)(nil),  // 13: wraithbox.egress.v1.BuildConnectFailed
-	(*ActivePeriodStart)(nil),   // 14: wraithbox.egress.v1.ActivePeriodStart
-	(*HandoffSocketAck)(nil),    // 15: wraithbox.egress.v1.HandoffSocketAck
-	(*HandoffSocketHeld)(nil),   // 16: wraithbox.egress.v1.HandoffSocketHeld
-	(*HandoffSocketClosed)(nil), // 17: wraithbox.egress.v1.HandoffSocketClosed
-	(*HandoffSocketEnd)(nil),    // 18: wraithbox.egress.v1.HandoffSocketEnd
-	(*HandoffSocketEnded)(nil),  // 19: wraithbox.egress.v1.HandoffSocketEnded
-	(*PolicyChange)(nil),        // 20: wraithbox.egress.v1.PolicyChange
-	(*PolicyAck)(nil),           // 21: wraithbox.egress.v1.PolicyAck
-	(*CaIssue)(nil),             // 22: wraithbox.egress.v1.CaIssue
-	(*CaIssued)(nil),            // 23: wraithbox.egress.v1.CaIssued
-	(*CaSet)(nil),               // 24: wraithbox.egress.v1.CaSet
-	(*InspectionCa)(nil),        // 25: wraithbox.egress.v1.InspectionCa
-	(*CaLoaded)(nil),            // 26: wraithbox.egress.v1.CaLoaded
-	(*CaRestoreFailed)(nil),     // 27: wraithbox.egress.v1.CaRestoreFailed
-	(*CaAccept)(nil),            // 28: wraithbox.egress.v1.CaAccept
-	(*CaRemove)(nil),            // 29: wraithbox.egress.v1.CaRemove
-	(*CaRemoved)(nil),           // 30: wraithbox.egress.v1.CaRemoved
-	(*CaRemovalRefusal)(nil),    // 31: wraithbox.egress.v1.CaRemovalRefusal
-	(*MappingEntry)(nil),        // 32: wraithbox.egress.v1.MappingEntry
+	(Mode)(0),                      // 0: wraithbox.egress.v1.Mode
+	(CredentialKind)(0),            // 1: wraithbox.egress.v1.CredentialKind
+	(*HostdToProxyd)(nil),          // 2: wraithbox.egress.v1.HostdToProxyd
+	(*ProxydToHostd)(nil),          // 3: wraithbox.egress.v1.ProxydToHostd
+	(*HostdToNetd)(nil),            // 4: wraithbox.egress.v1.HostdToNetd
+	(*NetdToHostd)(nil),            // 5: wraithbox.egress.v1.NetdToHostd
+	(*ProxydStart)(nil),            // 6: wraithbox.egress.v1.ProxydStart
+	(*ProxydStartPayload)(nil),     // 7: wraithbox.egress.v1.ProxydStartPayload
+	(*WildcardNames)(nil),          // 8: wraithbox.egress.v1.WildcardNames
+	(*NetdStart)(nil),              // 9: wraithbox.egress.v1.NetdStart
+	(*NetdStartPayload)(nil),       // 10: wraithbox.egress.v1.NetdStartPayload
+	(*HandoffSocket)(nil),          // 11: wraithbox.egress.v1.HandoffSocket
+	(*BuildConnect)(nil),           // 12: wraithbox.egress.v1.BuildConnect
+	(*BuildSocket)(nil),            // 13: wraithbox.egress.v1.BuildSocket
+	(*BuildConnectFailed)(nil),     // 14: wraithbox.egress.v1.BuildConnectFailed
+	(*ActivePeriodStart)(nil),      // 15: wraithbox.egress.v1.ActivePeriodStart
+	(*HandoffSocketAck)(nil),       // 16: wraithbox.egress.v1.HandoffSocketAck
+	(*HandoffSocketHeld)(nil),      // 17: wraithbox.egress.v1.HandoffSocketHeld
+	(*HandoffSocketClosed)(nil),    // 18: wraithbox.egress.v1.HandoffSocketClosed
+	(*HandoffSocketEnd)(nil),       // 19: wraithbox.egress.v1.HandoffSocketEnd
+	(*HandoffSocketEnded)(nil),     // 20: wraithbox.egress.v1.HandoffSocketEnded
+	(*PolicyChange)(nil),           // 21: wraithbox.egress.v1.PolicyChange
+	(*PolicyAck)(nil),              // 22: wraithbox.egress.v1.PolicyAck
+	(*CaIssue)(nil),                // 23: wraithbox.egress.v1.CaIssue
+	(*CaIssued)(nil),               // 24: wraithbox.egress.v1.CaIssued
+	(*CaSet)(nil),                  // 25: wraithbox.egress.v1.CaSet
+	(*InspectionCa)(nil),           // 26: wraithbox.egress.v1.InspectionCa
+	(*CaLoaded)(nil),               // 27: wraithbox.egress.v1.CaLoaded
+	(*CaRestoreFailed)(nil),        // 28: wraithbox.egress.v1.CaRestoreFailed
+	(*CaAccept)(nil),               // 29: wraithbox.egress.v1.CaAccept
+	(*CaRemove)(nil),               // 30: wraithbox.egress.v1.CaRemove
+	(*CaRemoved)(nil),              // 31: wraithbox.egress.v1.CaRemoved
+	(*CaRemovalRefusal)(nil),       // 32: wraithbox.egress.v1.CaRemovalRefusal
+	(*PlaceholderRequest)(nil),     // 33: wraithbox.egress.v1.PlaceholderRequest
+	(*PlaceholderRecord)(nil),      // 34: wraithbox.egress.v1.PlaceholderRecord
+	(*PlaceholderUnavailable)(nil), // 35: wraithbox.egress.v1.PlaceholderUnavailable
+	(*PlaceholderSet)(nil),         // 36: wraithbox.egress.v1.PlaceholderSet
+	(*MappingEntry)(nil),           // 37: wraithbox.egress.v1.MappingEntry
 }
 var file_wraithbox_egress_v1_control_proto_depIdxs = []int32{
-	5,  // 0: wraithbox.egress.v1.HostdToProxyd.proxyd_start:type_name -> wraithbox.egress.v1.ProxydStart
-	10, // 1: wraithbox.egress.v1.HostdToProxyd.handoff_socket:type_name -> wraithbox.egress.v1.HandoffSocket
-	20, // 2: wraithbox.egress.v1.HostdToProxyd.policy_change:type_name -> wraithbox.egress.v1.PolicyChange
-	22, // 3: wraithbox.egress.v1.HostdToProxyd.ca_issue:type_name -> wraithbox.egress.v1.CaIssue
-	24, // 4: wraithbox.egress.v1.HostdToProxyd.ca_set:type_name -> wraithbox.egress.v1.CaSet
-	28, // 5: wraithbox.egress.v1.HostdToProxyd.ca_accept:type_name -> wraithbox.egress.v1.CaAccept
-	29, // 6: wraithbox.egress.v1.HostdToProxyd.ca_remove:type_name -> wraithbox.egress.v1.CaRemove
-	14, // 7: wraithbox.egress.v1.HostdToProxyd.active_period_start:type_name -> wraithbox.egress.v1.ActivePeriodStart
-	18, // 8: wraithbox.egress.v1.HostdToProxyd.handoff_socket_end:type_name -> wraithbox.egress.v1.HandoffSocketEnd
-	15, // 9: wraithbox.egress.v1.ProxydToHostd.handoff_socket_ack:type_name -> wraithbox.egress.v1.HandoffSocketAck
-	21, // 10: wraithbox.egress.v1.ProxydToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
-	17, // 11: wraithbox.egress.v1.ProxydToHostd.handoff_socket_closed:type_name -> wraithbox.egress.v1.HandoffSocketClosed
-	23, // 12: wraithbox.egress.v1.ProxydToHostd.ca_issued:type_name -> wraithbox.egress.v1.CaIssued
-	26, // 13: wraithbox.egress.v1.ProxydToHostd.ca_loaded:type_name -> wraithbox.egress.v1.CaLoaded
-	27, // 14: wraithbox.egress.v1.ProxydToHostd.ca_restore_failed:type_name -> wraithbox.egress.v1.CaRestoreFailed
-	30, // 15: wraithbox.egress.v1.ProxydToHostd.ca_removed:type_name -> wraithbox.egress.v1.CaRemoved
-	19, // 16: wraithbox.egress.v1.ProxydToHostd.handoff_socket_ended:type_name -> wraithbox.egress.v1.HandoffSocketEnded
-	8,  // 17: wraithbox.egress.v1.HostdToNetd.netd_start:type_name -> wraithbox.egress.v1.NetdStart
-	10, // 18: wraithbox.egress.v1.HostdToNetd.handoff_socket:type_name -> wraithbox.egress.v1.HandoffSocket
-	20, // 19: wraithbox.egress.v1.HostdToNetd.policy_change:type_name -> wraithbox.egress.v1.PolicyChange
-	14, // 20: wraithbox.egress.v1.HostdToNetd.active_period_start:type_name -> wraithbox.egress.v1.ActivePeriodStart
-	11, // 21: wraithbox.egress.v1.HostdToNetd.build_connect:type_name -> wraithbox.egress.v1.BuildConnect
-	21, // 22: wraithbox.egress.v1.NetdToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
-	16, // 23: wraithbox.egress.v1.NetdToHostd.handoff_socket_held:type_name -> wraithbox.egress.v1.HandoffSocketHeld
-	12, // 24: wraithbox.egress.v1.NetdToHostd.build_socket:type_name -> wraithbox.egress.v1.BuildSocket
-	13, // 25: wraithbox.egress.v1.NetdToHostd.build_connect_failed:type_name -> wraithbox.egress.v1.BuildConnectFailed
-	7,  // 26: wraithbox.egress.v1.ProxydStartPayload.wildcard_names:type_name -> wraithbox.egress.v1.WildcardNames
-	0,  // 27: wraithbox.egress.v1.NetdStart.mode:type_name -> wraithbox.egress.v1.Mode
-	32, // 28: wraithbox.egress.v1.NetdStartPayload.entries:type_name -> wraithbox.egress.v1.MappingEntry
-	25, // 29: wraithbox.egress.v1.CaSet.cas:type_name -> wraithbox.egress.v1.InspectionCa
-	31, // 30: wraithbox.egress.v1.CaRemoved.refused:type_name -> wraithbox.egress.v1.CaRemovalRefusal
-	31, // [31:31] is the sub-list for method output_type
-	31, // [31:31] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	6,  // 0: wraithbox.egress.v1.HostdToProxyd.proxyd_start:type_name -> wraithbox.egress.v1.ProxydStart
+	11, // 1: wraithbox.egress.v1.HostdToProxyd.handoff_socket:type_name -> wraithbox.egress.v1.HandoffSocket
+	21, // 2: wraithbox.egress.v1.HostdToProxyd.policy_change:type_name -> wraithbox.egress.v1.PolicyChange
+	23, // 3: wraithbox.egress.v1.HostdToProxyd.ca_issue:type_name -> wraithbox.egress.v1.CaIssue
+	25, // 4: wraithbox.egress.v1.HostdToProxyd.ca_set:type_name -> wraithbox.egress.v1.CaSet
+	29, // 5: wraithbox.egress.v1.HostdToProxyd.ca_accept:type_name -> wraithbox.egress.v1.CaAccept
+	30, // 6: wraithbox.egress.v1.HostdToProxyd.ca_remove:type_name -> wraithbox.egress.v1.CaRemove
+	15, // 7: wraithbox.egress.v1.HostdToProxyd.active_period_start:type_name -> wraithbox.egress.v1.ActivePeriodStart
+	19, // 8: wraithbox.egress.v1.HostdToProxyd.handoff_socket_end:type_name -> wraithbox.egress.v1.HandoffSocketEnd
+	33, // 9: wraithbox.egress.v1.HostdToProxyd.placeholder_request:type_name -> wraithbox.egress.v1.PlaceholderRequest
+	36, // 10: wraithbox.egress.v1.HostdToProxyd.placeholder_set:type_name -> wraithbox.egress.v1.PlaceholderSet
+	16, // 11: wraithbox.egress.v1.ProxydToHostd.handoff_socket_ack:type_name -> wraithbox.egress.v1.HandoffSocketAck
+	22, // 12: wraithbox.egress.v1.ProxydToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
+	18, // 13: wraithbox.egress.v1.ProxydToHostd.handoff_socket_closed:type_name -> wraithbox.egress.v1.HandoffSocketClosed
+	24, // 14: wraithbox.egress.v1.ProxydToHostd.ca_issued:type_name -> wraithbox.egress.v1.CaIssued
+	27, // 15: wraithbox.egress.v1.ProxydToHostd.ca_loaded:type_name -> wraithbox.egress.v1.CaLoaded
+	28, // 16: wraithbox.egress.v1.ProxydToHostd.ca_restore_failed:type_name -> wraithbox.egress.v1.CaRestoreFailed
+	31, // 17: wraithbox.egress.v1.ProxydToHostd.ca_removed:type_name -> wraithbox.egress.v1.CaRemoved
+	20, // 18: wraithbox.egress.v1.ProxydToHostd.handoff_socket_ended:type_name -> wraithbox.egress.v1.HandoffSocketEnded
+	34, // 19: wraithbox.egress.v1.ProxydToHostd.placeholder_record:type_name -> wraithbox.egress.v1.PlaceholderRecord
+	35, // 20: wraithbox.egress.v1.ProxydToHostd.placeholder_unavailable:type_name -> wraithbox.egress.v1.PlaceholderUnavailable
+	9,  // 21: wraithbox.egress.v1.HostdToNetd.netd_start:type_name -> wraithbox.egress.v1.NetdStart
+	11, // 22: wraithbox.egress.v1.HostdToNetd.handoff_socket:type_name -> wraithbox.egress.v1.HandoffSocket
+	21, // 23: wraithbox.egress.v1.HostdToNetd.policy_change:type_name -> wraithbox.egress.v1.PolicyChange
+	15, // 24: wraithbox.egress.v1.HostdToNetd.active_period_start:type_name -> wraithbox.egress.v1.ActivePeriodStart
+	12, // 25: wraithbox.egress.v1.HostdToNetd.build_connect:type_name -> wraithbox.egress.v1.BuildConnect
+	22, // 26: wraithbox.egress.v1.NetdToHostd.policy_ack:type_name -> wraithbox.egress.v1.PolicyAck
+	17, // 27: wraithbox.egress.v1.NetdToHostd.handoff_socket_held:type_name -> wraithbox.egress.v1.HandoffSocketHeld
+	13, // 28: wraithbox.egress.v1.NetdToHostd.build_socket:type_name -> wraithbox.egress.v1.BuildSocket
+	14, // 29: wraithbox.egress.v1.NetdToHostd.build_connect_failed:type_name -> wraithbox.egress.v1.BuildConnectFailed
+	8,  // 30: wraithbox.egress.v1.ProxydStartPayload.wildcard_names:type_name -> wraithbox.egress.v1.WildcardNames
+	0,  // 31: wraithbox.egress.v1.NetdStart.mode:type_name -> wraithbox.egress.v1.Mode
+	37, // 32: wraithbox.egress.v1.NetdStartPayload.entries:type_name -> wraithbox.egress.v1.MappingEntry
+	26, // 33: wraithbox.egress.v1.CaSet.cas:type_name -> wraithbox.egress.v1.InspectionCa
+	32, // 34: wraithbox.egress.v1.CaRemoved.refused:type_name -> wraithbox.egress.v1.CaRemovalRefusal
+	1,  // 35: wraithbox.egress.v1.PlaceholderRecord.kind:type_name -> wraithbox.egress.v1.CredentialKind
+	36, // [36:36] is the sub-list for method output_type
+	36, // [36:36] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_wraithbox_egress_v1_control_proto_init() }
@@ -2898,6 +3342,8 @@ func file_wraithbox_egress_v1_control_proto_init() {
 		(*HostdToProxyd_CaRemove)(nil),
 		(*HostdToProxyd_ActivePeriodStart)(nil),
 		(*HostdToProxyd_HandoffSocketEnd)(nil),
+		(*HostdToProxyd_PlaceholderRequest)(nil),
+		(*HostdToProxyd_PlaceholderSet)(nil),
 	}
 	file_wraithbox_egress_v1_control_proto_msgTypes[1].OneofWrappers = []any{
 		(*ProxydToHostd_HandoffSocketAck)(nil),
@@ -2908,6 +3354,8 @@ func file_wraithbox_egress_v1_control_proto_init() {
 		(*ProxydToHostd_CaRestoreFailed)(nil),
 		(*ProxydToHostd_CaRemoved)(nil),
 		(*ProxydToHostd_HandoffSocketEnded)(nil),
+		(*ProxydToHostd_PlaceholderRecord)(nil),
+		(*ProxydToHostd_PlaceholderUnavailable)(nil),
 	}
 	file_wraithbox_egress_v1_control_proto_msgTypes[2].OneofWrappers = []any{
 		(*HostdToNetd_NetdStart)(nil),
@@ -2927,8 +3375,8 @@ func file_wraithbox_egress_v1_control_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wraithbox_egress_v1_control_proto_rawDesc), len(file_wraithbox_egress_v1_control_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   31,
+			NumEnums:      2,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

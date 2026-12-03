@@ -4,7 +4,8 @@
 the guest, `wb-guestd`'s update and the guest clock, the shared
 toolchain prefix, the guest admin password, and the session lifecycle.
 
-**Verifies:** S06-01-image-layers ("Toolchain prefix"),
+**Verifies:** S05-01-agent-commands,
+S06-01-image-layers ("Toolchain prefix"),
 S06-03-image-updates ("Creation"),
 S06-05-disks ("Mounting the data volume"),
 S06-06-devices-and-warm-start ("Time and sleep"),
@@ -12,7 +13,8 @@ S06-08-projects-and-sessions ("Removing a home"),
 S06-09-session-lifecycle,
 S06-10-leftover-processes,
 S06-12-guest-agent ("Update at start"),
-S13-guest-confinement, S15-04-guest-admin, S15-05-admin-path
+S13-guest-confinement, S14-00-claude-in-guest ("Starting the agent"),
+S15-04-guest-admin, S15-05-admin-path
 
 ## Fuzzing
 
@@ -481,6 +483,40 @@ place of `zsh`:
 - `FuzzGuestTerm`: an arbitrary `TERM` is kept only as a well-formed
   name with an entry, and becomes `xterm-256color` otherwise.
 
+The agent start through the session helper (S06-09-session-lifecycle,
+"The helper's form"), unit tests in `internal/guestd/shell` on darwin
+and linux. They run unprivileged. A copy of the test program is
+`/usr/local/bin/claude` under a temporary root of the tests' own user:
+
+- See the agent's exact environment: the session's allowlist, the
+  terminal variables, Launch's two variables and the placeholder the
+  host sent, in the home directory (`TestAgentEnvironment`).
+- See the program get its guest path as `argv[0]` and the start's
+  arguments byte for byte (`TestAgentArgs`).
+- Send an unknown agent, an argument with a NUL byte, an `agent_env`
+  name Launch doesn't list or a name twice, and a value out of bounds.
+  Make the program or a directory above it writable by its group or
+  others. Set the program's setuid bit or clear its execute bits.
+  Replace the program or a directory with a symbolic link, remove the
+  program, or give the agent an empty program path. See each refused
+  with its rule, `agent-env-name` and `agent-binary-unsafe` among them,
+  the refused agent or variable named in the log, and nothing started
+  (`TestAgentRefusals`, `TestAgentProgramRefusals`,
+  `TestProgramCheckOwner`, `TestAgentEmptyProgram`).
+- Check that an agent's Launch and host variables don't name a session
+  variable or a `DYLD_` or `LD_` variable, and that none comes twice
+  (`TestAgentEnvNames`).
+- See the helper take only `session-helper shell` and
+  `session-helper agent <name> -- <args…>`, `wb shell` still run
+  `session-helper shell`, and the helper check the program again
+  itself (`TestParseHelperArgs`, `TestShellFormArgv`, `TestHelperFor`).
+- `FuzzHelperArgs`: an argument list the helper takes is exactly the
+  form it parsed. Its agent name is valid, and no argument has a NUL
+  byte.
+
+Claude Code's Command and Launch, unit tests in
+`internal/agent/claude` (`TestCommand`, `TestLaunch`).
+
 Debug shells in V1-M2 (S06-08-projects-and-sessions, "Debug shells in
 V1-M2"), unit tests of `wb-hostd` in `internal/hostd/shells`,
 `internal/hostd/hostservice` and `internal/hostd/guestconn`, with a fake
@@ -502,7 +538,9 @@ guest:
   its rule (`TestCheckFrame`, `TestRelayFailures`, `TestRelayAfterExit`,
   `TestRelayStoppedRepeat`, `FuzzGuestShellFrame`).
 - Have a guest ignore the hangup, and see the stream cancelled after
-  the hangup delay and its margin (`TestRelayHangupTimeout`).
+  the hangup delay and its margin (`TestRelayHangupTimeout`). Have the
+  guest stop reading, close `wb`, and see the hangup and the stream
+  cancelled after the same wait (`TestRelayGuestStopsReading`).
 - Drop the link, and see the shell lost and its user killed on the next
   link only (`TestRelayLost`, `TestLostKillsOnNextLink`,
   `TestLostKillRetried`).
@@ -603,7 +641,8 @@ entry with its rule:
   out of form, past each bound, for an unknown project, and with
   `--learn`, `--ephemeral` and `--isolated` of a project in the work VM.
   See each refused with its rule, nothing registered or unlocked, and
-  each flag's refusal name when it comes.
+  each flag's refusal name when it comes, and the refusal of `--isolated`
+  name `wb project place isolated`.
 - `TestSessionAdmissionRefused`: see a session refused past 64
   sessions and shells of a VM, in an isolated VM another project has,
   and in a VM run with processes left. See a refusal after the record
@@ -627,6 +666,44 @@ entry with its rule:
   running, and see it refused with `project-place-has-session`, naming
   the session.
 - `FuzzGuestSessionReport`, as in "Fuzzing".
+- `TestSessionFirstSession`: after a session that failed before it
+  reached the guest, open two sessions of a project in turn. See
+  `first_session` set on the first only, and `returns_work` unset on
+  both (S05-01-agent-commands, "First run" and "No returned work yet").
+
+`wb claude` itself, in `internal/projectcmd` with a fake
+`SessionService` (S05-01-agent-commands):
+
+- `TestClaudeArgsPassThrough`: `--help`, `--isolated`, an empty
+  argument and bytes that aren't UTF-8 after `claude` reach
+  `wb-hostd` unchanged and in order, and `wb` exits with the agent's
+  status.
+- `TestClaudeNotInRepo`: outside a git repository, see 255 with
+  `project-not-in-repo`, the reason that the work returns through git,
+  and no session opened.
+- `TestClaudeRegistersFirst`: in a repository that isn't a project, see
+  the project registered and the session opened in it.
+- `TestClaudeCharsetRefused`: a charset other than UTF-8 is refused
+  before `wb-hostd` is asked.
+- `TestClaudeLines`: see each wait printed and stripped, the login code
+  warning at a first session only, and the no-work line.
+- `TestClaudeLinesAfterGuest` and `TestNotesAfterReset`: send guest
+  output that clears the screen, and see the warning and the no-work
+  line again after it, after the reset and before the `wraith box:`
+  line.
+- `TestClaudeGuestRefused`: `--guest linux`, `windows` and an unknown
+  name are refused with `session-guest-unavailable` before `wb-hostd`
+  is asked, and the rule is logged. `--guest macos` runs.
+- `TestClaudeSignalDuringOpen`: send `SIGINT` while the open waits, and
+  see the call cancelled and `wb` exit with 255 and
+  `session-open-signal`.
+- `TestOpenSession`, `TestOpenSessionRefused` and `TestSessionStreamEnd`
+  in `internal/relay`: the waits and the `SessionOpened` are checked
+  against their bounds and stripped, and the `SessionEnded` becomes the
+  last frame only for the session that opened. `FuzzSessionResponse`
+  fuzzes the checks.
+- `TestHelpWarnsOfLoginCodes` in `internal/cli`: `wb help` prints the
+  warning of S14-04-commands-and-endpoints, "Warning".
 
 Exit codes and lost sessions:
 

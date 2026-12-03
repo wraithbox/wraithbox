@@ -108,6 +108,14 @@ message SessionOpened {
   string guest_user = 3;
   // The VM the session runs in: `work` or `isolated`. At most 64 bytes.
   string vm = 4;
+  // Set when the session returns its work as git commits. While it is
+  // false, the session's changes stay in the guest, and wb says so
+  // before the relay (S05-01-agent-commands, "No returned work yet").
+  bool returns_work = 5;
+  // Set when the project had no earlier session that reached the
+  // guest. wb then prints the login code warning of
+  // S14-04-commands-and-endpoints ("Warning") before the relay.
+  bool first_session = 6;
 }
 
 // SessionEnded is how the session ended. Exactly one of the two is set.

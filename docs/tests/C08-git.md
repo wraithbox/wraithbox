@@ -16,6 +16,28 @@ X07-git-round-trip, X26-pre-receive-check, X28-git-alloc-limit
 
 - The environment builder of `wb-hostd` sets
   `GIT_ALLOC_LIMIT=104857601` for `receive-pack`.
+- The `receive.fsck.<msg-id>` and `fetch.fsck.<msg-id>` list matches
+  the list that S08-08-host-git ("Object checks") pins, and the oldest
+  accepted git knows each ID in it. A misspelled or dropped
+  ID fails the test.
+- Session IDs out of format: one with a `/`, one with `..`, one that
+  starts with `-` or `.`, one of 129 bytes, and one with a byte outside
+  ASCII. See `wb-hostd`, `wb-launcher`, the `wb-git` shim and
+  `wb land` each refuse it with the rule, and see that no ref prefix or
+  ref mapping was built from it.
+- A `wb-git` request with a protocol version outside the enum, a
+  `wb-git-landing` operation outside its enum, and a shrink copy ref
+  that fails `git check-ref-format`. See each refused with the rule by
+  the launcher, and by the shim when the launcher's check is skipped.
+- A git request whose session ID or project matches no live session of
+  the VM it arrived on. See it refused with the rule before it waits
+  for the landing lock.
+- The environment builder of `wb`'s git runs, with `GIT_DIR`,
+  `GIT_CONFIG_PARAMETERS` and `GIT_EXEC_PATH` set in `wb`'s own
+  environment. See none of them reach the git that `wb land` starts.
+- The environment builder of `receive-pack` and `upload-pack` sets
+  `GIT_USER_AGENT` to the fixed string, and
+  `transfer.advertiseSID=false`.
 
 ### The secret scanner
 
@@ -132,6 +154,18 @@ such as `github` or `aws`.
 - Kill `receive-pack` in the middle of a push, and see the cleanup
   leave no `objects/tmp_objdir-*` and no `*.lock` under
   `refs/heads/wb/`.
+- Advertise refs to the guest, and see an `agent=` without a git
+  version and no session ID capability.
+- Hold the landing lock, queue a push for a session, and end the
+  session from another connection meanwhile. See the push refused with
+  the rule once it takes the lock, and the branch unchanged. Discard a
+  session while a push of it waits, and see the same.
+- Kill the git child of a push, leave a process it started running,
+  and see the landing lock held until that process has exited too.
+- Hold the landing lock with a push of one session while another
+  session of the project reaches its deadline with a push queued. See
+  the second session end on time, its queued push refused, and the
+  first push go on.
 
 ### The pack scanner
 
@@ -220,6 +254,21 @@ Each refusal with its rule in the audit log:
   starts.
 - Remove a ref from the selection, start a session, and see a fetch of
   that ref's tip commit by ID refused, and the ref not advertised.
+
+### The host git configuration of S08-workspace-and-git
+
+Spec: S08-08-host-git. Each refusal with its rule in the log:
+
+- Replace the empty hooks directory with a symbolic link to a
+  directory, and in a second run put a file in it. See `wb-hostd`
+  refuse to start and `wb land` refuse the command, both before any
+  git run.
+- Land a session whose `landing.git` advertises pack file URIs and
+  offers a filter. See the fetch ask for neither, and an object that
+  fails a check of the list refused.
+- Give a remote of the host repository a URL that doesn't parse and
+  that holds a token. See the audit record and the summary hold the
+  remote's name and the reason, and no byte of the URL.
 
 ### The secret scanner in its callers
 

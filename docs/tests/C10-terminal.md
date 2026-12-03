@@ -83,6 +83,9 @@ item of S05-02-exit-status-and-signals or S16-03-around-the-stream:
   the reset and the title restore come before the stop
   (`TestJobControlNonInteractiveTerminal`). A stopped frame that comes
   after wb stopped without it is ignored (`TestLateStopped`);
+- a `SIGHUP` before a stop, or while the stop gives the terminal back,
+  keeps wb from stopping itself. This holds in interactive use, and with
+  only standard output a terminal (`TestStopAfterHangup`);
 - the exit table: codes 0, 2, 7 and 255, signal 9 as 137, a failure
   frame, a closed and a broken stream, and an exit code of 256 and a
   signal of 0 and 65, each 255 with a `wraith box:` last line

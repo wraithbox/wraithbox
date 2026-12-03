@@ -74,7 +74,8 @@ has a session in the VM.
   from each project's host repository remotes, plus explicit
   additions. Any process in the VM can then write to them
   (T11-shared-vm-grants).
-- Gists, repository creation and forks are denied.
+- Gists, repository creation, forks, and the repository administration
+  API are denied (S07-22-repo-administration).
 
 A write outside the project set is refused with
 `git-write-outside-project-set`, and the gists, creation and fork
@@ -93,9 +94,8 @@ whether that endpoint is reachable, not which operations are allowed
 Git LFS isn't in the profile, and fails in V1 (S08-workspace-and-git,
 "Out of scope").
 
-The built-in kinds also name the hosts on which their forges serve
-SSH on port 443: `ssh.github.com` for GitHub, and `altssh.gitlab.com`
-for GitLab.
+The built-in kinds also name the hosts on which their forges serve SSH on
+port 443: `ssh.github.com` for GitHub, and `altssh.gitlab.com` for GitLab.
 
 - The profile doesn't allow a request to them, but it covers them. So
   they are guarded hosts (S07-07-hosts-and-modes, "pass").

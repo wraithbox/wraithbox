@@ -88,6 +88,10 @@ message HostdToProxyd {
     ActivePeriodStart active_period_start = 8;
     // No descriptor.
     HandoffSocketEnd handoff_socket_end = 9;
+    // No descriptor.
+    PlaceholderRequest placeholder_request = 10;
+    // No descriptor.
+    PlaceholderSet placeholder_set = 11;
   }
 }
 
@@ -110,6 +114,10 @@ message ProxydToHostd {
     CaRemoved ca_removed = 7;
     // No descriptor.
     HandoffSocketEnded handoff_socket_ended = 8;
+    // No descriptor.
+    PlaceholderRecord placeholder_record = 9;
+    // No descriptor.
+    PlaceholderUnavailable placeholder_unavailable = 10;
   }
 }
 
@@ -548,4 +556,100 @@ message CaRemovalRefusal {
   // S15-03-access-rules, "Declared access". `in-record`: a CA of a VM's
   // last CaSet.
   string check = 2;
+}
+
+// The placeholder messages carry the model credential's placeholders
+// between wb-proxyd, which draws them, and wb-hostd, which keeps each
+// VM's set (S09-05-credentials, "Model credential";
+// S04-08-records-and-bounds, "Placeholder records"). No message carries
+// a credential. A placeholder's random part is independent of the
+// credential, but the placeholder shows its length up to 256 and its
+// prefix when it matches the fixed pattern (`sk-ant-`, 1 to 8 letters
+// or digits and `-`, at most 16 characters), and a record names its
+// kind (SEC04-no-guest-secrets, SEC12-least-privilege).
+//
+// The binding of each is a binding name: 1 to 64 characters of a to z,
+// 0 to 9 and -, the <name> of the item `binding/<name>`
+// (storeitem.ValidPart). Another form is refused with the check
+// `message-form`.
+
+// PlaceholderRequest asks wb-proxyd for a VM's placeholder of a binding,
+// at a session start that needs one (S04-08-records-and-bounds,
+// "Placeholder records"). wb-proxyd answers with a PlaceholderRecord or
+// a PlaceholderUnavailable. For the model credential, the binding is
+// one of the two binding names of S09-05-credentials, "Credential
+// kinds". wb-proxyd answers with the kind whose item exists, so the
+// answer may name the other binding.
+message PlaceholderRequest {
+  // The VM slot, `work` or `isolated`.
+  string vm = 1;
+  // The binding name.
+  string binding = 2;
+}
+
+// CredentialKind is the kind of a stored model credential
+// (S09-05-credentials, "Credential kinds"). It decides the guest
+// variable that holds the placeholder. CREDENTIAL_KIND_UNSPECIFIED, and
+// a value this build doesn't know, are refused with the check
+// `message-form`.
+enum CredentialKind {
+  CREDENTIAL_KIND_UNSPECIFIED = 0;
+  // A long-lived token from `claude setup-token`.
+  CREDENTIAL_KIND_OAUTH_TOKEN = 1;
+  // An API key.
+  CREDENTIAL_KIND_API_KEY = 2;
+}
+
+// PlaceholderRecord gives wb-hostd one placeholder wb-proxyd drew or
+// holds for a VM: the answer to a PlaceholderRequest, or a fresh one
+// drawn after a placeholder of a PlaceholderSet failed its check
+// (S09-05-credentials, "Checked when handed back").
+message PlaceholderRecord {
+  // The VM slot, `work` or `isolated`.
+  string vm = 1;
+  // The binding name of the stored credential's kind.
+  string binding = 2;
+  // The stored credential's kind.
+  CredentialKind kind = 3;
+  // The placeholder, in the form of S09-05-credentials, "Checked when
+  // handed back": 32 to 256 characters, either letters and digits only,
+  // or the prefix `sk-ant-`, 1 to 8 lowercase letters or digits and `-`,
+  // followed by at least 32 letters and digits. Another form is a
+  // malformed record (S04-08-records-and-bounds, "Placeholder records"),
+  // refused with the check `message-form`.
+  string placeholder = 4;
+}
+
+// PlaceholderUnavailable says wb-proxyd has no placeholder for a
+// PlaceholderRequest, and why.
+message PlaceholderUnavailable {
+  // As in the PlaceholderRequest.
+  string vm = 1;
+  // As in the PlaceholderRequest.
+  string binding = 2;
+  // `store-locked`: the secret store is locked, and the session start
+  // waits (S15-03-access-rules, rule 7). `store-read-failed`: the fetch
+  // failed. `model-credential-missing`: neither binding of the model
+  // credential holds an item. `model-credential-ambiguous`: both do.
+  // `placeholder-draw-failed`: the draw failed: the credential is
+  // empty, every draw overlapped it, or the random source failed.
+  // Another value is refused with the check `message-form`.
+  string rule = 3;
+}
+
+// PlaceholderSet hands wb-proxyd a VM's kept placeholders of one
+// binding, after a suspend or a restart (S09-05-credentials, "Made by
+// `wb-proxyd`"). wb-proxyd checks each placeholder itself, so one that
+// fails its check is discarded and replaced and doesn't end the
+// channel. The checks are its form, that neither it nor any of the
+// VM's binding credentials holds the other, and at most 8, the oldest
+// dropped past that (S09-05-credentials, "Checked when handed back").
+message PlaceholderSet {
+  // The VM slot, `work` or `isolated`.
+  string vm = 1;
+  // The binding name.
+  string binding = 2;
+  // The placeholders, oldest first, at least 1. The last is the newest,
+  // the one in the guest's environment.
+  repeated string placeholders = 3;
 }

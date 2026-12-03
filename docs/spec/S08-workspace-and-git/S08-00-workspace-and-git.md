@@ -35,7 +35,7 @@ repositories of its own on the host, next to the user's:
 | S08-05-push-limits | Cleanup after a failed push, the landing size cap, and time and memory bounds |
 | S08-06-landing-on-the-host | `wb land` and `wb diff`, and the checks before each fetch |
 | S08-07-repository-lifecycle | Discarding sessions, the export lock, and shrinking `export.git` |
-| S08-08-host-git | Which git binary runs on the host, and its minimum version |
+| S08-08-host-git | Which git binary runs on the host, the oldest version it accepts, and the settings every git run on the host uses |
 | S08-09-risky-changes | The paths `wb diff` and the session summary flag |
 | S08-10-wsl | The fetches between a WSL distribution and the Windows side |
 

@@ -160,6 +160,7 @@ func TestDecideStream(t *testing.T) {
 		{"a name the policy no longer allows", msg(2, 3, 443), ok, CheckNotAllowed},
 		{"a port the policy doesn't allow", msg(1, 3, 80), ok, CheckPortNotAllowed},
 		{"at the cap", msg(1, 3, 443), streamFacts{socketType: true, generation: 3, open: 2, maxStreams: 2}, CheckStreamCap},
+		{"placeholder held", msg(1, 3, 443), streamFacts{socketType: true, generation: 3, maxStreams: 2, held: true}, CheckPlaceholderHeld},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			name, check := decideStream(m, p, tc.msg, tc.facts)

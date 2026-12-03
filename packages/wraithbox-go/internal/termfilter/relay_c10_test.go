@@ -105,6 +105,7 @@ func TestC10Conformance(t *testing.T) {
 		TTY:          relay.TTYs{Stdin: true, Stdout: true, Stderr: true},
 		ID:           "c10-20261021-1412-k3f9",
 		DrainTimeout: 20 * time.Millisecond,
+		Abort:        func() {},
 	})
 	_ = pts.Close()
 	select {

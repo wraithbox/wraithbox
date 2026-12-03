@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -94,6 +95,14 @@ func TestParseErrors(t *testing.T) {
 				t.Fatalf("Parse(%q) error = %v, want ErrUsage", tt.args, err)
 			}
 		})
+	}
+}
+
+// TestHelpWarnsOfLoginCodes (C09): wb help prints the login code warning
+// of S14-04-commands-and-endpoints, "Warning".
+func TestHelpWarnsOfLoginCodes(t *testing.T) {
+	if !strings.Contains(Help(), LoginCodeWarning) {
+		t.Errorf("wb help misses the warning:\n%s", Help())
 	}
 }
 

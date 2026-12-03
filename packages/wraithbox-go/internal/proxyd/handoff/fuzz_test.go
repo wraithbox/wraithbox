@@ -34,10 +34,11 @@ type fuzzState struct {
 // synthetic range, no name outside the canonical form, and no address
 // for a second name without a conflict removing the first, that the
 // wildcard count stays within the budget, and that a stream is accepted
-// only to an address the copy holds, under that name, with a port the
+// only of a VM that isn't held, to an address the copy holds, under that name, with a port the
 // policy allows. It has no OS code, so it runs on Linux.
 func FuzzHandoffDecision(f *testing.F) {
 	f.Add([]byte{0, 0, 0, 1, 0, 1, 0, 1, 2, 0, 0, 1})
+	f.Add([]byte{0, 0, 0, 1, 2, 0, 1, 0x08})
 	f.Add([]byte{0, 1, 0, 1, 0, 2, 0, 2, 0, 3, 0, 3, 0, 4, 0, 4, 0, 1, 0, 2, 2, 0, 0, 2, 3, 0, 0, 0, 2, 0, 0, 2})
 	f.Add([]byte{0, 6, 0, 1, 0, 7, 0, 2, 0, 0, 0xf5, 1, 1, 0, 0, 1, 1, 0, 0, 9})
 	f.Add(rawOp(f, &egressv1.NetdMessage{Kind: &egressv1.NetdMessage_NameReport{
@@ -152,11 +153,13 @@ func (s *fuzzState) stream(t *testing.T, op []byte) {
 		Kind: egressmsg.KindStream, Addr: egressmsg.AddrFromWire(addr),
 		Generation: uint64(op[3]%2) + 1, Port: ports[int(op[3]>>1)%len(ports)], StreamID: 1,
 	}
-	s.decideStream(t, msg, op[3]&0x10 == 0, int(op[3]>>5))
+	s.decideStream(t, msg, op[3]&0x10 == 0, int(op[3]>>5), op[3]&0x08 != 0)
 }
 
-func (s *fuzzState) decideStream(t *testing.T, msg egressmsg.NetdMessage, socketType bool, open int) {
-	facts := streamFacts{socketType: socketType, generation: 1, open: open, maxStreams: 4}
+// decideStream decides a stream, of a VM held by RulePlaceholderHeld
+// when vmHeld is set.
+func (s *fuzzState) decideStream(t *testing.T, msg egressmsg.NetdMessage, socketType bool, open int, vmHeld bool) {
+	facts := streamFacts{socketType: socketType, generation: 1, open: open, maxStreams: 4, held: vmHeld}
 	name, check := decideStream(s.m, s.policy(), msg, facts)
 	if check != "" {
 		if name.String() != "" {
@@ -168,8 +171,8 @@ func (s *fuzzState) decideStream(t *testing.T, msg egressmsg.NetdMessage, socket
 	switch {
 	case !ok || held != name:
 		t.Fatalf("a stream to %s accepted as %s, copy holds %q %v", msg.Addr, name, held, ok)
-	case !socketType || msg.Generation != 1 || open >= 4:
-		t.Fatalf("a stream accepted with socket type %v, generation %d, %d open", socketType, msg.Generation, open)
+	case !socketType || msg.Generation != 1 || open >= 4 || vmHeld:
+		t.Fatalf("a stream accepted with socket type %v, generation %d, %d open, held %v", socketType, msg.Generation, open, vmHeld)
 	case !s.policy().PortAllowed(name, msg.Port):
 		t.Fatalf("a stream to %s:%d accepted, which the policy refuses", name, msg.Port)
 	}
@@ -192,7 +195,7 @@ func (s *fuzzState) raw(t *testing.T, record []byte, hasFD bool, op []byte) {
 	case egressmsg.KindRelease:
 		s.m.release(msg.Addr)
 	case egressmsg.KindStream:
-		s.decideStream(t, msg, op[3]&1 == 0, int(op[3]>>5))
+		s.decideStream(t, msg, op[3]&1 == 0, int(op[3]>>5), op[3]&0x08 != 0)
 	}
 }
 

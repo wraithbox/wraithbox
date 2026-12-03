@@ -44,6 +44,8 @@ func fuzzPolicy() policy.Policy {
 //   - a write to git hosting outside the project set is never allowed
 //     (SEC06-repo-writes);
 //   - a publish to a registry is never allowed;
+//   - an administration call of S07-22-repo-administration is never
+//     allowed, by its own reading (oracleAdmin);
 //   - `audit-allowed` names only http-no-rule or http-deny-rule as the
 //     rule it broke, and only on a host in audit, never a covered host.
 func FuzzHTTPDecision(f *testing.F) {
@@ -71,6 +73,9 @@ func FuzzHTTPDecision(f *testing.F) {
 		{"POST", "/api/v4/projects/123/repository/files/git-upload-pack", "", 5, 443, false},
 		{"POST", "/api/v1/repos/victim/repo/contents/git-upload-pack", "", 12, 443, false},
 		{"POST", "/repos/acme/app/forks;x", "", 1, 443, false},
+		{"PUT", "/api/v4/projects/group%2fsub%2fproj/variables/TOKEN", "", 5, 443, false},
+		{"POST", "/Repos/acme/app/Hooks;x", "", 1, 443, false},
+		{"PURGE", "/api/v1/repos/owner/lib/hooks/1", "", 6, 443, false},
 		{"get", "/a/../b", "", 15, 80, false},
 	} {
 		f.Add(s.method, s.path, s.query, s.host, s.port, s.ws)
@@ -128,15 +133,18 @@ func checkAllowed(t *testing.T, e *Engine, r Request, d Decision) {
 func (e *Engine) brokenBuiltin(c call) string {
 	h := c.host
 	lower := strings.ToLower(c.path)
-	for _, dn := range h.denies {
-		if dn.Rule.Match(c.req.Host, c.method, lower) || dn.Rule.Match(c.req.Host, c.method, denyStem(lower)) {
-			return "built-in deny " + dn.Name
-		}
+	stem := denyStem(lower)
+	if i := slices.IndexFunc(h.denies, func(dn builtin.Deny) bool {
+		return dn.Match(c.req.Host, c.method, lower) || dn.Match(c.req.Host, c.method, stem)
+	}); i >= 0 {
+		return "built-in deny " + h.denies[i].Name
 	}
 	switch {
+	case oracleAdmin(c):
+		return "an administration call"
 	case h.profile == builtin.ModelAPI && strings.Contains(c.req.Path, "%"):
 		return "an escape on the model API"
-	case h.profile == builtin.PackageRegistries && !isRead(c.method):
+	case h.profile == builtin.PackageRegistries && !builtin.IsRead(c.method):
 		return "a publish"
 	case h.profile == builtin.GitHosting && oracleWrite(c) && !oracleInSet(c):
 		return "a write outside the project set"
@@ -221,4 +229,48 @@ func oracleInSet(c call) bool {
 		path = strings.ToLower(path)
 	}
 	return re.MatchString(path)
+}
+
+// oracleAdminPaths are a forge's administration calls in lowercase:
+// those refused with every method, and those refused with every method
+// but a read.
+type oracleAdminPaths struct{ any, nonRead *regexp.Regexp }
+
+// oracleAdminCalls are the administration calls of
+// S07-22-repo-administration per forge host, as FuzzHTTPDecision's own
+// reading apart from the engine's deny table.
+var oracleAdminCalls = map[string]oracleAdminPaths{
+	"api.github.com": oracleAdminForge(`/(repos/[^/]+/[^/]+|repositories/[^/]+)`,
+		`actions/(organization-)?(secrets|variables)|dependabot/secrets|codespaces/secrets|environments/[^/]+/(secrets|variables)`,
+		`keys|hooks|collaborators|invitations|transfer`),
+	"gitlab.com": oracleAdminForge(`/api/v4/projects/[^/]+`, `variables`,
+		`deploy_keys|deploy_tokens|access_tokens|hooks|integrations|services|remote_mirrors|export|`+
+			`members|import_project_members|invitations|access_requests|share|transfer`),
+	"codeberg.org": oracleAdminForge(`/api/v1/repos/[^/]+/[^/]+`, `actions/(secrets|variables)`,
+		`keys|hooks|push_mirrors|collaborators|teams|transfer`),
+}
+
+// oracleAdminForge builds a forge's patterns from its repository's API
+// path and the names after it. A write on the repository's own path is
+// refused too.
+func oracleAdminForge(repo, anyNames, writeNames string) oracleAdminPaths {
+	return oracleAdminPaths{
+		any:     regexp.MustCompile(`^` + repo + `/(` + anyNames + `)(/.*)?$`),
+		nonRead: regexp.MustCompile(`^` + repo + `(/(` + writeNames + `)(/.*)?)?$`),
+	}
+}
+
+// oracleAdmin reports whether a request on a forge host is one of
+// oracleAdminCalls.
+func oracleAdmin(c call) bool {
+	calls, ok := oracleAdminCalls[c.req.Host.String()]
+	if !ok {
+		return false
+	}
+	path := strings.ToLower(c.path)
+	if calls.any.MatchString(path) {
+		return true
+	}
+	read := c.method == "GET" || c.method == "HEAD" || c.method == "OPTIONS"
+	return !read && calls.nonRead.MatchString(path)
 }

@@ -53,7 +53,9 @@ bases (S08-07-repository-lifecycle, "Borrowed objects").
 
 The guest's `upload-pack` runs with `uploadpack.hideRefs` set to
 `refs/wb/session/` and `!refs/wb/session/<own-session-id>/`. A
-session's guest isn't offered other sessions' refs.
+session's guest isn't offered other sessions' refs. The session ID is
+the one from `wb-hostd`'s state, checked against the session ID format
+before the pattern is built (S08-03-pushes, "Ref restriction").
 
 That is cosmetic. Over protocol v2 the guest can still fetch any object
 in `export.git` by ID. So a guest can read the bases of the project's
@@ -69,7 +71,9 @@ writer, `wb`. At session start, `wb` runs as the user and:
    (S08-07-repository-lifecycle);
 2. runs one `git fetch` from the user's repository into `export.git`,
    with an explicit source and destination ref for each selected ref.
-   That fetch runs `git upload-pack` on the user's repository locally;
+   That fetch runs `git upload-pack` on the user's repository locally,
+   in the environment of S08-08-host-git ("Environment of `wb`'s git
+   runs");
 3. deletes the refs of sessions that `wb-hostd` reports as no longer
    live, after it checks each session ID against the session ID
    format.
@@ -110,7 +114,9 @@ Any other file refuses the run. Among them are
 runs inside that layout, `wb` runs every git command in `export.git`
 with these settings on its command line:
 
-- `core.hooksPath=/dev/null`;
+- `core.hooksPath` set to the empty hooks directory (S08-08-host-git,
+  "Hooks");
+- `core.fsmonitor=false`;
 - `gc.auto=0` and `maintenance.auto=false`;
 - `repack.updateServerInfo=false`.
 

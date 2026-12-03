@@ -144,6 +144,7 @@ func (r *relay) drain() {
 // and the report on standard error.
 func (r *relay) finish(e end) int {
 	r.cancelStopTimer()
+	r.stopHangupWait()
 	r.closeFilter(r.out)
 	r.closeFilter(r.errOut)
 	r.writeReset(r.out, false)
@@ -182,7 +183,7 @@ func (r *relay) report(e end) {
 	if r.errOut.closed || (r.hungUp && r.errOut.tty) {
 		return
 	}
-	lines := summaryLines(r.out.filter, r.errOut.filter)
+	lines := append(summaryLines(r.out.filter, r.errOut.filter), r.cfg.Notes...)
 	if e.fail != nil {
 		lines = append(lines, e.fail.line())
 	}

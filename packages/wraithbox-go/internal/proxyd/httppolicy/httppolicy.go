@@ -12,7 +12,7 @@
 //  2. the built-in denies, whatever any rule allows and in every mode
 //     (S09-02-precedence, "Network rules merge as a union"):
 //     `model-path-escape`, `git-archive`, `git-create-denied`,
-//     `model-event-log`, `registry-token`, `registry-publish` and
+//     `git-admin-denied`, `model-event-log`, `registry-token`, `registry-publish` and
 //     `git-write-outside-project-set` (SEC06-repo-writes);
 //  3. `profile-part-off`: a request that the rule of a part that is
 //     off would allow;

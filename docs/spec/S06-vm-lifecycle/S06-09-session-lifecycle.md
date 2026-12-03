@@ -87,12 +87,14 @@ place of `claude`.
 
 #### The helper's form
 
-The helper is `wb-guestd`'s own executable, started with the one
-argument `session-helper`. `wb-guestd` checks that argument before any
-other start-up code, so a helper never updates, listens or stops
-processes. It starts as the project user, with the user's ID, primary
-group, and no other group. It refuses to run as root. Its program
-starts in the user's home directory.
+The helper is `wb-guestd`'s own executable, started as
+`session-helper shell` (`wb shell`'s login `zsh`) or
+`session-helper agent <name> -- <args…>`, and with no other list.
+`wb-guestd` checks the first argument before any other start-up code.
+A helper never updates, listens, or stops processes. An agent starts
+as S14-00-claude-in-guest ("Starting the agent") says. The helper runs
+as the project user, with the user's ID and group only, never as root,
+and starts its program in the user's home directory.
 
 Before it starts the helper, `wb-guestd` checks the data mount
 (S06-05-disks, "Before every session start") and that the user is a project user
@@ -222,7 +224,9 @@ Past its deadline, `wb-hostd`:
 
 The worktree keeps its changes until `wb discard`. So a guest that
 never reports can't hold a session, or its VM, past the deadline
-(SEC13-bounded-resources).
+(SEC13-bounded-resources). Nor can a push: `wb-hostd` stops the
+session's own push, and doesn't wait for the landing lock
+(S08-05-push-limits, "Landing lock").
 
 A kill of a project user (S06-10-leftover-processes) has 7 minutes.
 They count from the kill, or from the start of ending for a kill that
