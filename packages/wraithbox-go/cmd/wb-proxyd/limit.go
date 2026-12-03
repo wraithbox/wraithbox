@@ -18,16 +18,22 @@ import (
 // margin, not a cap a peer can be charged with.
 const ownDescriptors = 64
 
+// decidingDescriptors is what the message a slot's decider took out of
+// the queue holds: its stream socket and, while the decider takes it,
+// the duplicate net.FileConn makes before the original is closed.
+const decidingDescriptors = 2
+
 // slotDescriptors is the most descriptors one VM slot's wb-netd can make
 // wb-proxyd hold at once under caps (S07-20-handoff-sockets, "Who a
 // failure is charged to"): the slot's hand-off socket,
 // handoff.DescriptorsPerStream for each open stream, one for each
-// hand-off message read and not yet decided, and the descriptors of one
+// hand-off message read and not yet decided, decidingDescriptors for the
+// one being decided, and the descriptors of one
 // message the socket's reader is receiving, which Recv closes when it
 // refuses the message. A slot has one hand-off socket at a time: a new
 // one closes the one before it.
 func slotDescriptors(caps handoff.Caps) uint64 {
-	n := 1 + handoff.DescriptorsPerStream*caps.Streams + caps.Pending + fdchan.MaxMessageFDs
+	n := 1 + handoff.DescriptorsPerStream*caps.Streams + caps.Pending + decidingDescriptors + fdchan.MaxMessageFDs
 	if n < 0 {
 		return 0
 	}

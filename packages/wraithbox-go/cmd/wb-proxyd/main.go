@@ -28,6 +28,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -53,6 +54,9 @@ const (
 	// ruleDescriptorLimit: the descriptor limit can't be raised to the
 	// bound (S07-20-handoff-sockets, "Audit").
 	ruleDescriptorLimit = "proxyd-descriptor-limit"
+	// ruleConfineFailed: the confinement failed without a refusal of its
+	// own, as on a platform where it isn't built.
+	ruleConfineFailed = "proxyd-confine-failed"
 )
 
 func main() {
@@ -61,10 +65,7 @@ func main() {
 	os.Exit(run(context.Background(), log, os.Args[1:], version.Build()))
 }
 
-// executable is the program's own path. Only a test replaces it.
-var executable = os.Executable
-
-// run is wb-proxyd's main, with own its build version. It returns the
+// run is wb-proxyd's main, and own is its build version. It returns the
 // exit status: 0 when wb-hostd closed the control channel, 1 after a
 // refusal or a failure, each logged with its rule.
 func run(ctx context.Context, log *slog.Logger, args []string, own string) int {
@@ -83,8 +84,12 @@ func run(ctx context.Context, log *slog.Logger, args []string, own string) int {
 	}
 	// SEC12-least-privilege: confined before any descriptor is read
 	// (S04-03-self-sandboxing, "Confined first thing in main").
-	// Confine logs its own refusals.
+	// Confine logs its own refusals. Any other error, such as on a
+	// platform without confinement, is logged here.
 	if err := selfsandbox.Confine(sandbox.Profile, map[string]string{sandbox.ParamBundle: bundle}); err != nil {
+		if _, ok := errors.AsType[*selfsandbox.Refusal](err); !ok {
+			refuse(ctx, log, ruleConfineFailed, slog.String("reason", err.Error()))
+		}
 		return 1
 	}
 	ch, err := openDescriptors(in)
@@ -104,7 +109,7 @@ func run(ctx context.Context, log *slog.Logger, args []string, own string) int {
 // profile's BUNDLE parameter. It runs before the confinement, which
 // denies the metadata of the bundle's parents.
 func bundlePath() (string, error) {
-	exe, err := executable()
+	exe, err := os.Executable()
 	if err != nil {
 		return "", err
 	}

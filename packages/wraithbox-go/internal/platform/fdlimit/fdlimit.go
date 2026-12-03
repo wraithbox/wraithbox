@@ -15,8 +15,8 @@ import (
 	"fmt"
 )
 
-// ErrHardLimit is the error of Raise when the hard limit is below the
-// limit asked for. A process without privileges can't raise it.
+// ErrHardLimit is the error of Raise when the hard limit, or on macOS
+// kern.maxfilesperproc, is below the limit asked for. A process without privileges can't raise it.
 var ErrHardLimit = errors.New("fdlimit: the hard descriptor limit is below the limit asked for")
 
 // Raise raises the soft descriptor limit to at least n and returns the

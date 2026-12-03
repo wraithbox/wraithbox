@@ -54,8 +54,12 @@ func TestRaise(t *testing.T) {
 	if got, err := Raise(lim.Cur / 2); err != nil || got != lim.Cur {
 		t.Errorf("Raise(%d) = %d, %v, want %d", lim.Cur/2, got, err, lim.Cur)
 	}
-	if lim.Cur >= lim.Max {
-		t.Skipf("the soft limit %d is at the hard limit", lim.Cur)
+	most, err := ceiling(lim.Max)
+	if err != nil {
+		t.Fatalf("ceiling(%d): %v", lim.Max, err)
+	}
+	if lim.Cur >= most {
+		t.Skipf("the soft limit %d is at the most the process can have, %d", lim.Cur, most)
 	}
 	if got, err := Raise(lim.Cur + 1); err != nil || got != lim.Cur+1 {
 		t.Errorf("Raise(%d) = %d, %v", lim.Cur+1, got, err)
