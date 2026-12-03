@@ -71,6 +71,16 @@ Spec: S07-09-placeholder-binding, "Bounds".
 
 Spec: S09-05-credentials, "Model credential".
 
+At the function level, `internal/proxyd/placeholder` covers the draws
+and the handed-back set with the store fake: `TestTwoVMs`,
+`TestRandomThroughout`, `TestShortCredential`, `TestChangedCredential`,
+`TestNineChangesLeaveEight` and `TestHandBackDiscards`.
+`internal/egressmsg` checks the four placeholder messages
+(`TestDecodePlaceholderToProxyd`, `TestDecodePlaceholderToHostd`, and
+`FuzzControlMessage`), and `internal/agent/claude` the binding names and
+guest variables (`TestCredentialBindings`). The cases below run against
+a running `wb-proxyd` and `wb-hostd`.
+
 - Create two VMs with the same stored credential, and see two different
   placeholders, each with the credential's length and prefix.
 - Store a credential with a prefix outside the fixed pattern, and see a

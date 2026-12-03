@@ -44,9 +44,14 @@ through the interface in `internal/agent`. An agent supplies:
 - **Guest instructions.** The managed instructions file the image
   installs, and its text (S14-04-commands-and-endpoints, "Guest
   instructions").
-- **Credential bindings.** The kinds of model credential, the guest
-  variable that holds each placeholder, and the header each binding
-  injects (S09-05-credentials, "Model credential").
+- **Credential bindings.** The kinds of model credential, the binding
+  name of each, and the guest variable that holds each placeholder
+  (S09-05-credentials, "Credential kinds"). For Claude Code the long-lived
+  token is the binding `claude-oauth-token` in `CLAUDE_CODE_OAUTH_TOKEN`,
+  and the API key is the binding `anthropic-api-key` in
+  `ANTHROPIC_API_KEY`. The header each binding injects is with the
+  binding in the built-in policy (`internal/policy/builtin`), because
+  `wb-proxyd` doesn't call the agent interface.
 - **Endpoint profile.** The built-in HTTP profile the agent needs. For
   Claude Code that is the model API profile (S07-11-http-policy).
 
