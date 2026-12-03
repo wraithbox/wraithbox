@@ -83,6 +83,9 @@ type vmState struct {
 	period uint64
 	// sock is the current hand-off socket, or nil.
 	sock *socket
+	// held says the VM's placeholder draw failed, so its streams are
+	// refused with RulePlaceholderHeld until it has one again.
+	held bool
 }
 
 // NewReceiver checks cfg and makes a receiver. Serve runs it.
@@ -210,14 +213,22 @@ func (r *Receiver) control(ctx context.Context, order *egressmsg.StartOrder, m *
 		end := k.HandoffSocketEnd
 		r.enqueue(end.GetVm(), job{run: func() { r.endSockets(end) }})
 		return nil
+	case *egressv1.HostdToProxyd_PlaceholderRequest:
+		return r.placeholderRequest(ctx, k.PlaceholderRequest)
+	case *egressv1.HostdToProxyd_PlaceholderSet:
+		return r.placeholderSet(ctx, k.PlaceholderSet)
 	}
 	// DecodeHostdToProxyd refuses a record with no kind, so this is a
 	// kind the receiver has no handler for yet: a CA message
-	// (internal/proxyd/ca) or a placeholder message
-	// (internal/proxyd/placeholder, #901). It refuses the message and
-	// ends the channel, so no stream is served without the CA or the
-	// placeholder it needs (SEC05-default-deny).
+	// (internal/proxyd/ca).
 	_ = m.Close()
+	return r.noHandler()
+}
+
+// noHandler refuses a message the receiver has no handler for, and
+// ends the channel, so no stream is served without the CA or the
+// placeholder it needs (SEC05-default-deny).
+func (r *Receiver) noHandler() error {
 	r.refused(Event{Rule: RuleControlRefused, Check: egressmsg.CheckMessageForm},
 		slog.String("reason", "a message kind the receiver has no handler for"))
 	return errors.New("handoff: a message kind the receiver has no handler for")
@@ -426,6 +437,12 @@ func (r *Receiver) endSockets(m *egressv1.HandoffSocketEnd) {
 	}})
 	if err != nil {
 		r.endControl(err)
+	}
+	// After the answer, as S07-21-vm-end's order puts the stop's own steps
+	// after the sockets close: wb-proxyd keeps no placeholder state of a
+	// stopped VM (S09-05-credentials, "Made by `wb-proxyd`").
+	if m.GetStop() {
+		r.forgetPlaceholders(slot)
 	}
 }
 

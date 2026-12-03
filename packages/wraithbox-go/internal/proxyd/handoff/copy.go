@@ -132,6 +132,8 @@ type streamFacts struct {
 	open int
 	// maxStreams is Caps.Streams.
 	maxStreams int
+	// held says the VM is held by RulePlaceholderHeld.
+	held bool
 }
 
 // decideStream checks a stream message that egressmsg.DecodeNetdMessage
@@ -145,6 +147,9 @@ func decideStream(m *mapping, p *policy.Policy, msg egressmsg.NetdMessage, f str
 	}
 	if msg.Generation != f.generation {
 		return dnsname.Name{}, CheckGeneration
+	}
+	if f.held {
+		return dnsname.Name{}, CheckPlaceholderHeld
 	}
 	name, ok := m.lookup(msg.Addr)
 	if !ok {
