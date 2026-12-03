@@ -56,14 +56,15 @@ const MaxSize = 4 << 20
 // FileTimeout is the deadline of one file's scan, on top of the
 // caller's own deadline for the whole run (S06-18-secret-scanner,
 // "Bounds"). BenchmarkScanWorstCase, at MaxSize on an Apple M6, took
-// 2.7 s for nested encodings, 33 s for one run of random base64, and
-// 441 s for text that holds every rule's keywords between runs of word
-// characters. 4 MiB of Go source took 12 s, and one pattern's call
-// took up to 7.3 s. The scan checks the deadline between calls, so it
-// can end up to one call after it. The deadline is above the Go source
-// and base64 cases, so a real file finishes on a slower machine too,
-// and text built to make every rule run fails closed with RuleTimeout
-// (SEC13-bounded-resources).
+// 2.8 s for nested encodings, 33 s for one run of random base64, 27 s
+// with a percent escape after it, 11 s for lines that each end in an
+// escape nested five deep, and 372 s for text that holds every rule's
+// keywords between runs of word characters. 4 MiB of Go source took
+// 5.6 s, and one pattern's call took up to 7.3 s. The scan checks the
+// deadline between calls, so it can end up to one call after it. The
+// deadline is above every case but the keyword one, so a real file
+// finishes on a slower machine too, and text built to make every rule
+// run fails closed with RuleTimeout (SEC13-bounded-resources).
 const FileTimeout = 60 * time.Second
 
 // Input is one file for Scan.

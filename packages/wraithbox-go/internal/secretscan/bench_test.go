@@ -67,6 +67,10 @@ func nestedText(set *ruleSet, size int, rng *rand.Rand) []byte {
 	return b.Bytes()[:size]
 }
 
+// escapeTail ends a run of random base64 with one percent escape, so
+// a decode pass runs after the first.
+const escapeTail = " see http://example.com/a%20b for more"
+
 // randomBase64 returns size bytes of one base64 run of random bytes,
 // without line breaks: a run as long as the content, for the patterns
 // that read word characters and for the decode pass.
@@ -78,10 +82,29 @@ func randomBase64(size int, rng *rand.Rand) []byte {
 	return []byte(base64.StdEncoding.EncodeToString(raw))[:size]
 }
 
-// BenchmarkScanWorstCase scans content at MaxSize that holds every
-// rule's keywords, content of nested encodings, and one run of random
-// base64, and records the time and allocations of each (C08-git; S06-18-secret-scanner,
-// "Bounds"). FileTimeout records its times.
+// escapedText returns size bytes of lines of random word characters,
+// each with a percent escape nested maxDecodeDepth deep at its end, so
+// every decode pass finds runs close enough together that it keeps the
+// whole text.
+func escapedText(set *ruleSet, size int, rng *rand.Rand) []byte {
+	const words = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+	escape := "%41"
+	for range maxDecodeDepth - 1 {
+		escape = "%25" + escape[1:]
+	}
+	var b bytes.Buffer
+	for b.Len() < size {
+		b.Write(filler(set, words, rng))
+		b.WriteString(escape + "\n")
+	}
+	return b.Bytes()[:size]
+}
+
+// BenchmarkScanWorstCase scans content at MaxSize and records the time
+// and allocations of each kind (C08-git; S06-18-secret-scanner,
+// "Bounds"): every rule's keywords, nested encodings, one run of random
+// base64 with and without a percent escape after it, and lines of word
+// characters that each end in an escape nested five deep. FileTimeout records its times.
 func BenchmarkScanWorstCase(b *testing.B) {
 	set := mustRules(b)
 	cases := []struct {
@@ -91,6 +114,8 @@ func BenchmarkScanWorstCase(b *testing.B) {
 		{"keywords", keywordText(set, MaxSize, rand.New(rand.NewPCG(1, 1)))},
 		{"nested", nestedText(set, MaxSize, rand.New(rand.NewPCG(2, 2)))},
 		{"base64", randomBase64(MaxSize, rand.New(rand.NewPCG(3, 3)))},
+		{"base64-escape", append(randomBase64(MaxSize-len(escapeTail), rand.New(rand.NewPCG(4, 4))), escapeTail...)},
+		{"escapes", escapedText(set, MaxSize, rand.New(rand.NewPCG(5, 5)))},
 	}
 	for _, tc := range cases {
 		b.Run(tc.name, func(b *testing.B) {
