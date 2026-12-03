@@ -49,15 +49,28 @@ its ref update.
 - The time a push waits for the lock counts against its own
   connection deadline ("Bounds").
 - After taking the lock, `wb-hostd` checks again that the session is
-  live (S08-03-pushes, "Ref restriction"). A session becomes ended or
-  discarded only under this lock.
-- `wb-hostd` releases the lock only after the git child and every
-  process it started have exited, also after a kill. `receive-pack`
-  starts `index-pack` and the pre-receive check, which can still run
-  after it exits. The shim starts git in its own process group, or a
-  job object on Windows, and `wb-hostd` signals and waits for the
-  whole group. No
-  cleanup then starts while one of them still writes.
+  live (S08-03-pushes, "Ref restriction"). A push that hasn't started
+  is then refused when its session ended or was discarded while it
+  waited.
+- A discard records the session as discarded under this lock
+  (S06-11-reconnect-and-recovery, "Discarding a lost session").
+- A session becomes ended only while no push that names it runs. To
+  end one, `wb-hostd` stops a running push of that session, waits for
+  the exit report of its shim, and then records the end. It doesn't
+  wait for the lock or for another session's push. So the queued
+  pushes of a guest can't hold a session past its deadline
+  (S06-09-session-lifecycle, "Deadlines").
+- `wb-hostd` stops a push through the kill of `wb-launcher` for a
+  `wb-git` entry (I1035), never by a signal of its own: the launcher,
+  not `wb-hostd`, is the shim's parent.
+- The lock is released only after the git child and every process it
+  started have exited, also after a kill. `receive-pack` starts
+  `index-pack` and the pre-receive check, which can still run after
+  it exits. The shim starts git in its own process group, or a job
+  object on Windows. It waits for the whole group to exit before it
+  exits itself, and kills the group on a stop request.
+  `wb-hostd` releases the lock when `wb-launcher` reports the shim's
+  exit. No cleanup then starts while one of them still writes.
 - The cleanup after `wb discard` prunes. It takes the same lock
   (S08-07-repository-lifecycle).
 - Once `wb-hostd` needs the lock for a discard or a shrink

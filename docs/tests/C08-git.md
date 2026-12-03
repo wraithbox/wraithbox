@@ -162,6 +162,10 @@ such as `github` or `aws`.
   session while a push of it waits, and see the same.
 - Kill the git child of a push, leave a process it started running,
   and see the landing lock held until that process has exited too.
+- Hold the landing lock with a push of one session while another
+  session of the project reaches its deadline with a push queued. See
+  the second session end on time, its queued push refused, and the
+  first push go on.
 
 ### The pack scanner
 

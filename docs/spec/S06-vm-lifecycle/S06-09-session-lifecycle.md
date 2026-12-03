@@ -222,7 +222,9 @@ Past its deadline, `wb-hostd`:
 
 The worktree keeps its changes until `wb discard`. So a guest that
 never reports can't hold a session, or its VM, past the deadline
-(SEC13-bounded-resources).
+(SEC13-bounded-resources). Nor can a push: `wb-hostd` stops the
+session's own push, and doesn't wait for the landing lock
+(S08-05-push-limits, "Landing lock").
 
 A kill of a project user (S06-10-leftover-processes) has 7 minutes.
 They count from the kill, or from the start of ending for a kill that
