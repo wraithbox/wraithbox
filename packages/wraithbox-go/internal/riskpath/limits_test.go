@@ -107,7 +107,7 @@ func TestSameKeyProblemLinks(t *testing.T) {
 			}
 		}
 	}
-	want := []Flag{{Path: "c/0", Rule: RuleLinkTarget, Detail: "target is reached through link " + slices.Min(names) + ": link target is absolute"}}
+	want := []Flag{{Path: "c/0", Rule: RuleLink, Detail: "link added"}, {Path: "c/0", Rule: RuleLinkTarget, Detail: "target is reached through link " + slices.Min(names) + ": link target is absolute"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("flags of c/0: %v, want %v", got, want)
 	}
@@ -151,7 +151,7 @@ func TestLinkCountsOnce(t *testing.T) {
 		in.Changes = append(in.Changes, addedLink(p, "t"))
 		in.Tree = append(in.Tree, Entry{Path: p, Mode: ModeLink, ID: "t"})
 	}
-	if g, _ := bounded(t, in, lim); len(g) != 0 {
+	if g, _ := bounded(t, in, lim); len(without(g, RuleLink)) != 0 {
 		t.Errorf("%d links, each a change and a tree entry, with a limit of %d: %v", lim.links, lim.links, g)
 	}
 	in.Tree = append(in.Tree, Entry{Path: "one-more", Mode: ModeLink, ID: "t"})
@@ -411,6 +411,7 @@ func TestProblemLinksOnTheWay(t *testing.T) {
 		}
 	}
 	want := []string{
+		"link added",
 		"target is reached through 3 more links with a problem",
 		"target is reached through link d: link target climbs after it descends",
 		"target is reached through link d: link target has a Windows drive or separator",

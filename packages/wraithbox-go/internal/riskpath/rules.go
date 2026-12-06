@@ -18,6 +18,7 @@ const (
 	RuleLockfile        Rule = "lockfile"
 	RuleExecutable      Rule = "executable"
 	RuleSubmodule       Rule = "submodule"
+	RuleLink            Rule = "link"
 	RuleLinkTarget      Rule = "link-target"
 	RuleCollision       Rule = "collision"
 	RuleMode            Rule = "mode"
@@ -30,7 +31,7 @@ var Rules = []Rule{
 	RuleHooks, RuleShellEnv, RuleBuildEntry, RuleToolchain,
 	RulePackageScripts, RuleAgentConfig, RuleWraithBox, RuleCI,
 	RuleGitBehavior, RuleLockfile, RuleExecutable, RuleSubmodule,
-	RuleLinkTarget, RuleCollision, RuleMode, RuleUnparseablePath, RuleUnchecked,
+	RuleLink, RuleLinkTarget, RuleCollision, RuleMode, RuleUnparseablePath, RuleUnchecked,
 }
 
 // nameRule is a rule that a path matches by its name. All names are in

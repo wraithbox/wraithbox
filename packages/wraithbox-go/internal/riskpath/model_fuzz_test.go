@@ -71,8 +71,9 @@ func bypassSeeds() [][]byte {
 // path that a rule names shows another file in the tip than in the
 // base, as a case-insensitive host resolves the links of the two trees,
 // the result has a flag of that rule. The model says nothing when the
-// result names a limit or a link it didn't follow, and it leaves out a
-// name of a rule below the target of a link (belowLink).
+// result names a limit or a link it didn't follow. For a name of a rule
+// below the target of a link, the RuleLink flag of a changed link on the
+// way stands in for the rule's flag (modelByLink).
 func FuzzModel(f *testing.F) {
 	for _, seed := range bypassSeeds() {
 		f.Add(seed)

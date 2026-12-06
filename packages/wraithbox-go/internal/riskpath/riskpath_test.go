@@ -64,6 +64,18 @@ func hasFlag(groups []Group, p string, r Rule, detail string) bool {
 	return false
 }
 
+// without returns groups without the group of rule r, or nil when no
+// other group is left.
+func without(groups []Group, r Rule) []Group {
+	var out []Group
+	for _, g := range groups {
+		if g.Rule != r {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
 // detailOf returns the detail of the first flag of rule r on path p.
 func detailOf(groups []Group, p string, r Rule) string {
 	for _, g := range groups {
@@ -357,10 +369,13 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+// An in-tree link to a plain directory gets the flag of a new link and
+// nothing else.
 func TestHarmlessLink(t *testing.T) {
 	g := Check(Input{Changes: []Change{addedLink("docs/latest", "t")}, Tree: []Entry{}, Read: blobs{"t": "v2"}.read})
-	if len(g) != 0 {
-		t.Errorf("in-tree link to a plain directory flagged: %v", g)
+	want := []Group{{Rule: RuleLink, Flags: []Flag{{Path: "docs/latest", Rule: RuleLink, Detail: "link added"}}}}
+	if !slices.Equal(allFlags(g), allFlags(want)) {
+		t.Errorf("in-tree link to a plain directory: %v, want %v", g, want)
 	}
 }
 
