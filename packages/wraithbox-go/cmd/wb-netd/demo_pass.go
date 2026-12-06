@@ -17,7 +17,6 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/dnsname"
@@ -56,21 +55,16 @@ func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	}
 	defer func() { _ = up.Close() }()
 	p.log.LogAttrs(context.Background(), slog.LevelInfo, "demo pass", append(attrs, slog.String("decision", "pass"))...)
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		_, _ = io.Copy(up, conn)
-		if tc, ok := up.(*net.TCPConn); ok {
-			_ = tc.CloseWrite()
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		_, _ = io.Copy(conn, up)
-		_ = conn.CloseWrite()
-	}()
-	wg.Wait()
+	// When either side ends, end both: a guest connection that lingers
+	// half-open while the upstream keeps its side open lets the guest
+	// reuse the port into a stale upstream session.
+	done := make(chan struct{}, 2)
+	go func() { _, _ = io.Copy(up, conn); done <- struct{}{} }()
+	go func() { _, _ = io.Copy(conn, up); done <- struct{}{} }()
+	<-done
+	_ = up.Close()
+	_ = conn.Close()
+	<-done
 }
 
 // demoNoReports drops name reports: there is no wb-proxyd to send them to.
