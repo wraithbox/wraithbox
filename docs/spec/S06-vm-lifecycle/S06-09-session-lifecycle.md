@@ -241,7 +241,7 @@ clock (S06-06-devices-and-warm-start, "Time and sleep").
 
 The session runs on as long as `wb` still has its terminal. When the
 host-guest link drops across the sleep, the session pauses and resumes
-as S06-11-reconnect-and-recovery (S06-11-reconnect-and-recovery, "Reconnect") says.
+as S06-11-reconnect-and-recovery, "Reconnect", says.
 
 `wb` over SSH gets `SIGHUP` when the SSH connection drops, and that
 ends the session.
@@ -252,14 +252,12 @@ The idle period of S06-06-devices-and-warm-start, "Warm start", runs
 only while the VM has no session that is starting, running, paused or
 ending, debug shells included. A lost or ended session doesn't count.
 An open `wb vm admin` connection stops the idle period too
-(S15-05-admin-path, "Marked").
-So a VM is never saved for idleness with such a session in it, and no
-restore has a session to resume.
+(S15-05-admin-path, "Marked"). So a VM is never saved for idleness
+with such a session in it, and no restore has a session to resume.
 
 While a kill of a project user in the VM is pending, and after a
-result of processes left, the idle period doesn't run.
-`wb vm suspend` is then refused with the reason
-(S06-10-leftover-processes).
+result of processes left, the idle period doesn't run. `wb vm suspend`
+is then refused with the reason (S06-10-leftover-processes).
 
 `wb vm suspend` and `wb vm stop` are refused while the VM has a
 starting, running, paused or ending session. The refusal names each
