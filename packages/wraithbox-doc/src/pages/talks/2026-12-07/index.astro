@@ -8,7 +8,7 @@
  * slides, and the address keeps the slide number (#3). On a narrow
  * screen, or without JavaScript, the slides are one page to scroll.
  *
- * Every status claim is backed by code on main at 261aa563 or by the
+ * Every status claim is backed by code on main at e9d03dac or by the
  * state of a GitHub issue on 2026-12-06. Every number names its date and
  * its source. The two recordings are in public/talks/2026-12-07/, and
  * asciinema-player plays them (a dependency in package.json, not a
@@ -25,7 +25,7 @@ import logoDark from '../../../../design/icon-inverted.svg';
 import logoLight from '../../../../design/icon.svg';
 
 const asOf = '2026-12-06';
-const mainCommit = '261aa563';
+const mainCommit = 'e9d03dac';
 const gh = (n: number) => `https://github.com/wraithbox/wraithbox/issues/${n}`;
 
 type Status = 'runs' | 'part' | 'built' | 'stub';
@@ -334,7 +334,7 @@ const maxTotal = Math.max(...milestones.map((m) => m.closed + m.open));
 			<!-- 8 -->
 			<section class="slide wide" aria-labelledby="s8">
 				<h2 id="s8">Demo 1: what runs on <code>main</code></h2>
-				<div class="player" data-cast="/talks/2026-12-07/main-shell.cast" data-poster="npt:0:10">
+				<div class="player" data-cast="/talks/2026-12-07/main-shell.cast" data-poster="npt:0:8">
 					<noscript><p><a href="/talks/2026-12-07/main-shell.cast">main-shell.cast</a> (the player needs JavaScript)</p></noscript>
 				</div>
 				<p class="source">
