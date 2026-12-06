@@ -118,7 +118,9 @@ its target, and so does a path that a link replaces or that replaces a
 link. The files below its old and its new target show at its name,
 and a change of the link changes what each of them shows. When the link `tools`
 is retargeted from `v1` to `v2`, `tools/Makefile` shows `v2/Makefile`,
-and `tools` is flagged `link`. The flag names the link, not the files
+and `tools` is flagged `link`.
+
+The flag names the link, not the files
 below it: the flagger doesn't look below the target of a changed link
 for the names of rules. Links are rare in most repositories. The flag
 adds little noise there ("How the list changes", I989). The flags
