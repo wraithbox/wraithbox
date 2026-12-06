@@ -79,10 +79,22 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
   descriptor 5 is accepted as a pipe, and a missing one, a socket, or a
   file is refused with `vmd-descriptor-invalid`. In every other slot
   an open descriptor 5 is refused with `vmd-descriptor-invalid`
-  (`BuildSlotTests`). `vmdspawn` in Go starts the build slot
+  (`BuildSlotTests`). An open descriptor above the slot's highest is
+  refused with `vmd-descriptor-invalid` (`StartupTests`). `vmdspawn` in
+  Go starts the build slot
   with the password pipe as descriptor 5 and no other descriptor
   (`TestSpawnBuild`), and refuses a build slot without the pipe and any
   other slot with one before it makes anything (`TestConfigRefused`).
+  A descriptor it inherited without close-on-exec doesn't reach
+  `wb-vmd` (`TestSpawnLeavesInheritedDescriptorBehind`).
+- **Slot start** (S04-11-vmd-start, "How `wb-vmd` is started",
+  `SlotStartTests`). The built `wb-vmd`, compiled with
+  `WB_TEST_DATA_ROOT` and a test data root of the test's, starts in
+  each slot. With an extra descriptor 6, or one just under the
+  descriptor limit, it logs `confined`, then refuses with
+  `vmd-descriptor-invalid` and exits 1. With only its start interface,
+  it logs `confined` with the deny probe denied before `started`. It
+  exits 0 when its lifeline closes. No VM starts.
 - **Build password input** (S15-04-guest-admin, "Build";
   `ProvisioningInputTests`). A printable ASCII password of up to 256
   bytes is read to end of file. An empty, a 257-byte, and a non-ASCII
