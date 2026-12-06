@@ -91,6 +91,25 @@ func startBoth(t *testing.T, m *vm.Manager) {
 	}
 }
 
+// endedOnce waits for the one end OnEnded sends to ends, and checks no
+// second end follows. OnEnded is called after the run's ended channel
+// closes (Config.OnEnded), so Lend can return before it is called.
+func endedOnce(t *testing.T, ends <-chan vm.End) vm.End {
+	t.Helper()
+	var end vm.End
+	select {
+	case end = <-ends:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the isolated VM's run didn't end")
+	}
+	select {
+	case <-ends:
+		t.Error("the isolated VM's run ended twice")
+	case <-time.After(50 * time.Millisecond):
+	}
+	return end
+}
+
 // A lend with the isolated VM running and no session stops it cold
 // before Lend returns, and records the stop with slot-lend
 // (S06-07-slot-admission, "Lending the isolated slot").
@@ -116,8 +135,8 @@ func TestC11LendStopsIdleIsolatedCold(t *testing.T) {
 	if len(isolated) != 1 || !isolated[0].Closed() || len(isolated[0].Stops()) == 0 {
 		t.Errorf("the isolated VM's instance wasn't stopped and closed")
 	}
-	if len(ends) != 1 || !(<-ends).Cold {
-		t.Error("the isolated VM's run didn't end once, cold")
+	if !endedOnce(t, ends).Cold {
+		t.Error("the isolated VM's run didn't end cold")
 	}
 	stopping := h.audit.Find("vm stop")
 	if len(stopping) != 1 || stopping[0].Fields().Rule != string(vm.RuleSlotLend) {
