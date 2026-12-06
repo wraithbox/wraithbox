@@ -225,6 +225,37 @@ Until then:
 loss, refusal, hangup, lock, and kill. Of the guest frames it drops,
 it logs the first of each kind, and the count once at the shell's end.
 
+### The guest's side of a session
+
+`wb-guestd` serves an agent session (S06-09-session-lifecycle) on one
+`Session` stream from `wb-hostd`. It checks each message from the host
+as guest-side input (SEC11-root-gains-nothing):
+
+- The start comes only as the first message. `wb-guestd` checks the
+  counts of its arguments, their bytes and its `agent_env` entries
+  against the bounds of S04-08-records-and-bounds before it reads
+  anything else. A start over them is refused with
+  `session-start-bounds`.
+- The rest of the start is checked as for a debug shell, and the agent
+  is started through the helper's agent form (S06-09-session-lifecycle,
+  "The helper's form"). A refused start ends the stream with the
+  check's rule and starts nothing.
+- Frames go both ways as they do for a debug shell. The agent's exit
+  never comes as a frame: `wb-guestd` sends it in the report, and the
+  stream ends at `wb-hostd`'s ack of it.
+- A start after the first message, an ack before the report, or an ack
+  for another session ends the stream with `session-stream-order`. The
+  session is hung up as in S06-09-session-lifecycle, "Closing the
+  terminal ends the session", and `wb-guestd` doesn't send a report.
+- A helper failure has no exit status. It ends the stream with the
+  helper's rule, and no report.
+- `wb-guestd` serves a capped number of streams at once on its
+  connection. The cap is above the 64 sessions and shells of one VM, so
+  a unary call never waits behind them (SEC13-bounded-resources).
+
+Until `wb-guestd` makes the WIP commit (M4.7b), the report says nothing
+was committed, and the agent runs in the project user's home directory.
+
 ## Decisions
 
 ### A new worktree path per session

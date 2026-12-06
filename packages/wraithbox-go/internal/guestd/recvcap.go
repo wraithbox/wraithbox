@@ -49,7 +49,8 @@ const RuleRecvSize = "guestd-recv-size"
 // message sets more than one member of the oneof, the last one wins, so
 // a 1 MiB input frame followed by an empty start is taken as a start,
 // and so is an empty start with 1 MiB of unknown fields. The Session
-// handler (I713) must refuse a start anywhere but in the first message.
+// handler ends the stream at a start anywhere but in the first message
+// (RuleSessionOrder).
 type recvCodec struct {
 	encoding.CodecV2
 	log *slog.Logger
