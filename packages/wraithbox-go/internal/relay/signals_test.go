@@ -43,6 +43,7 @@ func runChild() int {
 	s.frames <- stdout("ready\r\n")
 	cfg.Stream = s
 	cfg.ID = "child"
+	cfg.Abort = func() {}
 	return Run(cfg)
 }
 

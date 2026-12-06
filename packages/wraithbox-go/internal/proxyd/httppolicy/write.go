@@ -8,12 +8,6 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/policy/builtin"
 )
 
-// isRead reports whether a method is a read: GET, HEAD or OPTIONS.
-// Methods have passed checkMethod, so they are in upper case.
-func isRead(method string) bool {
-	return method == "GET" || method == "HEAD" || method == "OPTIONS"
-}
-
 // The paths of git's smart HTTP transport, after a repository's path.
 const (
 	infoRefs    = "/info/refs"
@@ -35,7 +29,7 @@ func (h *hostRules) isWrite(method, path, rawQuery string) bool {
 	if namesPushService(rawQuery) {
 		return true
 	}
-	if isRead(method) {
+	if builtin.IsRead(method) {
 		return false
 	}
 	if _, suffix, ok := h.transportRepo(path); ok && method == "POST" && suffix == uploadPack {

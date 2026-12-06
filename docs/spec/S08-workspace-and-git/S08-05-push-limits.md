@@ -26,6 +26,14 @@ refusals. It cleans while no other push to the repository runs:
    `packed-refs.lock` at the repository's root.
 3. It runs `git repack -a -d -l` and `git prune --expire=now`.
 
+`-l` keeps the repack from copying into `landing.git` the objects it
+borrows from `export.git`.
+
+Every git run of this cleanup, and of the other landing maintenance
+(S08-07-repository-lifecycle), goes through the `wb-git-landing` entry
+of the launcher, under the receive profile (S04-06-git-confinement).
+Landing maintenance never runs as a child of `wb-hostd`.
+
 ### Landing lock
 
 A per-project lock in `wb-hostd` serializes the pushes to one landing
@@ -33,6 +41,42 @@ repository and its cleanup. Sessions share the repository
 (FR05-parallel-sessions). Without the lock, a cleanup could prune a
 concurrent push's objects in the moment between leaving quarantine and
 its ref update.
+
+- `wb-hostd` checks a push's request before the push waits for the
+  lock: the service, the protocol version, and the session and project
+  of "Ref restriction" (S08-03-pushes). A bad request is refused at
+  once and never queues.
+- The time a push waits for the lock counts against its own
+  connection deadline ("Bounds").
+- After taking the lock, `wb-hostd` checks again that the session is
+  live (S08-03-pushes, "Ref restriction"). A push that hasn't started
+  is then refused when its session ended or was discarded while it
+  waited.
+- A discard records the session as discarded under this lock
+  (S06-11-reconnect-and-recovery, "Discarding a lost session").
+- A session becomes ended only while no push that names it runs. To
+  end one, `wb-hostd` stops a running push of that session, waits for
+  the exit report of its shim, and then records the end. It doesn't
+  wait for the lock or for another session's push. So the queued
+  pushes of a guest can't hold a session past its deadline
+  (S06-09-session-lifecycle, "Deadlines").
+- `wb-hostd` stops a push through the kill of `wb-launcher` for a
+  `wb-git` entry (I1035), never by a signal of its own: the launcher,
+  not `wb-hostd`, is the shim's parent.
+- The lock is released only after the git child and every process it
+  started have exited, also after a kill. `receive-pack` starts
+  `index-pack` and the pre-receive check, which can still run after
+  it exits. The shim starts git in its own process group, or a job
+  object on Windows. It waits for the whole group to exit before it
+  exits itself, and kills the group on a stop request.
+  `wb-hostd` releases the lock when `wb-launcher` reports the shim's
+  exit. No cleanup then starts while one of them still writes.
+- The cleanup after `wb discard` prunes. It takes the same lock
+  (S08-07-repository-lifecycle).
+- Once `wb-hostd` needs the lock for a discard or a shrink
+  (S08-07-repository-lifecycle), it starts no further push of that
+  project until that work is done. Queued pushes then can't hold off
+  the host's own work past the push that holds the lock.
 
 ### Landing size cap
 

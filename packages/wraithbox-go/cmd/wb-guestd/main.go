@@ -23,6 +23,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent/claude"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd/shell"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestupdate"
@@ -32,13 +34,13 @@ import (
 )
 
 func main() {
-	// wb-guestd starts its own executable with this one argument as a
-	// shell's session helper, as the project user
-	// (S06-09-session-lifecycle, "Session helper"). It is checked before
-	// any other start-up code, so the helper never updates, listens or
-	// stops processes.
-	if len(os.Args) == 2 && os.Args[1] == shell.HelperArg {
-		os.Exit(shell.HelperMain())
+	// wb-guestd starts its own executable with this first argument as a
+	// session's helper, as the project user (S06-09-session-lifecycle,
+	// "The helper's form"). It is checked before any other start-up
+	// code, so the helper never updates, listens or stops processes. The
+	// helper parses the rest, and runs nothing for a list out of form.
+	if len(os.Args) >= 2 && os.Args[1] == shell.HelperArg {
+		os.Exit(shell.HelperMain(os.Args[2:], []agent.Agent{claude.New()}))
 	}
 	os.Exit(run())
 }

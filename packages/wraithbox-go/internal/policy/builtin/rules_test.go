@@ -35,7 +35,7 @@ func TestRulesCoverEveryPart(t *testing.T) {
 // the host.
 func deniedWhole(n dnsname.Name) bool {
 	for _, d := range Denies(n) {
-		if d.Rule.Match(n, "PATCH", "/any/path") {
+		if d.Match(n, "PATCH", "/any/path") {
 			return true
 		}
 	}
@@ -81,7 +81,7 @@ func TestDenies(t *testing.T) {
 	denied := func(n string, method, path string) string {
 		h := name(t, n)
 		for _, d := range Denies(h) {
-			if d.Rule.Match(h, method, path) {
+			if d.Match(h, method, path) {
 				return d.Name
 			}
 		}
@@ -91,6 +91,12 @@ func TestDenies(t *testing.T) {
 		{"codeload.github.com", "GET", "/acme/app/zip/main", RuleArchive},
 		{"api.github.com", "POST", "/user/repos", RuleCreate},
 		{"api.github.com", "GET", "/user/repos", ""},
+		{"api.github.com", "PATCH", "/repos/acme/app", RuleAdmin},
+		{"api.github.com", "GET", "/repos/acme/app", ""},
+		{"api.github.com", "POST", "/repos/acme/app/hooks", RuleAdmin},
+		{"api.github.com", "GET", "/repos/acme/app/hooks", ""},
+		{"gitlab.com", "GET", "/api/v4/projects/g%2fp/variables", RuleAdmin},
+		{"codeberg.org", "POST", "/api/v1/repos/o/r/push_mirrors", RuleAdmin},
 		{"api.anthropic.com", "POST", "/api/event_logging/v2/batch", RuleEventLog},
 		{"ghcr.io", "GET", "/token", RuleRegistryToken},
 		{"registry.npmjs.org", "GET", "/left-pad", ""},

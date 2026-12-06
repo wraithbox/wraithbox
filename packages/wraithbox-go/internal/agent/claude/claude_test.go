@@ -2,12 +2,15 @@ package claude
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/download/record"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/releasecheck/pgpsig"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/storeitem"
 )
 
 // TestReleaseKeyFingerprint: the compiled-in key is Anthropic's Claude
@@ -75,5 +78,80 @@ func TestGuestInstructions(t *testing.T) {
 		if !strings.Contains(g.Text, want) {
 			t.Errorf("the text doesn't name %q:\n%s", want, g.Text)
 		}
+	}
+}
+
+// TestCredentialBindings: two kinds, each with its own binding name and
+// the guest variable Claude Code reads for it (S09-05-credentials,
+// "Credential kinds"). Each binding name is a valid part of the store
+// item binding/<name>.
+func TestCredentialBindings(t *testing.T) {
+	got := New().CredentialBindings()
+	want := []agent.CredentialBinding{
+		{Kind: agent.KindOAuthToken, Binding: "claude-oauth-token", GuestVariable: "CLAUDE_CODE_OAUTH_TOKEN"},
+		{Kind: agent.KindAPIKey, Binding: "anthropic-api-key", GuestVariable: "ANTHROPIC_API_KEY"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("bindings %+v, want %+v", got, want)
+	}
+	for _, b := range got {
+		if !storeitem.ValidPart(b.Binding) {
+			t.Errorf("binding name %q isn't a part of an item name", b.Binding)
+		}
+		if _, err := storeitem.Parse(storeitem.Prefix + "binding/" + b.Binding); err != nil {
+			t.Errorf("binding %q: %v", b.Binding, err)
+		}
+	}
+	got[0].Binding = "changed"
+	if New().CredentialBindings()[0].Binding != "claude-oauth-token" {
+		t.Error("a caller changed the next caller's bindings")
+	}
+}
+
+// TestCommand: the command name is claude, and the program is the path
+// the image installs the binary at (S14-00-claude-in-guest, "Agent
+// interface"; S14-01-install, "Into the image").
+func TestCommand(t *testing.T) {
+	c := New().Command()
+	if c.Name != "claude" || c.Program != "/usr/local/bin/claude" {
+		t.Errorf("command %+v", c)
+	}
+	if c.Program != New().Install().Releases[platform.MacOS].GuestPath {
+		t.Error("the started path isn't the installed path")
+	}
+	if a, ok := agent.Lookup([]agent.Agent{New()}, "claude"); !ok || a.Command() != c {
+		t.Error("Lookup doesn't find claude")
+	}
+	for _, name := range []string{"", "Claude", "claude ", "/usr/local/bin/claude"} {
+		if _, ok := agent.Lookup([]agent.Agent{New()}, name); ok {
+			t.Errorf("Lookup finds %q", name)
+		}
+	}
+}
+
+// TestLaunch: every session gets the two variables that turn off
+// nonessential traffic and updates, and the host may send only the
+// placeholder variable of each credential binding
+// (S06-08-projects-and-sessions, "The environment").
+func TestLaunch(t *testing.T) {
+	l := New().Launch()
+	wantEnv := []string{"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "DISABLE_UPDATES=1"}
+	if !slices.Equal(l.Env, wantEnv) {
+		t.Errorf("env %q, want %q", l.Env, wantEnv)
+	}
+	wantHost := []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"}
+	if !slices.Equal(l.HostVariables, wantHost) {
+		t.Errorf("host variables %q, want %q", l.HostVariables, wantHost)
+	}
+	var fromBindings []string
+	for _, b := range New().CredentialBindings() {
+		fromBindings = append(fromBindings, b.GuestVariable)
+	}
+	if !slices.Equal(l.HostVariables, fromBindings) {
+		t.Errorf("host variables %q aren't the bindings' %q", l.HostVariables, fromBindings)
+	}
+	l.Env[0], l.HostVariables[0] = "changed", "changed"
+	if n := New().Launch(); n.Env[0] != wantEnv[0] || n.HostVariables[0] != wantHost[0] {
+		t.Error("a caller changed the next caller's launch")
 	}
 }

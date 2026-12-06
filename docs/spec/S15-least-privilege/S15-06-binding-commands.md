@@ -82,12 +82,22 @@ when its bundle's build version isn't its own, as `wb setup` does
 (S17-02-setup, "The bundle check"), and when the helper's path goes
 through a link.
 
+`set` also takes only a binding the agent declares
+(S14-00-claude-in-guest, "Agent interface"): `claude-oauth-token` or
+`anthropic-api-key` for Claude Code. Any other name exits 2 with
+`cred-binding-unknown` before `set` reads anything, and the refusal
+names the declared bindings. A value never goes to a binding that
+nothing reads. Once `credential_bindings` is built (S09-01-policy-files,
+"Extension keys"), `set` also takes a binding that a policy file
+declares. `rm` takes any name of the binding form, so a binding an
+older build declared can still be removed.
+
 `set` sets its core file limit to 0, then reads the value from a prompt
 that doesn't show it. It refuses a prompt line of 1000 bytes or more,
 which the terminal may have cut, and names a pipe instead. When standard
 input isn't a terminal, it reads standard input to its end, and removes
-one trailing newline, so `echo token | wb cred set github` stores
-`token`. It refuses an empty value, or one over 16 KiB, before
+one trailing newline, so `echo key | wb cred set anthropic-api-key` stores
+`key`. It refuses an empty value, or one over 16 KiB, before
 `wb-credset` starts. It zeroes its buffer once the write to
 `wb-credset` ends.
 

@@ -464,7 +464,15 @@ type SessionOpened struct {
 	// The project user the session runs as. At most 64 bytes.
 	GuestUser string `protobuf:"bytes,3,opt,name=guest_user,json=guestUser,proto3" json:"guest_user,omitempty"`
 	// The VM the session runs in: `work` or `isolated`. At most 64 bytes.
-	Vm            string `protobuf:"bytes,4,opt,name=vm,proto3" json:"vm,omitempty"`
+	Vm string `protobuf:"bytes,4,opt,name=vm,proto3" json:"vm,omitempty"`
+	// Set when the session returns its work as git commits. While it is
+	// false, the session's changes stay in the guest, and wb says so
+	// before the relay (S05-01-agent-commands, "No returned work yet").
+	ReturnsWork bool `protobuf:"varint,5,opt,name=returns_work,json=returnsWork,proto3" json:"returns_work,omitempty"`
+	// Set when the project had no earlier session that reached the
+	// guest. wb then prints the login code warning of
+	// S14-04-commands-and-endpoints ("Warning") before the relay.
+	FirstSession  bool `protobuf:"varint,6,opt,name=first_session,json=firstSession,proto3" json:"first_session,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -525,6 +533,20 @@ func (x *SessionOpened) GetVm() string {
 		return x.Vm
 	}
 	return ""
+}
+
+func (x *SessionOpened) GetReturnsWork() bool {
+	if x != nil {
+		return x.ReturnsWork
+	}
+	return false
+}
+
+func (x *SessionOpened) GetFirstSession() bool {
+	if x != nil {
+		return x.FirstSession
+	}
+	return false
 }
 
 // SessionEnded is how the session ended. Exactly one of the two is set.
@@ -654,14 +676,16 @@ const file_wraithbox_hostd_v1_session_proto_rawDesc = "" +
 	"\x03msg\">\n" +
 	"\x0eSessionWaiting\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\tR\x04rule\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"\x80\x01\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\xc8\x01\n" +
 	"\rSessionOpened\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
 	"\fproject_name\x18\x02 \x01(\tR\vprojectName\x12\x1d\n" +
 	"\n" +
 	"guest_user\x18\x03 \x01(\tR\tguestUser\x12\x0e\n" +
-	"\x02vm\x18\x04 \x01(\tR\x02vm\"\xa3\x01\n" +
+	"\x02vm\x18\x04 \x01(\tR\x02vm\x12!\n" +
+	"\freturns_work\x18\x05 \x01(\bR\vreturnsWork\x12#\n" +
+	"\rfirst_session\x18\x06 \x01(\bR\ffirstSession\"\xa3\x01\n" +
 	"\fSessionEnded\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x121\n" +

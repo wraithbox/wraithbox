@@ -15,7 +15,7 @@ import (
 )
 
 // WithShellHelper makes Shell start the session helper as path with the
-// one argument shell.HelperArg. main passes its own executable, resolved
+// first argument shell.HelperArg, and the form after it. main passes its own executable, resolved
 // once at start, after the update at start. Without it, NewServer
 // resolves its own executable.
 func WithShellHelper(path string) Option {

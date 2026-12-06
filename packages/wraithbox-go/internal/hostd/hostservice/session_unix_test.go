@@ -541,18 +541,26 @@ func TestSessionRefused(t *testing.T) {
 }
 
 // TestSessionFlagNamesArrival: each refused flag names when it arrives.
+// --isolated on a work-placed project also names the command that
+// places it in the isolated VM, not dropping the flag.
 func TestSessionFlagNamesArrival(t *testing.T) {
 	f := newSessions(t, nil)
-	for flags, want := range map[*hostdv1.SessionFlags]string{
-		{Learn: true}:     "V1-M5.5",
-		{Ephemeral: true}: "after V1",
-		{Isolated: true}:  "M4.7b (#703)",
+	for flags, want := range map[*hostdv1.SessionFlags][]string{
+		{Learn: true}:     {"V1-M5.5"},
+		{Ephemeral: true}: {"after V1"},
+		{Isolated: true}:  {"M4.7b (#703)", "wb project place isolated"},
 	} {
 		o := f.openMsg()
 		o.Flags = flags
 		_, _, err := f.open(t.Context(), t, sessionReq(o))
-		if msg := wantRefused(t, want, err, codes.Unimplemented, hostservice.RuleSessionFlagUnavailable); !strings.Contains(msg, want) {
-			t.Errorf("message %q doesn't name %q", msg, want)
+		msg := wantRefused(t, want[0], err, codes.Unimplemented, hostservice.RuleSessionFlagUnavailable)
+		for _, w := range want {
+			if !strings.Contains(msg, w) {
+				t.Errorf("message %q doesn't name %q", msg, w)
+			}
+		}
+		if strings.Contains(msg, "without --isolated") {
+			t.Errorf("message %q advises dropping the flag", msg)
 		}
 	}
 }
@@ -641,5 +649,39 @@ func TestPlaceRefusedWithSession(t *testing.T) {
 	_, err := f.pf.c.PlaceProject(t.Context(), &hostdv1.PlaceProjectRequest{Id: f.projectID, Placement: hostdv1.Placement_PLACEMENT_WORK})
 	if msg := wantRefused(t, "place", err, codes.FailedPrecondition, hostservice.RuleProjectPlaceHasSession); !strings.Contains(msg, id) {
 		t.Fatalf("message = %s", msg)
+	}
+}
+
+// TestSessionFirstSession (C09 "Session lifecycle"): the opened message
+// of a project's first session sets first_session, for the login code
+// warning (S14-04-commands-and-endpoints, "Warning"), and the next
+// session's doesn't. An earlier start that failed before the guest
+// doesn't count. returns_work is false in each, until M4.7b.
+func TestSessionFirstSession(t *testing.T) {
+	f := newSessions(t, nil)
+	failed := "foo-20261021-1412-aaaa"
+	err := f.pf.db.Projects(t.Context(), func(tx *state.ProjectTx) error {
+		if err := tx.InsertSession(state.Session{ID: failed, ProjectID: f.projectID, Slot: "work", State: state.SessionStarting, Started: time.Now()}); err != nil {
+			return err
+		}
+		return tx.EndSession(failed, state.SessionEnd{Ended: time.Now(), FailureRule: hostservice.RuleSessionStartTimeout})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, false} {
+		stream, resp, err := f.open(t.Context(), t, sessionReq(f.openMsg()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := resp.GetOpened()
+		if o.GetFirstSession() != want || o.GetReturnsWork() {
+			t.Fatalf("session %d: opened %+v, want first_session %t and no returns_work", i+1, o, want)
+		}
+		<-f.guest.starts
+		recvSession(t, stream)
+		sendClientFrame(t, stream, inputHi)
+		recvSession(t, stream)
+		wantEnded(t, stream, o.GetSessionId())
 	}
 }

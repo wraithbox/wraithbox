@@ -49,9 +49,13 @@ against the adversary of T00-index.
   apart, so it enforces this per VM, and the projects that share a VM
   share their write grants (T11-shared-vm-grants). Gists, repository
   creation, forks and package publishing are denied, and no policy
-  allows them. Work returned over the host-guest socket lands only in
-  the session's own branch of its project's landing repository
-  (S08-workspace-and-git).
+  allows them. So is the repository administration API, for a
+  repository of the project set too: deploy keys, hooks, collaborators
+  and members, a transfer, a repository's deletion or visibility
+  change, and CI variables such as GitLab's `variables`
+  (S07-22-repo-administration). Work returned over the host-guest
+  socket lands only in the session's own branch, in the landing
+  repository of its project (S08-workspace-and-git).
 - **SEC07-dep-gate: Dependency gate.** Package downloads (npm, PyPI, Go modules,
   crates) are refused when the version is younger than a minimum age or
   has a known vulnerability at or above a severity threshold.

@@ -203,6 +203,25 @@ func TestResetBeforeLine(t *testing.T) {
 	}
 }
 
+// TestNotesAfterReset: a guest that clears the screen doesn't erase the
+// caller's notes, which come again after the reset and before the
+// `wraith box:` line (S05-01-agent-commands, "First run").
+func TestNotesAfterReset(t *testing.T) {
+	h := newHarness(t, allTTYs)
+	h.cfg.Notes = []string{"note one", "note two"}
+	h.start()
+	h.stream.serve(stdout("\x1b[2J\x1b[H"), failureFrame("guest-lost", "lost"))
+	h.wait(t)
+	cleared := h.e.index("stdout:", "\x1b[2J")
+	reset := h.e.index("stdout:", "\x1b[0m")
+	one := h.e.index("stderr:", "note one")
+	two := h.e.index("stderr:", "note two")
+	line := h.e.index("stderr:", "wraith box:")
+	if cleared == -1 || reset <= cleared || one <= reset || two <= one || line <= two {
+		t.Errorf("order of clear %d, reset %d, notes %d %d, line %d: %q", cleared, reset, one, two, line, h.e.all())
+	}
+}
+
 // TestDrain is S16-03-around-the-stream, "Input drain".
 func TestDrain(t *testing.T) {
 	t.Run("ends on the reply with ?", func(t *testing.T) {

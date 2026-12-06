@@ -21,6 +21,7 @@ import (
 	hostdv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/hostd/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guesttext"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostgit"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/paths"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/project"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/relay"
@@ -64,6 +65,11 @@ type Env struct {
 	DialShell func(ctx context.Context) (ShellHostd, error)
 	Terminal  func() (cfg relay.Config, stop func(), err error)
 	Lookup    func(name string) (string, bool)
+
+	// The rest is `wb claude`'s. DialSession connects to wb-hostd, and
+	// Host is the host the platform matrix checks --guest against.
+	DialSession func(ctx context.Context) (SessionHostd, error)
+	Host        platform.Host
 }
 
 // Run runs `wb project <args>` in dir, the directory of `-C` or the

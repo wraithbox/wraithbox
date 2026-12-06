@@ -477,6 +477,7 @@ func (s *socket) stream(msg egressmsg.NetdMessage, f *os.File) {
 	}
 	name, check := decideStream(s.vm.copy, s.vm.policy, msg, streamFacts{
 		socketType: isStream, generation: s.gen, open: len(s.streams), maxStreams: s.r.cfg.Caps.Streams,
+		held: s.vm.held,
 	})
 	if check != "" {
 		s.r.mu.Unlock()

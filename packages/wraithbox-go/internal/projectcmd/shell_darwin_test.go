@@ -8,7 +8,9 @@ import (
 	"log/slog"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
@@ -24,22 +26,32 @@ import (
 // shellCall is a ShellService.Shell call that answers the open with
 // opened, or with refused, then sends an exit status. With held set, it
 // closes waiting and answers nothing until the call's context ends.
-// signals are the signals the terminal delivers.
+// signals are the signals the terminal delivers. With silent set, it
+// never ends the stream after the open: it closes streaming, records a
+// hangup frame in hungUp, and answers nothing until the call's context
+// ends. hangupWait is the relay's HangupWait.
 type shellCall struct {
 	grpc.ClientStream
-	opened   *hostdv1.ShellOpened
-	refused  error
-	held     bool
-	waiting  chan struct{}
-	signals  chan tty.Signal
-	ctx      context.Context
-	open     *hostdv1.ShellOpen
-	received int
+	opened     *hostdv1.ShellOpened
+	refused    error
+	held       bool
+	waiting    chan struct{}
+	signals    chan tty.Signal
+	ctx        context.Context
+	open       *hostdv1.ShellOpen
+	received   int
+	silent     bool
+	streaming  chan struct{}
+	hungUp     atomic.Bool
+	hangupWait time.Duration
 }
 
 func (c *shellCall) Send(r *hostdv1.ShellRequest) error {
 	if o := r.GetOpen(); o != nil {
 		c.open = o
+	}
+	if r.GetFrame().GetHangup() != nil {
+		c.hungUp.Store(true)
 	}
 	return nil
 }
@@ -56,6 +68,10 @@ func (c *shellCall) Recv() (*hostdv1.ShellResponse, error) {
 		return nil, c.refused
 	case c.received == 1:
 		return &hostdv1.ShellResponse{Msg: &hostdv1.ShellResponse_Opened{Opened: c.opened}}, nil
+	case c.silent:
+		close(c.streaming)
+		<-c.ctx.Done()
+		return nil, status.FromContextError(c.ctx.Err()).Err()
 	case c.received == 2:
 		exit := &terminalv1.ServerFrame{Frame: &terminalv1.ServerFrame_Exit{Exit: &terminalv1.Exit{Status: &terminalv1.Exit_Code{Code: 3}}}}
 		return &hostdv1.ShellResponse{Msg: &hostdv1.ShellResponse_Frame{Frame: exit}}, nil
@@ -69,8 +85,15 @@ func (c *shellCall) CloseSend() error { return nil }
 // returns call.
 type shellHostd struct {
 	nopClose
-	call  *shellCall
-	calls int
+	call   *shellCall
+	calls  int
+	closed bool
+}
+
+// Close records that wb closed its connection.
+func (s *shellHostd) Close() error {
+	s.closed = true
+	return nil
 }
 
 func (s *shellHostd) Shell(ctx context.Context, _ ...grpc.CallOption) (grpc.BidiStreamingClient[hostdv1.ShellRequest, hostdv1.ShellResponse], error) {
@@ -100,6 +123,7 @@ func (h *harness) shell(dir string, call *shellCall, cs tty.Charset, termErr err
 			}
 			return relay.Config{
 				Charset: cs, Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Signals: call.signals,
+				HangupWait: call.hangupWait,
 			}, func() {}, nil
 		},
 		Lookup: func(name string) (string, bool) {
@@ -179,6 +203,43 @@ func TestShellSignalDuringOpen(t *testing.T) {
 	}
 	if !strings.Contains(h.log.String(), "a signal during the open dropped") {
 		t.Fatalf("log = %s", h.log.String())
+	}
+}
+
+// TestShellHangupWait is S05-02-exit-status-and-signals, "Hangup", with
+// a wb-hostd that never ends the stream after the hangup, as when a
+// guest that stopped reading holds it in a send (#859). wb sends the
+// hangup frame, waits the hangup wait, then cancels the call, closes
+// its connection to wb-hostd, logs the rule, and exits with 255.
+func TestShellHangupWait(t *testing.T) {
+	h := newHarness(t)
+	repo := newRepo(t, filepath.Join(h.root, "myrepo"), "first", "")
+	h.mustStart(repo)
+	call := opened()
+	call.silent, call.streaming, call.signals = true, make(chan struct{}), make(chan tty.Signal)
+	call.hangupWait = 50 * time.Millisecond
+	sent := make(chan time.Time, 1)
+	go func() {
+		<-call.streaming
+		sent <- time.Now()
+		call.signals <- tty.Hangup
+	}()
+	r := h.shell(repo, call, utf8Charset, nil)
+	waited := time.Since(<-sent)
+	if r.code != exitFailure || !call.hungUp.Load() {
+		t.Fatalf("exit %d, hangup sent %v; want 255 and a hangup\n%s", r.code, call.hungUp.Load(), r.stderr)
+	}
+	if waited < call.hangupWait {
+		t.Errorf("wb gave up after %s, before the wait of %s", waited, call.hangupWait)
+	}
+	if call.ctx.Err() == nil || !r.hostd.closed {
+		t.Errorf("call cancelled %v, connection closed %v; want both", call.ctx.Err() != nil, r.hostd.closed)
+	}
+	if !strings.Contains(h.log.String(), relay.RuleHangupDeadline) {
+		t.Errorf("log %s doesn't name %s", h.log.String(), relay.RuleHangupDeadline)
+	}
+	if !strings.Contains(r.stderr, "(rule "+relay.RuleHangupDeadline+")") {
+		t.Errorf("stderr %q doesn't name %s", r.stderr, relay.RuleHangupDeadline)
 	}
 }
 

@@ -5,8 +5,10 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,6 +30,9 @@ type fakeGuest struct {
 	// sendFails makes each Send fail after it records the frame. Set
 	// before the relay starts.
 	sendFails bool
+	// stalled: the guest stopped reading, so a send waits for the cancel,
+	// as one on gRPC flow control does.
+	stalled atomic.Bool
 }
 
 func (g *fakeGuest) Recv() (*guestv1.ShellResponse, error) {
@@ -40,6 +45,10 @@ func (g *fakeGuest) Recv() (*guestv1.ShellResponse, error) {
 }
 
 func (g *fakeGuest) Send(req *guestv1.ShellRequest) error {
+	if g.stalled.Load() {
+		<-g.cancelled
+		return status.Error(codes.Canceled, "context canceled")
+	}
 	g.sent <- req.GetFrame()
 	if g.sendFails {
 		return io.EOF
@@ -60,9 +69,16 @@ func (g *fakeGuest) end(err error) { g.frames <- guestRecv{err: err} }
 type fakeClient struct {
 	reqs chan *hostdv1.ShellRequest
 	sent chan *terminalv1.ServerFrame
+	// ctx is wb's stream's context, or nil for one that never ends.
+	ctx context.Context
 }
 
-func (c *fakeClient) Context() context.Context { return context.Background() }
+func (c *fakeClient) Context() context.Context {
+	if c.ctx == nil {
+		return context.Background()
+	}
+	return c.ctx
+}
 
 func (c *fakeClient) Recv() (*hostdv1.ShellRequest, error) {
 	req, ok := <-c.reqs
@@ -136,6 +152,12 @@ func (s *syncBuffer) String() string {
 // startRelay runs a relay of a bound shell with setup.
 func startRelay(t *testing.T, setup *terminalv1.Setup) *relayTest {
 	t.Helper()
+	return startRelayWith(context.Background(), t, setup)
+}
+
+// startRelayWith runs a relay whose wb stream has the context ctx.
+func startRelayWith(ctx context.Context, t *testing.T, setup *terminalv1.Setup) *relayTest {
+	t.Helper()
 	g := NewRegistry(&fakeKiller{}, nil)
 	t.Cleanup(g.Close)
 	rt := &relayTest{
@@ -143,7 +165,7 @@ func startRelay(t *testing.T, setup *terminalv1.Setup) *relayTest {
 			frames: make(chan guestRecv), sent: make(chan *terminalv1.ClientFrame, 16),
 			cancelled: make(chan struct{}),
 		},
-		client: &fakeClient{reqs: make(chan *hostdv1.ShellRequest), sent: make(chan *terminalv1.ServerFrame, 16)},
+		client: &fakeClient{reqs: make(chan *hostdv1.ShellRequest), sent: make(chan *terminalv1.ServerFrame, 16), ctx: ctx},
 		after:  &fakeAfter{hangup: make(chan time.Time, 1)},
 		down:   make(chan struct{}),
 		logs:   &syncBuffer{},
@@ -527,5 +549,42 @@ func TestRelayRefused(t *testing.T) {
 	}
 	if logs := rt.logs.String(); !strings.Contains(logs, `no such user`) || strings.Contains(logs, "\\u001b[31m") {
 		t.Fatalf("log = %s", logs)
+	}
+}
+
+// waitAsked waits until the relay asked for a wait of d.
+func (rt *relayTest) waitAsked(t *testing.T, d time.Duration) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); !slices.Contains(rt.after.waits(), d); {
+		if time.Now().After(deadline) {
+			t.Fatalf("the relay didn't start the wait of %s", d)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// TestRelayGuestStopsReading (C09 "Debug shells in V1-M2"): with a guest
+// that stopped reading, a send of wb's frame waits on flow control, so
+// wb's close shows only in its stream's context. The relay takes it as
+// the hangup, logs it, starts HangupWait, and past it cancels the
+// stream, which frees the send (SEC13-bounded-resources).
+func TestRelayGuestStopsReading(t *testing.T) {
+	ctx, closeClient := context.WithCancel(context.Background())
+	rt := startRelayWith(ctx, t, &terminalv1.Setup{})
+	rt.guest.stalled.Store(true)
+	rt.client.frame(&terminalv1.ClientFrame{Frame: &terminalv1.ClientFrame_Input{Input: []byte("ls\n")}})
+	closeClient()
+	rt.waitAsked(t, HangupWait)
+	if logs := rt.logs.String(); !strings.Contains(logs, `"rule":"shell-hangup"`) || !strings.Contains(logs, "wb's stream ended") {
+		t.Fatalf("log = %s", logs)
+	}
+	rt.after.hangup <- time.Time{}
+	if o := rt.outcome(t); o.Rule != RuleHangupTimeout {
+		t.Fatalf("Outcome = %+v", o)
+	}
+	select {
+	case <-rt.guest.cancelled:
+	default:
+		t.Fatal("the guest stream wasn't cancelled")
 	}
 }

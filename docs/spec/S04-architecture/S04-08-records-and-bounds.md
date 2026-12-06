@@ -73,16 +73,16 @@ Placeholder records carry a VM, a binding, and one placeholder that
 At a session start that needs a binding with a placeholder:
 
 1. `wb-hostd` asks `wb-proxyd` for the VM's placeholder on its control
-   channel.
+   channel (`PlaceholderRequest`).
 2. `wb-proxyd` fetches the binding, and generates a placeholder if the
    VM has none for it.
-3. `wb-proxyd` replies with a placeholder record on the same control
-   channel, not on the one-way accounting socket. The record has the
-   size limit and fixed format of the records above.
+3. `wb-proxyd` replies with a placeholder record (`PlaceholderRecord`)
+   on the same control channel, not on the one-way accounting socket.
+   The record has the size limit and fixed format of the records above.
+   Or it replies `PlaceholderUnavailable` with a rule (S09-05-credentials).
 4. The session start waits for that reply before `wb-guestd` starts
    `claude` (S06-08-projects-and-sessions, "Claude Code in the guest").
-   It waits as it does for a locked secret store
-   (S15-least-privilege).
+   It waits as it does for a locked secret store (S15-least-privilege).
 
 `wb-proxyd` also sends a record on the control channel for each
 placeholder it draws after a failed check.
@@ -90,8 +90,8 @@ placeholder it draws after a failed check.
 `wb-hostd` checks the form of each record before it keeps the
 placeholder or puts it in a guest's environment:
 
-- letters, digits and `-` only;
-- 32 to 256 characters;
+- a binding name, a known kind, and the placeholder form of
+  S09-05-credentials, "Checked when handed back";
 - at most 8 kept per binding per VM, with the oldest dropped past that.
 
 A record that fails the check is a malformed record. `wb-hostd` ends

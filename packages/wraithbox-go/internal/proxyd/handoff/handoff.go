@@ -273,6 +273,9 @@ type Config struct {
 	Wildcard WildcardRecorder
 	// Audit takes each refusal, or is nil.
 	Audit Audit
+	// Placeholders answers the placeholder messages. When it is nil the
+	// receiver refuses them and ends the control channel.
+	Placeholders Placeholders
 	// Log is the logger; nil means slog.Default(). Every record of a
 	// rule goes through internal/ratelog with LogWindow.
 	Log *slog.Logger

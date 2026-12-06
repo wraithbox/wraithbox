@@ -153,6 +153,17 @@ func (p *ProjectTx) LiveSessions(projectID string) ([]Session, error) {
 		ORDER BY started_unix, id`, projectID)
 }
 
+// ReachedGuest reports whether the project has a session other than
+// except that reached the guest: one with a VM generation, which a
+// session gets when it starts there. A failed start has none, so it
+// doesn't count.
+func (p *ProjectTx) ReachedGuest(projectID, except string) (bool, error) {
+	var n int
+	err := p.tx.QueryRowContext(p.ctx, `SELECT count(*) FROM sessions
+		WHERE project_id = ? AND id != ? AND generation IS NOT NULL`, projectID, except).Scan(&n)
+	return n > 0, err
+}
+
 // MoveSession moves a session to running or ending, and records the VM
 // generation it runs in when generation isn't 0. A move from a state it
 // doesn't start from is ErrSessionState.

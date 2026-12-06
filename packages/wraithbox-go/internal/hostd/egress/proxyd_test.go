@@ -761,8 +761,8 @@ func TestHandoffRefusedBeforeSend(t *testing.T) {
 }
 
 // TestControlMessageRefused: a message wb-hostd refuses, an ack or an
-// answer it didn't ask for, and a CA reply end wb-proxyd with
-// control-message-refused, and Serve stops.
+// answer it didn't ask for, and a kind with no handler yet (a CA reply)
+// end wb-proxyd with control-message-refused, and Serve stops.
 func TestControlMessageRefused(t *testing.T) {
 	tests := []struct {
 		name string

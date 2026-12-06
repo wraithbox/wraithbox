@@ -71,6 +71,32 @@ Spec: S07-09-placeholder-binding, "Bounds".
 
 Spec: S09-05-credentials, "Model credential".
 
+At the function level, `internal/proxyd/placeholder` covers the draws
+and the handed-back set with the store fake: `TestTwoVMs`,
+`TestRandomThroughout`, `TestShortCredential`, `TestChangedCredential`,
+`TestNineChangesLeaveEight`, `TestHandBackDiscards`,
+`TestHandBackOtherCredential`, `TestHandBackKeepsOwnDraws`,
+`TestHandBackWithoutCredential`, `TestHandBackDisjointSets`,
+`TestCheckAllEveryVM`, `TestCheckAllKeepsUnchecked`,
+`TestCheckAllFailedNewest` and `TestForget`.
+`internal/proxyd/modelcred` runs `wb-proxyd`'s control loop against a fake `wb-hostd` end and the store fake:
+`TestControlRecord`, `TestControlUnavailable`,
+`TestControlChangedCredential`, `TestControlHandBack`,
+`TestControlHandBackOtherCredential`, `TestControlHandBackLocked`,
+`TestControlCheckedAtOtherVM`, `TestControlStoredAfterHandBack`,
+`TestControlForgetAtStop` and `TestControlUnknownBinding`.
+`TestControlNoSecret` searches every message, log record, and event for
+the credentials and their HMACs, raw, in hex and in base64, and
+`TestValuesZeroed` sees each fetched value zeroed. `TestDrawFailed`,
+`TestDiscardWithoutDraw`, `TestValidSetNoHold` and
+`internal/proxyd/handoff`'s `TestPlaceholderHold` cover a failed draw,
+or a discard with no draw, holding the VM, and
+`TestPlaceholderUnknownBinding` a binding refused at once. `internal/egressmsg` checks the four placeholder messages
+(`TestDecodePlaceholderToProxyd`, `TestDecodePlaceholderToHostd`, and
+`FuzzControlMessage`), and `internal/agent/claude` the binding names and
+guest variables (`TestCredentialBindings`). The cases below run against
+a running `wb-proxyd` and `wb-hostd`.
+
 - Create two VMs with the same stored credential, and see two different
   placeholders, each with the credential's length and prefix.
 - Store a credential with a prefix outside the fixed pattern, and see a

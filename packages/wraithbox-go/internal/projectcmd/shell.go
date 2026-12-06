@@ -116,7 +116,10 @@ func RunShell(ctx context.Context, env Env, dir string, args []string) int {
 		return c.report(err)
 	}
 	fmt.Fprintln(env.Stderr, sh.Label())
-	cfg.Stream, cfg.ID, cfg.Log = stream, sh.ID, env.Log
+	// After SIGHUP the relay waits a bounded time for the last frame,
+	// then cancels the call, and the deferred Close closes the
+	// connection (S05-02-exit-status-and-signals, "Hangup").
+	cfg.Stream, cfg.ID, cfg.Log, cfg.Abort = stream, sh.ID, env.Log, cancel
 	return relay.Run(cfg)
 }
 
@@ -142,11 +145,11 @@ func watchOpen(cancel context.CancelFunc, sigs <-chan tty.Signal, log *slog.Logg
 			case tty.Interrupt, tty.Quit, tty.Terminate, tty.Hangup:
 				cancel()
 				if err := <-done; err != nil {
-					log.Info("wb shell: the open cancelled", "signal", s.String(), "err", err.Error())
+					log.Info("wb: the open cancelled", "signal", s.String(), "err", err.Error())
 				}
 				return s, nil
 			case tty.WindowChange, tty.TerminalStop, tty.Continue:
-				log.Info("wb shell: a signal during the open dropped", "signal", s.String())
+				log.Info("wb: a signal during the open dropped", "signal", s.String())
 			}
 		}
 	}

@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent/claude"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/appbundle"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/credset"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/storeitem"
@@ -181,6 +183,58 @@ func TestC05CredNameInvalid(t *testing.T) {
 		if _, ran := b.report(t); ran {
 			t.Errorf("%q: the helper ran", args)
 		}
+	}
+}
+
+// TestC05CredBindingUnknown: with internal/agent/claude's bindings, set
+// refuses a name the agent doesn't declare with exit 2 and
+// cred-binding-unknown, names the declared ones, logs the rule, and
+// reads nothing and starts no helper. Without an agent every set is
+// refused.
+func TestC05CredBindingUnknown(t *testing.T) {
+	for _, a := range []agent.Agent{claude.New(), nil} {
+		b := newBundle(t, control{Mode: "real"})
+		h := testEnv(t, b, errReader{t})
+		h.env.Agent = a
+		o := h.run(t, "set", "github")
+		if o.code != exitUsage || !strings.HasSuffix(o.lastLine(), "("+RuleBindingUnknown+")") {
+			t.Errorf("agent %v: exit %d, last line %q", a, o.code, o.lastLine())
+		}
+		for _, n := range declaredBindings(a) {
+			if !strings.Contains(o.stderr, n) {
+				t.Errorf("stderr %q doesn't name %s", o.stderr, n)
+			}
+		}
+		if !strings.Contains(o.log, `"rule":"`+RuleBindingUnknown+`"`) {
+			t.Errorf("log %s misses the rule", o.log)
+		}
+		if _, ran := b.report(t); ran {
+			t.Errorf("agent %v: the helper ran", a)
+		}
+	}
+}
+
+// TestC05CredBindingDeclared: set stores each binding
+// internal/agent/claude declares, and rm still takes a name no agent
+// declares, so a binding an older build declared can be removed.
+func TestC05CredBindingDeclared(t *testing.T) {
+	declared := declaredBindings(claude.New())
+	if !slices.Equal(declared, []string{"claude-oauth-token", "anthropic-api-key"}) {
+		t.Fatalf("claude declares %q", declared)
+	}
+	for _, name := range declared {
+		b := newBundle(t, control{Mode: "real"})
+		h := testEnv(t, b, strings.NewReader(secret))
+		h.env.Agent = claude.New()
+		if o := h.run(t, "set", name); o.code != exitOK {
+			t.Errorf("set %s: exit %d, stderr %q", name, o.code, o.stderr)
+		}
+	}
+	b := newBundle(t, control{Mode: "real", Seed: []string{"github"}})
+	h := testEnv(t, b, errReader{t})
+	h.env.Agent = claude.New()
+	if o := h.run(t, "rm", "github"); o.code != exitOK {
+		t.Errorf("rm github: exit %d, stderr %q", o.code, o.stderr)
 	}
 }
 

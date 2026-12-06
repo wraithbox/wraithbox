@@ -13,8 +13,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/credset"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guesttext"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform"
@@ -37,6 +39,9 @@ const (
 	// RuleNameInvalid: the binding name isn't 1 to 64 characters of a-z,
 	// 0-9 and - (S15-03-access-rules, "Declared access").
 	RuleNameInvalid = "cred-name-invalid"
+	// RuleBindingUnknown: wb cred set names a binding the agent doesn't
+	// declare (S15-06-binding-commands, "`wb cred`").
+	RuleBindingUnknown = "cred-binding-unknown"
 	// RuleNoBundle: wb doesn't run from an installed bundle, so it has no
 	// wb-credset to start.
 	RuleNoBundle = "cred-no-bundle"
@@ -80,6 +85,9 @@ type Env struct {
 	// Unavailable is set when wb's own path can't be found.
 	Unavailable error
 	Log         *slog.Logger
+	// Agent declares the bindings set accepts (CredentialBindings). wb's
+	// main passes internal/agent/claude's.
+	Agent agent.Agent
 }
 
 // command is one parsed `wb cred` command: the wb-credset operation and
@@ -93,12 +101,13 @@ const usageText = `Usage: wb cred set <binding>
        wb cred list
        wb cred rm <binding>
 
-A binding name is 1 to 64 characters of a-z, 0-9 and -.
+A binding name is 1 to 64 characters of a-z, 0-9 and -. set takes only
+a binding the agent declares, and a refusal names them.
 
 set reads the secret from a prompt that doesn't show it, or, when
 standard input isn't a terminal, from standard input to its end. One
-trailing newline is removed, so "echo token | wb cred set github" stores
-"token".
+trailing newline is removed, so "echo key | wb cred set anthropic-api-key"
+stores "key".
 `
 
 // Run runs `wb cred <args>` and returns the exit status.
@@ -135,11 +144,8 @@ func runCommand(ctx context.Context, env Env, c command) int {
 	if platform.HostSupport(env.Host.OS) != platform.V1 || env.Host.WSL {
 		return fail(env, RuleHostLater, "wb cred on this host is later in the platform matrix (S12-platforms), and runs on macOS hosts only", "")
 	}
-	if c.op != credset.OpList {
-		if _, ok := credset.BindingItem(c.binding); !ok {
-			fail(env, RuleNameInvalid, "the binding name isn't 1 to 64 characters of a-z, 0-9 and -", "")
-			return exitUsage
-		}
+	if !nameAccepted(env, c) {
+		return exitUsage
 	}
 	helper, err := helperPath(env)
 	if err != nil {
@@ -164,6 +170,47 @@ func runCommand(ctx context.Context, env Env, c command) int {
 	res := runHelper(ctx, env, helper, c, value)
 	recordAccess(ctx, env, c, res.rule())
 	return report(ctx, env, c, helper, res)
+}
+
+// nameAccepted checks the binding name of set and rm, and reports a
+// refusal. The name must be of the binding form, and set's must be one
+// the agent declares (S15-06-binding-commands, "`wb cred`"), so a value
+// can't go to a binding that nothing reads, such as a name with a typo.
+// rm takes any name of the form, so a binding an older build declared
+// can still be removed. Without an agent no name is declared, and every
+// set is refused.
+func nameAccepted(env Env, c command) bool {
+	if c.op == credset.OpList {
+		return true
+	}
+	if _, ok := credset.BindingItem(c.binding); !ok {
+		fail(env, RuleNameInvalid, "the binding name isn't 1 to 64 characters of a-z, 0-9 and -", "")
+		return false
+	}
+	if c.op != credset.OpWrite {
+		return true
+	}
+	declared := declaredBindings(env.Agent)
+	if slices.Contains(declared, c.binding) {
+		return true
+	}
+	env.Log.Info("wb cred: binding refused", "rule", RuleBindingUnknown, "decision", "refuse", "binding", c.binding)
+	fail(env, RuleBindingUnknown, fmt.Sprintf("no agent declares the binding %s. The declared bindings are: %s",
+		c.binding, strings.Join(declared, ", ")), "")
+	return false
+}
+
+// declaredBindings returns the binding names a declares, none when a is
+// nil.
+func declaredBindings(a agent.Agent) []string {
+	if a == nil {
+		return nil
+	}
+	var names []string
+	for _, b := range a.CredentialBindings() {
+		names = append(names, b.Binding)
+	}
+	return names
 }
 
 // recordAccess is the hook where the audit record of each `wb cred`
