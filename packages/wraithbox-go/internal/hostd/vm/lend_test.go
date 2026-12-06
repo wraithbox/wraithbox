@@ -116,8 +116,21 @@ func TestC11LendStopsIdleIsolatedCold(t *testing.T) {
 	if len(isolated) != 1 || !isolated[0].Closed() || len(isolated[0].Stops()) == 0 {
 		t.Errorf("the isolated VM's instance wasn't stopped and closed")
 	}
-	if len(ends) != 1 || !(<-ends).Cold {
-		t.Error("the isolated VM's run didn't end once, cold")
+	// OnEnded runs after the run's ended channel closes, so Lend can
+	// return before it is called: wait for the one end, then check no
+	// second end follows.
+	select {
+	case end := <-ends:
+		if !end.Cold {
+			t.Error("the isolated VM's run didn't end cold")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the isolated VM's run didn't end")
+	}
+	select {
+	case <-ends:
+		t.Error("the isolated VM's run ended twice")
+	case <-time.After(50 * time.Millisecond):
 	}
 	stopping := h.audit.Find("vm stop")
 	if len(stopping) != 1 || stopping[0].Fields().Rule != string(vm.RuleSlotLend) {
