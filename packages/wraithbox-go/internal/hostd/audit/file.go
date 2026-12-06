@@ -178,8 +178,10 @@ func (w *Writer) failSince(err error, failedItem *item) {
 	clear(w.unsynced)
 	w.unsynced = w.unsynced[:0]
 	w.cutTo(w.file.synced)
+	// Clip gives the queue an array of its own: dropWaiters compacts it
+	// in place, which must not change the list of failed records.
 	w.mu.Lock()
-	w.queue = append(items, w.queue...)
+	w.queue = append(slices.Clip(items), w.queue...)
 	w.unsyncedN = 0
 	w.mu.Unlock()
 	if failedItem != nil {

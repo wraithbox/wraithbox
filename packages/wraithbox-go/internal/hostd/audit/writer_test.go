@@ -188,10 +188,10 @@ func TestFailedWrite(t *testing.T) {
 }
 
 // TestFailedWriteThenSync: a failed write followed by a failed sync
-// writes each record once (S09-11-audit, "Failed writes"; I1015).
+// writes each record once (S09-11-audit, "Failed writes"; #1015).
 // Record A is written but not synced when the write of B fails. The
-// retry writes A and B, and the sync after it fails, so the writer
-// writes both once more.
+// retry writes A and B, then fails the sync before the stop record, so
+// the writer writes both once more.
 func TestFailedWriteThenSync(t *testing.T) {
 	h := newHarness(t, nil)
 	h.w.Record(VMStarting("work", 1, "vm-start", Resources{}))
@@ -208,15 +208,41 @@ func TestFailedWriteThenSync(t *testing.T) {
 	if n := h.faults.syncCount(); n < 2 {
 		t.Fatalf("%d syncs, want the failed one and one after it", n)
 	}
-	got := h.messages(start)
-	t.Logf("%q syncs=%d", got, h.faults.syncCount())
-	for _, msg := range []string{"vm start", "vm running"} {
-		if n := slices.Index(got, msg); n < 0 || slices.Contains(got[n+1:], msg) {
-			t.Errorf("records = %q, want %q exactly once", got, msg)
-		}
+	want := []string{
+		"vm start", "vm running", "vm stopped", "audit write failed",
+		"vm stopped", "vm stopped", "audit write failed",
 	}
-	if !slices.Contains(got, "audit write failed") {
-		t.Errorf("records = %q, want the failure's record", got)
+	if got := h.messages(start); !slices.Equal(got, want) {
+		t.Errorf("records = %q, want %q", got, want)
+	}
+}
+
+// TestFailedWriteOfWaiter: a failed write of a record a caller waits for,
+// behind five unsynced records, refuses the caller, drops its record,
+// and stops the VM of each record that failed (S09-11-audit, "Failed
+// writes"). The requeued records and the list of failed ones must not
+// share an array: dropping the waiter's record from the queue would
+// change the list, and a nil in it would panic the writer.
+func TestFailedWriteOfWaiter(t *testing.T) {
+	h := newHarness(t, nil)
+	for range 5 {
+		h.w.Record(VMRunning("work", 1, "vm-start"))
+	}
+	h.flush()
+	h.fault(func(f *faults) { f.write = []error{syscall.EIO} })
+	err := h.w.Write(t.Context(), ShellOpened("isolated", 1, "shell-open", Session{ID: "s1"}, nil))
+	if rule(err) != RuleWriteFailed {
+		t.Fatalf("Write = %v, want rule %q", err, RuleWriteFailed)
+	}
+	h.flush()
+	h.checkStops("isolated:audit-write-failed", "work:audit-write-failed")
+	h.advance(time.Second)
+	want := []string{
+		"vm running", "vm running", "vm running", "vm running", "vm running",
+		"vm stopped", "vm stopped", "audit write failed",
+	}
+	if got := h.messages(start); !slices.Equal(got, want) {
+		t.Errorf("records = %q, want %q", got, want)
 	}
 }
 
