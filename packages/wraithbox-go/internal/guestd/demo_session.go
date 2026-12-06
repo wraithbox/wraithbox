@@ -29,7 +29,7 @@ func (s *service) Session(stream grpc.BidiStreamingServer[guestv1.SessionRequest
 		return withRule(codes.InvalidArgument, shell.RuleStartInvalid)
 	}
 	a := shell.AgentStart{Name: st.GetAgent(), Args: st.GetArgs(), Env: st.GetAgentEnv()}
-	ad := &demoSessionStream{s: stream, first: &guestv1.ShellRequest{Msg: &guestv1.ShellRequest_Start{Start: &guestv1.ShellStart{
+	ad := &demoSessionStream{s: stream, id: st.GetSessionId(), first: &guestv1.ShellRequest{Msg: &guestv1.ShellRequest_Start{Start: &guestv1.ShellStart{
 		ShellId: st.GetSessionId(), User: st.GetUser(), Setup: st.GetSetup(),
 	}}}}
 	err = s.shells.Agent(ad, a)
@@ -47,12 +47,25 @@ func (s *service) Session(stream grpc.BidiStreamingServer[guestv1.SessionRequest
 type demoSessionStream struct {
 	s     grpc.BidiStreamingServer[guestv1.SessionRequest, guestv1.SessionResponse]
 	first *guestv1.ShellRequest
+	id    string
 }
 
 func (d *demoSessionStream) Context() context.Context { return d.s.Context() }
 
+// Send passes frames on, except the end: a session ends with a
+// SessionReport holding the exit, not an exit frame. A failure frame is
+// dropped, and the host sees the stream close without a report.
 func (d *demoSessionStream) Send(r *guestv1.ShellResponse) error {
-	return d.s.Send(&guestv1.SessionResponse{Msg: &guestv1.SessionResponse_Frame{Frame: r.GetFrame()}})
+	f := r.GetFrame()
+	if e := f.GetExit(); e != nil {
+		return d.s.Send(&guestv1.SessionResponse{Msg: &guestv1.SessionResponse_Report{Report: &guestv1.SessionReport{
+			SessionId: d.id, Exit: e, Wip: guestv1.WipResult_WIP_RESULT_NONE,
+		}}})
+	}
+	if f.GetFailure() != nil {
+		return nil
+	}
+	return d.s.Send(&guestv1.SessionResponse{Msg: &guestv1.SessionResponse_Frame{Frame: f}})
 }
 
 func (d *demoSessionStream) Recv() (*guestv1.ShellRequest, error) {
