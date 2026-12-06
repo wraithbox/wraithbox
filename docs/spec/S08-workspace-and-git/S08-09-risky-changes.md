@@ -36,6 +36,7 @@ tree:
 |---|---|
 | `executable` | a new executable, and an executable bit set or cleared |
 | `submodule` | a new or changed gitlink. Its object ID is shown whole and escaped. Only the cap on a detail cuts one (below), and that cap is longer than any git object ID |
+| `link` | a symbolic link added, deleted or given another target, and a path that a link replaces or that replaces a link, whatever the target (below) |
 | `link-target` | a symbolic link whose target leaves the repository or can't be resolved, changed or not (below) |
 | `collision` | a path that is the same file as another path of the tree on the host (below) |
 | `mode` | a file mode git doesn't write |
@@ -112,10 +113,17 @@ to `cfg/`:
   it, or gives it another target. With `.claude` a link to `x/cfg`, a new target for the
   link `x` is flagged `agent-config`.
 
-The flagger doesn't look below the target of a changed link for the
-names of rules. When the link `tools` is retargeted from `v1` to `v2`,
-`tools/Makefile` shows `v2/Makefile`, and the flagger doesn't flag
-`tools` for it (I989).
+Every added, deleted or retargeted link gets a `link` flag, whatever
+its target, and so does a path that a link replaces or that replaces a
+link. The files below its old and its new target show at its name,
+and a change of the link changes what each of them shows. When the link `tools`
+is retargeted from `v1` to `v2`, `tools/Makefile` shows `v2/Makefile`,
+and `tools` is flagged `link`. The flag names the link, not the files
+below it: the flagger doesn't look below the target of a changed link
+for the names of rules. Links are rare in most repositories. The flag
+adds little noise there ("How the list changes", I989). The flags
+above stay as well, so `.claude` retargeted is flagged `link` and
+`agent-config`.
 
 A link's target is resolved by its text. A target that is absolute,
 names a Windows drive or separator, climbs out of the repository with
@@ -175,8 +183,9 @@ used against it.
 #### What no limit takes away
 
 The flagger checks every change by its
-path and its modes alone: the problems of its path, the mode rules, the
-name rules, and the manifest rule at its own name. This has no budget
+path and its modes alone: the problems of its path, the mode rules
+(`link` among them), the name rules, and the manifest rule at its own
+name. This has no budget
 and needs none. It reads each byte of the changed paths a fixed number
 of times, so its cost is linear in the size of the changes. The caller
 caps the size of the changes it reads into a check, as part of I697.
@@ -269,7 +278,10 @@ with the limits of a check and with small ones.
 Another fuzz property compares the result with a slow model. The model
 resolves the links of the tree before and after the changes as a
 case-insensitive host does. A path that a rule names and that shows
-another file after the changes must have a flag of that rule.
+another file after the changes must have a flag of that rule. Where
+the rule names what the path resolves to below the first link that
+the path passes through, the `link` flag of a changed link that it
+passes through counts for that rule.
 
 The summary groups flags by rule. A project that often changes its CI
 or agent configuration gets many (X07-git-round-trip).

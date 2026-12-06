@@ -180,7 +180,8 @@ func TestLinkOnTheWay(t *testing.T) {
 	}
 }
 
-// A link that no target passes through gets no rule from the walk.
+// A link that no target passes through gets no rule from the walk, only
+// the flag of a changed link.
 func TestLinkNotOnTheWay(t *testing.T) {
 	in := Input{
 		Changes: []Change{relinked("x", "v1", "v2"), relinked("xy", "v1", "v2"), relinked("d/x", "v1", "v2")},
@@ -190,8 +191,8 @@ func TestLinkNotOnTheWay(t *testing.T) {
 		},
 		Read: selfRead,
 	}
-	if g, _ := bounded(t, in, defaultLimits); g != nil {
-		t.Errorf("flags %v, want none", g)
+	if g, _ := bounded(t, in, defaultLimits); without(g, RuleLink) != nil {
+		t.Errorf("flags %v, want only %s", g, RuleLink)
 	}
 }
 

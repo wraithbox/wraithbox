@@ -111,6 +111,33 @@ func modes(ch Change, add func(Rule, string)) {
 		// any git object ID.
 		add(RuleSubmodule, "gitlink "+ch.NewID)
 	}
+	if detail := linkChange(ch); detail != "" {
+		add(RuleLink, detail)
+	}
+}
+
+// linkChange returns how a change adds, deletes or retargets a
+// symbolic link, or "" when neither side is a link or the link is the
+// same. Every such change is flagged RuleLink whatever its target,
+// because the files below its old and its new target show at its name
+// (S08-09-risky-changes, "Symbolic links"). This needs only the modes
+// and IDs, so no limit takes the flag away.
+func linkChange(ch Change) string {
+	switch {
+	case !isLink(ch):
+		return ""
+	case ch.OldMode == ModeNone:
+		return "link added"
+	case ch.NewMode == ModeNone:
+		return "link deleted"
+	case ch.OldMode != ModeLink:
+		return "replaced by a link"
+	case ch.NewMode != ModeLink:
+		return "link replaced"
+	case ch.OldID != ch.NewID:
+		return "link retargeted"
+	}
+	return ""
 }
 
 // linkName is a rule and the detail of a link at a name the rule knows.

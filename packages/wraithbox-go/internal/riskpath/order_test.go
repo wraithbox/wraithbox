@@ -252,6 +252,7 @@ func TestLinkBudget(t *testing.T) {
 			{Path: "package.json", Rule: RulePackageScripts, Detail: linkNotFollowed},
 			{Path: ".claude", Rule: RuleAgentConfig, Detail: linkNotFollowed},
 			{Path: "sub/.GitHub", Rule: RuleCI, Detail: linkNotFollowed},
+			{Path: "ci", Rule: RuleLink, Detail: "link added"},
 			{Path: "ci", Rule: RuleLinkTarget, Detail: uncheckedLink},
 			{Path: "Src/a", Rule: RuleCollision, Detail: "directory Src is the same as src"},
 			{Rule: RuleUnchecked, Detail: fmt.Sprintf("the links cost more than %d steps", lim.linkSteps) + uncheckedLinks},
@@ -434,7 +435,7 @@ func TestLongNames(t *testing.T) {
 		over + "/Makefile": {RuleBuildEntry, RuleUnparseablePath},
 		"d/" + over:        {RuleUnparseablePath},
 		"d/x":              {RuleCollision},
-		"to":               {RuleLinkTarget},
+		"to":               {RuleLink, RuleLinkTarget},
 		over + "/.claude":  {RuleAgentConfig, RuleUnchecked},
 	}
 	for p, rules := range want {
