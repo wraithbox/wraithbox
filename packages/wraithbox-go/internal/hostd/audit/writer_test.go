@@ -187,6 +187,39 @@ func TestFailedWrite(t *testing.T) {
 	}
 }
 
+// TestFailedWriteThenSync: a failed write followed by a failed sync
+// writes each record once (S09-11-audit, "Failed writes"; I1015).
+// Record A is written but not synced when the write of B fails. The
+// retry writes A and B, and the sync after it fails, so the writer
+// writes both once more.
+func TestFailedWriteThenSync(t *testing.T) {
+	h := newHarness(t, nil)
+	h.w.Record(VMStarting("work", 1, "vm-start", Resources{}))
+	h.flush()
+	h.fault(func(f *faults) { f.write = []error{syscall.EIO} })
+	h.w.Record(VMRunning("work", 1, "vm-start"))
+	h.flush()
+	h.checkStops("work:audit-write-failed")
+
+	h.fault(func(f *faults) { f.sync = []error{syscall.EIO} })
+	h.advance(time.Second)
+	h.advance(time.Second)
+	h.advance(time.Second)
+	if n := h.faults.syncCount(); n < 2 {
+		t.Fatalf("%d syncs, want the failed one and one after it", n)
+	}
+	got := h.messages(start)
+	t.Logf("%q syncs=%d", got, h.faults.syncCount())
+	for _, msg := range []string{"vm start", "vm running"} {
+		if n := slices.Index(got, msg); n < 0 || slices.Contains(got[n+1:], msg) {
+			t.Errorf("records = %q, want %q exactly once", got, msg)
+		}
+	}
+	if !slices.Contains(got, "audit write failed") {
+		t.Errorf("records = %q, want the failure's record", got)
+	}
+}
+
 // checkRefused checks the rule CanStart and CanOpenSession refuse with,
 // "" for none.
 func checkRefused(t *testing.T, h *harness, start, session string) {

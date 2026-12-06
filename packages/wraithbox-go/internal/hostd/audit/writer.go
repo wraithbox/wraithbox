@@ -130,7 +130,7 @@ type Writer struct {
 	// nobody waits for it.
 	room chan struct{}
 	// unsyncedN is len(unsynced), kept under mu for Room: an unsynced
-	// record goes back to the queue when its sync fails.
+	// record goes back to the queue when a sync or a write fails.
 	unsyncedN int
 
 	wake  chan struct{}
@@ -340,7 +340,7 @@ func (w *Writer) enqueue(r Record, done chan error) *item {
 // Room returns a channel that is closed while the writer holds fewer
 // than Config.QueueCap records, queued or written but not yet synced, or
 // once the writer is closed. Unsynced records count because a failed
-// sync puts them back in the queue. The event
+// sync or write puts them back in the queue. The event
 // channel's receivers wait for it before each read, so a sender that
 // ignores its budget fills its own socket, not wb-hostd's memory
 // (S04-08-records-and-bounds, "Host work the guest can cause";
