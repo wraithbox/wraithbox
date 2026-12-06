@@ -61,9 +61,11 @@ func TestRoomCountsUnsynced(t *testing.T) {
 	h.fault(func(f *faults) { f.write = []error{syscall.EIO} })
 	h.w.Record(VMRunning("work", 1, "vm-start"))
 	h.flush()
-	// Queued: the record that failed, and the failure's own records.
-	if closedNow(h.w.Room()) || h.w.Queued() != 3 {
-		t.Fatalf("room with %d queued and one unsynced, under a cap of 4", h.w.Queued())
+	// Queued: the unsynced record, which the failed write put back in
+	// the queue (#1015), the record that failed, and the failure's own
+	// records.
+	if closedNow(h.w.Room()) || h.w.Queued() != 4 {
+		t.Fatalf("room with %d queued, under a cap of 4", h.w.Queued())
 	}
 	h.advance(time.Second)
 	if !closedNow(h.w.Room()) {
