@@ -172,8 +172,16 @@ func (w *Writer) failSync(err error) {
 // point would be written twice. Only a failed truncation leaves one
 // there: the record is then written again, because twice is better than
 // lost. failedItem is the record whose write failed, still at the head
-// of the queue, or nil for a failed sync.
+// of the queue, or nil for a failed sync. Once Close began, failClosing
+// handles it instead.
 func (w *Writer) failSince(err error, failedItem *item) {
+	w.mu.Lock()
+	closing := w.closed
+	w.mu.Unlock()
+	if closing {
+		w.failClosing(err, failedItem)
+		return
+	}
 	items := slices.Clone(w.unsynced)
 	clear(w.unsynced)
 	w.unsynced = w.unsynced[:0]
@@ -187,6 +195,25 @@ func (w *Writer) failSince(err error, failedItem *item) {
 	if failedItem != nil {
 		items = append(items, failedItem)
 	}
+	w.failed(err, items)
+}
+
+// failClosing handles a failed write or sync once Close began. No retry
+// follows, so a record cut from the file would be lost: the whole
+// records stay in the file, and none goes back to the queue
+// (S09-11-audit, "Failed writes"). A failed write cuts only the part of
+// a line it left, and a failed sync cuts nothing.
+func (w *Writer) failClosing(err error, failedItem *item) {
+	if failedItem != nil {
+		w.cutTo(w.file.off)
+		w.failed(err, []*item{failedItem})
+		return
+	}
+	items := slices.Clone(w.unsynced)
+	clear(w.unsynced)
+	w.unsynced = w.unsynced[:0]
+	w.setUnsynced()
+	w.file.close()
 	w.failed(err, items)
 }
 
