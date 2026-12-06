@@ -231,6 +231,18 @@ struct StartInterfaceTests {
         #expect(open.contains(other))
     }
 
+    @Test("a list of open descriptors cut short by its buffer is refused")
+    func openDescriptorsCutShort() throws {
+        let (fd, other) = try highDescriptor()
+        defer { closeAll([fd, other]) }
+        // The test process holds more than two descriptors.
+        let refusal = try #require(throws: StartupRefusal.self) {
+            try StartInterface.openDescriptors(capacity: 2)
+        }
+        #expect(refusal.rule == .descriptor)
+        #expect(refusal.detail.contains("cut short"))
+    }
+
     @Test("a lifeline made non-blocking waits for its writer instead of ending")
     func nonBlockingLifeline() async throws {
         let pipeEnds = try makePipe()

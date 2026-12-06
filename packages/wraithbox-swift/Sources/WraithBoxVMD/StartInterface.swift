@@ -87,8 +87,10 @@ public enum StartInterface {
     /// can't be read whole. The list doesn't depend on the descriptor
     /// limit: the Go runtime raises a spawner's soft limit and restores
     /// the lower one in its child, so a walk up to wb-vmd's limit would
-    /// miss a descriptor above it.
-    static func openDescriptors() throws(StartupRefusal) -> [Int32] {
+    /// miss a descriptor above it. `capacity`, the number of entries the
+    /// list is read into, is set only by a test; by default it holds more
+    /// than the kernel's estimate.
+    static func openDescriptors(capacity: Int? = nil) throws(StartupRefusal) -> [Int32] {
         let pid = getpid()
         let estimate = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
         guard estimate > 0 else {
@@ -97,8 +99,9 @@ public enum StartInterface {
         }
         let stride = MemoryLayout<proc_fdinfo>.stride
         // Room for more than the estimate, so a full buffer means the list
-        // was cut short.
-        var entries = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(estimate) / stride + 64)
+        // was cut short, its highest descriptors first.
+        var entries = [proc_fdinfo](
+            repeating: proc_fdinfo(), count: capacity ?? Int(estimate) / stride + 64)
         let size = entries.withUnsafeMutableBytes { bytes in
             proc_pidinfo(pid, PROC_PIDLISTFDS, 0, bytes.baseAddress, Int32(bytes.count))
         }
