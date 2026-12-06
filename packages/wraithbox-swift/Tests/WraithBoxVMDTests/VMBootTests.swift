@@ -199,6 +199,14 @@ final class WorkSlot {
     }
 }
 
+/// A descriptor passed to wb-vmd beyond its start interface.
+struct ExtraDescriptor {
+    /// The descriptor in the test process.
+    let source: Int32
+    /// The descriptor wb-vmd gets it as.
+    let target: Int32
+}
+
 /// wb-vmd started with the descriptors of its start interface
 /// (S04-11-vmd-start, "How `wb-vmd` is started").
 final class SpawnedDaemon: Sendable {
@@ -216,7 +224,12 @@ final class SpawnedDaemon: Sendable {
 
     /// Starts `binary` in `slot`. `provisioning`, the read end of the build
     /// password pipe, becomes descriptor 5, and the caller closes its own.
-    init(binary: String, slot: VMSlot = .work, provisioning: Int32? = nil) throws {
+    /// Each of `extra` is passed too, as its target descriptor, and the
+    /// caller closes its own copies.
+    init(
+        binary: String, slot: VMSlot = .work, provisioning: Int32? = nil,
+        extra: [ExtraDescriptor] = []
+    ) throws {
         directory = try TemporaryDirectory()
         socketPath = directory.path + "/vmd.sock"
         let listening = try listeningSocket(at: socketPath)
@@ -227,7 +240,7 @@ final class SpawnedDaemon: Sendable {
             [lifelinePipe.0, logPipe.1, listening, handoff.1] + [provisioning].compactMap { $0 }
         pid = try Self.spawn(
             binary, descriptors: passed,
-            environment: ["\(SlotResolution.variable)=\(slot.rawValue)"])
+            environment: ["\(SlotResolution.variable)=\(slot.rawValue)"], extra: extra)
         closeAll([lifelinePipe.0, logPipe.1, listening, handoff.1])
         lifeline.withLock { $0 = lifelinePipe.1 }
         handoffEnd = handoff.0
@@ -239,24 +252,32 @@ final class SpawnedDaemon: Sendable {
         thread.start()
     }
 
-    /// Spawns `binary` with no arguments, `environment`, and the given
-    /// descriptors as 0, 2, 3, 4 and 5. Nothing else is inherited.
+    /// Spawns `binary` with no arguments, `environment`, the given
+    /// descriptors as 0, 2, 3, 4 and 5, and each of `extra` as its target.
+    /// Nothing else is inherited.
     static func spawn(
-        _ binary: String, descriptors: [Int32], environment: [String] = ["WB_VMD_SLOT=work"]
+        _ binary: String, descriptors: [Int32], environment: [String] = ["WB_VMD_SLOT=work"],
+        extra: [ExtraDescriptor] = []
     ) throws -> pid_t {
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
         defer { posix_spawn_file_actions_destroy(&actions) }
-        // Copies above every target first, so that a dup2 onto 0 to 5
-        // never overwrites a source that a later dup2 still reads.
-        let sources = descriptors.map { fcntl($0, F_DUPFD_CLOEXEC, 64) }
+        // Copies above the start interface's targets first, so that a dup2
+        // onto 0 to 5 never overwrites a source that a later dup2 still
+        // reads. An extra target that is one of the copies is refused.
+        let sources = (descriptors + extra.map(\.source)).map { fcntl($0, F_DUPFD_CLOEXEC, 64) }
         defer {
             for fd in sources where fd >= 0 {
                 close(fd)
             }
         }
         try #require(!sources.contains(-1), "fcntl F_DUPFD: \(errno)")
-        for (fd, target) in zip(sources, InheritedDescriptor.allCases.map(\.rawValue)) {
+        let targets =
+            InheritedDescriptor.allCases.prefix(descriptors.count).map(\.rawValue)
+            + extra.map(\.target)
+        try #require(
+            Set(sources).isDisjoint(with: extra.map(\.target)), "a copy is an extra target")
+        for (fd, target) in zip(sources, targets) {
             posix_spawn_file_actions_adddup2(&actions, fd, target)
         }
         var attributes: posix_spawnattr_t?

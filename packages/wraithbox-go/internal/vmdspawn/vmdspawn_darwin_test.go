@@ -398,6 +398,42 @@ func TestSpawn(t *testing.T) {
 	}
 }
 
+// A descriptor the spawner holds without close-on-exec, as one inherited
+// from launchd or a shell, doesn't reach wb-vmd: Start marks it
+// close-on-exec first, and the fake checks from inside that 5 and up are
+// closed. wb-vmd refuses to start with one open (S04-11-vmd-start).
+func TestSpawnLeavesInheritedDescriptorBehind(t *testing.T) {
+	markRunnerDescriptors()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = r.Close(); _ = w.Close() }()
+	inherited, err := unix.Dup(int(r.Fd()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = unix.Close(inherited) }()
+	if flags, err := unix.FcntlInt(uintptr(inherited), unix.F_GETFD, 0); err != nil || flags&unix.FD_CLOEXEC != 0 {
+		t.Fatalf("fd %d: flags %#x, %v: want it open without close-on-exec", inherited, flags, err)
+	}
+	dir := runDir(t)
+	log := newLines()
+	p, err := vmdspawn.Start(t.Context(), config(t, dir, "work", own, log))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.Close() })
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	if _, err := p.Client.GetState(ctx, &vmdv1.GetStateRequest{}); err != nil {
+		t.Fatalf("GetState: %v; log: %s", err, log)
+	}
+	if flags, err := unix.FcntlInt(uintptr(inherited), unix.F_GETFD, 0); err != nil || flags&unix.FD_CLOEXEC == 0 {
+		t.Errorf("fd %d: flags %#x, %v: want close-on-exec", inherited, flags, err)
+	}
+}
+
 // A wb-vmd of another build version is refused by the version exchange:
 // no call reaches it, and VersionRefusal names the rule.
 func TestVersionMismatchRefused(t *testing.T) {

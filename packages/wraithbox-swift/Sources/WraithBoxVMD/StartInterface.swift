@@ -1,9 +1,10 @@
 // The start interface of wb-vmd (S04-11-vmd-start, "How `wb-vmd`
 // is started"): no arguments, and four inherited descriptors, five in the
 // build slot. wb-vmd checks them after it confines itself, and refuses to
-// run when one is missing or of another kind, so it never serves on a
-// descriptor its spawner didn't mean. Only the build slot may hold the
-// provisioning password pipe (SEC04-no-guest-secrets).
+// run when one is missing or of another kind, or when any descriptor
+// above them is open, so it never serves on a descriptor its spawner
+// didn't mean. Only the build slot may hold the provisioning password
+// pipe (SEC04-no-guest-secrets).
 import Darwin
 import Foundation
 import WraithBoxVM
@@ -61,12 +62,62 @@ public enum StartInterface {
 
     /// Checks every inherited descriptor of the slot. Descriptor 5 must be
     /// open in the build slot and closed in every other one, so no other
-    /// slot ever holds a password pipe (SEC04-no-guest-secrets).
+    /// slot ever holds a password pipe (SEC04-no-guest-secrets). Then no
+    /// descriptor above the slot's highest may be open.
     public static func checkDescriptors(slot: VMSlot) throws(StartupRefusal) {
         for descriptor in InheritedDescriptor.allCases where descriptor != .provisioning {
             try check(descriptor, fd: descriptor.rawValue)
         }
         try checkProvisioning(slot: slot, fd: InheritedDescriptor.provisioning.rawValue)
+        try checkNoneAbove(highestDescriptor(of: slot), limit: descriptorLimit())
+    }
+
+    /// The highest descriptor of the start interface in a slot: the
+    /// provisioning pipe in the build slot, the hand-off socket in every
+    /// other (S04-11-vmd-start, "How `wb-vmd` is started").
+    static func highestDescriptor(of slot: VMSlot) -> Int32 {
+        switch slot {
+        case .build: InheritedDescriptor.provisioning.rawValue
+        case .work, .isolated, .layer: InheritedDescriptor.handoff.rawValue
+        }
+    }
+
+    /// The highest descriptor limit the walk of checkNoneAbove goes up to.
+    /// A limit above it is refused, not walked in part.
+    static let maxDescriptorScan: rlim_t = 1 << 20
+
+    /// The descriptor limit (RLIMIT_NOFILE) the walk goes up to, or the
+    /// refusal when it can't be read or is over maxDescriptorScan.
+    static func descriptorLimit() throws(StartupRefusal) -> rlim_t {
+        var limit = rlimit()
+        guard getrlimit(RLIMIT_NOFILE, &limit) == 0 else {
+            throw StartupRefusal(
+                .descriptor,
+                "the descriptor limit can't be read: \(String(cString: strerror(errno)))")
+        }
+        guard limit.rlim_cur <= maxDescriptorScan else {
+            throw StartupRefusal(
+                .descriptor,
+                "the descriptor limit \(limit.rlim_cur) is over \(maxDescriptorScan)")
+        }
+        return limit.rlim_cur
+    }
+
+    /// Refuses any descriptor open above `highest`, up to `limit`. A
+    /// spawner bug that leaked another VM's packet transport would
+    /// otherwise leave this VM's process holding a packet path
+    /// (SEC12-least-privilege, SEC05-default-deny). wb-vmd refuses to start
+    /// rather than close it, so the bug shows.
+    static func checkNoneAbove(_ highest: Int32, limit: rlim_t) throws(StartupRefusal) {
+        var fd = highest + 1
+        while rlim_t(fd) < limit {
+            guard fcntl(fd, F_GETFD) == -1 else {
+                throw StartupRefusal(
+                    .descriptor,
+                    "fd \(fd) is open, above fd \(highest), the highest of the start interface")
+            }
+            fd += 1
+        }
     }
 
     /// The provisioning descriptor's check for a slot.

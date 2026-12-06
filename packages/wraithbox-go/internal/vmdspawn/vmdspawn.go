@@ -60,6 +60,10 @@ const (
 // buildSlot is the slot of wb-vmd-install, the one that gets descriptor 5.
 const buildSlot = "build"
 
+// RuleInheritedDescriptor names the decision to mark a descriptor the
+// spawner inherited close-on-exec before it starts wb-vmd.
+const RuleInheritedDescriptor = "inherited-descriptor"
+
 // slotPattern is the form of a slot: S04-04-vm-processes names work,
 // isolated, build and layer, and wb-vmd refuses any other.
 var slotPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -293,9 +297,13 @@ func listenFile(log *slog.Logger, path string) (*os.File, error) {
 
 // spawn starts wb-vmd with no arguments, the slot as its whole
 // environment, and the descriptors of its start interface, 5 only in the
-// build slot (SEC12-least-privilege, SEC08-proj-isolation). Go marks every other
-// descriptor close-on-exec, so wb-vmd inherits nothing else.
+// build slot (SEC12-least-privilege, SEC08-proj-isolation). Go opens its
+// own descriptors close-on-exec, and closeInherited marks the rest, so
+// wb-vmd inherits nothing else.
 func (p *Process) spawn(ctx context.Context, cfg *Config, d *descriptors) error {
+	if err := p.closeInherited(ctx, cfg.Slot); err != nil {
+		return err
+	}
 	// The lifeline, not ctx, ends wb-vmd, so that it stops its VM first.
 	cmd := exec.CommandContext(context.WithoutCancel(ctx), cfg.Program) //nolint:gosec // G204: the program is the installed bundle's wb-vmd, and it gets no arguments.
 	cmd.Args = []string{cfg.Program}
@@ -325,6 +333,24 @@ func (p *Process) spawn(ctx context.Context, cfg *Config, d *descriptors) error 
 	p.log.LogAttrs(ctx, slog.LevelInfo, "wb-vmd started",
 		slog.Int("pid", cmd.Process.Pid), slog.String("slot", cfg.Slot),
 		slog.String("program", cfg.Program), slog.String("socket", p.sock))
+	return nil
+}
+
+// closeInherited marks every descriptor of the spawner from 3 on
+// close-on-exec before a spawn. The spawner may have inherited one
+// without the flag from launchd or a shell, and wb-vmd refuses to start
+// with any descriptor above its start interface (S04-11-vmd-start, "How
+// `wb-vmd` is started"). A walk that fails fails the spawn.
+func (p *Process) closeInherited(ctx context.Context, slot string) error {
+	marked, err := fdchan.CloseOnExecFrom(3)
+	if err != nil {
+		return fmt.Errorf("vmdspawn: mark inherited descriptors close-on-exec: %w", err)
+	}
+	if marked > 0 {
+		p.log.LogAttrs(ctx, slog.LevelWarn, "descriptors closed on exec",
+			slog.String("rule", RuleInheritedDescriptor), slog.String("decision", "close-on-exec"),
+			slog.String("slot", slot), slog.Int("count", marked))
+	}
 	return nil
 }
 
