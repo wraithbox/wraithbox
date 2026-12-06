@@ -1,0 +1,75 @@
+---
+/**
+ * Slide 3 of the talk of 2026-12-07: the security model as a picture.
+ * The guest VM inside the host, the two things that cross its boundary
+ * (the host-guest socket and Ethernet frames), and where each SEC control
+ * sits. This is the design (SEC00-index, S04-architecture), not the state
+ * of main: slide 4 has that.
+ */
+---
+
+<svg class="viz" viewBox="0 0 960 400" role="img" aria-labelledby="ctl-title ctl-desc">
+	<title id="ctl-title">Where the controls sit</title>
+	<desc id="ctl-desc">
+		The host holds the guest VM. Only the host-guest socket and Ethernet frames cross the VM boundary. Frames go to wb-netd,
+		a userspace network stack, where only allowlisted names resolve, then to wb-proxyd, which adds the real credential in
+		place of a placeholder. Work comes back over the socket as a branch in a landing repository that the user reviews. The
+		host mounts nothing into the guest.
+	</desc>
+	<defs>
+		<marker id="ctl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 z" class="viz-arrowhead" />
+		</marker>
+	</defs>
+
+	<rect x="10" y="10" width="940" height="380" rx="20" class="viz-host" />
+	<text x="30" y="38" class="viz-kicker">Host: macOS</text>
+
+	<rect x="40" y="60" width="300" height="300" rx="18" class="viz-vm" />
+	<text x="58" y="86" class="viz-kicker viz-vm-label">Guest VM · separate kernel</text>
+	<rect x="70" y="110" width="240" height="70" rx="12" class="viz-agent" />
+	<text x="190" y="142" text-anchor="middle" class="viz-title">Claude Code</text>
+	<text x="190" y="164" text-anchor="middle" class="viz-note">sees placeholders, not secrets</text>
+	<rect x="70" y="200" width="240" height="56" rx="12" class="viz-box" />
+	<text x="190" y="225" text-anchor="middle" class="viz-label">wb-guestd</text>
+	<text x="190" y="244" text-anchor="middle" class="viz-note">the guest's half of the socket</text>
+	<text x="190" y="286" text-anchor="middle" class="viz-note">no host folders mounted in the guest,</text>
+	<text x="190" y="304" text-anchor="middle" class="viz-note">no guest disk mounted on the host</text>
+	<text x="190" y="336" text-anchor="middle" class="viz-sec">SEC01 · SEC02 · SEC15</text>
+
+	<!-- The socket: control and returned work. -->
+	<path d="M310,228 L470,228" class="viz-edge" marker-end="url(#ctl-arrow)" marker-start="url(#ctl-arrow)" />
+	<text x="406" y="218" text-anchor="middle" class="viz-note">host-guest socket</text>
+	<rect x="470" y="196" width="170" height="64" rx="12" class="viz-box" />
+	<text x="555" y="224" text-anchor="middle" class="viz-label">wb-hostd</text>
+	<text x="555" y="244" text-anchor="middle" class="viz-note">supervises, audits</text>
+	<path d="M640,228 L700,228" class="viz-edge" marker-end="url(#ctl-arrow)" />
+	<rect x="700" y="196" width="220" height="64" rx="12" class="viz-good" />
+	<text x="810" y="222" text-anchor="middle" class="viz-label">landing repository</text>
+	<text x="810" y="242" text-anchor="middle" class="viz-note">a branch you review and land</text>
+	<text x="810" y="282" text-anchor="middle" class="viz-sec">SEC06 · SEC03</text>
+
+	<!-- Frames: egress. -->
+	<path d="M340,322 L470,322" class="viz-edge" marker-end="url(#ctl-arrow)" />
+	<text x="406" y="312" text-anchor="middle" class="viz-note">Ethernet frames</text>
+	<rect x="470" y="290" width="170" height="64" rx="12" class="viz-box" />
+	<text x="555" y="317" text-anchor="middle" class="viz-label">wb-netd</text>
+	<text x="555" y="337" text-anchor="middle" class="viz-note">only allowlisted names</text>
+	<path d="M640,322 L700,322" class="viz-edge" marker-end="url(#ctl-arrow)" />
+	<rect x="700" y="290" width="150" height="64" rx="12" class="viz-box" />
+	<text x="775" y="317" text-anchor="middle" class="viz-label">wb-proxyd</text>
+	<text x="775" y="337" text-anchor="middle" class="viz-note">adds the credential</text>
+	<path d="M850,322 L930,322" class="viz-edge" marker-end="url(#ctl-arrow)" />
+	<text x="890" y="310" text-anchor="middle" class="viz-note">model API,</text>
+	<text x="890" y="346" text-anchor="middle" class="viz-note">GitHub, …</text>
+	<text x="660" y="378" text-anchor="middle" class="viz-sec">SEC05 default-deny egress · SEC04 no secrets in the guest</text>
+
+	<!-- Not shared. -->
+	<g transform="translate(470, 70)">
+		<rect width="450" height="96" rx="12" class="viz-asset" />
+		<text x="18" y="30" class="viz-label">Stays on the host, never shared</text>
+		<text x="18" y="56" class="viz-note">your home folder and repositories · keychain and tokens</text>
+		<text x="18" y="78" class="viz-note">the model credential · the network outside the allowlist</text>
+	</g>
+	<line x1="340" y1="60" x2="340" y2="360" class="viz-boundary" />
+</svg>

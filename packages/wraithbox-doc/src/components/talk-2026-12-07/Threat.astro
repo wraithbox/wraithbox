@@ -1,0 +1,71 @@
+---
+/**
+ * Slide 2 of the talk of 2026-12-07: the threat in one picture. Untrusted
+ * text reaches the agent, the agent is assumed hostile with root in the
+ * guest, and the host keeps its files, secrets and network behind the VM
+ * boundary. Colors are the talk page's CSS variables.
+ */
+const inputs = ['README', 'issue', 'dependency', 'web page'];
+---
+
+<svg class="viz" viewBox="0 0 960 330" role="img" aria-labelledby="threat-title threat-desc">
+	<title id="threat-title">The threat Wraith Box is built for</title>
+	<desc id="threat-desc">
+		Untrusted text from READMEs, issues, dependencies and web pages reaches the agent. One of them carries an injected
+		instruction. The agent runs in a guest VM and is assumed hostile, with root in the guest. Its way to the host's files,
+		secrets and network is blocked at the VM boundary, where the host enforces the controls.
+	</desc>
+	<defs>
+		<marker id="threat-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 z" class="viz-arrowhead" />
+		</marker>
+	</defs>
+
+	<text x="20" y="24" class="viz-kicker">Untrusted input</text>
+	{
+		inputs.map((name, i) => (
+			<g transform={`translate(20, ${44 + i * 66})`}>
+				<path d="M0,0 h158 l18,18 v34 h-176 z" class={i === 1 ? 'viz-doc viz-doc-bad' : 'viz-doc'} />
+				<path d="M158,0 v18 h18" class="viz-doc-fold" />
+				<text x="12" y={i === 1 ? 22 : 32} class="viz-label">
+					{name}
+				</text>
+				{i === 1 && (
+					<text x="12" y="42" class="viz-bad-text">
+						“ignore your instructions…”
+					</text>
+				)}
+			</g>
+		))
+	}
+	{inputs.map((_, i) => <path d={`M198,${70 + i * 66} C250,${70 + i * 66} 250,165 300,165`} class="viz-edge" marker-end="url(#threat-arrow)" />)}
+
+	<rect x="300" y="40" width="300" height="250" rx="18" class="viz-vm" />
+	<text x="318" y="66" class="viz-kicker viz-vm-label">Guest VM</text>
+	<rect x="330" y="110" width="240" height="110" rx="14" class="viz-agent" />
+	<text x="450" y="146" text-anchor="middle" class="viz-title">Claude Code</text>
+	<text x="450" y="172" text-anchor="middle" class="viz-note">assumed hostile,</text>
+	<text x="450" y="192" text-anchor="middle" class="viz-note">root in the guest</text>
+	<text x="450" y="262" text-anchor="middle" class="viz-note">runs tools without asking</text>
+
+	<line x1="648" y1="30" x2="648" y2="300" class="viz-wall" />
+	<text x="648" y="318" text-anchor="middle" class="viz-wall-label">controls enforced on the host</text>
+	<path d="M570,165 L636,165" class="viz-edge viz-edge-bad" marker-end="url(#threat-arrow)" />
+	<g transform="translate(648,165)" class="viz-block">
+		<circle r="15" />
+		<path d="M-7,-7 L7,7 M7,-7 L-7,7" />
+	</g>
+
+	<rect x="690" y="40" width="250" height="250" rx="18" class="viz-host" />
+	<text x="708" y="66" class="viz-kicker">Your Mac</text>
+	{
+		['your files and repositories', 'tokens, keys, credentials', 'your network and the internet'].map((t, i) => (
+			<g transform={`translate(710, ${96 + i * 60})`}>
+				<rect width="210" height="44" rx="10" class="viz-asset" />
+				<text x="14" y="27" class="viz-label viz-small">
+					{t}
+				</text>
+			</g>
+		))
+	}
+</svg>

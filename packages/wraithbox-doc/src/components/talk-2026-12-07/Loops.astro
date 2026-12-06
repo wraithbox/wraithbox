@@ -1,0 +1,77 @@
+---
+/**
+ * Slide 6 of the talk of 2026-12-07: how Wraith Box is built, as three
+ * nested loops. The form follows the inner, outer and memory loops of
+ * Anthropic's "Migrating our Messages API to Rust" (2026-11-25). The
+ * steps are from docs/agents/ (working, orchestration, campaigns, spikes,
+ * review briefs).
+ */
+type Step = { x: number; y: number; w: number; text: string; sub?: string; kind?: 'human' | 'agent' | 'check' };
+
+const inner: Step[] = [
+	{ x: 330, y: 262, w: 150, text: 'builder', sub: 'one issue, own worktree', kind: 'agent' },
+	{ x: 520, y: 262, w: 150, text: 'mise run ci', sub: 'the full local gate', kind: 'check' },
+	{ x: 520, y: 352, w: 150, text: 'reviewers', sub: 'code, and security', kind: 'agent' },
+	{ x: 330, y: 352, w: 150, text: 'findings', sub: 'back to the builder', kind: 'agent' },
+];
+const outer: Step[] = [
+	{ x: 150, y: 150, w: 170, text: 'spec or spike', sub: 'the design first', kind: 'human' },
+	{ x: 395, y: 150, w: 170, text: 'issues', sub: 'cut into a milestone', kind: 'agent' },
+	{ x: 640, y: 150, w: 170, text: 'wave or campaign', sub: 'up to 6 in parallel', kind: 'agent' },
+	{ x: 805, y: 300, w: 150, text: 'GitHub CI', sub: 'approved and green', kind: 'check' },
+	{ x: 640, y: 450, w: 170, text: 'review brief', sub: 'one page per decision', kind: 'agent' },
+	{ x: 395, y: 450, w: 170, text: 'maintainer', sub: 'approves each merge', kind: 'human' },
+	{ x: 150, y: 450, w: 170, text: 'main', sub: 'or a train branch', kind: 'check' },
+];
+const memory: Step[] = [
+	{ x: 250, y: 38, w: 210, text: 'findings, friction', sub: 'from reviews and reports', kind: 'agent' },
+	{ x: 500, y: 38, w: 210, text: 'follow-up issues', sub: 'zero defects: fix now', kind: 'agent' },
+	{ x: 750, y: 38, w: 210, text: 'rules agents read', sub: 'AGENTS.md, Vale, lint limits', kind: 'human' },
+];
+const all = [...inner, ...outer, ...memory];
+/** Arrowheads between the steps, clockwise: x, y and the direction in degrees. */
+const arrows: [number, number, number, string][] = [
+	[425, 262, 0, 'inner'], [520, 307, 90, 'inner'], [425, 352, 180, 'inner'], [330, 307, 270, 'inner'],
+	[272, 150, 0, 'outer'], [517, 150, 0, 'outer'], [805, 225, 90, 'outer'], [805, 395, 90, 'outer'],
+	[517, 450, 180, 'outer'], [272, 450, 180, 'outer'], [150, 300, 270, 'outer'],
+	[375, 38, 0, 'memory'], [625, 38, 0, 'memory'], [980, 290, 90, 'memory'], [500, 540, 180, 'memory'], [20, 290, 270, 'memory'],
+];
+---
+
+<svg class="viz loops" viewBox="0 0 1000 560" role="img" aria-labelledby="loops-title loops-desc">
+	<title id="loops-title">Three loops: inner, outer and memory</title>
+	<desc id="loops-desc">
+		Inner loop, minutes: a builder agent takes one issue in its own worktree, runs the full local CI gate, and code and
+		security reviewer agents send findings back until the pull request is approved. Outer loop, hours to days: a spec or a
+		spike answer comes first, then issues cut into a milestone, run by a wave or campaign of up to six builders, then GitHub
+		CI, a review brief, and the maintainer, who approves each merge into main or a train branch. Memory loop, weeks: review
+		findings and friction become follow-up issues and rules that every agent reads: AGENTS.md, Vale prose rules and lint
+		limits.
+	</desc>
+	<!-- The loops, clockwise. -->
+	<path d="M60,38 H940 Q980,38 980,78 V500 Q980,540 940,540 H60 Q20,540 20,500 V78 Q20,38 60,38 Z" class="loop loop-memory" />
+	<path d="M150,150 H805 V450 H150 Z" class="loop loop-outer" />
+	<path d="M330,262 H520 V352 H330 Z" class="loop loop-inner" />
+
+	<text x="40" y="530" class="loop-label loop-label-memory">Memory loop · weeks · why does it keep happening?</text>
+	<text x="70" y="300" class="loop-label loop-label-outer" transform="rotate(-90 70 300)" text-anchor="middle">Outer loop · hours to days</text>
+	<text x="425" y="312" text-anchor="middle" class="loop-label loop-label-inner">Inner loop</text>
+	<text x="425" y="330" text-anchor="middle" class="viz-note">minutes</text>
+
+	{arrows.map(([x, y, deg, loop]) => <path d="M-7,-7 L7,0 L-7,7 z" transform={`translate(${x},${y}) rotate(${deg})`} class={`loop-arrow loop-arrow-${loop}`} />)}
+	{
+		all.map((s) => (
+			<g transform={`translate(${s.x - s.w / 2}, ${s.y - 22})`} class={`step step-${s.kind ?? 'agent'}`}>
+				<rect width={s.w} height="44" rx="22" />
+				<text x={s.w / 2} y={s.sub ? 19 : 27} text-anchor="middle" class="step-text">
+					{s.text}
+				</text>
+				{s.sub && (
+					<text x={s.w / 2} y="35" text-anchor="middle" class="step-sub">
+						{s.sub}
+					</text>
+				)}
+			</g>
+		))
+	}
+</svg>

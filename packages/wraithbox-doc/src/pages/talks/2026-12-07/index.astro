@@ -14,7 +14,15 @@
  * asciinema-player plays them (a dependency in package.json, not a
  * vendored copy).
  */
+import { Image } from 'astro:assets';
 import Architecture from '../../../components/talk-2026-12-07/Architecture.astro';
+import Controls from '../../../components/talk-2026-12-07/Controls.astro';
+import Loops from '../../../components/talk-2026-12-07/Loops.astro';
+import Threat from '../../../components/talk-2026-12-07/Threat.astro';
+import Timeline from '../../../components/talk-2026-12-07/Timeline.astro';
+import hero from '../../../../design/wraith-box-header-medium.jpg';
+import logoDark from '../../../../design/icon-inverted.svg';
+import logoLight from '../../../../design/icon.svg';
 
 const asOf = '2026-12-06';
 const mainCommit = '261aa563';
@@ -121,17 +129,6 @@ const milestones: { name: string; closed: number; open: number; note: string }[]
 ];
 const maxTotal = Math.max(...milestones.map((m) => m.closed + m.open));
 
-/** The issues #714 is blocked by, on 2026-12-06. */
-const blockersOpen: { n: number; what: string; waits: string }[] = [
-	{ n: 513, what: 'Egress in a VM, with wb-netd and wb-proxyd', waits: '#889 to #893' },
-	{ n: 899, what: 'wb-hostd keeps the placeholder set and puts it in the session', waits: '#891' },
-	{ n: 908, what: 'wb-proxyd injects the model credential', waits: '#899, #253' },
-	{ n: 913, what: 'wb-guestd serves the Session RPC for the agent', waits: '' },
-	{ n: 938, what: 'A VM’s first system disk, a checked clone of a built image', waits: '#898, #907, #926' },
-	{ n: 943, what: 'The Claude Code layer, built in a VM', waits: '#937' },
-	{ n: 716, what: 'Host setup: the wbtest account with a model token', waits: 'the maintainer' },
-];
-const blockersClosed = [680, 894, 897, 901, 911, 914];
 ---
 
 <!doctype html>
@@ -168,52 +165,60 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 		</script>
 	</head>
 	<body>
+		<header class="deck-bar">
+			<a href="/" class="brand">
+				<img class="logo logo-dark" src={logoDark.src} alt="" width="28" height="28" />
+				<img class="logo logo-light" src={logoLight.src} alt="" width="28" height="28" />
+				<span>Wraith Box</span>
+			</a>
+			<span class="bar-talk">Team update · 2026-12-07</span>
+		</header>
 		<main id="deck">
 			<!-- 1 -->
 			<section class="slide title-slide" aria-labelledby="s1">
-				<p class="kicker">Team update, 2026-12-07</p>
-				<h1 id="s1">Wraith Box: where it stands</h1>
-				<p class="lead">What runs on <code>main</code> today, what doesn't yet, and how the work is organized.</p>
-				<p class="small">
-					Status and numbers as of {asOf}: <code>main</code> at <code>{mainCommit}</code> and GitHub issue state.
-					Slides at <a href="/talks/2026-12-07/">wraithbox.nl/talks/2026-12-07</a>.
-				</p>
-				<p class="small hint deck-only">Arrow keys or space to move. T switches light and dark.</p>
+				<div class="hero">
+					<Image
+						src={hero}
+						alt="A ghost shut in a glowing glass cage labeled 'Network egress filter: active', next to a 'Prompt injection prevented' sign, while an engineer with a tablet watches."
+						widths={[640, 1280]}
+						sizes="(min-width: 900px) 46vw, 100vw"
+						loading="eager"
+						class="hero-img"
+					/>
+					<div class="hero-text">
+						<p class="kicker">Team update · 2026-12-07</p>
+						<h1 id="s1">Wraith Box: where it stands</h1>
+						<p class="lead">What runs on <code>main</code> today, what doesn't yet, and how the work is organized.</p>
+						<p class="small">
+							Status and numbers as of {asOf}: <code>main</code> at <code>{mainCommit}</code> and GitHub issue state.
+							Slides at <a href="/talks/2026-12-07/">wraithbox.nl/talks/2026-12-07</a>.
+						</p>
+						<p class="small hint deck-only">Arrow keys or space to move. T switches light and dark.</p>
+					</div>
+				</div>
 			</section>
 
 			<!-- 2 -->
-			<section class="slide" aria-labelledby="s2">
+			<section class="slide wide" aria-labelledby="s2">
 				<h2 id="s2">What Wraith Box is, and the threat</h2>
 				<p class="lead"><code>wb claude</code> runs Claude Code inside an isolated VM. It takes the same arguments as <code>claude</code>.</p>
-				<ul>
+				<div class="viz-wrap"><Threat /></div>
+				<ul class="tight">
+					<li>An agent that runs tools without asking reads text anyone can write. One prompt injection can take it over.</li>
+					<li>So the design assumes a capable, possibly adversarial agent with root in the guest, and enforces every control that matters on the host.</li>
 					<li>First target: macOS guests on macOS hosts. Linux and Windows come later.</li>
-					<li>
-						An agent that runs tools without asking reads READMEs, issues, dependencies, and web pages. A prompt injection in any of
-						them can take over the agent.
-					</li>
-					<li>The design assumes the agent is capable and possibly adversarial, with full control of the guest, root included.</li>
-					<li>So every control that matters is enforced on the host, outside the guest.</li>
 				</ul>
 				<p class="source">Source: <a href="/spec/s03-requirements/">S03-requirements</a>, "Problem".</p>
 			</section>
 
 			<!-- 3 -->
-			<section class="slide" aria-labelledby="s3">
+			<section class="slide wide" aria-labelledby="s3">
 				<h2 id="s3">The security model, in brief</h2>
-				<ul>
-					<li><strong>Separate kernel.</strong> The agent runs in a hardware-virtualized guest (SEC01).</li>
-					<li><strong>No host mounts.</strong> The host shares none of its directories with the guest, and doesn't mount a disk the guest wrote (SEC02, SEC15).</li>
-					<li>
-						<strong>No secrets in the guest.</strong> The guest holds placeholders. A proxy on the host replaces them with the real
-						credential, the model credential included (SEC04).
-					</li>
-					<li>
-						<strong>Default-deny egress.</strong> Guest frames go to a userspace network stack on the host, <code>wb-netd</code>, and
-						allowed streams to a proxy, <code>wb-proxyd</code>. Only allowlisted names resolve (SEC05).
-					</li>
-					<li><strong>Scoped writes.</strong> Work comes back as a branch in a landing repository on the host. You review it and land it (SEC06, SEC03).</li>
-				</ul>
-				<p>Only the host-guest socket and Ethernet frames cross the VM boundary.</p>
+				<div class="viz-wrap"><Controls /></div>
+				<p>
+					Only the host-guest socket and Ethernet frames cross the VM boundary. The guest holds placeholders, and the proxy on the
+					host puts the real credential in. Work comes back as a branch you review.
+				</p>
 				<p class="source">
 					Source: <a href="/requirements/sec00-index/">SEC00-index</a>, <a href="/spec/s04-architecture/s04-00-architecture/">S04-architecture</a>. This is the design. The next slides say which
 					parts run.
@@ -273,138 +278,77 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 			</section>
 
 			<!-- 6 -->
-			<section class="slide" aria-labelledby="s6">
-				<h2 id="s6">How it's being built</h2>
-				<ul>
-					<li><strong>Specs first.</strong> The design is in <code>docs/</code>: specs, requirements, threats. Code and spec change in the same pull request.</li>
-					<li>
-						<strong>Spikes.</strong> An open question becomes a spike issue: throwaway code and a written answer. Work that depends on a
-						spike waits for its answer.
-					</li>
-					<li>
-						<strong>Agents build and review.</strong> A builder agent takes one issue to a pull request. A code reviewer, and a security
-						reviewer for security-sensitive code, review it. A coordinator relays between them.
-					</li>
-					<li>
-						<strong>Waves and campaigns.</strong> Up to six issues run in parallel as one wave. A campaign runs waves unattended within
-						an hours and dollar budget, and merges into a train branch.
-					</li>
-					<li><strong>The maintainer decides.</strong> Decisions come as one-page review briefs on this site. The maintainer approves each merge into <code>main</code>.</li>
+			<section class="slide wide" aria-labelledby="s6">
+				<h2 id="s6">How it's built: three loops</h2>
+				<div class="viz-wrap"><Loops /></div>
+				<ul class="legend loop-legend" aria-label="Legend">
+					<li><span class="key key-agent"></span> agents</li>
+					<li><span class="key key-check"></span> checks and branches</li>
+					<li><span class="key key-human"></span> the maintainer's part</li>
 				</ul>
-				<p class="source">Source: <code>docs/agents/</code> (orchestration, campaigns, spikes, review briefs).</p>
+				<p class="source">
+					The form follows the inner, outer and memory loops of Anthropic's{' '}
+					<a href="https://www.anthropic.com/research/migrating-api-to-rust">Migrating our Messages API to Rust</a>. The steps are
+					in <code>docs/agents/</code>: working, orchestration, campaigns, spikes and review briefs.
+				</p>
 			</section>
 
 			<!-- 7 -->
-			<section class="slide" aria-labelledby="s7">
-				<h2 id="s7">Numbers</h2>
-				<div class="table-wrap">
-					<table class="numbers">
-						<thead>
-							<tr><th scope="col">Measure</th><th scope="col">Value</th><th scope="col">Source</th></tr>
-						</thead>
-						<tbody>
-							<tr><td>Commits on <code>main</code></td><td>1,530 since 2026-10-03</td><td>git, {asOf}</td></tr>
-							<tr><td>Pull requests merged</td><td>390</td><td>GitHub, {asOf}</td></tr>
-							<tr><td>Issues closed / open</td><td>412 / 217</td><td>GitHub, {asOf}</td></tr>
-							<tr><td>Go lines: source / tests / generated</td><td>102,300 / 113,900 / 20,400</td><td><code>wc -l</code> on main, {asOf}</td></tr>
-							<tr><td>Swift lines: source / tests / generated</td><td>6,500 / 5,600 / 2,900</td><td><code>wc -l</code> on main, {asOf}</td></tr>
-							<tr><td>Spikes answered</td><td>30 of 37 (the open 7 are after V1)</td><td>X00-index, {asOf}</td></tr>
-							<tr><td>Review briefs / campaigns run</td><td>57 / 8</td><td>B00-index, W00-index, {asOf}</td></tr>
-							<tr><td>Agent time, first month</td><td>182 agent-hours in 705 subagents</td><td>R09, measured 2026-11-02</td></tr>
-							<tr><td>Tokens, first month</td><td>$3,294 at API list prices</td><td>R09, measured 2026-11-02</td></tr>
-						</tbody>
-					</table>
-				</div>
+			<section class="slide wide" aria-labelledby="s7">
+				<h2 id="s7">Ten weeks, in numbers</h2>
+				<ul class="stats" aria-label={`Totals, 2026-10-03 to ${asOf}`}>
+					<li><strong>1,533</strong> commits on <code>main</code></li>
+					<li><strong>391</strong> pull requests merged</li>
+					<li><strong>412</strong> issues closed, 217 open</li>
+					<li><strong>102k</strong> lines of Go, 114k of Go tests</li>
+					<li><strong>339</strong> agent-hours in 1,318 subagents</li>
+					<li><strong>≈ $5,900</strong> of tokens at API list prices</li>
+				</ul>
+				<div class="viz-wrap"><Timeline /></div>
+				<ul class="ms-strip" aria-label="Open milestones">
+					{
+						milestones
+							.filter((m) => m.open > 0)
+							.map((m) => (
+								<li>
+									<span class="ms-name">{m.name.replace(/^V1-/, '')}</span>
+									<span class="bar" aria-hidden="true">
+										<span class="bar-closed" style={`width:${(m.closed / (m.closed + m.open)) * 100}%`} />
+										<span class="bar-open" style={`width:${(m.open / (m.closed + m.open)) * 100}%`} />
+									</span>
+									<span class="num">
+										{m.closed} / {m.closed + m.open}
+									</span>
+								</li>
+							))
+					}
+				</ul>
 				<p class="source">
-					Line counts include comments and blank lines. R09's figures cover 2026-10-03 to 2026-11-01 only. This talk
-					doesn't refresh them. See <a href="/research/r09-v1-progress-and-quality/">R09-v1-progress-and-quality</a>.
+					Measured {asOf}. Weeks start on Monday. October's agent time and cost are R09's published figures, because Claude Code's
+					30-day cleanup deleted the transcripts. From 2026-11-05 they are measured again with R09's scripts. Cost is at API list
+					price, not what was paid on a subscription. Open milestones: issues closed of those filed, and V1-M5 and V1-M6 aren't cut
+					into issues yet. See <a href="/research/r09-v1-progress-and-quality/">R09-v1-progress-and-quality</a>.
 				</p>
 			</section>
 
 			<!-- 8 -->
-			<section class="slide" aria-labelledby="s8">
-				<h2 id="s8">Milestones</h2>
-				<div class="table-wrap">
-					<table class="milestones">
-						<thead>
-							<tr><th scope="col">Milestone</th><th scope="col">Closed / open</th><th scope="col" class="bar-col">Issues</th></tr>
-						</thead>
-						<tbody>
-							{
-								milestones.map((m) => (
-									<tr>
-										<th scope="row">
-											{m.name}{' '}
-											<span class="ms-note">{m.note}</span>
-										</th>
-										<td class="num">
-											{m.closed} / {m.open}
-										</td>
-										<td class="bar-col">
-											<span class="bar" aria-hidden="true">
-												<span class="bar-closed" style={`width:${(m.closed / maxTotal) * 100}%`} />
-												<span class="bar-open" style={`width:${(m.open / maxTotal) * 100}%`} />
-											</span>
-										</td>
-									</tr>
-								))
-							}
-						</tbody>
-					</table>
+			<section class="slide wide" aria-labelledby="s8">
+				<h2 id="s8">Demo 1: what runs on <code>main</code></h2>
+				<div class="player" data-cast="/talks/2026-12-07/main-shell.cast" data-poster="npt:0:10">
+					<noscript><p><a href="/talks/2026-12-07/main-shell.cast">main-shell.cast</a> (the player needs JavaScript)</p></noscript>
 				</div>
 				<p class="source">
-					Filled: closed. Hatched: open. GitHub milestones API, {asOf}, in the order of <a href="/versions/v1-initial/">V1-initial</a>. Counts are filed issues only. V1-M5 and V1-M6 aren't cut into issues yet.
-					Their totals grow when they are. The post-V1 milestone holds 28 more open issues.
+					<code>wb --help</code> and <code>wb vm</code>, then <code>wb shell</code> into a confined VM, then egress from the guest,
+					refused. Last, <code>wb claude</code>, refused too: <code>main</code> has no agent session in the guest yet
+					(<a href={gh(913)}>#913</a>). Recorded on <code>main</code> (<code>{mainCommit}</code>'s code) from the fixture VM bundle.
+					Lines starting with <code>#</code> are typed comments.
 				</p>
 			</section>
 
 			<!-- 9 -->
-			<section class="slide" aria-labelledby="s9">
-				<h2 id="s9">Before the first real <code>wb claude</code> prompt</h2>
-				<p>
-					<a href={gh(714)}>#714</a>: <code>wb claude</code> answers in a VM from a sealed image, with a real token held on the host.
-					It has 13 blockers: {blockersClosed.length} closed, {blockersOpen.length} open.
-				</p>
-				<div class="table-wrap">
-					<table>
-						<thead>
-							<tr><th scope="col">Open blocker</th><th scope="col">What</th><th scope="col">Waits on</th></tr>
-						</thead>
-						<tbody>
-							{
-								blockersOpen.map((b) => (
-									<tr>
-										<td><a href={gh(b.n)}>#{b.n}</a></td>
-										<td>{b.what}</td>
-										<td>{b.waits}</td>
-									</tr>
-								))
-							}
-						</tbody>
-					</table>
-				</div>
-				<p class="source">
-					Closed: {blockersClosed.map((n) => `#${n}`).join(', ')}. GitHub <code>blockedBy</code> of #714, {asOf}. No date: the
-					image build on a VM and a host setup on the maintainer's Mac are still open.
-				</p>
-			</section>
-
-			<!-- 10 -->
-			<section class="slide wide" aria-labelledby="s10">
-				<h2 id="s10">Demo 1: what runs on <code>main</code></h2>
-				<p>
-					<code>wb vm</code>, then <code>wb shell</code> into a confined VM, then egress from the guest, refused. Last, <code>wb claude</code>,
-					refused too: <code>main</code> has no agent session in the guest yet (<a href={gh(913)}>#913</a>).
-				</p>
-				<div class="player" data-cast="/talks/2026-12-07/main-shell.cast">
-					<noscript><p><a href="/talks/2026-12-07/main-shell.cast">main-shell.cast</a> (the player needs JavaScript)</p></noscript>
-				</div>
-				<p class="source">Recorded on <code>main</code>, on the maintainer's Mac, from the fixture VM bundle.</p>
-			</section>
-
-			<!-- 11 -->
-			<section class="slide wide" aria-labelledby="s11">
-				<h2 id="s11">Demo 2: a throwaway branch</h2>
+			<section class="slide wide" aria-labelledby="s9">
+				<h2 id="s9">Demo 2: <code>wb claude</code> on a throwaway branch</h2>
+				<div class="demo-grid">
 				<div class="warning" role="note">
 					<p>
 						<strong>This branch takes shortcuts that <code>main</code> does not allow. It will never merge.</strong>
@@ -412,7 +356,7 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 					<ul>
 						<li>Claude Code is installed by hand into a test VM image, not by the image build of V1-M7.</li>
 						<li>
-							The agent session in the guest is an adapter over the <code>wb shell</code> code, not the Session service of
+							The agent session in the guest is an adapter over the <code>wb shell</code> code, not the Session service of{' '}
 							<a href={gh(913)}>#913</a>. Claude starts in the guest user's home folder, not in a checkout of the project.
 						</li>
 						<li>
@@ -427,8 +371,9 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 						</li>
 					</ul>
 				</div>
-				<div class="player" data-cast="/talks/2026-12-07/demo-claude.cast">
+				<div class="player" data-cast="/talks/2026-12-07/demo-claude.cast" data-poster="npt:0:40">
 					<noscript><p><a href="/talks/2026-12-07/demo-claude.cast">demo-claude.cast</a> (the player needs JavaScript)</p></noscript>
+				</div>
 				</div>
 				<p class="source">
 					It shows what a user sees. It doesn't show how <code>main</code> gets there. One control from <code>main</code> fired while
@@ -436,26 +381,11 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 				</p>
 			</section>
 
-			<!-- 12 -->
-			<section class="slide" aria-labelledby="s12">
-				<h2 id="s12">Next steps: your view</h2>
-				<p>The maintainer decides the order after hearing your feedback. Treat these as open questions.</p>
-				<ul>
-					<li>
-						The current order is the network floor (V1-M3), then the image build (V1-M7), then <code>wb claude</code> end to end
-						(V1-M4). Should the first real prompt come sooner?
-					</li>
-					<li>Which of the <a href="/limits/">V1 limits</a> would keep you from using it?</li>
-					<li>What would you want to see working before you try it on your own repository?</li>
-					<li>Which parts of the way the project is built would you want to see in more detail?</li>
-				</ul>
-				<p class="source">Slides: <a href="/talks/2026-12-07/">wraithbox.nl/talks/2026-12-07</a>. Design: <a href="/design/">wraithbox.nl/design</a>.</p>
-			</section>
 		</main>
 
 		<nav class="controls deck-only" aria-label="Slides">
 			<button type="button" id="prev" aria-label="Previous slide">‹</button>
-			<span id="counter" aria-live="polite">1 / 12</span>
+			<span id="counter" aria-live="polite">1 / 9</span>
 			<button type="button" id="next" aria-label="Next slide">›</button>
 		</nav>
 
@@ -475,10 +405,12 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 				if (el.dataset.mounted === 'yes' || !el.dataset.cast) return;
 				el.dataset.mounted = 'yes';
 				AsciinemaPlayer.create(el.dataset.cast, el, {
-					fit: 'width',
-					idleTimeLimit: 2,
+					// In deck mode the player fills what the slide leaves free.
+					fit: root.classList.contains('deck') ? 'both' : 'width',
+					idleTimeLimit: 4,
 					terminalFontSize: 'medium',
 					preload: true,
+					poster: el.dataset.poster,
 				});
 			}
 
@@ -986,7 +918,16 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 				justify-content: flex-start;
 			}
 			html.deck .slide.wide .player {
-				max-width: min(100%, 120vh);
+				flex: 1 1 auto;
+				min-height: 0;
+				width: 100%;
+			}
+			html.deck .demo-grid {
+				flex: 1 1 auto;
+				min-height: 0;
+			}
+			html.deck .demo-grid .player {
+				height: 100%;
 			}
 			html.deck .arch-wrap {
 				flex: 1 1 auto;
@@ -1028,6 +969,451 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 				line-height: 1;
 				padding: 0.2em 0.6em;
 				cursor: pointer;
+			}
+			/* The docs site's look (src/styles/custom.css): its header bar and
+			   logo, the spectral green accent, 16px cards. */
+			:root {
+				--accent: #4cc79a;
+				--accent-high: #a6f0cf;
+				--accent-low: #213a31;
+				--bar-bg: #2e2e32;
+				--bad: #ff7b7b;
+				--bad-low: #3d2226;
+			}
+			:root[data-theme='light'] {
+				--accent: #2e9470;
+				--accent-high: #17694d;
+				--accent-low: #e5f5ee;
+				--bar-bg: #ffffff;
+				--bad: #c01c28;
+				--bad-low: #fbe3e4;
+			}
+			.deck-bar {
+				display: flex;
+				align-items: center;
+				gap: 1rem;
+				padding: 0.55rem 1.2rem;
+				background: var(--bar-bg);
+				border-bottom: 1px solid var(--rule);
+				font-size: 0.85rem;
+				color: var(--fg-2);
+			}
+			html.deck .deck-bar {
+				position: fixed;
+				top: 0;
+				left: 0;
+				right: 0;
+				z-index: 2;
+			}
+			.brand {
+				display: flex;
+				align-items: center;
+				gap: 0.55rem;
+				color: var(--heading);
+				font-weight: 600;
+				font-size: 1.05rem;
+				text-decoration: none;
+			}
+			.logo {
+				width: 1.6rem;
+				height: 1.6rem;
+			}
+			.logo-light,
+			:root[data-theme='light'] .logo-dark {
+				display: none;
+			}
+			:root[data-theme='light'] .logo-light {
+				display: inline;
+			}
+			.bar-talk {
+				margin-left: auto;
+			}
+			html.deck .slide {
+				padding-top: calc(5vh + 2.6rem);
+			}
+			h2 {
+				display: flex;
+				align-items: center;
+				gap: 0.5em;
+			}
+			h2::before {
+				content: '';
+				flex: none;
+				width: 0.3em;
+				height: 1em;
+				border-radius: 0.15em;
+				background: var(--accent);
+			}
+			.kicker {
+				color: var(--accent-high);
+			}
+			code {
+				border-radius: var(--wb-radius-sm, 6px);
+			}
+
+			/* Slide 1: the hero image from the landing page. */
+			.hero {
+				display: grid;
+				gap: 2rem;
+				align-items: center;
+			}
+			.hero-img {
+				width: 100%;
+				height: auto;
+				border-radius: 16px;
+				border: 1px solid var(--rule);
+				box-shadow: 0 0 3rem color-mix(in srgb, var(--accent) 25%, transparent);
+			}
+			@media (min-width: 900px) {
+				.hero {
+					grid-template-columns: 1.1fr 1fr;
+				}
+			}
+			html.deck .title-slide {
+				max-width: 86rem;
+			}
+
+			/* Cards: the warning and the stats. */
+			.warning {
+				border-radius: 16px;
+				border: 1px solid var(--warn-border);
+				border-left-width: 0.35rem;
+			}
+			.stats {
+				list-style: none;
+				padding: 0;
+				margin: 0 0 0.6rem;
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+				gap: 0.5rem;
+				font-size: 0.78rem;
+				color: var(--fg-2);
+			}
+			.stats li {
+				margin: 0;
+				padding: 0.45rem 0.7rem;
+				background: var(--card);
+				border: 1px solid var(--rule);
+				border-radius: 12px;
+			}
+			.stats strong {
+				display: block;
+				font-size: 1.35rem;
+				color: var(--accent-high);
+			}
+			ul.tight li {
+				margin: 0.2em 0;
+			}
+			.ms-strip {
+				list-style: none;
+				padding: 0;
+				margin: 0.4rem 0 0;
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+				gap: 0.2rem 1.4rem;
+				font-size: 0.72rem;
+			}
+			.ms-strip li {
+				display: grid;
+				grid-template-columns: 9.5rem 1fr 3.2rem;
+				align-items: center;
+				gap: 0.5rem;
+				margin: 0;
+			}
+			.ms-strip .bar {
+				margin: 0;
+			}
+			.ms-strip .num {
+				text-align: right;
+				color: var(--fg-2);
+			}
+			.demo-grid {
+				display: grid;
+				gap: 1rem;
+			}
+			@media (min-width: 900px) {
+				.demo-grid {
+					grid-template-columns: minmax(16rem, 1fr) 2.6fr;
+					align-items: start;
+				}
+				.demo-grid .warning {
+					font-size: 0.72rem;
+					margin: 0;
+				}
+			}
+
+			/* The slide visuals (Threat, Controls, Loops, Timeline). */
+			.viz-wrap {
+				overflow-x: auto;
+				margin: 0.4rem 0 0.6rem;
+			}
+			html.deck .viz-wrap {
+				flex: 1 1 auto;
+				min-height: 0;
+				display: flex;
+				justify-content: center;
+			}
+			.viz {
+				display: block;
+				width: 100%;
+				min-width: 34rem;
+				height: auto;
+				font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+				font-size: 15px;
+			}
+			html.deck .viz {
+				max-height: 100%;
+				width: auto;
+				max-width: 100%;
+				min-width: 0;
+			}
+			.viz-label {
+				fill: var(--heading);
+				font-weight: 600;
+			}
+			.viz-small {
+				font-size: 13px;
+			}
+			.viz-title {
+				fill: var(--heading);
+				font-weight: 700;
+				font-size: 18px;
+			}
+			.viz-note {
+				fill: var(--fg-2);
+				font-size: 12.5px;
+			}
+			.viz-kicker {
+				fill: var(--fg-2);
+				font-size: 12px;
+				font-weight: 700;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+			}
+			.viz-sec {
+				fill: var(--accent-high);
+				font-size: 12px;
+				font-weight: 600;
+			}
+			.viz-doc {
+				fill: var(--card);
+				stroke: var(--box-stroke);
+				stroke-width: 1.2;
+			}
+			.viz-doc-bad {
+				fill: var(--bad-low);
+				stroke: var(--bad);
+				stroke-width: 2;
+			}
+			.viz-doc-fold {
+				fill: none;
+				stroke: var(--box-stroke);
+				stroke-width: 1.2;
+			}
+			.viz-bad-text {
+				fill: var(--bad);
+				font-size: 12.5px;
+				font-style: italic;
+			}
+			.viz-edge {
+				fill: none;
+				stroke: var(--edge);
+				stroke-width: 1.5;
+			}
+			.viz-edge-bad {
+				stroke: var(--bad);
+				stroke-width: 2;
+			}
+			.viz-arrowhead {
+				fill: var(--edge);
+			}
+			.viz-vm {
+				fill: color-mix(in srgb, var(--accent-low) 55%, var(--bg));
+				stroke: var(--boundary);
+				stroke-width: 2;
+				stroke-dasharray: 7 5;
+			}
+			.viz-vm-label {
+				fill: var(--boundary);
+			}
+			.viz-agent {
+				fill: var(--box-fill);
+				stroke: var(--accent);
+				stroke-width: 2;
+			}
+			.viz-box {
+				fill: var(--box-fill);
+				stroke: var(--box-stroke);
+				stroke-width: 1.5;
+			}
+			.viz-good {
+				fill: var(--accent-low);
+				stroke: var(--accent);
+				stroke-width: 1.5;
+			}
+			.viz-host {
+				fill: var(--card);
+				stroke: var(--rule);
+				stroke-width: 1.5;
+			}
+			.viz-asset {
+				fill: var(--bg);
+				stroke: var(--rule);
+				stroke-width: 1.5;
+			}
+			.viz-wall {
+				stroke: var(--accent);
+				stroke-width: 6;
+				stroke-linecap: round;
+			}
+			.viz-wall-label {
+				fill: var(--accent-high);
+				font-size: 12.5px;
+				font-weight: 600;
+			}
+			.viz-block circle {
+				fill: var(--bad);
+			}
+			.viz-block path {
+				stroke: var(--bg);
+				stroke-width: 3;
+				stroke-linecap: round;
+			}
+			.viz-boundary {
+				display: none;
+			}
+
+			/* Slide 6: the loops. */
+			.loop {
+				fill: none;
+				stroke-width: 2.5;
+			}
+			.loop-memory {
+				stroke: var(--built-stroke);
+				stroke-dasharray: 2 6;
+				stroke-linecap: round;
+			}
+			.loop-outer {
+				stroke: var(--part-stroke);
+			}
+			.loop-inner {
+				stroke: var(--accent);
+			}
+			.loop-arrow-memory {
+				fill: var(--built-stroke);
+			}
+			.loop-arrow-outer {
+				fill: var(--part-stroke);
+			}
+			.loop-arrow-inner {
+				fill: var(--accent);
+			}
+			.loop-label {
+				font-size: 14px;
+				font-weight: 700;
+			}
+			.loop-label-memory {
+				fill: var(--built-stroke);
+			}
+			.loop-label-outer {
+				fill: var(--part-stroke);
+			}
+			.loop-label-inner {
+				fill: var(--accent-high);
+			}
+			.step rect {
+				fill: var(--box-fill);
+				stroke-width: 1.5;
+			}
+			.step-agent rect {
+				stroke: var(--accent);
+			}
+			.step-check rect {
+				stroke: var(--box-stroke);
+				stroke-dasharray: 4 3;
+			}
+			.step-human rect {
+				fill: var(--built-fill);
+				stroke: var(--built-stroke);
+			}
+			.step-text {
+				fill: var(--heading);
+				font-weight: 600;
+				font-size: 14px;
+			}
+			.step-sub {
+				fill: var(--fg-2);
+				font-size: 11px;
+			}
+			.key {
+				display: inline-block;
+				width: 1.6em;
+				height: 0.9em;
+				border-radius: 0.45em;
+				border: 1.5px solid var(--accent);
+				background: var(--box-fill);
+				vertical-align: middle;
+			}
+			.key-check {
+				border: 1.5px dashed var(--box-stroke);
+			}
+			.key-human {
+				border-color: var(--built-stroke);
+				background: var(--built-fill);
+			}
+
+			/* Slide 7: the timeline. */
+			.tl-grid {
+				stroke: var(--rule);
+				stroke-width: 1;
+			}
+			.tl-axis {
+				stroke: var(--edge);
+				stroke-width: 1.5;
+			}
+			.tl-bar {
+				fill: var(--accent);
+			}
+			.tl-bar-r09 {
+				fill: color-mix(in srgb, var(--accent) 55%, var(--bg));
+			}
+			.tl-bar-partial {
+				fill: url(#tl-hatch);
+				stroke: var(--accent);
+				stroke-width: 1.5;
+			}
+			.tl-bar-bg {
+				fill: var(--accent-low);
+			}
+			.tl-hatch-line {
+				stroke: var(--accent);
+				stroke-width: 2;
+			}
+			.tl-value {
+				fill: var(--heading);
+				font-weight: 700;
+				font-size: 14px;
+			}
+			.tl-pr {
+				fill: none;
+				stroke: var(--part-stroke);
+				stroke-width: 2.5;
+			}
+			.tl-pr-dot {
+				fill: var(--part-stroke);
+			}
+			.tl-pr-axis {
+				fill: var(--part-stroke);
+			}
+			.tl-milestone {
+				stroke: var(--built-stroke);
+				stroke-width: 1.5;
+				stroke-dasharray: 4 4;
+			}
+			.tl-milestone-label {
+				fill: var(--built-stroke);
+				font-size: 12.5px;
+				font-weight: 600;
 			}
 		</style>
 	</body>
