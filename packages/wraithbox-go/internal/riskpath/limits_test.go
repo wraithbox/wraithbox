@@ -64,6 +64,10 @@ func overBounds(in Input, lim limits, g []Group, st steps) string {
 		// overrun. The bytes folded can: each is counted where it is
 		// folded, and has to be paid for before.
 		return fmt.Sprintf("%d bytes folded for %d link steps and %d collision steps", st.folded, st.link, st.collision)
+	case stepsPerName*st.walked > st.link:
+		// The same for the kids and links that the walk below a changed
+		// link looked at (code finding F23 of #966).
+		return fmt.Sprintf("%d kids and links walked for %d link steps", st.walked, st.link)
 	case st.manifest > lim.manifestSteps+2*(MaxManifest+stepsPerRead):
 		return fmt.Sprintf("%d manifest steps, over %d by more than two blobs", st.manifest, lim.manifestSteps)
 	}

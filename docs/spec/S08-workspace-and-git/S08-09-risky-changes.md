@@ -266,9 +266,11 @@ point and ends it with the number of bytes left out, and it ends a list
 with the number of names left out.
 
 In the links and the collisions, each step is paid for before the work
-it counts, and both stop within their budget. One test counts the bytes
-that were folded against the steps paid for them. The result is the same for any order of the input, also
-when a budget runs out.
+it counts, and both stop within their budget. The tests count the bytes
+that were folded, and the nodes and links that the walk below a changed
+link looked at, against the steps paid for them. Every spelling of a
+name costs the same steps, the first one too. The result is the same
+for any order of the input, also when a budget runs out.
 
 A check without the tip's tree is flagged `unchecked` too, because it
 can't see the links and collisions of the unchanged paths.
