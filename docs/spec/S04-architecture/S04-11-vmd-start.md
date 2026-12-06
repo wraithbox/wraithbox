@@ -54,21 +54,25 @@ because the `wb-vmd` processes of the crashed `wb-hostd` exited
 when their lifelines closed. A file of that name that isn't a socket is
 left and logged with `ipc-endpoint-unsafe`.
 
+#### What it checks
+
 Right after the deny probe (S04-03-self-sandboxing, "Confined first
 thing in `main`"), `wb-vmd` checks each descriptor: open, and
 of the kind in the table. Descriptors 0 and 2 must be a pipe or a
 socket, and descriptor 0 must block. Descriptor 3 must have a path of
-its own and no peer. Then no descriptor above the slot's highest in the
-table may be open. `wb-vmd` asks the kernel for the list of its open
+its own and no peer. Anything else is refused with
+`vmd-descriptor-invalid`. So it never serves on a descriptor its
+spawner didn't mean.
+
+Then no descriptor above the slot's highest in the table may be open,
+and one that is gets the same refusal. `wb-vmd` asks the kernel for the list of its open
 descriptors (`proc_pidinfo`) rather than walking up to its descriptor
 limit. The Go runtime raises its own soft limit in the spawner and
 restores the lower one in each child, so a spawner can pass a
 descriptor above the child's limit. A list that can't be read whole is
 refused. `wb-vmd` refuses to start rather than close a descriptor, so a
 spawner bug that leaks another VM's packet transport shows
-(SEC12-least-privilege). Anything else is refused with
-`vmd-descriptor-invalid`. So it never serves on a
-descriptor its spawner didn't mean.
+(SEC12-least-privilege).
 
 The spawner may have inherited a descriptor without close-on-exec from
 launchd or a shell. Before each spawn it marks every descriptor from 3
