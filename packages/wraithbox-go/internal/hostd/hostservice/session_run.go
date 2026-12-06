@@ -80,6 +80,7 @@ func (s *SessionServer) run(ctx context.Context, stream hostdv1.SessionService_S
 	// An error of the send shows up as the guest stream's end.
 	_ = guest.Send(&guestv1.SessionRequest{Msg: &guestv1.SessionRequest_Start{Start: &guestv1.SessionStart{
 		SessionId: r.sh.ID, User: name, Agent: r.open.GetAgent(), Args: r.open.GetArgs(), Setup: r.open.GetSetup(),
+		AgentEnv: demoAgentEnv(),
 	}}})
 	// The guest sends no message when the agent has started, so the
 	// session is running from the start's send.

@@ -137,7 +137,7 @@ func (d *daemon) build(own string, kept hostlink.Kept, pol *policies) error {
 	d.late.set(runEvents{s: d.events, vm: d.vm})
 	host := hostState{s: d.events, vm: d.vm}
 	d.pool, err = synth.New(netd.DefaultSynthetic, kept.Entries, synth.Deps{
-		Accounting: d.acct, Reports: d.sender, Ports: pol, HandOff: d.sender, Log: d.log, Events: d.late,
+		Accounting: d.acct, Reports: demoNoReports{}, Ports: pol, HandOff: demoPass{log: d.log}, Log: d.log, Events: d.late,
 	})
 	if err != nil {
 		return err

@@ -9,6 +9,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent/claude"
 	guestv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/guest/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd/shell"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/sessionproc"
@@ -52,6 +54,7 @@ func newShells(svc *service, watch *linkWatch, log *slog.Logger) *shell.Server {
 		KillDelay:  shell.KillDelay,
 		// S16-03-around-the-stream, "Terminfo".
 		TerminfoDirs: shell.TerminfoDirs,
+		Agents:       []agent.Agent{claude.New()}, // DEMO SHORTCUT
 	})
 }
 

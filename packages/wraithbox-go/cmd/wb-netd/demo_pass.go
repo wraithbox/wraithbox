@@ -1,0 +1,68 @@
+package main
+
+// DEMO SHORTCUT, branch demo/2026-12-07 only, never to be merged.
+//
+// On main, wb-netd hands each accepted stream to wb-proxyd, which
+// terminates TLS, checks every request against the policy and swaps the
+// credential in (S07-05-stream-hand-off, #889-#893). That wiring isn't
+// done yet. For the demo, wb-netd dials the stream's name itself and
+// copies bytes both ways: no inspection, no credential swap, but still
+// only names the policy's DNS answers allowed, and only port 443.
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net"
+	"net/netip"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/dnsname"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/netd"
+)
+
+type demoPass struct{ log *slog.Logger }
+
+func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
+	defer func() { _ = conn.Close() }()
+	name := strings.TrimSuffix(f.Name.String(), ".")
+	port := f.Dest.Port()
+	attrs := append(f.LogAttrs(), slog.String("name", name), slog.String("rule", "demo-pass"))
+	if port != 443 {
+		p.log.LogAttrs(context.Background(), slog.LevelWarn, "demo pass refused", append(attrs, slog.String("decision", "reset"))...)
+		conn.Reset()
+		return
+	}
+	up, err := net.DialTimeout("tcp", net.JoinHostPort(name, strconv.Itoa(int(port))), 10*time.Second)
+	if err != nil {
+		p.log.LogAttrs(context.Background(), slog.LevelWarn, "demo pass dial failed", append(attrs, slog.String("decision", "reset"), slog.String("error", err.Error()))...)
+		conn.Reset()
+		return
+	}
+	defer func() { _ = up.Close() }()
+	p.log.LogAttrs(context.Background(), slog.LevelInfo, "demo pass", append(attrs, slog.String("decision", "pass"))...)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		_, _ = io.Copy(up, conn)
+		if tc, ok := up.(*net.TCPConn); ok {
+			_ = tc.CloseWrite()
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		_, _ = io.Copy(conn, up)
+		_ = conn.CloseWrite()
+	}()
+	wg.Wait()
+}
+
+// demoNoReports drops name reports: there is no wb-proxyd to send them to.
+type demoNoReports struct{}
+
+func (demoNoReports) Report(context.Context, dnsname.Name, netip.Addr) error { return nil }
+func (demoNoReports) Release(context.Context, netip.Addr) error              { return nil }
