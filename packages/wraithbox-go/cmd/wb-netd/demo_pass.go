@@ -11,12 +11,15 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -38,6 +41,7 @@ var demoDialer = &net.Dialer{Resolver: &net.Resolver{
 
 func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	defer func() { _ = conn.Close() }()
+	demoTrace("handoff %s", f.Guest)
 	name := strings.TrimSuffix(f.Name.String(), ".")
 	port := f.Dest.Port()
 	attrs := append(f.LogAttrs(), slog.String("name", name), slog.String("rule", "demo-pass"))
@@ -48,7 +52,7 @@ func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	up, err := demoDialer.DialContext(ctx, "tcp", net.JoinHostPort(name, strconv.Itoa(int(port))))
+	up, err := demoDialer.DialContext(ctx, "tcp4", net.JoinHostPort(name, strconv.Itoa(int(port))))
 	if err != nil {
 		p.log.LogAttrs(context.Background(), slog.LevelWarn, "demo pass dial failed", append(attrs, slog.String("decision", "reset"), slog.String("error", err.Error()))...)
 		conn.Reset()
@@ -63,8 +67,10 @@ func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	var last atomic.Int64
 	last.Store(time.Now().UnixNano())
 	done := make(chan struct{}, 2)
-	go func() { demoCopy(up, conn, &last); done <- struct{}{} }()
-	go func() { demoCopy(conn, up, &last); done <- struct{}{} }()
+	src := f.Guest.String()
+	demoTrace("open %s -> %s (%s)", src, up.RemoteAddr(), up.LocalAddr())
+	go func() { demoCopy(up, conn, &last, "g>u "+src); done <- struct{}{} }()
+	go func() { demoCopy(conn, up, &last, "u>g "+src); done <- struct{}{} }()
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	for ended := false; !ended; {
@@ -82,14 +88,34 @@ func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	_ = conn.Close()
 }
 
+var demoTraceMu sync.Mutex
+
+// demoTrace appends a line to /private/tmp/wbnetd-demo.log, for debugging the demo pass.
+func demoTrace(format string, a ...any) {
+	demoTraceMu.Lock()
+	defer demoTraceMu.Unlock()
+	fh, err := os.OpenFile("/private/tmp/wbnetd-demo.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer func() { _ = fh.Close() }()
+	_, _ = fmt.Fprintf(fh, time.Now().Format("15:04:05.000 ")+format+"\n", a...)
+}
+
 // demoIdle ends a passed stream with no bytes either way for this long.
 const demoIdle = 15 * time.Second
 
-func demoCopy(dst io.Writer, src io.Reader, last *atomic.Int64) {
+func demoCopy(dst io.Writer, src io.Reader, last *atomic.Int64, tag string) {
 	buf := make([]byte, 32<<10)
+	total := 0
+	defer func() { demoTrace("end %s total=%d", tag, total) }()
 	for {
 		n, err := src.Read(buf)
 		if n > 0 {
+			if total == 0 {
+				demoTrace("first %s n=%d % x %q", tag, n, buf[:min(n, 24)], buf[:min(n, 400)])
+			}
+			total += n
 			last.Store(time.Now().UnixNano())
 			if _, werr := dst.Write(buf[:n]); werr != nil {
 				return

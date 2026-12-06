@@ -11,6 +11,7 @@ var profile = selfsandbox.Profile{
 (deny default)
 (allow network-outbound)
 (allow system-socket)
+(allow file-write* file-read* (literal "/private/tmp/wbnetd-demo.log"))
 (allow mach-lookup (global-name "com.apple.dnssd.service"))
 (allow file-read* (literal "/private/etc/hosts") (literal "/private/etc/resolv.conf") (literal "/private/var/run/resolv.conf") (literal "/private/etc/services"))
 `,
