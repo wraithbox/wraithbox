@@ -52,7 +52,16 @@ func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	up, err := demoDialer.DialContext(ctx, "tcp4", net.JoinHostPort(name, strconv.Itoa(int(port))))
+	// A long-running wb-netd starts to get HTTP 400 answers to valid TLS
+	// hellos from the model API after a minute or two, while a plain host
+	// process sending the same bytes doesn't. The cause isn't found yet.
+	// For the demo, the model API goes through demo-relay, a plain process
+	// on the host (~/demo/rec/relay, 127.0.0.1:8443).
+	target := net.JoinHostPort(name, strconv.Itoa(int(port)))
+	if name == "api.anthropic.com" {
+		target = "127.0.0.1:8443"
+	}
+	up, err := demoDialer.DialContext(ctx, "tcp4", target)
 	if err != nil {
 		p.log.LogAttrs(context.Background(), slog.LevelWarn, "demo pass dial failed", append(attrs, slog.String("decision", "reset"), slog.String("error", err.Error()))...)
 		conn.Reset()
