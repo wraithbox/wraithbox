@@ -3,12 +3,15 @@ package http1
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -496,33 +499,30 @@ func TestC02HTTP1WebSocket(t *testing.T) {
 // reset and gives its place back, and the refusal is logged with
 // upstream-write-timeout (S07-20-handoff-sockets, "Stream bounds";
 // SEC13-bounded-resources).
+//
+// The guest sends until the relay's write upstream has blocked, as a
+// watch on the upstream socket sees it, not a fixed amount: how much
+// the loopback buffers take differs by OS, and on Windows they once took
+// 320 KiB without blocking the write (I1016).
 func TestC02HTTP1WebSocketUpstreamNotReading(t *testing.T) {
 	for _, guestCloses := range []bool{true, false} {
 		t.Run("guest closes "+strconv.FormatBool(guestCloses), func(t *testing.T) {
 			release := make(chan struct{})
-			o := newOrigin(t, func(w http.ResponseWriter, _ *http.Request) {
-				hj, ok := w.(http.Hijacker)
-				if !ok {
-					return
-				}
-				c, rw, err := hj.Hijack()
-				if err != nil {
-					return
-				}
-				defer c.Close()
-				_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
-				_ = rw.Flush()
-				<-release
-			})
+			o := notReadingOrigin(t, release)
 			defer close(release)
 			e := newEnv(t, o)
 			e.h.writeTimeout = time.Second
+			watch := &writeWatch{}
+			e.under = func(c net.Conn) net.Conn {
+				watch.Conn = c
+				return watch
+			}
 			g := e.start(stream.ModeInspect)
 			g.send(wsRequest)
 			if resp := g.response(); resp.StatusCode != http.StatusSwitchingProtocols {
 				t.Fatalf("got %d", resp.StatusCode)
 			}
-			fillUntilStalled(t, g.conn)
+			fillUntilBlocked(t, g.conn, watch)
 			if guestCloses {
 				_ = g.conn.Close()
 			}
@@ -533,20 +533,96 @@ func TestC02HTTP1WebSocketUpstreamNotReading(t *testing.T) {
 	}
 }
 
-// fillUntilStalled writes to c until a write makes no progress for a
-// while, or fails: every buffer between c and an upstream that doesn't
-// read is full, and the relay's write upstream blocks.
-func fillUntilStalled(t *testing.T, c net.Conn) {
+// notReadingOrigin answers each request with a 101 for a WebSocket, and
+// then reads nothing until release closes.
+func notReadingOrigin(t *testing.T, release <-chan struct{}) *origin {
 	t.Helper()
-	chunk := make([]byte, 64<<10)
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); {
-		_ = c.SetWriteDeadline(time.Now().Add(200 * time.Millisecond))
-		if _, err := c.Write(chunk); err != nil {
-			_ = c.SetWriteDeadline(time.Time{})
+	return newOrigin(t, func(w http.ResponseWriter, _ *http.Request) {
+		hj, ok := w.(http.Hijacker)
+		if !ok {
 			return
 		}
+		c, rw, err := hj.Hijack()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		// A small receive buffer, where the OS honors it, makes the
+		// bytes it takes to block the relay fewer.
+		if tc, ok := c.(*net.TCPConn); ok {
+			_ = tc.SetReadBuffer(4 << 10)
+		}
+		_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+		_ = rw.Flush()
+		<-release
+	})
+}
+
+// writeWatch is an upstream socket that tells whether a write to it is
+// in progress, and since when.
+type writeWatch struct {
+	net.Conn
+	// since is the start of the write in progress in Unix nanoseconds,
+	// zero when none runs.
+	since atomic.Int64
+}
+
+func (w *writeWatch) Write(b []byte) (int, error) {
+	w.since.Store(time.Now().UnixNano())
+	defer w.since.Store(0)
+	return w.Conn.Write(b)
+}
+
+// pendingFor is how long the write in progress has run, and false when
+// none runs.
+func (w *writeWatch) pendingFor() (time.Duration, bool) {
+	s := w.since.Load()
+	if s == 0 {
+		return 0, false
 	}
-	t.Fatal("the writes to the stream never stalled")
+	return time.Since(time.Unix(0, s)), true
+}
+
+// The bounds of fillUntilBlocked: it fails rather than send more than
+// fillCap or run longer than fillLimit, and it takes a write upstream
+// that has run for blockedAfter, well under the test's write bound of
+// a second, as blocked.
+const (
+	fillCap      = 4 << 20
+	fillLimit    = 5 * time.Second
+	blockedAfter = 250 * time.Millisecond
+)
+
+// fillUntilBlocked writes to c until the relay's write upstream, as
+// watch sees it, has run for blockedAfter: every buffer between the
+// relay and the origin that doesn't read is full. While a write
+// upstream runs, it sends nothing more, so what it sends stays close to
+// what those buffers take.
+func fillUntilBlocked(t *testing.T, c net.Conn, watch *writeWatch) {
+	t.Helper()
+	defer func() { _ = c.SetWriteDeadline(time.Time{}) }()
+	chunk := make([]byte, 64<<10)
+	end := time.Now().Add(fillLimit)
+	sent := 0
+	for time.Now().Before(end) {
+		ran, pending := watch.pendingFor()
+		switch {
+		case ran >= blockedAfter:
+			return
+		case pending:
+			time.Sleep(10 * time.Millisecond)
+			continue
+		case sent >= fillCap:
+			t.Fatalf("the relay's write upstream never blocked after the guest sent %d bytes", sent)
+		}
+		_ = c.SetWriteDeadline(time.Now().Add(100 * time.Millisecond))
+		n, err := c.Write(chunk)
+		sent += n
+		if err != nil && !errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatalf("writing to the stream after %d bytes: %v", sent, err)
+		}
+	}
+	t.Fatalf("the relay's write upstream never blocked within %v, after the guest sent %d bytes", fillLimit, sent)
 }
 
 // TestC02HTTP1Unexpected101: an upstream 101 to a request that wasn't
