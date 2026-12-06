@@ -323,17 +323,7 @@ func modelGaps(in Input, got []Group) []string {
 	paths := map[string]bool{}
 	base.visible(paths)
 	tip.visible(paths)
-	flagged := map[Rule]bool{}
-	links := map[string]bool{}
-	for _, g := range got {
-		flagged[g.Rule] = true
-		if g.Rule != RuleLink {
-			continue
-		}
-		for _, f := range g.Flags {
-			links[modelKey(f.Path)] = true
-		}
-	}
+	flagged, links := modelFlagged(got)
 	var gaps []string
 	for _, v := range slices.Sorted(maps.Keys(paths)) {
 		b, t := base.resolve(v), tip.resolve(v)
@@ -344,6 +334,22 @@ func modelGaps(in Input, got []Group) []string {
 		}
 	}
 	return gaps
+}
+
+// modelFlagged returns the rules that got has a flag of, and the keys
+// of the paths it flags RuleLink.
+func modelFlagged(got []Group) (rules map[Rule]bool, links map[string]bool) {
+	rules, links = map[Rule]bool{}, map[string]bool{}
+	for _, g := range got {
+		rules[g.Rule] = true
+		if g.Rule != RuleLink {
+			continue
+		}
+		for _, f := range g.Flags {
+			links[modelKey(f.Path)] = true
+		}
+	}
+	return rules, links
 }
 
 // modelRules returns the rules that a result has to have a flag of when
