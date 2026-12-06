@@ -26,6 +26,16 @@ import (
 
 type demoPass struct{ log *slog.Logger }
 
+// demoDialer resolves with Go's own resolver against a public
+// nameserver: the sandbox has no file or service for the system's.
+var demoDialer = &net.Dialer{Resolver: &net.Resolver{
+	PreferGo: true,
+	Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, network, "1.1.1.1:53")
+	},
+}}
+
 func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	defer func() { _ = conn.Close() }()
 	name := strings.TrimSuffix(f.Name.String(), ".")
@@ -36,7 +46,9 @@ func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 		conn.Reset()
 		return
 	}
-	up, err := net.DialTimeout("tcp", net.JoinHostPort(name, strconv.Itoa(int(port))), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	up, err := demoDialer.DialContext(ctx, "tcp", net.JoinHostPort(name, strconv.Itoa(int(port))))
 	if err != nil {
 		p.log.LogAttrs(context.Background(), slog.LevelWarn, "demo pass dial failed", append(attrs, slog.String("decision", "reset"), slog.String("error", err.Error()))...)
 		conn.Reset()

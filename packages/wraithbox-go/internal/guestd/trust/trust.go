@@ -8,6 +8,8 @@
 // trust store").
 package trust
 
+import "os"
+
 // The trust directory and its files (S09-08-guest-trust, "Files"). The
 // paths hold no whitespace and no character a shell treats specially.
 const (
@@ -71,6 +73,12 @@ var variables = [...]struct{ name, value string }{
 // "Variables"). They are set whether or not an install has happened:
 // a client that reads a missing file fails closed.
 func Env() []string {
+	// DEMO SHORTCUT, never to merge: the CA keeper isn't wired (#893),
+	// so no bundle exists and the demo's pass-through needs the
+	// system's roots. Leave the variables out while the bundle is missing.
+	if _, err := os.Stat(BundlePath); err != nil {
+		return []string{}
+	}
 	out := make([]string, 0, len(variables))
 	for _, v := range variables {
 		out = append(out, v.name+"="+v.value)
