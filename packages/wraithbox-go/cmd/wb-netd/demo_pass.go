@@ -11,6 +11,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -52,54 +53,56 @@ func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	// A long-running wb-netd starts to get HTTP 400 answers to valid TLS
-	// hellos from the model API after a minute or two, while a plain host
-	// process sending the same bytes doesn't. The cause isn't found yet.
-	// For the demo, the model API goes through demo-relay, a plain process
-	// on the host (~/demo/rec/relay, 127.0.0.1:8443).
-	target := net.JoinHostPort(name, strconv.Itoa(int(port)))
-	if name == "api.anthropic.com" {
-		target = "127.0.0.1:8443"
-	}
-	up, err := demoDialer.DialContext(ctx, "tcp4", target)
+	up, err := demoDialer.DialContext(ctx, "tcp4", net.JoinHostPort(name, strconv.Itoa(int(port))))
 	if err != nil {
 		p.log.LogAttrs(context.Background(), slog.LevelWarn, "demo pass dial failed", append(attrs, slog.String("decision", "reset"), slog.String("error", err.Error()))...)
 		conn.Reset()
 		return
 	}
 	defer func() { _ = up.Close() }()
+	tcp, ok := up.(*net.TCPConn)
+	if !ok {
+		conn.Reset()
+		return
+	}
 	p.log.LogAttrs(context.Background(), slog.LevelInfo, "demo pass", append(attrs, slog.String("decision", "pass"))...)
-	// When either side ends, or nothing moved for demoIdle, end both.
-	// A guest connection left open here after the guest dropped it lets
-	// the guest's next connection on that port land in a stale upstream
-	// TLS session.
+	demoRelay(conn, tcp, f.Guest.String(), up.RemoteAddr().String())
+}
+
+// demoRelay copies bytes both ways, as a NAT on an ordinary network
+// path would: a FIN from one side becomes a half-close on the other, and
+// the connection stays up for as long as both sides keep it. An error or
+// a reset on either side ends both. A stream with no bytes either way
+// for demoIdle ends too, the bound the StreamSink contract asks the hook
+// to set; it is longer than any keep-alive a client holds open.
+func demoRelay(guest netd.StreamConn, up *net.TCPConn, src, dst string) {
 	var last atomic.Int64
 	last.Store(time.Now().UnixNano())
+	abort := func() { _ = guest.Close(); _ = up.Close() }
 	done := make(chan struct{}, 2)
-	src := f.Guest.String()
-	demoTrace("open %s -> %s (%s)", src, up.RemoteAddr(), up.LocalAddr())
-	go func() { demoCopy(up, conn, &last, "g>u "+src); done <- struct{}{} }()
-	go func() { demoCopy(conn, up, &last, "u>g "+src); done <- struct{}{} }()
-	tick := time.NewTicker(time.Second)
+	go func() { demoCopy(up, guest, up.CloseWrite, abort, &last, "g>u "+src); done <- struct{}{} }()
+	go func() { demoCopy(guest, up, guest.CloseWrite, abort, &last, "u>g "+src); done <- struct{}{} }()
+	demoTrace("open %s -> %s", src, dst)
+	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
-	for ended := false; !ended; {
+	for ended := 0; ended < 2; {
 		select {
 		case <-done:
-			ended = true
+			ended++
 		case <-tick.C:
 			if time.Since(time.Unix(0, last.Load())) > demoIdle {
-				p.log.LogAttrs(context.Background(), slog.LevelInfo, "demo pass idle", attrs...)
-				ended = true
+				demoTrace("idle %s", src)
+				abort()
 			}
 		}
 	}
-	_ = up.Close()
-	_ = conn.Close()
+	abort()
 }
 
 var demoTraceMu sync.Mutex
 
-// demoTrace appends a line to /private/tmp/wbnetd-demo.log, for debugging the demo pass.
+// demoTrace appends a line to /private/tmp/wbnetd-demo.log: one per
+// stream opened and per direction ended, no payload.
 func demoTrace(format string, a ...any) {
 	demoTraceMu.Lock()
 	defer demoTraceMu.Unlock()
@@ -112,25 +115,32 @@ func demoTrace(format string, a ...any) {
 }
 
 // demoIdle ends a passed stream with no bytes either way for this long.
-const demoIdle = 15 * time.Second
+const demoIdle = 10 * time.Minute
 
-func demoCopy(dst io.Writer, src io.Reader, last *atomic.Int64, tag string) {
+// demoCopy copies src to dst. At a clean end of src it half-closes dst
+// with closeWrite; at an error on either side it calls abort.
+func demoCopy(dst io.Writer, src io.Reader, closeWrite func() error, abort func(), last *atomic.Int64, tag string) {
 	buf := make([]byte, 32<<10)
 	total := 0
-	defer func() { demoTrace("end %s total=%d", tag, total) }()
 	for {
 		n, err := src.Read(buf)
 		if n > 0 {
-			if total == 0 {
-				demoTrace("first %s n=%d % x %q", tag, n, buf[:min(n, 24)], buf[:min(n, 400)])
-			}
 			total += n
 			last.Store(time.Now().UnixNano())
 			if _, werr := dst.Write(buf[:n]); werr != nil {
+				demoTrace("end %s total=%d write error: %v", tag, total, werr)
+				abort()
 				return
 			}
 		}
+		if errors.Is(err, io.EOF) {
+			demoTrace("end %s total=%d fin", tag, total)
+			_ = closeWrite()
+			return
+		}
 		if err != nil {
+			demoTrace("end %s total=%d read error: %v", tag, total, err)
+			abort()
 			return
 		}
 	}
