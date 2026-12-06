@@ -3,6 +3,7 @@ package riskpath
 import (
 	"fmt"
 	"math/rand/v2"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -191,8 +192,13 @@ func TestLinkNotOnTheWay(t *testing.T) {
 		},
 		Read: selfRead,
 	}
-	if g, _ := bounded(t, in, defaultLimits); without(g, RuleLink) != nil {
-		t.Errorf("flags %v, want only %s", g, RuleLink)
+	want := []Flag{
+		{Path: "d/x", Rule: RuleLink, Detail: "link retargeted"},
+		{Path: "x", Rule: RuleLink, Detail: "link retargeted"},
+		{Path: "xy", Rule: RuleLink, Detail: "link retargeted"},
+	}
+	if g, _ := bounded(t, in, defaultLimits); !reflect.DeepEqual(allFlags(g), want) {
+		t.Errorf("flags %v, want %v", allFlags(g), want)
 	}
 }
 
