@@ -551,6 +551,7 @@ pickable
 retarget
 Ghostty
 asciicast
+asciinema
 iconify
 DECRQM
 DECRQSS
