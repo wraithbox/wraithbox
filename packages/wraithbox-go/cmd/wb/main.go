@@ -23,6 +23,8 @@ func main() {
 }
 
 func run(args []string) int {
+	// DEMO SHORTCUT: keep INFO lines out of the recording.
+	slog.SetLogLoggerLevel(slog.LevelWarn)
 	inv, err := cli.Parse(args)
 	if errors.Is(err, cli.ErrUsage) {
 		fmt.Fprintf(os.Stderr, "wb: %v\n\n%s", err, cli.Help())
