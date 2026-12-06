@@ -23,8 +23,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
-	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent/claude"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd/shell"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestupdate"
@@ -40,7 +38,7 @@ func main() {
 	// code, so the helper never updates, listens or stops processes. The
 	// helper parses the rest, and runs nothing for a list out of form.
 	if len(os.Args) >= 2 && os.Args[1] == shell.HelperArg {
-		os.Exit(shell.HelperMain(os.Args[2:], []agent.Agent{claude.New()}))
+		os.Exit(shell.HelperMain(os.Args[2:], guestd.Agents()))
 	}
 	os.Exit(run())
 }

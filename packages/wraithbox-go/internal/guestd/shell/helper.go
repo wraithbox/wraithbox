@@ -33,7 +33,15 @@ const tempDirWait = 5 * time.Second
 // program's end, 1 when it didn't start it. agents are the agents its
 // agent form may name.
 func HelperMain(args []string, agents []agent.Agent) int {
-	cfg, err := helperFor(args, agents, ProgramCheck{})
+	return HelperMainChecked(args, agents, ProgramCheck{})
+}
+
+// HelperMainChecked is HelperMain with check in place of production's
+// zero ProgramCheck. cmd/wb-guestd calls HelperMain. The tests of
+// internal/guestd call this, with a temporary root they own, from their
+// own test executable.
+func HelperMainChecked(args []string, agents []agent.Agent, check ProgramCheck) int {
+	cfg, err := helperFor(args, agents, check)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "wb session helper: %v\n", err)
 		return 1
