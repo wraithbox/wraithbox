@@ -1,4 +1,4 @@
-// C11-host-daemons, "Start interface": a built wb-vmd started in each
+// C11-host-daemons, "Slot start": a built wb-vmd started in each
 // slot against a test data root, with the descriptors of its start
 // interface and any extras, and its log read (S04-11-vmd-start, "How
 // `wb-vmd` is started"). wb-vmd is built with the compile condition
@@ -32,12 +32,15 @@ struct SlotStartTests {
         try expectRefused(slot: slot, target: 6)
     }
 
-    @Test("an extra descriptor just under the descriptor limit is refused too")
-    func lastDescriptorRefused() throws {
-        var limit = rlimit()
-        try #require(getrlimit(RLIMIT_NOFILE, &limit) == 0)
-        // wb-vmd inherits this process's limit, and walks up to it.
-        try expectRefused(slot: .work, target: Int32(min(limit.rlim_cur, 4096)) - 1)
+    // wb-hostd's Go runtime raises its own soft descriptor limit and
+    // restores the lower one in wb-vmd, so wb-hostd can pass a descriptor
+    // at or above wb-vmd's limit. wb-vmd lists its open descriptors
+    // rather than walking up to its limit, and still sees it.
+    @Test(
+        "an extra descriptor at or above wb-vmd's soft descriptor limit is refused too",
+        arguments: [100, 300])
+    func aboveLimitRefused(target: Int32) throws {
+        try expectRefused(slot: .layer, target: target, softLimit: 100)
     }
 
     // I1000: the deny probe of a running wb-vmd in each slot, the layer
@@ -75,9 +78,11 @@ struct SlotStartTests {
 
     /// Starts wb-vmd in `slot` with its start interface and one more
     /// descriptor, a pipe end, as `target`, and expects the refusal after
-    /// confinement and before started.
+    /// confinement and before started. With `softLimit`, wb-vmd starts
+    /// with that soft descriptor limit.
     private func expectRefused(
-        slot: VMSlot, target: Int32, sourceLocation: SourceLocation = #_sourceLocation
+        slot: VMSlot, target: Int32, softLimit: Int? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
         let binary = try TestDataRootBuild.binary.get()
         let password = slot == .build ? try makePipe() : nil
@@ -85,7 +90,7 @@ struct SlotStartTests {
         defer { closeAll([leaked.1] + [password?.1].compactMap { $0 }) }
         let daemon = try SpawnedDaemon(
             binary: binary, slot: slot, provisioning: password?.0,
-            extra: [ExtraDescriptor(source: leaked.0, target: target)])
+            extra: [ExtraDescriptor(source: leaked.0, target: target)], softLimit: softLimit)
         closeAll([leaked.0] + [password?.0].compactMap { $0 })
         let status = daemon.waitForExit(seconds: 30)
         daemon.finish()
@@ -103,9 +108,11 @@ struct SlotStartTests {
 /// wb-vmd built with WB_TEST_DATA_ROOT and this test's test data root
 /// linked in, and the test data root with a bundle directory for every
 /// slot and the build slot's restore image. It is built once per test
-/// run, into the scratch directory of `mise run swift:build-test-data-root`
+/// run, in the scratch directory of `mise run swift:build-test-data-root`
 /// with that task's flags, so the build reuses what the task compiled and
-/// only links again.
+/// only links again. The linked program is then moved out of the task's
+/// product path, so that path never holds a program with a test data root
+/// linked in, and the task links its own again.
 enum TestDataRootBuild {
     /// The path of the built wb-vmd, or why it couldn't be built.
     static let binary = buildOnce()
@@ -153,7 +160,14 @@ enum TestDataRootBuild {
         guard FileManager.default.isExecutableFile(atPath: program) else {
             throw TestBuildError("no wb-vmd at \(program)")
         }
-        return program
+        let moved = root + "/wb-vmd"
+        do {
+            try? FileManager.default.removeItem(atPath: moved)
+            try FileManager.default.moveItem(atPath: program, toPath: moved)
+        } catch {
+            throw TestBuildError("can't move \(program) to \(moved): \(error)")
+        }
+        return moved
     }
 
     /// A new `<data>` with every slot's bundle and the restore image.

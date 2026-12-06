@@ -47,23 +47,41 @@ func FirstOpenFrom(from int) (int, error) {
 }
 
 // CloseOnExecFrom marks every open descriptor of the process from from
-// on close-on-exec, and returns how many it marked. A descriptor the
+// on close-on-exec, and returns the ones it marked. A descriptor the
 // process inherited without the flag, from launchd or a shell, then
 // doesn't reach a child it starts. os/exec still places the files a
 // command names in the child.
-func CloseOnExecFrom(from int) (int, error) {
+func CloseOnExecFrom(from int) ([]Marked, error) {
 	limit, err := fdLimit()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	marked := 0
+	var marked []Marked
 	for fd := max(from, 0); fd < limit; fd++ {
 		flags, open := fdFlags(fd)
 		if !open || flags&syscall.FD_CLOEXEC != 0 {
 			continue
 		}
 		syscall.CloseOnExec(fd)
-		marked++
+		marked = append(marked, Marked{FD: fd, Kind: fdKind(fd)})
 	}
 	return marked, nil
+}
+
+// fdKind names what fd is from its fstat mode, never its path.
+func fdKind(fd int) string {
+	var st syscall.Stat_t
+	if err := syscall.Fstat(fd, &st); err != nil {
+		return KindOther
+	}
+	switch st.Mode & syscall.S_IFMT {
+	case syscall.S_IFSOCK:
+		return KindSocket
+	case syscall.S_IFIFO:
+		return KindPipe
+	case syscall.S_IFREG, syscall.S_IFDIR:
+		return KindFile
+	default:
+		return KindOther
+	}
 }

@@ -419,7 +419,10 @@ func TestSpawnLeavesInheritedDescriptorBehind(t *testing.T) {
 	}
 	dir := runDir(t)
 	log := newLines()
-	p, err := vmdspawn.Start(t.Context(), config(t, dir, "work", own, log))
+	cfg := config(t, dir, "work", own, log)
+	var buf syncBuffer
+	cfg.Logger = slog.New(slog.NewTextHandler(&buf, nil))
+	p, err := vmdspawn.Start(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,6 +434,13 @@ func TestSpawnLeavesInheritedDescriptorBehind(t *testing.T) {
 	}
 	if flags, err := unix.FcntlInt(uintptr(inherited), unix.F_GETFD, 0); err != nil || flags&unix.FD_CLOEXEC == 0 {
 		t.Errorf("fd %d: flags %#x, %v: want close-on-exec", inherited, flags, err)
+	}
+	want := []string{
+		"rule=" + vmdspawn.RuleInheritedDescriptor, "decision=close-on-exec", "slot=work",
+		fmt.Sprintf("fd=%d ", inherited), "kind=pipe",
+	}
+	if !slices.ContainsFunc(strings.Split(buf.String(), "\n"), func(l string) bool { return holdsAll(l, want) }) {
+		t.Errorf("no record of fd %d, a pipe, marked close-on-exec: %s", inherited, buf.String())
 	}
 }
 

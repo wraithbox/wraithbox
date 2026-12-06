@@ -225,10 +225,11 @@ final class SpawnedDaemon: Sendable {
     /// Starts `binary` in `slot`. `provisioning`, the read end of the build
     /// password pipe, becomes descriptor 5, and the caller closes its own.
     /// Each of `extra` is passed too, as its target descriptor, and the
-    /// caller closes its own copies.
+    /// caller closes its own copies. With `softLimit`, wb-vmd starts with
+    /// that soft descriptor limit.
     init(
         binary: String, slot: VMSlot = .work, provisioning: Int32? = nil,
-        extra: [ExtraDescriptor] = []
+        extra: [ExtraDescriptor] = [], softLimit: Int? = nil
     ) throws {
         directory = try TemporaryDirectory()
         socketPath = directory.path + "/vmd.sock"
@@ -240,7 +241,8 @@ final class SpawnedDaemon: Sendable {
             [lifelinePipe.0, logPipe.1, listening, handoff.1] + [provisioning].compactMap { $0 }
         pid = try Self.spawn(
             binary, descriptors: passed,
-            environment: ["\(SlotResolution.variable)=\(slot.rawValue)"], extra: extra)
+            environment: ["\(SlotResolution.variable)=\(slot.rawValue)"], extra: extra,
+            softLimit: softLimit)
         closeAll([lifelinePipe.0, logPipe.1, listening, handoff.1])
         lifeline.withLock { $0 = lifelinePipe.1 }
         handoffEnd = handoff.0
@@ -254,10 +256,12 @@ final class SpawnedDaemon: Sendable {
 
     /// Spawns `binary` with no arguments, `environment`, the given
     /// descriptors as 0, 2, 3, 4 and 5, and each of `extra` as its target.
-    /// Nothing else is inherited.
+    /// Nothing else is inherited. With `softLimit`, a shell lowers the
+    /// soft descriptor limit and runs `binary` in its place, as the Go
+    /// runtime restores a lower limit in wb-hostd's children.
     static func spawn(
         _ binary: String, descriptors: [Int32], environment: [String] = ["WB_VMD_SLOT=work"],
-        extra: [ExtraDescriptor] = []
+        extra: [ExtraDescriptor] = [], softLimit: Int? = nil
     ) throws -> pid_t {
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
@@ -284,7 +288,11 @@ final class SpawnedDaemon: Sendable {
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT))
-        let arguments: [UnsafeMutablePointer<CChar>?] = [strdup(binary), nil]
+        let program = softLimit == nil ? binary : "/bin/sh"
+        let words =
+            softLimit.map { ["/bin/sh", "-c", "ulimit -S -n \($0) && exec \"$0\"", binary] }
+            ?? [binary]
+        let arguments: [UnsafeMutablePointer<CChar>?] = words.map { strdup($0) } + [nil]
         let variables: [UnsafeMutablePointer<CChar>?] = environment.map { strdup($0) } + [nil]
         defer {
             for string in arguments + variables {
@@ -292,7 +300,7 @@ final class SpawnedDaemon: Sendable {
             }
         }
         var pid: pid_t = 0
-        let result = posix_spawn(&pid, binary, &actions, &attributes, arguments, variables)
+        let result = posix_spawn(&pid, program, &actions, &attributes, arguments, variables)
         try #require(result == 0, "posix_spawn: \(result)")
         return pid
     }

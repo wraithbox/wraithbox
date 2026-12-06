@@ -213,23 +213,22 @@ struct StartInterfaceTests {
 
     @Test("an open descriptor above the highest is refused with vmd-descriptor-invalid")
     func openAboveHighestRefused() throws {
-        let (fd, other) = try highDescriptor()
-        defer { closeAll([fd, other]) }
         let refusal = try #require(throws: StartupRefusal.self) {
-            try StartInterface.checkNoneAbove(fd - 1, limit: rlim_t(fd) + 1)
+            try StartInterface.checkNoneAbove(4, open: [0, 2, 3, 4, 300, 7])
         }
         #expect(refusal.rule == .descriptor)
-        #expect(refusal.detail.contains("fd \(fd) is open"))
-        // The walk stops below the limit, and starts above the highest.
-        try StartInterface.checkNoneAbove(fd - 1, limit: rlim_t(fd))
-        try StartInterface.checkNoneAbove(fd, limit: rlim_t(fd) + 1)
+        #expect(refusal.detail.hasPrefix("fd 7 is open"))
+        try StartInterface.checkNoneAbove(5, open: [0, 2, 3, 4, 5])
+        try StartInterface.checkNoneAbove(4, open: [])
     }
 
-    @Test("the descriptor limit the walk goes up to is read and bounded")
-    func descriptorLimit() throws {
-        let limit = try StartInterface.descriptorLimit()
-        #expect(limit > 0)
-        #expect(limit <= StartInterface.maxDescriptorScan)
+    @Test("the list of open descriptors holds a descriptor far above the others")
+    func openDescriptorsListed() throws {
+        let (fd, other) = try highDescriptor()
+        defer { closeAll([fd, other]) }
+        let open = try StartInterface.openDescriptors()
+        #expect(open.contains(fd))
+        #expect(open.contains(other))
     }
 
     @Test("a lifeline made non-blocking waits for its writer instead of ending")

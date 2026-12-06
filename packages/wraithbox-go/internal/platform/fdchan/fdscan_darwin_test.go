@@ -37,8 +37,9 @@ func TestCloseOnExecFrom(t *testing.T) {
 	if _, _, errno := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_SETFD, 0); errno != 0 {
 		t.Fatal(errno)
 	}
-	if n, err := CloseOnExecFrom(fd); err != nil || n < 1 {
-		t.Fatalf("CloseOnExecFrom(%d) = %d, %v", fd, n, err)
+	marked, err := CloseOnExecFrom(fd)
+	if err != nil || len(marked) < 1 || marked[0] != (Marked{FD: fd, Kind: KindPipe}) {
+		t.Fatalf("CloseOnExecFrom(%d) = %v, %v: want fd %d, a pipe, first", fd, marked, err, fd)
 	}
 	if flags, open := fdFlags(fd); !open || flags&syscall.FD_CLOEXEC == 0 {
 		t.Fatalf("descriptor %d: open %v, flags %#x", fd, open, flags)
