@@ -513,10 +513,7 @@ func TestC02HTTP1WebSocketUpstreamNotReading(t *testing.T) {
 			e := newEnv(t, o)
 			e.h.writeTimeout = time.Second
 			watch := &writeWatch{}
-			e.under = func(c net.Conn) net.Conn {
-				watch.Conn = c
-				return watch
-			}
+			e.under = func(c net.Conn) net.Conn { return watch.wrap(t, c) }
 			g := e.start(stream.ModeInspect)
 			g.send(wsRequest)
 			if resp := g.response(); resp.StatusCode != http.StatusSwitchingProtocols {
@@ -567,6 +564,22 @@ type writeWatch struct {
 	since atomic.Int64
 }
 
+// wrap makes w the relay's upstream socket c, with a fixed, small send
+// buffer set before any byte goes out. Linux would otherwise grow the
+// buffer up to 4 MiB (tcp_wmem) and Windows by its ideal send backlog,
+// and the writes toward the origin wouldn't block within fillCap.
+// Setting it turns that growth off on both.
+func (w *writeWatch) wrap(t *testing.T, c net.Conn) net.Conn {
+	t.Helper()
+	if tc, ok := c.(*net.TCPConn); ok {
+		if err := tc.SetWriteBuffer(upstreamSendBuffer); err != nil {
+			t.Errorf("setting the upstream send buffer: %v", err)
+		}
+	}
+	w.Conn = c
+	return w
+}
+
 func (w *writeWatch) Write(b []byte) (int, error) {
 	w.since.Store(time.Now().UnixNano())
 	defer w.since.Store(0)
@@ -594,6 +607,9 @@ const (
 	fillCap      = 4 << 20
 	fillLimit    = 5 * time.Second
 	blockedAfter = 500 * time.Millisecond
+	// upstreamSendBuffer is the send buffer of the relay's upstream
+	// socket in the test.
+	upstreamSendBuffer = 16 << 10
 )
 
 // fillUntilBlocked writes to c until the relay's write upstream, as
