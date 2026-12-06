@@ -17,6 +17,9 @@ var selfScanExceptions = map[string]string{
 	// A fake secret of the test, with digits and above the entropy
 	// threshold.
 	"cmd/wb-credset/child_darwin_test.go": "generic-api-key",
+	// A fake placeholder after CLAUDE_CODE_OAUTH_TOKEN= in the test of
+	// the agent's environment.
+	"internal/guestd/shell/agent_unix_test.go": "generic-api-key",
 	// Module hashes. gitleaks skips go.sum by a path allowlist, which
 	// the scanner leaves out.
 	"go.sum": "generic-api-key",
