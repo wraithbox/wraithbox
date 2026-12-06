@@ -5754,7 +5754,7 @@
 	},
 	"946": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Secret scanner: the internal/secretscan matcher over gitleaks' vendored rules (SCAN, part 1 of 2)",
 		"summary": "Package SCAN of docs/implementation-plan.md (the secret scanner package that #546 adds to the plan), part 1 of 2."
 	},
@@ -5928,7 +5928,7 @@
 	},
 	"975": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Campaign script: refuse ledger wave edits during a wave, and a restart of a campaign with pull requests",
 		"summary": "Two low-severity hardening findings from the round-4 security review of #974 (campaign picks), left out of that pull request by the maintainer's choice (\"good enough for now\"):"
 	},
@@ -5970,7 +5970,7 @@
 	},
 	"982": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "AGENTS.md: say that a pull request into a train runs the Windows Go leg",
 		"summary": "Follow-up of #971 (code review of #977, F1)."
 	},
@@ -6001,19 +6001,19 @@
 	"987": {
 		"kind": "issue",
 		"state": "open",
-		"title": "S08-09: flag an embedded bare repository in returned work",
+		"title": "S08-04: refuse a pushed tree that holds an embedded bare repository",
 		"summary": "Found by the security review of #966 (finding F7, round 1), and outside #696's scope: #696 fixed the list of rules, and this adds one."
 	},
 	"988": {
 		"kind": "issue",
 		"state": "open",
-		"title": "S08-09: more files and fields the host runs, from the reviews of the risky-path flagger",
+		"title": "S08-09: flag packageManager in package.json and binding.gyp",
 		"summary": "Found by the code review (finding F5) and the security review (finding F9) of #966, round 1, and outside #696's scope: #696 decided the extent of the list of named files in S08-09-risky-changes."
 	},
 	"989": {
 		"kind": "issue",
-		"state": "open",
-		"title": "fix(go): riskpath misses names of rules below the target of a changed link",
+		"state": "closed",
+		"title": "S08-09: flag every added, deleted or retargeted symbolic link",
 		"summary": "The risky-path flagger (internal/riskpath, S08-09-risky-changes, #696) doesn't look below the target of a changed link for the names of rules."
 	},
 	"990": {
@@ -6036,7 +6036,7 @@
 	},
 	"993": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Test that wb-guestd refuses a CLT package with a changed Bom under a kept signature",
 		"summary": "I868 found that installer on macOS 27.2 (26B123) installs a Command Line Tools package whose Bom changed under a kept table of contents and signature."
 	},
@@ -6066,7 +6066,7 @@
 	},
 	"998": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-vmd: refuse inherited descriptors above the slot's highest",
 		"summary": "wb-vmd checks only descriptor 5 among the inherited descriptors (packages/wraithbox-swift/Sources/WraithBoxVMD/StartInterface.swift:66)."
 	},
@@ -6078,7 +6078,7 @@
 	},
 	"1000": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-vmd: test the deny probe of a running wb-vmd-layer",
 		"summary": "The security review of #995 (round 1) showed it can run without a VM."
 	},
@@ -6132,13 +6132,13 @@
 	},
 	"1009": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "build(prose): leave the vendored secret scanner rules out of cspell",
 		"summary": "The secret scanner vendors gitleaks' rule file byte for byte at a pinned commit, and a test fails on any edit to it."
 	},
 	"1010": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "feat(go): secret scanner matcher over gitleaks' vendored rules",
 		"summary": "This adds the secret scanner's matcher: a pure Go package that checks one file's content and path against gitleaks' default rules, vendored at a pinned commit with a check that the file wasn't edited."
 	},
@@ -6186,13 +6186,13 @@
 	},
 	"1018": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Campaign 2026-12-03 (V1-M4-claude-end-to-end, lane mac)",
 		"summary": "/campaign 4 --lane mac --vm-slots 2 --hours 8 --usd 300 --issues 40 --prs 40 --milestone V1-M4-claude-end-to-end"
 	},
 	"1019": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "Train 1018: Campaign 2026-12-03 (V1-M4-claude-end-to-end, lane mac)",
 		"summary": "Train of campaign #1018 (V1-M4-claude-end-to-end, lane mac)."
 	},
@@ -6294,8 +6294,206 @@
 	},
 	"1036": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "S06-09-session-lifecycle is over the 300-line spec limit on train/1018",
 		"summary": "CI on train/1018 fails in the Docs job (run 47079925777, head 7e6bdcc0)."
+	},
+	"1037": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "test(hostd): TestC11LendStopsIdleIsolatedCold races OnEnded",
+		"summary": "TestC11LendStopsIdleIsolatedCold failed on main at 4bd22a2e, the merge of the train #992 (run 47041446273, job Go (ubuntu-26.04)):"
+	},
+	"1038": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "test(hostd): wait for the lend test's OnEnded call",
+		"summary": "The test that lends the isolated slot failed once on main: it counted the ends the VM manager reported right after the lend returned, but the manager reports an end only after the run is marked ended, so the lend can…"
+	},
+	"1039": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): bring S06-09-session-lifecycle under the 300-line limit",
+		"summary": "The session lifecycle spec was two lines over the 300-line limit on the train, which failed the Docs job."
+	},
+	"1040": {
+		"kind": "issue",
+		"state": "open",
+		"title": "agents: CPU stress loops in ad-hoc repro scripts outlive the script; require a cleanup guard",
+		"summary": "On 2026-12-01, while reviewing #960, an agent wrote a throwaway repro script (.scratch/killrepro/stresstest.sh, in its worktree) that loaded the CPU to shake out a race:"
+	},
+	"1041": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Risky-path flagger: charge every step of the link walk and the first spelling of a collision, and rank flags once",
+		"summary": "Split from #990, from the round 4 reviews of #966."
+	},
+	"1042": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S15-03-access-rules rule 6: audit each binding/* fetch of wb-proxyd as a 3004 record",
+		"summary": "From the security review of #1033 (finding F6)."
+	},
+	"1043": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-proxyd: refuse the /api/v3 forms of CI secrets and archives on a self-hosted GitHub, and fuzz the admin deny with rest on",
+		"summary": "From the security review of #1022, round 2 (findings F10 and F11)."
+	},
+	"1044": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S07-08: decide whether to refuse a header name that folds to a framing field",
+		"summary": "From the security review of #1008 (finding F7, rated low and left as a drop)."
+	},
+	"1045": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-hostd: test the lock order of the VM manager and the audit writer with the real writer",
+		"summary": "From the security review of #1007 (finding F2, low, fold)."
+	},
+	"1046": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-netd: check that a refused build connect makes no try, after Serve returns",
+		"summary": "From the code review of #956 (finding F2, fold)."
+	},
+	"1047": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S08-08: decide whether wb-hostd probes that the host's git knows each object check ID",
+		"summary": "From the security review of #1028 (finding F4, low)."
+	},
+	"1048": {
+		"kind": "issue",
+		"state": "open",
+		"title": "campaign-report: keep pull request titles in the report table from failing Vale",
+		"summary": "From the friction of the campaign of train 954 (W954-network-floor-mac-3)."
+	},
+	"1049": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Spec pages at the 300-line limit: split them, warn earlier, or leave them",
+		"summary": "From the friction sections of the reports of trains 991 and 1018 (W991-network-floor-mac-4, W1018-claude-end-to-end-mac)."
+	},
+	"1050": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(agents): say a pull request into a train runs the Windows Go leg",
+		"summary": "AGENTS.md, \"Cross-cutting\", said a pull request runs the fuzz smoke and the Windows Go leg only on the way into main."
+	},
+	"1051": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Risky-path flagger: weigh more files and fields for the list after V1",
+		"summary": "Follow-up of #988."
+	},
+	"1052": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(spec): S08-09 says how the risky-path list changes",
+		"summary": "The maintainer decided on 2026-12-06 how the risky-path flagger's list grows, and this writes it into S08-09-risky-changes as a new section, \"How the list changes\":"
+	},
+	"1053": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(talk): slides for the team talk of 2026-12-07",
+		"summary": "Slides for the team talk of 2026-12-07 at /talks/2026-12-07/: an Astro page under src/pages/, outside Starlight's chrome."
+	},
+	"1054": {
+		"kind": "pr",
+		"state": "open",
+		"title": "DO NOT MERGE: demo branch for the 2026-12-07 talk",
+		"summary": "Never to merge."
+	},
+	"1055": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(talk): the 2026-12-07 deck with the site's look, visuals and slower demos",
+		"summary": "Reworks the talk deck of 2026-12-07 (/talks/2026-12-07/), after #1053."
+	},
+	"1056": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Soak test: a 30-minute Claude Code session through wb-netd, wb-proxyd and the model API",
+		"summary": "Learned from the demo branch of the 2026-12-07 talk (#1054)."
+	},
+	"1057": {
+		"kind": "issue",
+		"state": "open",
+		"title": "docs(agents): no scripted probing of third-party production APIs when debugging",
+		"summary": "Learned from building the demo of the 2026-12-07 talk (#1054)."
+	},
+	"1058": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-netd: record the ordinary end of a handed-off stream, per direction, with byte counts",
+		"summary": "Learned from the demo branch of the 2026-12-07 talk (#1054)."
+	},
+	"1059": {
+		"kind": "issue",
+		"state": "open",
+		"title": "S14: the folder trust dialog in every guest session, since ~/.claude.json never reaches the guest",
+		"summary": "Learned from the demo of the 2026-12-07 talk (#1054)."
+	},
+	"1060": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb: INFO log lines on stderr, a doubled refusal from wb claude, and the guest's time zone",
+		"summary": "Small things seen while recording the demos of the 2026-12-07 talk (#1054, recorded on main e9d03dac)."
+	},
+	"1061": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Campaign 2026-12-06 (V1-M4-claude-end-to-end, lane mac)",
+		"summary": "/campaign 4 --lane mac --vm-slots 1 --hours 8 --usd 300 --issues 40 --prs 40 --milestone V1-M4-claude-end-to-end"
+	},
+	"1062": {
+		"kind": "pr",
+		"state": "open",
+		"title": "Train 1061: claude end to end, lane mac, 2",
+		"summary": "Train of campaign #1061 (V1-M4-claude-end-to-end, lane mac)."
+	},
+	"1063": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(go): flag every added, deleted or retargeted symbolic link",
+		"summary": "The risky-change flagger now flags every symbolic link that a session adds, deletes or points somewhere else, whatever the link points to."
+	},
+	"1064": {
+		"kind": "pr",
+		"state": "open",
+		"title": "test(proxyd): send until the relay's WebSocket write upstream blocks",
+		"summary": "The proxy test that checks a WebSocket relay resets a stream whose upstream stops reading failed once on Windows."
+	},
+	"1065": {
+		"kind": "pr",
+		"state": "open",
+		"title": "fix(hostd): a failed write requeues the unsynced audit records as a failed sync does",
+		"summary": "When the host's audit writer failed to write a record while an earlier record was written but not yet synced to disk, the retry treated that earlier record as safely on disk."
+	},
+	"1066": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(vmd): refuse inherited descriptors above the slot's highest",
+		"summary": "The VM daemon now refuses to start when it holds any open descriptor beyond the ones it was meant to get."
+	},
+	"1067": {
+		"kind": "issue",
+		"state": "open",
+		"title": "wb-vmd: refuse a socket or pipe on descriptor 1 of the start interface",
+		"summary": "From the security review of #1066 (round 1, F3, low, fold), wave 1 of campaign #1061."
+	},
+	"1068": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Flaky on Linux: TestMarginRestartsWithTheWindow, the receiver didn't stop",
+		"summary": "TestMarginRestartsWithTheWindow in packages/wraithbox-go/internal/hostd/events failed once on the Go (ubuntu-26.04) leg of #1066, which doesn't change that package."
+	},
+	"1069": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Flaky on Windows: TestDrain/ends_after_100_ms, the drain took 88 ms",
+		"summary": "TestDrain/ends_after_100_ms in packages/wraithbox-go/internal/relay failed once on the Go (windows-2025) leg of #1064, which doesn't change that package."
 	}
 }
