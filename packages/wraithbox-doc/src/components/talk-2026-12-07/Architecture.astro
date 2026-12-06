@@ -1,0 +1,199 @@
+---
+/**
+ * The architecture diagram of S04-architecture, colored by how far each
+ * box is built on main, for the talk of 2026-12-07
+ * (src/pages/talks/2026-12-07/index.astro).
+ *
+ * A copy of docs/spec/S04-architecture/S04-00-architecture.svg as of
+ * 261aa563. The spec's SVG is the design and stays as it is. This copy
+ * adds a status fill, a pattern and a text tag to each box, so the status
+ * doesn't depend on color alone. The colors are CSS variables that the
+ * talk page sets for its dark and light themes. The status of each box,
+ * and the evidence for it, is in the status table on the next slide.
+ */
+type Status = 'runs' | 'part' | 'built' | 'stub';
+
+const tagText: Record<Status, string> = {
+	runs: 'RUNS',
+	part: 'PARTLY',
+	built: 'BUILT',
+	stub: 'STUB',
+};
+const tagWidth: Record<Status, number> = { runs: 46, part: 60, built: 50, stub: 46 };
+
+/** A status tag on the top edge of a box, at its left. */
+function tag(status: Status, x: number, y: number) {
+	return { status, x: x + 10, y: y - 9, w: tagWidth[status], text: tagText[status] };
+}
+
+const tags = [
+	tag('built', 20, 20), // terminal: wb claude
+	tag('part', 20, 100), // wb
+	tag('part', 300, 80), // wb-hostd
+	tag('runs', 20, 240), // wb-vmd
+	tag('part', 540, 240), // wb-netd
+	tag('built', 790, 240), // wb-proxyd
+	tag('stub', 580, 70), // wb-guestadmin
+	tag('runs', 300, 436), // host-guest socket
+	tag('part', 560, 436), // virtual NIC
+	tag('part', 30, 436), // wb-guestd
+	tag('part', 30, 504), // project user A
+	tag('part', 250, 504), // project user B
+	tag('built', 752, 426), // isolated VM
+];
+---
+
+<svg
+	class="arch"
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 1000 650"
+	role="img"
+	aria-labelledby="arch-title arch-desc"
+>
+	<title id="arch-title">Wraith Box architecture, by status on main as of 2026-12-06</title>
+	<desc id="arch-desc">
+		Runs end to end: wb-vmd and the host-guest socket. Runs, with parts still open: wb, wb-hostd,
+		wb-netd, the virtual NIC, wb-guestd and the project users. Built and unit-tested, not yet
+		running in a VM: the wb claude command, wb-proxyd and the isolated VM. Stub: wb-guestadmin. The
+		path from wb-proxyd to the Internet isn't wired yet.
+	</desc>
+	<defs>
+		<marker
+			id="talk-arrow"
+			viewBox="0 0 10 10"
+			refX="9"
+			refY="5"
+			markerWidth="7"
+			markerHeight="7"
+			orient="auto-start-reverse"
+		>
+			<path class="arrow" d="M0,0 L10,5 L0,10 z"></path>
+		</marker>
+		<pattern id="talk-pat-part" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+			<rect class="pat-bg-part" width="10" height="10"></rect>
+			<line class="pat-mark-part" x1="0" y1="0" x2="0" y2="10"></line>
+		</pattern>
+		<pattern id="talk-pat-built" width="9" height="9" patternUnits="userSpaceOnUse">
+			<rect class="pat-bg-built" width="9" height="9"></rect>
+			<circle class="pat-dot-built" cx="4.5" cy="4.5" r="1.4"></circle>
+		</pattern>
+		<pattern id="talk-pat-stub" width="10" height="10" patternUnits="userSpaceOnUse">
+			<rect class="pat-bg-stub" width="10" height="10"></rect>
+			<path class="pat-mark-stub" d="M0,0 L10,10 M10,0 L0,10"></path>
+		</pattern>
+	</defs>
+
+	<text class="note" x="300" y="34">host: trusted, runs as the user, no root</text>
+
+	<rect class="box s-built" x="20" y="20" width="230" height="44" rx="10"></rect>
+	<text class="label" x="135" y="47" text-anchor="middle">terminal: wb claude …</text>
+	<line class="edge" x1="135" y1="64" x2="135" y2="98" marker-end="url(#talk-arrow)"></line>
+
+	<rect class="box s-part" x="20" y="100" width="230" height="64" rx="10"></rect>
+	<text class="label" x="135" y="126" text-anchor="middle">wb</text>
+	<text class="note" x="135" y="147" text-anchor="middle">the only CLI · TTY relay</text>
+	<line class="edge" x1="252" y1="132" x2="298" y2="132" marker-end="url(#talk-arrow)"></line>
+	<text class="note" x="275" y="122" text-anchor="middle">gRPC</text>
+
+	<rect class="box s-part" x="300" y="80" width="260" height="104" rx="10"></rect>
+	<text class="label" x="430" y="106" text-anchor="middle">wb-hostd</text>
+	<text class="note" x="430" y="128" text-anchor="middle">sessions · git gateway</text>
+	<text class="note" x="430" y="147" text-anchor="middle">policy store · approvals</text>
+	<text class="note" x="430" y="166" text-anchor="middle">audit log · VM admission</text>
+	<line class="edge" x1="320" y1="186" x2="215" y2="238" marker-end="url(#talk-arrow)"></line>
+	<text class="note" x="290" y="222" text-anchor="middle">gRPC</text>
+
+	<rect class="box s-runs" x="20" y="240" width="230" height="110" rx="10"></rect>
+	<text class="label" x="135" y="266" text-anchor="middle">wb-vmd</text>
+	<text class="note" x="135" y="288" text-anchor="middle">platform-native VM provider</text>
+	<text class="note" x="135" y="307" text-anchor="middle">macOS: Swift, Virtualization</text>
+	<text class="note" x="135" y="326" text-anchor="middle">no policy · build password only</text>
+	<line class="edge" x1="252" y1="295" x2="538" y2="295" marker-end="url(#talk-arrow)"></line>
+	<text class="note" x="395" y="287" text-anchor="middle">NIC descriptor</text>
+	<line class="edge" x1="135" y1="352" x2="135" y2="398" marker-end="url(#talk-arrow)"></line>
+	<text class="note" x="145" y="380">starts and stops VMs</text>
+
+	<rect class="box s-part" x="540" y="240" width="200" height="110" rx="10"></rect>
+	<text class="label" x="640" y="266" text-anchor="middle">wb-netd</text>
+	<text class="note" x="640" y="288" text-anchor="middle">userspace TCP/IP (gVisor)</text>
+	<text class="note" x="640" y="307" text-anchor="middle">DHCP · DNS</text>
+	<text class="note" x="640" y="326" text-anchor="middle">no secrets · no outbound</text>
+	<line class="edge edge-open" x1="742" y1="295" x2="788" y2="295" marker-end="url(#talk-arrow)"></line>
+	<text class="note" x="765" y="285" text-anchor="middle">streams</text>
+
+	<rect class="box s-built" x="790" y="240" width="190" height="110" rx="10"></rect>
+	<text class="label" x="885" y="266" text-anchor="middle">wb-proxyd</text>
+	<text class="note" x="885" y="288" text-anchor="middle">HTTP policy</text>
+	<text class="note" x="885" y="307" text-anchor="middle">credential replacement</text>
+	<text class="note" x="885" y="326" text-anchor="middle">dependency gate</text>
+	<text class="note" x="885" y="345" text-anchor="middle">fetches what it injects</text>
+	<line class="edge edge-open" x1="885" y1="238" x2="885" y2="156" marker-end="url(#talk-arrow)"></line>
+	<text class="note" x="895" y="194">allowlisted only</text>
+	<text class="note open-note" x="895" y="212">not wired yet</text>
+
+	<rect class="box s-stub" x="580" y="70" width="190" height="104" rx="10"></rect>
+	<text class="label" x="675" y="96" text-anchor="middle">wb-guestadmin</text>
+	<text class="note" x="675" y="117" text-anchor="middle">wbadmin passwords only</text>
+	<text class="note" x="675" y="136" text-anchor="middle">one build, rotation or</text>
+	<text class="note" x="675" y="155" text-anchor="middle">cleanup, then exits</text>
+	<polyline class="edge edge-open" points="600,176 600,215 530,215 530,432" marker-end="url(#talk-arrow)"></polyline>
+	<text class="note" x="608" y="208">write-only</text>
+
+	<rect class="box neutral" x="790" y="100" width="190" height="54" rx="10"></rect>
+	<text class="label" x="885" y="132" text-anchor="middle">Internet</text>
+
+	<rect class="boundary" x="10" y="400" width="710" height="236" rx="14"></rect>
+	<text class="boundary-label" x="22" y="420">work VM: guest, untrusted (v1: macOS)</text>
+
+	<rect class="box guest s-runs" x="300" y="436" width="240" height="46" rx="10"></rect>
+	<text class="label" x="420" y="464" text-anchor="middle">host-guest socket</text>
+	<line class="edge" x1="420" y1="434" x2="420" y2="188" marker-end="url(#talk-arrow)"></line>
+
+	<rect class="box guest s-part" x="560" y="436" width="140" height="46" rx="10"></rect>
+	<text class="label" x="630" y="464" text-anchor="middle">virtual NIC</text>
+	<line class="edge" x1="630" y1="434" x2="630" y2="352" marker-end="url(#talk-arrow)"></line>
+	<text class="boundary-label" x="412" y="392" text-anchor="end">crosses: socket (vsock)</text>
+	<text class="boundary-label" x="640" y="392">crosses: frames</text>
+
+	<rect class="box guest s-part" x="30" y="436" width="240" height="46" rx="10"></rect>
+	<text class="label" x="150" y="464" text-anchor="middle">wb-guestd (root)</text>
+	<line
+		class="edge"
+		x1="272"
+		y1="459"
+		x2="298"
+		y2="459"
+		marker-start="url(#talk-arrow)"
+		marker-end="url(#talk-arrow)"></line>
+
+	<rect class="box guest s-part" x="30" y="504" width="200" height="86" rx="10"></rect>
+	<text class="label" x="130" y="530" text-anchor="middle">project user A</text>
+	<text class="note" x="130" y="552" text-anchor="middle">clone + worktrees</text>
+	<text class="note" x="130" y="571" text-anchor="middle">claude · tools</text>
+
+	<rect class="box guest s-part" x="250" y="504" width="200" height="86" rx="10"></rect>
+	<text class="label" x="350" y="530" text-anchor="middle">project user B</text>
+	<text class="note" x="350" y="552" text-anchor="middle">clone + worktrees</text>
+	<text class="note" x="350" y="571" text-anchor="middle">claude · tools</text>
+
+	<text class="note" x="470" y="530">no secrets</text>
+	<text class="note" x="470" y="550">no host mounts</text>
+	<text class="note" x="470" y="570">no other devices</text>
+	<text class="note" x="30" y="620">wb-guestd starts every process as a project user. Each project has its own user.</text>
+
+	<rect class="boundary boundary-fill s-built" x="740" y="400" width="250" height="236" rx="14"></rect>
+	<text class="boundary-label" x="752" y="450">isolated VM (optional)</text>
+	<text class="note" x="865" y="490" text-anchor="middle">same wiring, own policy</text>
+	<text class="note" x="865" y="515" text-anchor="middle">isolated projects, --isolated</text>
+
+	{
+		tags.map((t) => (
+			<g class={`tag tag-${t.status}`}>
+				<rect x={t.x} y={t.y} width={t.w} height="18" rx="9"></rect>
+				<text x={t.x + t.w / 2} y={t.y + 13} text-anchor="middle">
+					{t.text}
+				</text>
+			</g>
+		))
+	}
+</svg>
