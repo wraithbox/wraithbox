@@ -1,0 +1,5 @@
+{"version": 2, "width": 80, "height": 12, "timestamp": 1796515200, "title": "demo-claude (recording pending)", "env": {"TERM": "xterm-256color", "SHELL": "/bin/zsh"}}
+[0.2, "o", "$ # recording pending\r\n"]
+[1.0, "o", "$ # demo-claude.cast is a placeholder.\r\n"]
+[2.0, "o", "$ # The real recording replaces this file before the talk.\r\n"]
+[3.0, "o", "$ "]
