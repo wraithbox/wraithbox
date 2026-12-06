@@ -10,7 +10,9 @@ package guestd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -29,7 +31,7 @@ func (s *service) Session(stream grpc.BidiStreamingServer[guestv1.SessionRequest
 		return withRule(codes.InvalidArgument, shell.RuleStartInvalid)
 	}
 	a := shell.AgentStart{Name: st.GetAgent(), Args: st.GetArgs(), Env: st.GetAgentEnv()}
-	ad := &demoSessionStream{s: stream, id: st.GetSessionId(), first: &guestv1.ShellRequest{Msg: &guestv1.ShellRequest_Start{Start: &guestv1.ShellStart{
+	ad := &demoSessionStream{log: s.log, s: stream, id: st.GetSessionId(), first: &guestv1.ShellRequest{Msg: &guestv1.ShellRequest_Start{Start: &guestv1.ShellStart{
 		ShellId: st.GetSessionId(), User: st.GetUser(), Setup: st.GetSetup(),
 	}}}}
 	err = s.shells.Agent(ad, a)
@@ -48,6 +50,7 @@ type demoSessionStream struct {
 	s     grpc.BidiStreamingServer[guestv1.SessionRequest, guestv1.SessionResponse]
 	first *guestv1.ShellRequest
 	id    string
+	log   *slog.Logger
 }
 
 func (d *demoSessionStream) Context() context.Context { return d.s.Context() }
@@ -78,6 +81,7 @@ func (d *demoSessionStream) Recv() (*guestv1.ShellRequest, error) {
 		if err != nil {
 			return nil, err
 		}
+		d.log.Info("demo session recv", "kind", fmt.Sprintf("%T", m.GetMsg()), "frame", fmt.Sprintf("%T", m.GetFrame().GetFrame()))
 		if fr := m.GetFrame(); fr != nil {
 			return &guestv1.ShellRequest{Msg: &guestv1.ShellRequest_Frame{Frame: fr}}, nil
 		}

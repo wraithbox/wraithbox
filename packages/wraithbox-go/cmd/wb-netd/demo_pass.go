@@ -17,6 +17,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/dnsname"
@@ -55,16 +56,49 @@ func (p demoPass) HandOffStream(conn netd.StreamConn, f netd.NamedFlow) {
 	}
 	defer func() { _ = up.Close() }()
 	p.log.LogAttrs(context.Background(), slog.LevelInfo, "demo pass", append(attrs, slog.String("decision", "pass"))...)
-	// When either side ends, end both: a guest connection that lingers
-	// half-open while the upstream keeps its side open lets the guest
-	// reuse the port into a stale upstream session.
+	// When either side ends, or nothing moved for demoIdle, end both.
+	// A guest connection left open here after the guest dropped it lets
+	// the guest's next connection on that port land in a stale upstream
+	// TLS session.
+	var last atomic.Int64
+	last.Store(time.Now().UnixNano())
 	done := make(chan struct{}, 2)
-	go func() { _, _ = io.Copy(up, conn); done <- struct{}{} }()
-	go func() { _, _ = io.Copy(conn, up); done <- struct{}{} }()
-	<-done
+	go func() { demoCopy(up, conn, &last); done <- struct{}{} }()
+	go func() { demoCopy(conn, up, &last); done <- struct{}{} }()
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for ended := false; !ended; {
+		select {
+		case <-done:
+			ended = true
+		case <-tick.C:
+			if time.Since(time.Unix(0, last.Load())) > demoIdle {
+				p.log.LogAttrs(context.Background(), slog.LevelInfo, "demo pass idle", attrs...)
+				ended = true
+			}
+		}
+	}
 	_ = up.Close()
 	_ = conn.Close()
-	<-done
+}
+
+// demoIdle ends a passed stream with no bytes either way for this long.
+const demoIdle = 15 * time.Second
+
+func demoCopy(dst io.Writer, src io.Reader, last *atomic.Int64) {
+	buf := make([]byte, 32<<10)
+	for {
+		n, err := src.Read(buf)
+		if n > 0 {
+			last.Store(time.Now().UnixNano())
+			if _, werr := dst.Write(buf[:n]); werr != nil {
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
 }
 
 // demoNoReports drops name reports: there is no wb-proxyd to send them to.
