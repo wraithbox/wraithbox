@@ -153,6 +153,11 @@ A failed write or a failed sync fails every record written since the
 last sync. The writer cuts their lines from the file, writes them again
 in order, and stops their VMs as well.
 
+Once `wb-hostd` begins to close the writer, no retry follows. So a
+failed write there cuts only the part of a line it left, and a failed
+sync cuts nothing. The records written before stay in the file, and the
+records still queued go to `wb-hostd`'s log as dropped.
+
 The writer retries the failed record. The finding is queued behind it,
 and it belongs to no VM. So a failure that lasts past the first retry
 stops every VM.
