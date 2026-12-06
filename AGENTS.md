@@ -158,9 +158,9 @@ ai-tells rules flag them:
   on a push to `main`, the workflow skips a check whose inputs did not
   change (`scripts/ci-changes.mjs`). A push diffs from the last commit
   whose run on `main` passed, so a skip may run a check again and never
-  leaves a change untested. A pull request runs the fuzz smoke and
-  Windows Go leg only on the way into `main` (S02-02-ci). `mise run ci`
-  always runs every check.
+  leaves a change untested. A pull request runs the fuzz smoke only on
+  the way into `main`, and the Windows Go leg on the way into `main` or
+  into a train (S02-02-ci). `mise run ci` always runs every check.
 - **No `.editorconfig`**, deliberately: formatters own formatting.
 
 **Supply chain:**
