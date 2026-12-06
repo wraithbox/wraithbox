@@ -151,8 +151,12 @@ func TestLinkCountsOnce(t *testing.T) {
 		in.Changes = append(in.Changes, addedLink(p, "t"))
 		in.Tree = append(in.Tree, Entry{Path: p, Mode: ModeLink, ID: "t"})
 	}
-	if g, _ := bounded(t, in, lim); len(without(g, RuleLink)) != 0 {
-		t.Errorf("%d links, each a change and a tree entry, with a limit of %d: %v", lim.links, lim.links, g)
+	var want []Flag
+	for i := range lim.links {
+		want = append(want, Flag{Path: fmt.Sprintf("l%d", i), Rule: RuleLink, Detail: "link added"})
+	}
+	if g, _ := bounded(t, in, lim); !reflect.DeepEqual(allFlags(g), want) {
+		t.Errorf("%d links, each a change and a tree entry, with a limit of %d: %v, want only %v", lim.links, lim.links, g, want)
 	}
 	in.Tree = append(in.Tree, Entry{Path: "one-more", Mode: ModeLink, ID: "t"})
 	g, _ := bounded(t, in, lim)
