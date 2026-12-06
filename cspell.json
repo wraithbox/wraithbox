@@ -27,6 +27,9 @@
     "*.svg",
     "*.png",
     "*.ico",
+    // Terminal recordings (asciinema): byte streams of what a terminal
+    // printed, not prose anyone writes.
+    "*.cast",
     // Generated contract code, never edited by hand: `mise run
     // proto:check` and `proto:check-swift` fail on any difference from
     // what the generators make (B52-proto-contracts, decision A on I52).

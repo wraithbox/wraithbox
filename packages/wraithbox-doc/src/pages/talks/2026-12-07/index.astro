@@ -59,7 +59,7 @@ const boxes: { box: string; status: Status; runs: string; open: string }[] = [
 	{
 		box: 'wb-netd',
 		status: 'part',
-		runs: 'Started for each VM, and reads its frames (#511). DHCP, DNS and the refusals are tested outside a VM.',
+		runs: 'Started for each VM, and reads its frames (#511). In the fixture VM it hands out the address and answers or refuses DNS (demo 1). Tested outside a VM.',
 		open: 'No wb-proxyd to hand streams to (#891). The egress cases in a VM (#513) are open.',
 	},
 	{
@@ -392,7 +392,10 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 			<!-- 10 -->
 			<section class="slide wide" aria-labelledby="s10">
 				<h2 id="s10">Demo 1: what runs on <code>main</code></h2>
-				<p><code>wb vm</code>, then <code>wb shell</code> into a confined VM, then egress from the guest, refused.</p>
+				<p>
+					<code>wb vm</code>, then <code>wb shell</code> into a confined VM, then egress from the guest, refused. Last, <code>wb claude</code>,
+					refused too: <code>main</code> has no agent session in the guest yet (<a href={gh(913)}>#913</a>).
+				</p>
 				<div class="player" data-cast="/talks/2026-12-07/main-shell.cast">
 					<noscript><p><a href="/talks/2026-12-07/main-shell.cast">main-shell.cast</a> (the player needs JavaScript)</p></noscript>
 				</div>
@@ -408,7 +411,16 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 					</p>
 					<ul>
 						<li>Claude Code is installed by hand into a test VM image, not by the image build of V1-M7.</li>
-						<li>The proxy is a stub that passes streams through, checked only against an SNI allowlist. It doesn't inspect them as the <code>wb-proxyd</code> pipeline does (#889 to #893).</li>
+						<li>
+							The agent session in the guest is an adapter over the <code>wb shell</code> code, not the Session service of
+							<a href={gh(913)}>#913</a>. Claude starts in the guest user's home folder, not in a checkout of the project.
+						</li>
+						<li>
+							There is no proxy. <code>wb-netd</code> dials the name itself and copies the bytes both ways. Only names in the
+							policy resolve, and only port 443 connects, but nothing inspects the streams, so the policy's path rules aren't
+							enforced. On <code>main</code>, <code>wb-proxyd</code> does that (<a href={gh(889)}>#889</a> to <a href={gh(893)}>#893</a>).
+						</li>
+						<li>To dial out, <code>wb-netd</code> runs under a looser sandbox profile than on <code>main</code>.</li>
 						<li>
 							The model token is inside the guest. That breaks SEC04-no-guest-secrets. On <code>main</code> the proxy adds the
 							credential. The guest never sees it.
@@ -418,7 +430,10 @@ const blockersClosed = [680, 894, 897, 901, 911, 914];
 				<div class="player" data-cast="/talks/2026-12-07/demo-claude.cast">
 					<noscript><p><a href="/talks/2026-12-07/demo-claude.cast">demo-claude.cast</a> (the player needs JavaScript)</p></noscript>
 				</div>
-				<p class="source">It shows what a user sees. It doesn't show how <code>main</code> gets there.</p>
+				<p class="source">
+					It shows what a user sees. It doesn't show how <code>main</code> gets there. One control from <code>main</code> fired while
+					the demo was built: a policy that let the guest call the model's token endpoint was refused at load (<code>model-token-path</code>).
+				</p>
 			</section>
 
 			<!-- 12 -->
