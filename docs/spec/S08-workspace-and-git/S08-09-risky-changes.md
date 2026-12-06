@@ -42,6 +42,29 @@ tree:
 | `unparseable-path` | a path that git can't store in a tree: empty, not UTF-8, with a NUL byte, or with an empty, `.` or `..` component. Also a name that Windows reads as another name: one with a backslash, a colon, or a tilde before a digit, as in `GITMOD~1`. Also a name longer than any host opens (below) |
 | `unchecked` | the links or the collisions when a limit or a budget dropped them, a path over a limit, and a check without the tip's tree (below) |
 
+### How the list changes
+
+A flag the user sees in most sessions stops being read, and then it
+protects nobody. So each name or field on the list weighs how likely a
+guest is to use it against how often it flags ordinary work:
+
+- A name or field joins the list when the host or CI runs it, or a
+  tool fetches and runs what it names, and a guest could plausibly use
+  it to run code on the host. A finding from a review is a candidate,
+  and someone states the attack before the name is added.
+- Noise is the share of ordinary sessions a rule flags, measured over
+  real repositories as X07-git-round-trip did. A name for a tool a
+  project doesn't use never matches there, so the length of the list
+  isn't the measure.
+- Some rules would match common edits, such as a dependency bump or
+  an edit to an existing script. Adding or widening one of those
+  needs an estimate of its flag rate on real history first.
+- A rule that flags often for a lower risk, such as `lockfile`, stays
+  on the list. Its flags are grouped under the rule in the summary,
+  not dropped.
+
+Candidates waiting on that estimate are listed in I1051.
+
 ### How paths are matched
 
 Paths are guest bytes. No rule trusts their form. The flagger
