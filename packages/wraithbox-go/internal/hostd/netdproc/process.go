@@ -135,10 +135,10 @@ func (s *Starter) closeInherited(ctx context.Context, slot vm.Slot, generation u
 	if err != nil {
 		return err
 	}
-	if marked > 0 {
+	if len(marked) > 0 {
 		s.log.LogAttrs(ctx, slog.LevelWarn, "descriptors closed on exec",
 			slog.String("rule", RuleInheritedDescriptor), slog.String("decision", "close-on-exec"),
-			slog.String("slot", string(slot)), slog.Uint64("generation", generation), slog.Int("count", marked))
+			slog.String("slot", string(slot)), slog.Uint64("generation", generation), slog.Int("count", len(marked)))
 	}
 	return nil
 }

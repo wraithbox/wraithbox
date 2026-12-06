@@ -59,16 +59,23 @@ thing in `main`"), `wb-vmd` checks each descriptor: open, and
 of the kind in the table. Descriptors 0 and 2 must be a pipe or a
 socket, and descriptor 0 must block. Descriptor 3 must have a path of
 its own and no peer. Then no descriptor above the slot's highest in the
-table may be open, up to its descriptor limit (`RLIMIT_NOFILE`). It
-refuses to start rather than close one, so a spawner bug that leaks
-another VM's packet transport shows (SEC12-least-privilege). Anything
-else is refused with `vmd-descriptor-invalid`. So it never serves on a
+table may be open. `wb-vmd` asks the kernel for the list of its open
+descriptors (`proc_pidinfo`) rather than walking up to its descriptor
+limit. The Go runtime raises its own soft limit in the spawner and
+restores the lower one in each child, so a spawner can pass a
+descriptor above the child's limit. A list that can't be read whole is
+refused. `wb-vmd` refuses to start rather than close a descriptor, so a
+spawner bug that leaks another VM's packet transport shows
+(SEC12-least-privilege). Anything else is refused with
+`vmd-descriptor-invalid`. So it never serves on a
 descriptor its spawner didn't mean.
 
 The spawner may have inherited a descriptor without close-on-exec from
 launchd or a shell. Before each spawn it marks every descriptor from 3
-on close-on-exec, logged with `inherited-descriptor`, so only the start
-interface reaches `wb-vmd`. When the walk fails, the spawn is refused.
+on close-on-exec, so only the start interface reaches `wb-vmd`. Each
+one it marks is logged with `inherited-descriptor`. The record names
+the descriptor's number and kind (socket, pipe, file or other), never
+a path. When the walk fails, the spawn is refused.
 
 - **The lifeline.** End of file or an error on descriptor 0 means its
   spawner is gone. `wb-vmd` then stops its VM at once, logs

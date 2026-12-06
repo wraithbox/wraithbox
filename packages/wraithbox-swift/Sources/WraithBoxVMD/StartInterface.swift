@@ -69,7 +69,7 @@ public enum StartInterface {
             try check(descriptor, fd: descriptor.rawValue)
         }
         try checkProvisioning(slot: slot, fd: InheritedDescriptor.provisioning.rawValue)
-        try checkNoneAbove(highestDescriptor(of: slot), limit: descriptorLimit())
+        try checkNoneAbove(highestDescriptor(of: slot), open: openDescriptors())
     }
 
     /// The highest descriptor of the start interface in a slot: the
@@ -82,42 +82,52 @@ public enum StartInterface {
         }
     }
 
-    /// The highest descriptor limit the walk of checkNoneAbove goes up to.
-    /// A limit above it is refused, not walked in part.
-    static let maxDescriptorScan: rlim_t = 1 << 20
-
-    /// The descriptor limit (RLIMIT_NOFILE) the walk goes up to, or the
-    /// refusal when it can't be read or is over maxDescriptorScan.
-    static func descriptorLimit() throws(StartupRefusal) -> rlim_t {
-        var limit = rlimit()
-        guard getrlimit(RLIMIT_NOFILE, &limit) == 0 else {
+    /// Every descriptor open in this process, as the kernel lists them
+    /// (`proc_pidinfo`, PROC_PIDLISTFDS), or the refusal when the list
+    /// can't be read whole. The list doesn't depend on the descriptor
+    /// limit: the Go runtime raises a spawner's soft limit and restores
+    /// the lower one in its child, so a walk up to wb-vmd's limit would
+    /// miss a descriptor above it.
+    static func openDescriptors() throws(StartupRefusal) -> [Int32] {
+        let pid = getpid()
+        let estimate = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+        guard estimate > 0 else {
             throw StartupRefusal(
-                .descriptor,
-                "the descriptor limit can't be read: \(String(cString: strerror(errno)))")
+                .descriptor, "the open descriptors can't be listed: \(errnoText())")
         }
-        guard limit.rlim_cur <= maxDescriptorScan else {
+        let stride = MemoryLayout<proc_fdinfo>.stride
+        // Room for more than the estimate, so a full buffer means the list
+        // was cut short.
+        var entries = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(estimate) / stride + 64)
+        let size = entries.withUnsafeMutableBytes { bytes in
+            proc_pidinfo(pid, PROC_PIDLISTFDS, 0, bytes.baseAddress, Int32(bytes.count))
+        }
+        guard size > 0 else {
             throw StartupRefusal(
-                .descriptor,
-                "the descriptor limit \(limit.rlim_cur) is over \(maxDescriptorScan)")
+                .descriptor, "the open descriptors can't be listed: \(errnoText())")
         }
-        return limit.rlim_cur
+        guard Int(size) < entries.count * stride else {
+            throw StartupRefusal(.descriptor, "the list of open descriptors is cut short")
+        }
+        return entries.prefix(Int(size) / stride).map(\.proc_fd)
     }
 
-    /// Refuses any descriptor open above `highest`, up to `limit`. A
-    /// spawner bug that leaked another VM's packet transport would
-    /// otherwise leave this VM's process holding a packet path
-    /// (SEC12-least-privilege, SEC05-default-deny). wb-vmd refuses to start
-    /// rather than close it, so the bug shows.
-    static func checkNoneAbove(_ highest: Int32, limit: rlim_t) throws(StartupRefusal) {
-        var fd = highest + 1
-        while rlim_t(fd) < limit {
-            guard fcntl(fd, F_GETFD) == -1 else {
-                throw StartupRefusal(
-                    .descriptor,
-                    "fd \(fd) is open, above fd \(highest), the highest of the start interface")
-            }
-            fd += 1
+    /// Refuses any descriptor in `open` above `highest`. A spawner bug
+    /// that leaked another VM's packet transport would otherwise leave
+    /// this VM's process holding a packet path (SEC12-least-privilege,
+    /// SEC05-default-deny). wb-vmd refuses to start rather than close it,
+    /// so the bug shows.
+    static func checkNoneAbove(_ highest: Int32, open: [Int32]) throws(StartupRefusal) {
+        guard let fd = open.filter({ $0 > highest }).min() else {
+            return
         }
+        throw StartupRefusal(
+            .descriptor,
+            "fd \(fd) is open, above fd \(highest), the highest of the start interface")
+    }
+
+    private static func errnoText() -> String {
+        String(cString: strerror(errno))
     }
 
     /// The provisioning descriptor's check for a slot.

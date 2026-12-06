@@ -346,10 +346,12 @@ func (p *Process) closeInherited(ctx context.Context, slot string) error {
 	if err != nil {
 		return fmt.Errorf("vmdspawn: mark inherited descriptors close-on-exec: %w", err)
 	}
-	if marked > 0 {
-		p.log.LogAttrs(ctx, slog.LevelWarn, "descriptors closed on exec",
+	// Each descriptor is logged with its number and kind, never a path,
+	// so a spawner bug that leaves one open shows.
+	for _, m := range marked {
+		p.log.LogAttrs(ctx, slog.LevelWarn, "descriptor closed on exec",
 			slog.String("rule", RuleInheritedDescriptor), slog.String("decision", "close-on-exec"),
-			slog.String("slot", slot), slog.Int("count", marked))
+			slog.String("slot", slot), slog.Int("fd", m.FD), slog.String("kind", m.Kind))
 	}
 	return nil
 }

@@ -90,10 +90,10 @@ S09-11-audit, S09-13-event-senders, S04-04-vm-processes, S05-03-management-comma
 - **Slot start** (S04-11-vmd-start, "How `wb-vmd` is started",
   `SlotStartTests`). The built `wb-vmd`, compiled with
   `WB_TEST_DATA_ROOT` and a test data root of the test's, starts in
-  each slot. With an extra descriptor 6, or one just under the
-  descriptor limit, it logs `confined`, then refuses with
-  `vmd-descriptor-invalid` and exits 1. With only its start interface,
-  it logs `confined` with the deny probe denied before `started`. It
+  each slot. With an extra descriptor 6, or one at or above a soft
+  descriptor limit that a shell lowered, it logs `confined`, then
+  refuses with `vmd-descriptor-invalid` and exits 1. With only its start
+  interface, it logs `confined` with the deny probe denied before `started`. It
   exits 0 when its lifeline closes. No VM starts.
 - **Build password input** (S15-04-guest-admin, "Build";
   `ProvisioningInputTests`). A printable ASCII password of up to 256
