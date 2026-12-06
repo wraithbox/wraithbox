@@ -585,12 +585,15 @@ func (w *writeWatch) pendingFor() (time.Duration, bool) {
 
 // The bounds of fillUntilBlocked: it fails rather than send more than
 // fillCap or run longer than fillLimit, and it takes a write upstream
-// that has run for blockedAfter, well under the test's write bound of
-// a second, as blocked.
+// that has run for blockedAfter as blocked. blockedAfter is half the
+// test's write bound of a second: long enough that a write merely
+// preempted or stopped by the garbage collector on a loaded runner
+// doesn't count, and short enough that the guest's close comes before
+// the bound passes.
 const (
 	fillCap      = 4 << 20
 	fillLimit    = 5 * time.Second
-	blockedAfter = 250 * time.Millisecond
+	blockedAfter = 500 * time.Millisecond
 )
 
 // fillUntilBlocked writes to c until the relay's write upstream, as
