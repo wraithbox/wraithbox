@@ -20,8 +20,8 @@ leaves out and when to add it.
 | Builder | `builder` | one per issue | its own worktree and branch |
 | Spike builder | `spike-builder` | one per `spike` issue | its own worktree, a spike branch and a result branch |
 | Researcher | `researcher` | one per `area:research` issue | its own worktree and branch |
-| Reviewer | `code-reviewer` | one per pull request | its own worktree, detached at the PR head |
-| Security reviewer | `security-reviewer` | per security-sensitive pull request, or a periodic pass | its own worktree |
+| Reviewer | `code-reviewer` | one per pull request | its own worktree, detached at the PR head, writing only its `.scratch/` |
+| Security reviewer | `security-reviewer` | per security-sensitive pull request, or a periodic pass | its own worktree, writing only its `.scratch/` |
 | Train reporter | `train-reporter` | one per campaign, when it ends (`campaigns.md`, "The report") | the main checkout's `.scratch/` and the train's worktree, without committing |
 
 The agents are defined in `.claude/agents/`, so model, effort, turn limit

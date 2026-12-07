@@ -721,7 +721,7 @@ function writeReport(ledger, flags) {
 	// The train reporter's body, once the campaign has ended
 	// (docs/agents/campaigns.md, "The report"). renderReport ignores it
 	// while `ended` is null, as after a resume.
-	const bodyFile = path.join(dir, 'report-body.md');
+	const bodyFile = path.join(dir, 'page-body.md');
 	const body = fs.existsSync(bodyFile) ? fs.readFileSync(bodyFile, 'utf8') : null;
 	const page = renderReport({ ledger, narrative, prs, spent: spentOf(ledger, now, numbers), now, body });
 	const file = path.join(flags.out, 'docs', 'campaigns', `W${ledger.campaign}-${narrative.slug}.mdx`);

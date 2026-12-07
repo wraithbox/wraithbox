@@ -74,7 +74,7 @@ and with new limits when the maintainer gives any ("Resume"), or
    the resume in this session.
 4. When the train pull request was marked ready, make it a draft again
    with `gh pr ready <train pr> --undo`. Set `ended` in the narrative
-   back to `null`. The report then ignores `report-body.md` and renders
+   back to `null`. The report then ignores `page-body.md` and renders
    the running layout until the campaign ends again.
 5. Start `caffeinate -i` with `run_in_background`, and go on with "Each
    wave".
@@ -171,7 +171,7 @@ waves' reports:
 `mise run campaign report <n> --out .claude/worktrees/train-<n>` writes
 the page. While the campaign runs, that is the status layout. At the
 end, the `train-reporter` agent writes the body
-(`.scratch/campaign/<n>/report-body.md`) and the change map, and the
+(`.scratch/campaign/<n>/page-body.md`) and the change map, and the
 same command puts them first ("End", step 4).
 
 ## End
@@ -191,7 +191,10 @@ same command puts them first ("End", step 4).
    `attended` is under "What needs you". Run `mise run doc:index` and
    `doc:refs`, commit `docs(campaigns): W<n> report (#<n>)` with the
    SVG, push, and wait for the train's CI. When the agent fails, render
-   the status layout and say so in the summary.
+   the status layout and say so in the summary. When Claude Code
+   refused its write of the body, its final text holds the body. Don't
+   save it yourself: put the refusal on the `waiting` list, render the
+   status layout, and ask the maintainer whether to save the body.
 5. Mark the train pull request ready (`gh pr ready`). Its body: the
    report's site path, the summary, the pull requests on it and
    the issues they closed as `Refs #<k>`, the picks, the pull requests

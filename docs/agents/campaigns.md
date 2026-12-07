@@ -303,7 +303,7 @@ Top to bottom:
 8. **The run**, folded: the budget, the pull request table, the health
    figures and the waves, which the script renders.
 
-The agent writes items 2 to 7 to `.scratch/campaign/<n>/report-body.md`
+The agent writes items 2 to 7 to `.scratch/campaign/<n>/page-body.md`
 and the map to `docs/campaigns/W<n>-<slug>.svg`. The script puts the
 rest around them (`.claude/agents/train-reporter.md`), and adds the
 picks and the pull requests on the train that change a harness path
