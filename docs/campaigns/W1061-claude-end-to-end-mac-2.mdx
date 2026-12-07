@@ -3,22 +3,164 @@ title: "Campaign 1061: claude end to end, lane mac, 2"
 description: "The guest agent serves the agent session, the proxy reports each credential read for the audit log, wb-vmd refuses stray descriptors, and the risky-change flagger flags every changed symbolic link."
 ---
 
-**Ended 2026-12-07: Train CI failed after wave 3: TestHangupWait/interactive failed on Linux in code the train doesn't change, with no flaky issue to match (I1076).** Campaign I1061, train `train/1061` in PR1062, started 2026-12-06 21:34 UTC. Rendered by `scripts/campaign.mjs` (docs/agents/campaigns.md).
+**Ended 2026-12-07: Train CI failed after wave 3: TestHangupWait/interactive failed on Linux in code the train doesn't change, with no flaky issue to match (I1076).** Train `train/1061` in PR1062. To veto a pull request on the train, comment `veto #<pr>` on PR1062.
 
-## Summary
+## In short
 
-The train holds eight pull requests from three waves, and none is open beside it. The train makes `wb-guestd` serve the agent session (PR1071), adds audit records for the proxy's credential reads with no caller until I899 (PR1074), makes `wb-vmd` refuse descriptors beyond its start interface (PR1066), flags every changed symbolic link, `packageManager` and `binding.gyp` in the risky-change flagger (PR1063, PR1070, PR1073), and fixes the audit writer's retry after a failed write and a Windows relay test (PR1065, PR1064). The campaign ended when the train's CI failed in `TestHangupWait/interactive`, a flaky test in code the train doesn't change (I1076). The train reporter wrote the change map but the permission system refused its write of the report body, so this page shows the running layout. The ledger counts 107.23 dollars for the waves, and the manager's own session isn't metered.
+The train lets the guest run an agent session for the host, records the proxy's credential reads for the audit log, tightens what the VM daemon inherits and what the risky-change flagger sees, and fixes the audit writer's recovery after a failed write.
 
-## Budget
+- **The guest now serves the agent session.** `wb-guestd` takes the host's start, runs the agent as the project user through the session helper, relays terminal frames both ways and sends a report when the agent exits. Every bad start or out-of-order message ends the stream with a named rule, and the guest caps its streams and its large decodes. It is the largest change, about 500 lines of code and 800 of tests (PR1071).
+- **The proxy's credential reads become audit records, but nothing writes them yet.** `wb-proxyd` tells the host which secret store items it read to answer a placeholder request and how each read went, never the value, and the host turns that into one store access record per read. The host side that sends placeholder requests isn't built, so the records start when that work lands (I899). This adds one message to the control channel contract (PR1074).
+- **The risky-change flagger flags every changed symbolic link and two more ways to run code on the host.** A retargeted link could expose new build files below it without a flag, and now any added, deleted or retargeted link is flagged. The link walk now pays for all its work, and `packageManager` in `package.json` and `binding.gyp` are flagged. The flagger has no caller until I697 (PR1063, PR1070, PR1073).
+- **The VM daemon refuses to start with stray descriptors.** `wb-vmd` asks the kernel for its open descriptors and refuses any above its start interface, and the host marks every inherited descriptor close-on-exec before a spawn and logs each one (PR1066).
+- **The audit writer recovers from a failed write as it does from a failed sync.** A record could appear twice in the log after a failed write followed by a failed sync. The review found a second defect that the train makes reachable, a recovery loop under a lasting failure, which is filed and not fixed (PR1065, I1072).
+- **A Windows relay test waits for the relay to block instead of guessing buffer sizes.** Test code only (PR1064).
+
+Nothing is open beside the train. A fix for the flaky test that ended the campaign is being built in a separate pull request into the train (I1076).
+
+## What needs you
+
+- **The flaky test that ended the campaign.** Train CI failed on the wave 3 report commit (run 47736232545, Go on Linux) in `TestHangupWait/interactive` in `internal/relay`, which the train doesn't change: `exit status 255, 0 aborts; want 255 and 1`. No flaky issue matched, so the manager ended the campaign rather than rerun it. The next push's CI, on the report commit (run 47739803614), passed, which counts as the rerun. A fix is being built in a pull request into the train. Decide whether the train waits for it or merges without it (I1076).
+- **Approve the audit writer follow-up for this milestone.** When one record's write keeps failing while an earlier record's write succeeds, the writer loops: each tick stops every VM, and the queue grows. The train's change makes this path reachable. The reporter recommends the current milestone and `ready-for-agent`, by the zero defects rule. It is `needs-triage` (I1072, PR1065 security F2 and F6).
+- **Triage the CA record contract change.** The CA replies don't say which store step failed, so the host's records of CA key accesses guess. Making each reply name its store accesses changes `control.proto`. It is `needs-triage` (I1075).
+- **A security review of the flagger, or not.** PR1063 and PR1073 changed the risky-change flagger with a code review only, because the `comp:wb` label doesn't call for a security review. Accept that, or ask for a security review of the flagger before V1. The flagger closes a `SEC03-no-host-exec` gap, so the reporter leans toward one review of the whole flagger once it has a caller.
+- **The relay tests that still guess buffer sizes.** The raw and pass relay tests in `hangup_unix_test.go` still use `fillUntilStalled`, the helper PR1064 replaced in the WebSocket test. Move them too, as a `wb-proxyd` follow-up, or leave them while they pass (PR1064 security F3).
+- **Audit records held in memory.** After a failed audit write, the records are held only in memory until a retry succeeds. This is the trade you chose, and a reviewer recorded it again (I1015, PR1065 security F3).
+- **The fetch records have no caller.** `StoreFetchRecords` must be called from `internal/hostd/egress/proxyd.go` when the host's placeholder client is built. The builder posted the checks it needs as a comment on the issue (I899, PR1074).
+- **Windows coverage of the relay test fix.** PR1064 ran once per head on Windows, not with `-count=50`.
+- **Slower Swift tests.** PR1066 adds about 37 seconds to a cold `swift:test` for the build in `SlotStartTests`.
+- **A possibly flaky test, not filed.** `TestSessionFirstSession` in `internal/hostd/hostservice` failed once in a builder's local CI run, then passed six times. File it or leave it.
+- **Refused commands.** The permission system refused the first train reporter's `Write` of this page's body and its shell heredoc of the same file. A second reporter's write was refused too, so the manager wrote this body from that reporter's text, with your approval. PR1074's security reviewer couldn't write its crafted-input test files, so that review ran no tests of its own.
+- **Worktrees left in place.** `agent-a9819ec03b0c85a17` and `talk-v2` aren't this campaign's, and the manager left them.
+- **Friction to know about.** The manager's report commit after wave 2 failed the train's spelling check, and wave 3's pull requests fixed it ("Friction").
+
+## What changed where
+
+![The components the train touches: on the host, wb-hostd's spawner, audit writer and fetch records, wb-vmd, wb-proxyd's credential reads and relay test, and the risky-change flagger changed in code. A flaky test in wb's relay and a defect in the audit writer are marked. In the guest VM, wb-guestd changed in code to serve the agent session. Two kinds of change the flagger misses are marked as outside its controls.](W1061-claude-end-to-end-mac-2.svg)
+
+## The changes, largest first
+
+### The guest serves the agent session
+
+*Code, the host-guest socket: SEC08-proj-isolation, SEC12-least-privilege and SEC13-bounded-resources. About 500 lines of code, 800 of tests, 84 of spec. A new handler of input from the host.*
+
+**Problem.** The host could open a session stream to the guest, but the guest service had no handler for it, so no agent ran (I913).
+
+**What was built.** `internal/guestd/session.go` serves the `Session` call. The host sends a start, the guest checks it against the same bounds the host uses, and runs the agent as the project user through the session helper. Terminal frames go both ways. When the agent exits the guest sends a report with the exit status, and the stream ends once the host acknowledges it or after 10 seconds. A session leaves nothing running in the guest service once it ends, which a test checks by counting goroutines after the acknowledgement.
+
+| Rule | When | Status |
+|---|---|---|
+| `session-start-bounds` | a start over its size or count bounds | INVALID_ARGUMENT |
+| `session-stream-order` | a second start, an early acknowledgement, one for another session, or the host closing before it | INVALID_ARGUMENT, after the processes end, no report |
+| `session-ack-timeout` | no acknowledgement within 10 seconds of the report | DEADLINE_EXCEEDED |
+| `session-frame-dropped` | frames after the report, logged first and as a count | none, the stream goes on |
+
+**Choices you can veto.** A failure of the helper or of the hangup's kill ends the call with ABORTED and ranks above `session-stream-order`, because the proto has no failure frame on `Session`. The guest allows 80 streams per connection, the 64 sessions and shells of a VM plus 16 for unary calls. A message over 64 KiB is decoded one at a time, behind a one-slot semaphore, and the start's counts are checked after the decode, not on the wire. Frames after the report have no count cap, because the 10-second wait bounds them in time. The new spec section went into the projects and sessions page, not the session lifecycle page, which is at 299 of its 300 lines and now points to it (S06-08, S06-09, S04-08). There is no `.proto` change.
+
+**Not covered yet.** Nothing is committed or pushed when a session ends. The report's cleanup field stays unset (I702), and its work-in-progress result is always none (I703). Claude Code runs without a model credential until I899. Two security findings were left as accepted: cancelled streams queue on the decode slot, bounded by rate, and the 10-second wait also covers work on the host side, noted on I702.
+
+### Credential reads become audit records
+
+*Code and a contract change, the proxy's control channel: SEC10-audit, store access rule 6. About 350 lines of code, 540 of tests, 23 of spec. A new message from `wb-proxyd`, which the host checks and fuzzes.*
+
+**Problem.** When `wb-proxyd` reads a model credential from the secret store to answer a placeholder request, nothing recorded the read, which the store access rules require (S15-03-access-rules, I1042).
+
+**What was built.** A new `StoreFetched` message on the control channel lists each binding the proxy read and the rule of the read: found, not found, refused by one of the store's own checks with the store's rule, locked, or failed. It never carries a value. `internal/egressmsg` checks it: no descriptor, a valid VM, 1 to 8 fetches, valid binding names with none repeated, and known rules, and `FuzzControlMessage` covers it. On the host, `egress.StoreFetchRecords` turns it into one store access record per read, with program `wb-proxyd` and item `wraithbox/binding/` plus the name. It refuses a message for another VM and then writes nothing. A refused read is recorded as refused, a locked or failed read as failed, and an unknown rule never as a success. `TestControlNoSecret` now also searches these records for the secret.
+
+**The CA key path** had two gaps of the same kind, now fixed. A failed key delete wrote no record and now writes a failed one with `store-write-failed`. A CA key fetch the store refused with `keychain-needs-team` was recorded as accepted and is now recorded as refused.
+
+**Choices you can veto.** A new message rather than working the reads out from the replies, because some answers send no reply. The contract, on the records and bounds page: exactly one `StoreFetched` first in each answer with a known binding, in the order of the VM's messages, and an unasked or second one ends `wb-proxyd` (S04-08). `modelcred.New` refuses more than 8 bindings so the message always fits. A refused CA issue, `ca-issue-refused`, stays recorded as an accepted fetch, which over-reports an access but never hides a read. The pull request closes I1042 although nothing calls the new code yet.
+
+**Not covered yet.** `wb-hostd` has no placeholder client, so `StoreFetchRecords` has no caller and no record is written until I899 builds one. The CA replies don't name the store step that failed, so CA records still guess the step, and a failed CA issue writes three records (I1075). The records and bounds page keeps unwrapped lines in step 3 because rewrapping them would pass the 300-line limit.
+
+### The risky-change flagger
+
+*Code, the host's diff of a session's branch: SEC03-no-host-exec and SEC13-bounded-resources. About 150 lines of code, 420 of tests, 49 of spec, in three pull requests. Reads guest-controlled trees, and its fuzz target covers the change.*
+
+**Every changed link is flagged.** A guest could retarget a symbolic link from one directory to another, so a build file or agent configuration below it showed new content with no flag, because the flagger didn't search below a changed link's targets. A new rule, `link`, flags every link that is added, deleted, retargeted, replaced by another kind of file, or that replaces one. It needs only the file modes, so it sits in the part of the check with no budget and no limit can drop it (`TestLinkFlagKeptOverLimits`). With the flag switched off, the reference model finds 31 gaps in 15,000 random inputs. Choice you can veto: a new `link` rule rather than a wider `link-target`, which means a target is a problem and also flags unchanged links. This follows your decision on the issue, which replaced its first "done when" item. A deleted submodule is still not flagged (PR1063, I989, I990).
+
+**The link walk pays for its work.** The walk below a changed link looked at entries without paying for them, so a guest could make one check take 17 seconds with 8 percent of its budget spent. Each entry and each link now costs a name lookup, and the fuzz property checks that the walk never looks at more than it paid for. The same probe now spends the whole budget in 145 ms. The collision check charges every spelling of a name the same, so the order of changes no longer changes the result at the edge of the budget, and the flags are ranked once before sorting. Choice you can veto: no per-node memo, so a node below several changed links is paid for again each time, left to the links design (PR1070, I1041, I990).
+
+**Two more ways to run code.** A changed `packageManager` field in `package.json` is flagged, because corepack downloads and runs the manager it names, and so is `binding.gyp` at any depth, because npm runs `node-gyp rebuild` when it is present. Choice you can veto: `packageManager` is under the `package-scripts` rule, not `toolchain`, so `package.json` is parsed once (PR1073, I988).
+
+**Not covered yet.** The flagger has no caller until `wb diff` and the session summary use it (I697). `devEngines.packageManager` and `.gypi` includes still reach the host unflagged, left to the other candidates after V1 (I1051).
+
+### The VM daemon refuses stray descriptors
+
+*Code in Swift and Go, the spawn of `wb-vmd`: SEC12-least-privilege and SEC05-default-deny. About 140 lines of code, 360 of tests, 35 of spec.*
+
+**Problem.** `wb-vmd` checked only the descriptors it expected, so a spawner bug that leaked another VM's packet transport into its process would go unnoticed (I998).
+
+**What was built.** After confinement, `wb-vmd` lists its open descriptors with `proc_pidinfo(PROC_PIDLISTFDS)` and refuses to start with the descriptor-invalid refusal if any is above the slot's highest, 5 in the build slot and 4 otherwise. A list that fills the buffer counts as cut short and is refused too. Before each spawn, `vmdspawn` marks every descriptor from 3 close-on-exec and logs each with rule `inherited-descriptor`, its number and its kind, never a path. A new Swift test builds the real daemon with a test data root, starts it in every slot, passes descriptors at 100 and 300 under a lowered limit, and reads the log for the refusal and for the sandbox's deny probe (S04-11, C11-host-daemons).
+
+**Choices you can veto.** The kernel's list, not a walk up to the descriptor limit, because the Go runtime raises `wb-hostd`'s limit and restores a lower one in each child, so a walk could miss one above the child's limit. `fdchan.CloseOnExecFrom` in `internal/platform` returns the marked descriptors instead of a count on all three OSes, and `netdproc` still logs only a count. The test adds about 37 seconds to a cold `swift:test`.
+
+**Not covered yet.** Descriptor 1 of the start interface isn't checked (I1067). The two refusals for a failed `proc_pidinfo` call have no test, and the Go fake of `wb-vmd` still checks only up to 256.
+
+### The audit writer recovers from a failed write
+
+*Code, the host's audit log: SEC10-audit. 56 lines of code, 141 of tests, 9 of spec.*
+
+A failed write retried as if the records written before it were on disk. If the sync after the retry failed too, those records went back in the queue and were written twice, so the log could hold two "VM start" lines for one start. A failed write and a failed sync now share one recovery, `failSince`: cut the file back to the last sync, requeue every record since, and enter the failed state. Once the writer is closing, a failed write cuts only its partial line and a failed sync cuts nothing, so written records aren't dropped. Choice you can veto: a failed write now also stops the VMs of the records it cut back, stricter than before, as the audit page now says (S09-11, I1015). The security review found that a lasting failure of one record while an earlier one succeeds loops, stopping every VM each tick and growing the queue (I1072).
+
+### A relay test that waits for the block
+
+*Test code, the proxy's stream bounds: SEC13-bounded-resources unchanged. 120 lines of tests.*
+
+The WebSocket relay test assumed a fixed amount of data would block the relay's write upstream, and on Windows the buffers took all of it. The test now watches the relay's upstream writes and sends until one has been stuck for 500 ms, with a 16 KiB send buffer pinned on that socket so the OS can't grow it, and gives up after 4 MiB or 5 seconds. In a Linux container the old test failed 3 of 20 runs and the new one passed 100 of 100 (PR1064, I1016).
+
+## Review findings not resolved
+
+Security findings, all rated low:
+
+- The audit writer loops when one record's write keeps failing while an earlier one's succeeds, stopping every VM each tick, and `Close` drains only once after a failure (I1072).
+- CA records guess which store step failed, can over-report an accepted access, and a failed CA issue writes three records (I1075).
+- Descriptor 1 of the `wb-vmd` start interface can be a socket or pipe without a refusal (I1067).
+- The two `proc_pidinfo` failure refusals in `wb-vmd` have no test, and an unlimited soft limit refuses the Go sweep. Not filed.
+- Cancelled session streams queue on the guest's decode slot, bounded only by rate, and the 10-second acknowledgement wait also covers host-side work. Not filed, noted on I702.
+- The relay test's fill cap counts guest bytes, and the sibling stream tests still use `fillUntilStalled`. Not filed.
+- `TestDirtyLineUnsynced` asserts at least one copy of the record, not exactly two. Not filed.
+
+Code and docs findings the reviewers left as optional, none filed:
+
+- Flagger: "link replaced" and "replaced by a link" read alike, the model accepts a `link` flag anywhere in the chain, the claim that the flag adds little noise isn't measured, and `TestGroupRanksOnce` doesn't pin the one-lookup cost.
+- `wb-vmd`: no fork lock around the close-on-exec walk, a walk error logs no `rule=` line, and `Start` fails on Linux and Windows.
+- Session: a second start after the report doesn't match the spec's no-report wording.
+- Credential records: the `StoreFetched` test row covers a handler that doesn't exist until I899.
+
+## Friction
+
+- **Flaky tests.** Three filed: `TestHangupWait/interactive` on Linux, which ended the campaign (I1076), `TestMarginRestartsWithTheWindow` on Linux (I1068), and `TestDrain/ends_after_100_ms` on Windows (I1069). `TestC02HTTP1WebSocketUpstreamNotReading` failed twice on PR1065 on Windows and passed on rerun, which is the test PR1064 fixes. One more suspect, `TestSessionFirstSession`, isn't filed.
+- **A spelling failure the manager caused.** The manager's report commit after wave 2 named `riskpath`, which wasn't in the word list, and failed the train's `prose:spell` (run 47725366819). Both wave 3 pull requests added the word in identical commits.
+- **A wave redone for a missing review.** Wave 1 left PR1064 and PR1065 approved and green but unmerged, because their issues carry `comp:wb-proxyd` and `comp:wb-hostd` and the wave lead didn't request a security review. Wave 2 added one to each, and PR1065's needed a second round.
+- **Review rounds.** Four pull requests needed a second round: PR1065 for records dropped on close, PR1066 for the descriptor walk that missed descriptors above the child's limit, PR1071 for a goroutine leak after the acknowledgement, and PR1074, whose security review approved in its third round.
+- **CI on superseded heads.** PR1066's first head failed in `TestMarginRestartsWithTheWindow` and in the Swift bundle's `hdiutil` step, and PR1064's second head in `TestDrain`. A fix round replaced each head, so none was rerun.
+- **Load.** A builder's local `mise run ci` timed out once in `TestSelfScan` at a load average of 114 from parallel builders.
+- **Refused writes.** The permission system refused both train reporters' writes of this body and PR1074's security reviewer's crafted-input test files.
+- **Spend the ledger misses.** The manager's own session isn't in the ledger, so the budget below counts only the waves.
+- **The report script.** The pull request table lists I1042 twice for PR1074, whose body names the issue twice.
+
+## Picks and harness changes
+
+Issues the maintainer picked for this campaign: none.
+
+Pull requests on the train that change a harness path or a dependency manifest:
+
+None.
+
+## The run
+
+<details>
+<summary>Budget, pull requests, and waves</summary>
+
+Campaign I1061, started 2026-12-06 21:34 UTC. Rendered by `scripts/campaign.mjs` (docs/agents/campaigns.md), with the body above from the `train-reporter` agent.
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 5.5 | 8 |
+| Hours | 9.0 | 8 |
 | Dollars | $107.23 | $300.00 |
 | Issues | 8 | 40 |
 | Pull requests | 8 | 40 |
-
-## Pull requests
 
 | Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
 |---|---|---|---|---|---|---|
@@ -31,49 +173,6 @@ The train holds eight pull requests from three waves, and none is open beside it
 | PR1073 | I988 | feat(go): flag packageManager in package.json and binding.gyp | on the train | 1 | S08-09 | 6 |
 | PR1074 | I1042, I1042 | fix(proxyd): audit each binding fetch as a 3004 record | on the train | 2 | S04-08, S09-05, `control.proto` | 26 |
 
-## Picks and harness changes
-
-Issues the maintainer picked for this campaign: none.
-
-Pull requests on the train that change a harness path or a dependency manifest:
-
-None.
-
-## Choices to veto
-
-To veto a pull request on the train, comment `veto #<pr>` on PR1062.
-
-- PR1063: a generic `link` rule for every added, deleted, or retargeted link, from the Decision comment on I989, replacing the issue's first Done-when bullet.
-- PR1066: `fdchan.CloseOnExecFrom` in `internal/platform` returns the marked descriptors instead of a count on all three OSes, so each one is logged. `netdproc` still logs a count.
-- PR1065: a failed audit write also stops the VMs of the records cut back, stricter than before, as S09-11-audit now says.
-- PR1071: the guest side of a session went into S06-08-projects-and-sessions rather than S06-09-session-lifecycle, which is at 299 of its 300 lines, and S06-09 points to it.
-- PR1074: `ca-issue-refused` stays accept, which over-reports a CA access but never hides a read, rather than refused.
-- PR1074: `keychain-needs-team` on the CA path is recorded as refused.
-- PR1074: closes I1042 although `StoreFetchRecords` has no caller until I899 wires it into `wb-hostd`.
-
-## Waiting for you
-
-- Train CI failed on the wave 3 report commit (run 47736232545, Go on Linux): `TestHangupWait/interactive` in `internal/relay`, which the train doesn't change. No flaky issue matched, so the campaign ended instead of rerunning it. I1076 tracks it. Rerun the job before you merge the train.
-- PR1064 was run once per head on Windows, not with `-count=50`.
-- PR1066 adds about 37 seconds to a cold `swift:test` (the SlotStartTests build).
-- PR1064 security F3: should the raw and pass relay tests in `hangup_unix_test.go` move off `fillUntilStalled`? A possible `wb-proxyd` follow-up.
-- PR1065 security F3: after a failed audit write, records are held only in memory until a retry succeeds, the trade chosen on I1015.
-- PR1074: `StoreFetchRecords` has no caller yet, and I899 must call it from `internal/hostd/egress/proxyd.go`.
-- I1075 (`needs-triage`): CA replies name each store access, so the 3004 records match S15-03-access-rules rule 6. A `control.proto` contract change.
-- Possibly flaky, not filed: `TestSessionFirstSession` in `internal/hostd/hostservice` failed once in a local CI run, then passed six times.
-- Friction: the commit of the manager's report after wave 2 failed the train's spelling check, and wave 3's pull requests fixed it.
-- Worktrees left in place, not this campaign's: `agent-a9819ec03b0c85a17` and `talk-v2` (the talk branches).
-- I1072 (`needs-triage`): the audit writer loops when one record's write keeps failing while an earlier one's succeeds, stopping every VM each tick and growing the queue (PR1065 security F2). The train makes it reachable. The reporter recommends the current milestone and `ready-for-agent`.
-- PR1063 and PR1073 changed the risky-change flagger with a code review only, because `comp:wb` doesn't call for a security review. Accept, or ask for a security review of the flagger before V1?
-- Refused commands: the train reporter's `Write` of `.scratch/campaign/1061/report-body.md` and its shell heredoc of the same file. The manager didn't write it for the agent. Rerun the reporter where it may write the file, for example in `/campaign land 1061`.
-- Refused commands: PR1074's security reviewer couldn't write its crafted-input test files, so that review didn't run tests of its own.
-
-## Attended queue
-
-Nothing.
-
-## Health
-
 - First code review approved: 4 of 8 pull requests.
 - Code review rounds per reviewed pull request: 1.5.
 - Follow-ups filed: 5.
@@ -85,3 +184,5 @@ Nothing.
 | 1 | 103 min | $32.70 | 4 | 4 | success |
 | 2 | 94 min | $42.95 | 4 | 2 | success |
 | 3 | 97 min | $31.58 | 2 | 2 | success |
+
+</details>

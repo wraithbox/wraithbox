@@ -6444,7 +6444,7 @@
 	},
 	"1061": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Campaign 2026-12-06 (V1-M4-claude-end-to-end, lane mac)",
 		"summary": "/campaign 4 --lane mac --vm-slots 1 --hours 8 --usd 300 --issues 40 --prs 40 --milestone V1-M4-claude-end-to-end"
 	},
