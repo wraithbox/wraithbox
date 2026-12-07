@@ -144,7 +144,14 @@ func (r *relay) drain() {
 // and the report on standard error.
 func (r *relay) finish(e end) int {
 	r.cancelStopTimer()
-	r.stopHangupWait()
+	if r.stopHangupWait() {
+		// The loop can read gaveUp and end before giveUp's Abort even
+		// started (#1076). Run returns only after the call was aborted,
+		// in the order S05-02-exit-status-and-signals, "Hangup", gives:
+		// wb aborts the call, then exits. Abort is the cancel of the
+		// call's context and returns at once.
+		<-r.aborted
+	}
 	r.closeFilter(r.out)
 	r.closeFilter(r.errOut)
 	r.writeReset(r.out, false)

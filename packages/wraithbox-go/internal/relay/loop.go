@@ -97,14 +97,18 @@ type relay struct {
 	signals    chan tty.Signal
 	hangupSig  chan struct{}
 	hangupSigC <-chan struct{}
-	// gaveUp is closed when the hangup wait ran out (hangup.go).
-	gaveUp chan struct{}
-	// timerMu guards hangupTimer and ended, which watchSignals and
-	// finish share. ended is set once the relay ends, and no timer
-	// starts after it.
+	// gaveUp is closed when the hangup wait ran out, and aborted once
+	// the abort that followed returned (hangup.go).
+	gaveUp  chan struct{}
+	aborted chan struct{}
+	// timerMu guards hangupTimer, ended and fired, which watchSignals,
+	// the timer and finish share. ended is set once the relay ends, and
+	// no timer starts or gives up after it. fired is set when the timer
+	// gave up before the relay ended.
 	timerMu     sync.Mutex
 	hangupTimer *time.Timer
 	ended       bool
+	fired       bool
 	// broken is the error of a failed Send. Nothing more is sent, and the
 	// relay reads on until the stream's last frame or its error, which
 	// decides the exit status: a call that wb-hostd ended fails a Send
@@ -138,6 +142,7 @@ func newRelay(cfg Config) *relay {
 		panics:      make(chan any, 2),
 		done:        make(chan struct{}),
 		gaveUp:      make(chan struct{}),
+		aborted:     make(chan struct{}),
 	}
 }
 

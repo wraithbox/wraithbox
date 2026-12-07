@@ -73,23 +73,44 @@ func (r *relay) armHangupWait() bool {
 }
 
 // stopHangupWait stops the hangup wait, if it runs, and keeps a later
-// one from starting. finish calls it.
-func (r *relay) stopHangupWait() {
+// one from starting or giving up. It reports whether the wait already
+// gave up, in which case its abort runs or ran. finish calls it.
+func (r *relay) stopHangupWait() bool {
 	r.timerMu.Lock()
 	defer r.timerMu.Unlock()
 	r.ended = true
 	if r.hangupTimer != nil {
 		r.hangupTimer.Stop()
 	}
+	return r.fired
 }
 
 // giveUp runs on the hangup timer's goroutine when the wait ran out. It
 // closes gaveUp, which the loop reads, then aborts the call, which frees
-// a Send or Recv held on it. gaveUp is closed first, so the loop reads
-// the stream's error as wb's own abort. The loop decides and logs.
+// a Send or Recv held on it, then closes aborted, which finish waits
+// for. gaveUp is closed first, so the loop reads the stream's error as
+// wb's own abort. The loop decides and logs. Stop can't hold back a
+// timer that already fired, so a giveUp that runs after the relay ended
+// does nothing: Run returned, and the call is no longer its to abort.
 func (r *relay) giveUp() {
+	if !r.fire() {
+		return
+	}
 	close(r.gaveUp)
 	r.cfg.Abort()
+	close(r.aborted)
+}
+
+// fire marks the wait as given up, under timerMu, unless the relay
+// ended. It reports whether it did.
+func (r *relay) fire() bool {
+	r.timerMu.Lock()
+	defer r.timerMu.Unlock()
+	if r.ended {
+		return false
+	}
+	r.fired = true
+	return true
 }
 
 // gaveUpWaiting reports whether the hangup wait ran out.
