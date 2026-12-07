@@ -117,6 +117,8 @@ func everyRecord() map[string]Record {
 		"StoreAccessed delete": StoreAccessed("work", 0, "ca-remove", "wb-proxyd", "wraithbox/ca/work/0123456789abcdef0123456789abcdef", StoreDelete),
 		"StoreAccessFailed fetch": StoreAccessFailed("isolated", 0, "store-locked", "wb-proxyd",
 			"wraithbox/binding/claude-oauth-token", StoreFetch),
+		"StoreAccessRefused fetch": StoreAccessRefused("isolated", 0, "store-access-undeclared", "wb-proxyd",
+			"wraithbox/binding/claude-oauth-token", StoreFetch),
 		"RunFromChannel finding": RunFromChannel(channelFrom, ChannelRun{
 			ClassUID: ClassDetectionFinding, Decision: "refuse", Rule: "placeholder-refused", Count: 2, WindowSeconds: 60,
 		}),

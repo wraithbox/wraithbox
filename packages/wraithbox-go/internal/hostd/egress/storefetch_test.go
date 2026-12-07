@@ -8,13 +8,14 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/audit"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/storeitem"
 )
 
 // TestStoreFetchRecords: each outcome of a fetch of a binding item that
 // wb-proxyd reports gets one Entity Management (3004) read record with
-// wb-proxyd, the item name and the rule. A failed one has the decision
-// fail and the status failure (S15-03-access-rules, rule 6;
-// S09-11-audit, "Classes").
+// wb-proxyd, the item name and the rule. A refused one has the decision
+// refuse, a failed one the decision fail, and both the status failure
+// (S15-03-access-rules, rules 1 and 6; S09-11-audit, "Classes").
 func TestStoreFetchRecords(t *testing.T) {
 	const binding = "claude-oauth-token"
 	for _, tc := range []struct {
@@ -28,6 +29,7 @@ func TestStoreFetchRecords(t *testing.T) {
 		{"not found", egressmsg.RuleStoreItemNotFound, egressmsg.RuleStoreItemNotFound, "accept", 0},
 		{"locked", egressmsg.RulePlaceholderStoreLocked, egressmsg.RulePlaceholderStoreLocked, "fail", 2},
 		{"read failed", egressmsg.RulePlaceholderStoreReadFailed, egressmsg.RulePlaceholderStoreReadFailed, "fail", 2},
+		{"refused", string(storeitem.RuleAccessUndeclared), string(storeitem.RuleAccessUndeclared), "refuse", 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := &egressv1.StoreFetched{Vm: "work", Fetches: []*egressv1.StoreFetch{{Binding: binding, Rule: tc.rule}}}
@@ -83,6 +85,19 @@ func TestStoreFetchRecordsBatch(t *testing.T) {
 		}
 		if !strings.Contains(string(b), `"entity":{"name":"wraithbox/binding/`) {
 			t.Fatalf("record doesn't name the item as its entity: %s", b)
+		}
+	}
+}
+
+// TestStoreFetchRecordsNotBinding: a StoreFetched whose binding doesn't
+// make a binding item name, which egressmsg refuses on the wire, is
+// refused here too, and writes no record.
+func TestStoreFetchRecordsNotBinding(t *testing.T) {
+	for _, b := range []string{"", "a/b", "Upper"} {
+		m := &egressv1.StoreFetched{Vm: "work", Fetches: []*egressv1.StoreFetch{{Binding: "claude-oauth-token"}, {Binding: b}}}
+		recs, err := StoreFetchRecords(m, "work", 1)
+		if err == nil || recs != nil {
+			t.Errorf("binding %q: records %v, error %v: want a refusal and none", b, recs, err)
 		}
 	}
 }

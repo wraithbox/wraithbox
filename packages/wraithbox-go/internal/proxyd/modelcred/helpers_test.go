@@ -103,9 +103,36 @@ func newEnv(t *testing.T) *env {
 // newEnvWith is newEnv with the Book's random source.
 func newEnvWith(t *testing.T, random io.Reader) *env {
 	t.Helper()
+	return newEnvFake(t, random, storetest.New(storeitem.ProgramProxyd, team, storeitem.Group(team, storeitem.RoleBinding)))
+}
+
+// newRefusingEnv is newEnv over a store fake whose entitlements don't
+// hold the binding group, so the store's own check refuses each fetch
+// with store-group-mismatch.
+func newRefusingEnv(t *testing.T) *env {
+	t.Helper()
+	return newEnvFake(t, io.MultiReader(bytes.NewReader(hmacKey), rand.Reader), storetest.New(storeitem.ProgramProxyd, team))
+}
+
+// stored returns a setup that makes an env and stores each binding
+// name, value pair of kv in it.
+func stored(kv ...string) func(t *testing.T) *env {
+	return func(t *testing.T) *env {
+		t.Helper()
+		e := newEnv(t)
+		for i := 0; i+1 < len(kv); i += 2 {
+			e.set(kv[i], kv[i+1])
+		}
+		return e
+	}
+}
+
+// newEnvFake is newEnv over fake, with the Book's random source.
+func newEnvFake(t *testing.T, random io.Reader, fake *storetest.Fake) *env {
+	t.Helper()
 	e := &env{t: t, audit: &fakeAudit{}, logs: &syncBuffer{}}
 	e.log = slog.New(slog.NewTextHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	e.fake = storetest.New(storeitem.ProgramProxyd, team, storeitem.Group(team, storeitem.RoleBinding))
+	e.fake = fake
 	store, err := secretstore.New(storeitem.ProgramProxyd, e.fake, e.log)
 	if err != nil {
 		t.Fatal(err)
