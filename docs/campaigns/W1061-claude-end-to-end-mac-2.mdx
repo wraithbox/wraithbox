@@ -1,19 +1,19 @@
 ---
 title: "Campaign 1061: claude end to end, lane mac, 2"
-description: "A campaign on V1-M4-claude-end-to-end, lane mac, running."
+description: "The guest agent serves the agent session, the proxy reports each credential read for the audit log, wb-vmd refuses stray descriptors, and the risky-change flagger flags every changed symbolic link."
 ---
 
-**Running.** Campaign I1061, train `train/1061` in PR1062, started 2026-12-06 21:34 UTC. Rendered by `scripts/campaign.mjs` (docs/agents/campaigns.md).
+**Ended 2026-12-07: Train CI failed after wave 3: TestHangupWait/interactive failed on Linux in code the train doesn't change, with no flaky issue to match (I1076).** Campaign I1061, train `train/1061` in PR1062, started 2026-12-06 21:34 UTC. Rendered by `scripts/campaign.mjs` (docs/agents/campaigns.md).
 
 ## Summary
 
-Three waves took eight issues and merged eight pull requests into the train. PR1063 and PR1070 add a generic `link` rule to the riskpath walk and charge every spelling of a link, and PR1073 flags `packageManager` in `package.json` and `binding.gyp`. PR1066 makes the `wb-vmd` start interface log each descriptor it marks, PR1071 serves the `guest.v1` Session RPC for the agent in `wb-guestd`, PR1065 requeues unsynced audit records after a failed write, and PR1074 audits each binding fetch in `wb-proxyd` as a 3004 record, which has no caller until I899. Nothing is open against the train. The waves cost 107.23 dollars by the ledger, and the manager's own session isn't metered.
+The train holds eight pull requests from three waves, and none is open beside it. The train makes `wb-guestd` serve the agent session (PR1071), adds audit records for the proxy's credential reads with no caller until I899 (PR1074), makes `wb-vmd` refuse descriptors beyond its start interface (PR1066), flags every changed symbolic link, `packageManager` and `binding.gyp` in the risky-change flagger (PR1063, PR1070, PR1073), and fixes the audit writer's retry after a failed write and a Windows relay test (PR1065, PR1064). The campaign ended when the train's CI failed in `TestHangupWait/interactive`, a flaky test in code the train doesn't change (I1076). The train reporter wrote the change map but the permission system refused its write of the report body, so this page shows the running layout. The ledger counts 107.23 dollars for the waves, and the manager's own session isn't metered.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 5.0 | 8 |
+| Hours | 5.5 | 8 |
 | Dollars | $107.23 | $300.00 |
 | Issues | 8 | 40 |
 | Pull requests | 8 | 40 |
@@ -43,7 +43,7 @@ None.
 
 To veto a pull request on the train, comment `veto #<pr>` on PR1062.
 
-- PR1063: a generic `link` rule for every added, deleted or retargeted link, from the Decision comment on I989, replacing the issue's first Done-when bullet.
+- PR1063: a generic `link` rule for every added, deleted, or retargeted link, from the Decision comment on I989, replacing the issue's first Done-when bullet.
 - PR1066: `fdchan.CloseOnExecFrom` in `internal/platform` returns the marked descriptors instead of a count on all three OSes, so each one is logged. `netdproc` still logs a count.
 - PR1065: a failed audit write also stops the VMs of the records cut back, stricter than before, as S09-11-audit now says.
 - PR1071: the guest side of a session went into S06-08-projects-and-sessions rather than S06-09-session-lifecycle, which is at 299 of its 300 lines, and S06-09 points to it.
@@ -53,6 +53,7 @@ To veto a pull request on the train, comment `veto #<pr>` on PR1062.
 
 ## Waiting for you
 
+- Train CI failed on the wave 3 report commit (run 47736232545, Go on Linux): `TestHangupWait/interactive` in `internal/relay`, which the train doesn't change. No flaky issue matched, so the campaign ended instead of rerunning it. I1076 tracks it. Rerun the job before you merge the train.
 - PR1064 was run once per head on Windows, not with `-count=50`.
 - PR1066 adds about 37 seconds to a cold `swift:test` (the SlotStartTests build).
 - PR1064 security F3: should the raw and pass relay tests in `hangup_unix_test.go` move off `fillUntilStalled`? A possible `wb-proxyd` follow-up.
@@ -60,7 +61,12 @@ To veto a pull request on the train, comment `veto #<pr>` on PR1062.
 - PR1074: `StoreFetchRecords` has no caller yet, and I899 must call it from `internal/hostd/egress/proxyd.go`.
 - I1075 (`needs-triage`): CA replies name each store access, so the 3004 records match S15-03-access-rules rule 6. A `control.proto` contract change.
 - Possibly flaky, not filed: `TestSessionFirstSession` in `internal/hostd/hostservice` failed once in a local CI run, then passed six times.
-- Friction: the manager's report commit after wave 2 failed the train's spelling check, and wave 3's pull requests fixed it.
+- Friction: the commit of the manager's report after wave 2 failed the train's spelling check, and wave 3's pull requests fixed it.
+- Worktrees left in place, not this campaign's: `agent-a9819ec03b0c85a17` and `talk-v2` (the talk branches).
+- I1072 (`needs-triage`): the audit writer loops when one record's write keeps failing while an earlier one's succeeds, stopping every VM each tick and growing the queue (PR1065 security F2). The train makes it reachable. The reporter recommends the current milestone and `ready-for-agent`.
+- PR1063 and PR1073 changed the risky-change flagger with a code review only, because `comp:wb` doesn't call for a security review. Accept, or ask for a security review of the flagger before V1?
+- Refused commands: the train reporter's `Write` of `.scratch/campaign/1061/report-body.md` and its shell heredoc of the same file. The manager didn't write it for the agent. Rerun the reporter where it may write the file, for example in `/campaign land 1061`.
+- Refused commands: PR1074's security reviewer couldn't write its crafted-input test files, so that review didn't run tests of its own.
 
 ## Attended queue
 
@@ -71,7 +77,7 @@ Nothing.
 - First code review approved: 4 of 8 pull requests.
 - Code review rounds per reviewed pull request: 1.5.
 - Follow-ups filed: 5.
-- Flaky tests filed: I1068, I1069.
+- Flaky tests filed: I1068, I1069, I1076.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
 | Wave | Length | Cost | Issues | Pull requests | Session ended |

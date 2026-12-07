@@ -6531,5 +6531,11 @@
 		"state": "open",
 		"title": "CA replies name each store access, so wb-hostd's 3004 records match S15-03-access-rules rule 6",
 		"summary": "From the round-2 security review of #1074 (#1042), finding F7."
+	},
+	"1076": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Flaky on Linux: TestHangupWait/interactive, 0 aborts where 1 was expected",
+		"summary": "TestHangupWait/interactive in internal/relay failed on Linux in the train's CI run 47736232545 (job Go (ubuntu-26.04)), on head e5174164 of train/1061."
 	}
 }
