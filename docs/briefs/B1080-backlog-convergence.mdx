@@ -1,0 +1,182 @@
+---
+title: How should the harness file follow-ups, so that the backlog converges?
+description: Adopt one intake test for follow-up issues, write the zero-defects rule down with a definition of "serious", stop filing low security findings and chained fix reviews, prune the open follow-ups once, and harvest hardening at milestone close with a cap. The open V1 work then takes 7 to 13 weeks instead of about 40.
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components';
+
+**Awaiting decision.** Source: I1080, R13-backlog-convergence.
+
+<Aside type="tip" title="You are deciding">
+How agents file follow-up issues. We recommend A. Only defects in written code, decisions for you, and work a merged spec needs become issues. The rest is fixed in the pull request or listed there. Serious defects keep the zero-defects treatment. Accepting files seven harness issues in V1-M9-harness, and the prune list comes to you first.
+</Aside>
+
+## The picture
+
+<figure class="wb-figure">
+<svg viewBox="0 0 760 330" role="img" aria-label="Weeks until the open V1 work is empty, by scenario. Today: 40 weeks. Today without counting failures: 20. Intake test: 12.5. Intake test and the prune: 9.5. All recommendations: 7. Below, the done closes of the last four weeks: 18 percent planned work, 43 percent follow-ups, 14 percent failures, 26 percent other.">
+  <text class="label" x="20" y="24">Weeks until the open V1 work is empty, at the last four weeks' capacity</text>
+
+  <text class="label" x="20" y="64">Today, r = 0.84</text>
+  <rect class="track" x="230" y="50" width="456" height="18" rx="3" />
+  <rect class="bar-past" x="230" y="50" width="456" height="18" rx="3" />
+  <text class="note" x="694" y="64">40</text>
+
+  <text class="label" x="20" y="98">Failures not counted</text>
+  <rect class="track" x="230" y="84" width="456" height="18" rx="3" />
+  <rect class="bar-soft" x="230" y="84" width="228" height="18" rx="3" />
+  <text class="note" x="466" y="98">20</text>
+
+  <text class="label" x="20" y="132">A, intake test, r = 0.48</text>
+  <rect class="track" x="230" y="118" width="456" height="18" rx="3" />
+  <rect class="bar" x="230" y="118" width="143" height="18" rx="3" />
+  <text class="note" x="381" y="132">12.5</text>
+
+  <text class="label" x="20" y="166">A, and the prune</text>
+  <rect class="track" x="230" y="152" width="456" height="18" rx="3" />
+  <rect class="bar" x="230" y="152" width="108" height="18" rx="3" />
+  <text class="note" x="346" y="166">9.5</text>
+
+  <text class="label" x="20" y="200">A, every part, r = 0.35</text>
+  <rect class="track" x="230" y="186" width="456" height="18" rx="3" />
+  <rect class="bar" x="230" y="186" width="80" height="18" rx="3" />
+  <text class="note" x="318" y="200">7</text>
+
+  <line class="axis" x1="20" y1="232" x2="740" y2="232" />
+  <text class="label" x="20" y="260">What the last four weeks' 133 done closes were</text>
+  <rect class="bar" x="20" y="274" width="130" height="22" />
+  <rect class="bar-past" x="150" y="274" width="310" height="22" />
+  <rect class="bar-soft" x="460" y="274" width="101" height="22" />
+  <rect class="track" x="561" y="274" width="179" height="22" />
+  <text class="note" x="20" y="316">planned 18%</text>
+  <text class="note" x="210" y="316">follow-ups 43%</text>
+  <text class="note" x="462" y="316">failures 14%</text>
+  <text class="note" x="600" y="316">other 26%</text>
+</svg>
+<figcaption>
+Figure 1. Each closed work issue brings r new follow-ups and failures that get worked. A backlog of N then takes N / (1 - r) closes. At today's 0.84 that is six times N. The bars use the last four weeks' 26.25 work closes a week and 170 open V1 issues, 130 after the prune, and leave out the VM lane and the attended steps of R09-v1-progress-and-quality, so each is the earliest the backlog allows. Below, planned work got 18% of the capacity.
+</figcaption>
+</figure>
+
+## Options
+
+<div class="wb-options">
+<div class="wb-option" data-recommended>
+
+### A. Intake test, with the rest of the package
+
+All seven recommendations of R13-backlog-convergence. One intake test for a follow-up issue. The zero-defects rule written into `planning.md`, with "serious" defined as `must-fix`, and a control not yet built counted as planned work. Low security findings and findings on unwritten code aren't filed. Later review rounds read the fix diff, and a fix review doesn't file the next case of its class. The open follow-ups are pruned once, from a list you review. At milestone close, a review files at most five hardening issues. Campaign reports show r and the planned share.
+
+- **Cost:** seven harness issues, and about an hour of your time on the prune list.
+- **Gains:** r from 0.84 to about 0.35, and 7 to 13 weeks to empty the open V1 work.
+- **Risk:** a dropped finding that was a defect. The "Not filed" lists make that measurable.
+
+<Badge text="Zero defects kept" variant="success" /> <Badge text="SEC* unchanged" variant="success" />
+
+</div>
+<div class="wb-option">
+
+### B. Intake test and the zero-defects rule only
+
+Recommendations 1 and 2 alone. Review rounds, the open follow-ups, and the milestone close remain as they are.
+
+- **Cost:** two harness issues.
+- **Gains:** r to about 0.48, and about 12.5 weeks.
+- **Loses:** the 89 open follow-ups stay, chains of fix reviews continue at a lower rate, and hardening has no budget.
+
+<Badge text="Zero defects kept" variant="success" /> <Badge text="SEC* unchanged" variant="success" />
+
+</div>
+<div class="wb-option">
+
+### C. A follow-up budget per campaign
+
+Today's filing rules, plus a cap of 0.3 follow-ups per issue closed in each campaign. Defects are exempt from the cap.
+
+- **Cost:** one harness issue and a counter in the campaign script.
+- **Gains:** about the same r as B, about 0.45.
+- **Loses:** the cap picks by count, not by merit. When defects alone reach the cap, every other finding waits, and agents have to rank findings they can't compare.
+
+<Badge text="Zero defects kept" variant="caution" /> <Badge text="SEC* unchanged" variant="success" />
+
+</div>
+<div class="wb-option">
+
+### D. Keep the rules, prune at each milestone
+
+Today's filing rules. At each milestone close, close what no longer matters.
+
+- **Cost:** a prune list for you at each milestone.
+- **Gains:** a smaller open count after each prune, about 31 weeks.
+- **Loses:** r stays at 0.84, and the backlog grows back between prunes.
+
+<Badge text="Zero defects kept" variant="success" /> <Badge text="SEC* unchanged" variant="success" />
+
+</div>
+</div>
+
+**The case for B.** B holds most of A's effect on r with two changes instead of seven, so it costs less to try and easier to undo. The intake test and the written zero-defects rule are the two changes with the clearest evidence: 70% of the sampled follow-ups aren't defects, and the defect definition is what puts planned work at `priority: high`. The other five depend on estimates: how much the chains add, how much the rounds cost, and how many open follow-ups would close. B could run for two campaigns and show whether r falls before the rest is decided. Against it: the 89 open follow-ups stay in V1 and take capacity first, and the chains of fix reviews (25 of 93 follow-ups) continue under B, because the intake test lets a defect in them through.
+
+Confidence in A over B is moderate. The estimate of r under each option rests on one hand sample of 40 issues and four weeks of flow. A measured r above 0.5 after two campaigns under A means the cause lies elsewhere and changes the recommendation.
+
+## Impact
+
+<div class="wb-impact">
+
+| | A. Package | B. Intake only | C. Budget | D. Prune |
+|---|---|---|---|---|
+| Zero defects: a serious defect is fixed first | yes | yes | yes, if under the cap | yes |
+| A weakened `SEC*` control is `must-fix` | yes | yes | yes | yes |
+| Both reviewers, today's models | yes | yes | yes | yes |
+| r, new worked issues per close | about 0.35 | about 0.48 | about 0.45 | 0.84 |
+| Weeks to empty the open V1 work | 7 to 13 | 12.5 | about 12 | about 31 |
+| Hardening ideas kept | listed, five a milestone filed | listed | filed until the cap | filed |
+| Your time | prune list once | none | none | prune list each milestone |
+
+</div>
+
+No `SEC*` control or spec changes under any option. Each option changes only harness files (`AGENTS.md`, `docs/agents/`, `.claude/`).
+
+## Evidence
+
+- <Badge text="verified" variant="success" /> In the four weeks to 2026-12-06, 108 follow-ups and failures were filed, 20 of them closed unworked, against 105 work issues closed as done (R13-backlog-convergence, "The generation ratio", from every issue's body and timeline through `gh api graphql`).
+- <Badge text="verified" variant="success" /> 24 of the 133 done closes in those weeks were planned work, and 57 were follow-ups.
+- <Badge text="verified" variant="success" /> Planned scope made +85 of the open count's +110 in those weeks, through the planning cut of 2026-11-10 and the split of 2026-11-30.
+- <Badge text="verified" variant="success" /> Campaigns linked 77 follow-ups to 87 closed issues, 0.89 each.
+- <Badge text="verified" variant="success" /> 59 of 83 review follow-ups since 2026-11-01 cite a security review, and the security reviewer rated 79% of its 274 findings low.
+- <Badge text="verified" variant="success" /> 25 of 93 review and builder follow-ups have a follow-up as parent. I536 to I1005 is five generations long.
+- <Badge text="verified" variant="success" /> The zero-defects rule and the rule against reviewing unwritten code appear in no harness file. The first is in the maintainer's memory, and I830 holds the second.
+- <Badge text="inferred" variant="note" /> 12 of a hand sample of 40 follow-ups are defects in written code, about 30%. One agent rated the sample, and you might rate some hardening items as defects.
+- <Badge text="inferred" variant="note" /> Under the intake test, follow-ups filed fall to about 40% of today's. This follows from the sample's shares plus a margin for decisions.
+- <Badge text="assumed" variant="caution" /> Capacity remains at the last four weeks' 26.25 work closes a week, and planned scope doesn't grow. The holidays and the VM lane can move both.
+- <Badge text="assumed" variant="caution" /> Shorter review chains and fewer rounds take r from 0.48 to 0.35 and give back 10% of the capacity. The first campaigns under A measure this.
+- <Badge text="verified" variant="success" /> Outside practice: about three quarters of human review findings concern evolvability (Mäntylä and Lassenius 2009, Beller and others 2014). The Claude Code team cut mean reviews to pass from 2.08 to 1.32 with diff-only re-review and a round cap. A team that filed every unfinished finding found three quarters of 300 issues weren't work. Sources are in R13-backlog-convergence, "Outside practice".
+
+## What it unblocks
+
+- The harness issues in V1-M9-harness under I1080, listed in R13-backlog-convergence, "Proposed issues".
+- I830's part about reviews of unwritten code, which recommendation 3 covers.
+- I544, the repeated measurement at milestone close, which recommendation 7 extends.
+
+<details>
+<summary>Details and glossary</summary>
+
+**Why the open count misleads.** The open count grew by 110 in four weeks, but 85 of that was planned scope filed and split into smaller issues. Follow-ups netted only +14. The trouble is the capacity they take: follow-ups and failures arrive about as fast as work issues close, so planned work moves at about 6 issues a week.
+
+**The ratio and the count.** When each closed issue brings r new ones, the total work is the backlog times 1 / (1 - r). At 0.5 that doubles it, at 0.84 it multiplies it by six, and at 1 it never ends. A prune lowers the backlog once. Only a lower r makes it converge.
+
+**How real defects still get caught.** Both reviewers remain at today's model and effort, and `must-fix` blocks the merge. Every defect in written code is still filed, serious ones at `priority: high` in the current milestone. Failing and flaky tests remain defects. The milestone-close security review of `main` reads the whole of what the reviews of each pull request saw in part.
+
+**What would prove the recommendation wrong.** More than about 1 in 10 "Not filed" items turning out to be defects later. r above 0.5 after two campaigns. A planned share of closes under 40%.
+
+**Glossary**
+
+- **Follow-up:** an issue an agent files for work that a pull request, review or spike named and didn't do.
+- **Failure:** an issue for a failing or flaky test or CI check.
+- **r, the generation ratio:** new follow-ups and failures that get worked, per work issue closed.
+- **`must-fix`, `fold`, `drop`:** the reviewer's rating of a finding: block the merge, fix in the same pull request or the component's next issue, or leave.
+- **Intake test:** the one question a follow-up answers before it becomes an issue.
+- **"Not filed" list:** the findings a pull request didn't fix or file, listed in its body so they can be found later.
+- **Prune:** closing, once and after your review, the open follow-ups that fail the intake test.
+
+</details>

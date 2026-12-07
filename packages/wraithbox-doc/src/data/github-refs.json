@@ -6537,5 +6537,37 @@
 		"state": "open",
 		"title": "Flaky on Linux: TestHangupWait/interactive, 0 aborts where 1 was expected",
 		"summary": "TestHangupWait/interactive in internal/relay failed on Linux in the train's CI run 47736232545 (job Go (ubuntu-26.04)), on head e5174164 of train/1061."
+	},
+	"1077": {
+		"kind": "issue",
+		"state": "open",
+		"title": "agents: Claude Code refuses the train reporter's body write and the security reviewer's scratch tests",
+		"summary": "Campaign #1061 lost three agent writes that were part of the agents' documented jobs."
+	},
+	"1078": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(relay): return from Run only after the hangup wait's abort",
+		"summary": "When wb gets a hangup and the program in the guest never sends its last frame, wb waits a bounded time, aborts its call to wb-hostd and exits with 255."
+	},
+	"1079": {
+		"kind": "pr",
+		"state": "open",
+		"title": "fix(agents): let the train reporter and security reviewer write their files",
+		"summary": "Claude Code refused three writes in campaign 1061 that were part of the agents' jobs, and the cause was in Claude Code, not in the harness's wording."
+	},
+	"1080": {
+		"kind": "issue",
+		"state": "closed",
+		"title": "Research: why the backlog grows, and how the harness makes it converge",
+		"summary": "Why does the backlog keep growing while the requirements stay put, and what harness settings make it converge?",
+		"brief": "B1080-backlog-convergence"
+	},
+	"1081": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(research): R13-backlog-convergence why the backlog grows and how it converges",
+		"summary": "The issue backlog grows because each closed work issue brings about 0.84 new follow-ups and failures that get worked, so the open V1 work takes about six times its size to finish, about 40 weeks at today's capacity.",
+		"brief": "B1080-backlog-convergence"
 	}
 }

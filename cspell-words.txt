@@ -669,3 +669,15 @@ marwan
 modverify
 ziphash
 retargeted
+
+# Code review research: authors and venues (R13-backlog-convergence)
+Mäntylä
+Lassenius
+Beller
+Bacchelli
+ICSE
+Sadowski
+SEIP
+Spolsky
+Khatoonabadi
+TOSEM
