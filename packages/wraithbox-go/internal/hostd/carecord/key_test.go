@@ -51,7 +51,7 @@ func TestC02CAKeyRestoreFailed(t *testing.T) {
 	}
 	r.wantOrder(t, "clock boot", "set a1 1")
 	r.wantRecord(t, "a1 signing installed 1")
-	if got, want := storeAccesses(r, egressmsg.RuleCAKeyRestore), []string{"2 a1"}; !slices.Equal(got, want) {
+	if got, want := storeAccesses(r, egressmsg.RuleCAKeyRestore), []string{"2 a1 fail"}; !slices.Equal(got, want) {
 		t.Errorf("store access records = %q, want %q", got, want)
 	}
 
@@ -220,11 +220,11 @@ func TestC02CARemovalHeldBack(t *testing.T) {
 	wantDeleteRecords(t, r, items[0], items[2], items[1])
 }
 
-// TestCARemovalDeleteFailed: an entry of an accepted batch that
+// TestC02CARemovalDeleteFailed: an entry of an accepted batch that
 // wb-proxyd doesn't report deleted stays on the list, logged, with a
 // failed store access record of the delete with store-write-failed
 // (S15-03-access-rules, rule 6).
-func TestCARemovalDeleteFailed(t *testing.T) {
+func TestC02CARemovalDeleteFailed(t *testing.T) {
 	r := newRig(t)
 	items := addRemovals(t, r, 2)
 	r.px.failDelete = map[string]bool{items[1]: true}
@@ -308,7 +308,8 @@ func mustMarshal(t *testing.T, m proto.Message) []byte {
 // unless wb-proxyd refused the id as one in use. An invalid reply ends
 // wb-proxyd, and its item waits on the list for the next one.
 func TestIssueFailed(t *testing.T) {
-	roundTrip := []string{"3 a1", "2 a1", "4 a1"}
+	roundTrip := []string{"3 a1 fail", "2 a1 fail", "4 a1 fail"}
+	refusedTrip := []string{"3 a1 refuse", "2 a1 refuse", "4 a1 refuse"}
 	for _, tc := range []struct {
 		rule, reply string
 		calls       []string
@@ -317,7 +318,7 @@ func TestIssueFailed(t *testing.T) {
 		accesses []string
 	}{
 		{rule: egressmsg.RuleCAKeyRestore, calls: []string{"clock boot", "issue", "remove 1"}, accesses: roundTrip},
-		{rule: egressmsg.RuleCANeedsTeam, calls: []string{"clock boot", "issue", "remove 1"}, accesses: roundTrip},
+		{rule: egressmsg.RuleCANeedsTeam, calls: []string{"clock boot", "issue", "remove 1"}, accesses: refusedTrip},
 		{rule: egressmsg.RuleCAIssueRefused, calls: []string{"clock boot", "issue"}, accesses: []string{"2 a1"}},
 		{rule: RuleReplyInvalid, reply: "expired certificate", calls: []string{"clock boot", "issue"}, removals: []string{"a1 failed-issue"}},
 	} {
@@ -347,8 +348,9 @@ func TestIssueFailed(t *testing.T) {
 	}
 }
 
-// storeAccesses is each 3004 record of rule, as its activity id and the
-// first two characters of its item's CA id.
+// storeAccesses is each 3004 record of rule, as its activity id, the
+// first two characters of its item's CA id, and the decision when it
+// isn't accept. A record that isn't accept must have the status failure.
 func storeAccesses(r *rig, rule string) []string {
 	var out []string
 	for _, rec := range r.audit.Records() {
@@ -357,7 +359,14 @@ func storeAccesses(r *rig, rule string) []string {
 			continue
 		}
 		name := fmt.Sprint(lookup(m, "entity", "name"))
-		out = append(out, fmt.Sprintf("%v %s", m["activity_id"], name[strings.LastIndexByte(name, '/')+1:][:2]))
+		s := fmt.Sprintf("%v %s", m["activity_id"], name[strings.LastIndexByte(name, '/')+1:][:2])
+		if d := lookup(m, "unmapped", "decision"); d != "accept" {
+			s += fmt.Sprintf(" %v", d)
+			if m["status_id"] != float64(2) {
+				s += fmt.Sprintf(" status %v", m["status_id"])
+			}
+		}
+		out = append(out, s)
 	}
 	return out
 }

@@ -90,7 +90,10 @@ the store access records `wb-hostd` writes from each `StoreFetched`,
 for the credentials and their HMACs, raw, in hex, and in base64.
 `TestStoreFetched` sees a `StoreFetched` of each fetch outcome lead
 each answer, and `internal/hostd/egress`'s `TestStoreFetchRecords` the
-3004 record of each outcome.
+3004 record of each outcome. `TestStoreFetchRecordsNotBinding` refuses
+a fetch of an item that isn't a binding's, `TestFetchOutcome` maps each
+rule to its decision, and `TestNewRefusesMoreBindingsThanAStoreFetched`
+refuses more bindings than one `StoreFetched` holds.
 `TestValuesZeroed` sees each fetched value zeroed. `TestDrawFailed`,
 `TestDiscardWithoutDraw`, `TestValidSetNoHold` and
 `internal/proxyd/handoff`'s `TestPlaceholderHold` cover a failed draw,

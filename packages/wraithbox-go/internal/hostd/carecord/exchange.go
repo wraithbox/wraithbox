@@ -98,8 +98,11 @@ func (k *Keeper) failedIssue(ctx context.Context, slot string, generation uint64
 // failedIssueAccesses writes the store access records of an issue
 // wb-proxyd failed with rule (S15-03-access-rules, rule 6). Its check
 // that the id is free fetched the item, and ca-issue-refused stops
-// there. Otherwise a step of the round trip failed after it wrote and
-// fetched the item, and the item was deleted (S09-06-ca-keys, "Issue").
+// there: the fetch found the item, so its record accepts. Otherwise a
+// step of the round trip that writes, fetches and deletes the item
+// failed (S09-06-ca-keys, "Issue"). CaIssued doesn't say which, so each
+// access of the round trip is recorded failed with the rule, and the
+// item goes on the removal list.
 func (k *Keeper) failedIssueAccesses(slot string, generation uint64, id, rule string) {
 	it := item(slot, id)
 	if rule == egressmsg.RuleCAIssueRefused {
@@ -107,7 +110,7 @@ func (k *Keeper) failedIssueAccesses(slot string, generation uint64, id, rule st
 		return
 	}
 	for _, access := range []string{audit.StoreWrite, audit.StoreFetch, audit.StoreDelete} {
-		k.accessed(slot, generation, rule, it, access)
+		k.accessFailed(slot, generation, rule, it, access)
 	}
 }
 
@@ -171,7 +174,13 @@ func (k *Keeper) loaded(m *egressv1.ProxydToHostd, slot string, generation uint6
 		k.held[slot] = map[string]bool{}
 		k.inSet[slot] = setFrom(setIDs)
 		k.mu.Unlock()
+		// The fetches before the CA that didn't restore succeeded, and its
+		// own failed (S15-03-access-rules, rule 6).
 		for _, id := range fetched {
+			if id == f.GetCaId() {
+				k.accessFailed(slot, generation, f.GetRule(), item(slot, id), audit.StoreFetch)
+				continue
+			}
 			k.accessed(slot, generation, f.GetRule(), item(slot, id), audit.StoreFetch)
 		}
 		return k.restoreFailed(slot, generation, live, f)
