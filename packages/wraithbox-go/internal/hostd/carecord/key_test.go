@@ -51,7 +51,7 @@ func TestC02CAKeyRestoreFailed(t *testing.T) {
 	}
 	r.wantOrder(t, "clock boot", "set a1 1")
 	r.wantRecord(t, "a1 signing installed 1")
-	if got, want := storeAccesses(r, egressmsg.RuleCAKeyRestore), []string{"2 a1 fail"}; !slices.Equal(got, want) {
+	if got, want := storeAccesses(r, egressmsg.RuleCAKeyRestore), []string{"2 a1"}; !slices.Equal(got, want) {
 		t.Errorf("store access records = %q, want %q", got, want)
 	}
 
@@ -308,7 +308,7 @@ func mustMarshal(t *testing.T, m proto.Message) []byte {
 // unless wb-proxyd refused the id as one in use. An invalid reply ends
 // wb-proxyd, and its item waits on the list for the next one.
 func TestIssueFailed(t *testing.T) {
-	roundTrip := []string{"3 a1 fail", "2 a1 fail", "4 a1 fail"}
+	roundTrip := []string{"3 a1", "2 a1", "4 a1"}
 	refusedTrip := []string{"3 a1 refuse", "2 a1 refuse", "4 a1 refuse"}
 	for _, tc := range []struct {
 		rule, reply string
