@@ -62,11 +62,17 @@ func sessionProgram(mode string) int {
 		fmt.Printf("uid=%d\ncwd=%s\n", os.Getuid(), wd)
 		return 0
 	case "kill-helper":
-		// The helper leads the program's POSIX session. Kill it, and wait
-		// to be killed with what is left of the session.
-		if sid, err := unix.Getsid(0); err == nil {
-			_ = syscall.Kill(sid, syscall.SIGKILL)
+		// The helper is the parent and leads the program's POSIX session.
+		// Kill it, and wait to be killed with what is left of the session.
+		// Kill nothing when the parent isn't the session leader, so a
+		// helper without setsid can't make this kill the terminal's
+		// session leader.
+		parent := os.Getppid()
+		if sid, err := unix.Getsid(0); err != nil || sid != parent {
+			fmt.Fprintf(os.Stderr, "parent %d isn't the session leader: %v\n", parent, err)
+			return 3
 		}
+		_ = syscall.Kill(parent, syscall.SIGKILL)
 		time.Sleep(time.Minute)
 		return 0
 	}
