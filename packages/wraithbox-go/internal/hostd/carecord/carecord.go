@@ -26,6 +26,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/audit"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/state"
@@ -290,4 +291,16 @@ func (k *Keeper) changed(slot string, generation uint64, decision, rule, msg str
 // item (S15-03-access-rules, rule 6).
 func (k *Keeper) accessed(slot string, generation uint64, rule, itemName, access string) {
 	k.cfg.Audit.Record(audit.StoreAccessed(slot, generation, rule, proxydProgram, itemName, access))
+}
+
+// accessFailed writes the 3004 record of an access of wb-proxyd to a CA
+// item that failed with rule: refused when the store's own checks
+// refused it, such as keychain-needs-team, and failed otherwise
+// (S15-03-access-rules, rule 6, which records a failed access too).
+func (k *Keeper) accessFailed(slot string, generation uint64, rule, itemName, access string) {
+	if egressmsg.FetchRefused(rule) {
+		k.cfg.Audit.Record(audit.StoreAccessRefused(slot, generation, rule, proxydProgram, itemName, access))
+		return
+	}
+	k.cfg.Audit.Record(audit.StoreAccessFailed(slot, generation, rule, proxydProgram, itemName, access))
 }
