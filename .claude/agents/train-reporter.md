@@ -65,12 +65,27 @@ Read the work itself first, then what was said about it:
 
 ## What you write
 
-`.scratch/campaign/<n>/report-body.md`, and the change map next to the
-page, `docs/campaigns/W<n>-<slug>.svg` in the train's worktree. The
-script puts the status line above your body and the budget, pull
-request table, health figures and waves below it, folded in "The run"
-(`mise run campaign report <n> --out <train worktree>`). Don't write
-those, and don't write frontmatter.
+You write two files, and writing them is the job the manager spawned
+you for:
+
+- the page's body, `.scratch/campaign/<n>/page-body.md` in the main
+  checkout, which the manager's `mise run campaign report <n>` reads;
+- the change map next to the page, `docs/campaigns/W<n>-<slug>.svg` in
+  the train's worktree.
+
+Write both with the `Write` tool. Your final text is the short hand-back
+below, not the body. The script puts the status line above your body
+and the budget, pull request table, health figures and waves below it,
+folded in "The run" (`mise run campaign report <n> --out <train
+worktree>`). Don't write those, and don't write frontmatter.
+
+When Claude Code refuses one of these writes, stop. Don't write the
+file another way, such as a shell heredoc or `cp`. Hand back the
+refusal's text and the body, and the manager puts the refusal in front
+of the maintainer. The body's file name doesn't start with `report`:
+Claude Code's `Write` tool refuses a subagent's Markdown file whose name
+starts with `report`, `summary`, `findings` or `analysis`, and returns
+"Subagents should return findings as text".
 
 The body is a pyramid: a short summary first, then more detail with
 each section. Sections, in this order:
@@ -184,4 +199,6 @@ Your final text, at most 150 words:
 - the files written;
 - facts you couldn't check, and why;
 - anything that should be in "What needs you" but needs the manager's
-  knowledge.
+  knowledge;
+- after a refused write, the refusal's text, and then the body in full,
+  past the 150 words.

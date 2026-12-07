@@ -16,7 +16,7 @@
 //   flaky                      flaky-test issues filed, numbers
 //
 // At the end of a campaign the `train-reporter` agent writes the page's
-// body, `.scratch/campaign/<n>/report-body.md`: what the train changes,
+// body, `.scratch/campaign/<n>/page-body.md`: what the train changes,
 // by content (docs/agents/campaigns.md, "The report"). With a body, the
 // page is the status line, the body, and the figures below folded into
 // "The run" at the bottom. Without one, the page is the running layout.
