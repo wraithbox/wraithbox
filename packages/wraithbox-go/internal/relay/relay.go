@@ -130,9 +130,10 @@ type Config struct {
 	// Abort ends the call of Stream, so that a Send or Recv waiting on
 	// it returns: the caller passes the cancel of the call's context.
 	// Run calls it when it stops waiting after SIGHUP, from another
-	// goroutine than Run's, and returns only after it returned. Without it, a Send that a peer which stopped
-	// reading holds would keep Run waiting, so Run refuses a Stream
-	// without an Abort with RuleNoAbort.
+	// goroutine than Run's. Run returns only after Abort returned.
+	// Without it, a Send that a peer which stopped reading holds would
+	// keep Run waiting, so Run refuses a Stream without an Abort with
+	// RuleNoAbort.
 	Abort func()
 
 	// Notes are lines the caller printed before Run, which the report
