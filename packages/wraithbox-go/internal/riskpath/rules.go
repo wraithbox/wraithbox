@@ -78,7 +78,7 @@ var nameRules = []nameRule{
 			"build.bazel", "workspace", "module.bazel", ".bazelrc", "dockerfile",
 			"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml", "vagrantfile", "brewfile",
 			"go.work", ".npmrc", ".yarnrc", ".yarnrc.yml", ".pnpmfile.cjs",
-			"bunfig.toml", ".cargo/config", ".cargo/config.toml",
+			"bunfig.toml", ".cargo/config", ".cargo/config.toml", "binding.gyp",
 		},
 		globs: []string{"*.mk"},
 	},

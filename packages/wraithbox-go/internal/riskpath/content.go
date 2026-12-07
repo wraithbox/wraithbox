@@ -7,8 +7,11 @@ import (
 	"strings"
 )
 
-// packageDiff names a changed `bin` and the changed `scripts` keys, as
-// many as fit in the detail, with the number of the rest. npm reads the
+// packageDiff names a changed `packageManager`, a changed `bin` and the
+// changed `scripts` keys, as many as fit in the detail, with the number
+// of the rest. corepack fetches and runs the package manager that
+// `packageManager` names, as the go command does a go.mod `toolchain`
+// line (SEC03-no-host-exec). npm reads the
 // exact keys, and the last of duplicates, which is what a map of the
 // top-level object gives. encoding/json's struct fields would match
 // keys in any case.
@@ -34,8 +37,12 @@ func packageDiff(old, cur []byte) (string, bool) {
 	}
 	sort.Strings(scripts)
 	var changed []string
+	// packageManager and bin come first, so no number of scripts pushes
+	// them out.
+	if a.packageManager != b.packageManager {
+		changed = append(changed, "packageManager")
+	}
 	if a.bin != b.bin {
-		// bin comes first, so no number of scripts pushes it out.
 		changed = append(changed, "bin")
 	}
 	changed = append(changed, scripts...)
@@ -46,11 +53,13 @@ func packageDiff(old, cur []byte) (string, bool) {
 }
 
 type packageInfo struct {
-	scripts map[string]string // compact JSON of each value
-	bin     string            // compact JSON
+	scripts        map[string]string // compact JSON of each value
+	bin            string            // compact JSON
+	packageManager string            // compact JSON
 }
 
-// packageFields reads the scripts and bin of a package.json. Empty
+// packageFields reads the scripts, bin and packageManager of a
+// package.json. Empty
 // content is a file that doesn't exist on that side.
 func packageFields(b []byte) (packageInfo, bool) {
 	info := packageInfo{scripts: map[string]string{}}
@@ -62,6 +71,7 @@ func packageFields(b []byte) (packageInfo, bool) {
 		return info, false
 	}
 	info.bin = compact(top["bin"])
+	info.packageManager = compact(top["packageManager"])
 	raw, ok := top["scripts"]
 	if !ok || string(raw) == "null" {
 		return info, true

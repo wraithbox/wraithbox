@@ -20,9 +20,9 @@ depth, and `*` matches within one name.
 |---|---|
 | `hooks` | `.husky/`, `.githooks/`, `.git-hooks/`, `.hooks/`, `.lefthook/`, `lefthook.yml`, `lefthook.yaml`, `.lefthook.yml`, `.lefthook.yaml`, `lefthook-local.yml`, `.pre-commit-config.yaml`, `.pre-commit-hooks.yaml`, `.overcommit.yml` |
 | `shell-env` | `.envrc`, `.env`, `.env.*`, `.profile`, `.bashrc`, `.bash_profile`, `.zshrc`, `.zshenv`, `.zprofile`, `flake.nix`, `shell.nix` |
-| `build-entry` | `Makefile`, `GNUmakefile`, `*.mk`, `Justfile`, `.justfile`, `Taskfile.yml`, `Taskfile.yaml`, `Rakefile`, `Gemfile`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `CMakeLists.txt`, `meson.build`, `setup.py`, `setup.cfg`, `pyproject.toml`, `noxfile.py`, `tox.ini`, `conftest.py`, `build.rs`, `Package.swift`, `Cargo.toml`, `BUILD`, `BUILD.bazel`, `WORKSPACE`, `MODULE.bazel`, `.bazelrc`, `Dockerfile`, `docker-compose.yml`, `docker-compose.yaml`, `compose.yml`, `compose.yaml`, `Vagrantfile`, `Brewfile`, `go.work`, `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`, `.cargo/config`, `.cargo/config.toml` |
+| `build-entry` | `Makefile`, `GNUmakefile`, `*.mk`, `Justfile`, `.justfile`, `Taskfile.yml`, `Taskfile.yaml`, `Rakefile`, `Gemfile`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `CMakeLists.txt`, `meson.build`, `setup.py`, `setup.cfg`, `pyproject.toml`, `noxfile.py`, `tox.ini`, `conftest.py`, `build.rs`, `Package.swift`, `Cargo.toml`, `BUILD`, `BUILD.bazel`, `WORKSPACE`, `MODULE.bazel`, `.bazelrc`, `Dockerfile`, `docker-compose.yml`, `docker-compose.yaml`, `compose.yml`, `compose.yaml`, `Vagrantfile`, `Brewfile`, `go.work`, `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`, `.cargo/config`, `.cargo/config.toml`, `binding.gyp` |
 | `toolchain` | `.tool-versions`, `mise.toml`, `.mise.toml`, `mise.local.toml`, `.mise.local.toml`, `mise.*.toml`, `.mise.*.toml`, `.mise/`, `.config/mise/`, `.config/mise.toml`, `.nvmrc`, `.node-version`, `.python-version`, `.ruby-version`, `.go-version`, `rust-toolchain`, `rust-toolchain.toml`, `.sdkmanrc`, `.bun-version`, `mise/config.toml`, and the `go` and `toolchain` lines of `go.mod` |
-| `package-scripts` | the `scripts` and `bin` of `package.json` |
+| `package-scripts` | the `scripts`, `bin` and `packageManager` of `package.json` |
 | `agent-config` | `.vscode/`, `.idea/`, `.claude/`, `.cursor/`, `.devcontainer/`, `.zed/`, `.gemini/`, `.codex/`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `.mcp.json`, `.cursorrules`, `copilot-instructions.md`, `.devcontainer.json`, `.dir-locals.el`, `.nvim.lua`, `.exrc` |
 | `wraithbox-config` | `.wraithbox/`, Wraith Box's own repository configuration (S09-policy-credentials-audit) |
 | `ci` | `.github/workflows/`, `.github/actions/`, `.circleci/`, `.buildkite/`, `.gitlab/`, `.azure-pipelines/`, `.woodpecker/`, `.forgejo/`, `.gitea/`, `.gitlab-ci.yml`, `Jenkinsfile`, `azure-pipelines.yml`, `.travis.yml`, `codefresh.yml`, `bitbucket-pipelines.yml`, `cloudbuild.yaml`, `action.yml`, `action.yaml`, `.github/dependabot.yml`, `CODEOWNERS` |
@@ -161,8 +161,10 @@ of blob content with a size cap. It reads the content where the path
 alone doesn't say enough:
 
 - link targets;
-- `package.json` `scripts` and `bin`, by their exact keys, naming the
-  changed keys only;
+- `package.json` `scripts`, `bin` and `packageManager`, by their exact
+  keys, naming the changed keys only. corepack fetches and runs the
+  package manager that `packageManager` names, as the go command does
+  a `toolchain` line;
 - the `go` and `toolchain` lines of `go.mod`.
 
 A blob over its cap, unreadable, or not in the expected form is flagged
@@ -253,7 +255,8 @@ unchanged files is checked in full.
 
 Each distinct pair of old and new `package.json` or
 `go.mod` blobs is read and compared once, even when many changes share
-it. A deleted manifest is compared with no content. The reads have the
+it. One read of a `package.json` gives its `scripts`, `bin` and
+`packageManager`. A deleted manifest is compared with no content. The reads have the
 budget `MaxManifestSteps`, which they overrun by less than two blobs of
 the size cap `MaxManifest` and two reads. Over it, no comparison is
 kept: every manifest is flagged by its rule as not compared, and one
