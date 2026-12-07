@@ -235,6 +235,22 @@ func TestHangupWaitExitWaiting(t *testing.T) {
 	}
 }
 
+// TestHangupWaitFiredLate: a timer that fires after the relay ended,
+// which Stop can't hold back, aborts nothing (#1076).
+func TestHangupWaitFiredLate(t *testing.T) {
+	h := newHarness(t, allTTYs)
+	h.cfg.defaults()
+	aborts := h.abortOnce(func() {})
+	r := newRelay(h.cfg)
+	if r.stopHangupWait() {
+		t.Fatal("a wait that never ran gave up")
+	}
+	r.giveUp()
+	if n := aborts.Load(); n != 0 || r.gaveUpWaiting() {
+		t.Errorf("%d aborts, gave up %t, after the relay ended", n, r.gaveUpWaiting())
+	}
+}
+
 // TestNoAbort: Run refuses a stream without an Abort, fail closed,
 // before it reads a frame.
 func TestNoAbort(t *testing.T) {
