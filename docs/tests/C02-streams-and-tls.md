@@ -505,7 +505,7 @@ Spec: S09-06-ca-keys, "Valid CA".
     bytes, and a leaf took about 4.5 ms with the Secure Enclave key and
     0.06 ms with the fake (I509).
 - In `internal/hostd/carecord`, see a restore failure refuse the start
-  with `ca-key-restore`, record the failed fetch, and issue nothing, and after `wb vm reset-ca`
+  with `ca-key-restore` and issue nothing, and after `wb vm reset-ca`
   the next boot issue a new CA and remove the old one's item
   (`TestC02CAKeyRestoreFailed`).
 - In `internal/vmcmd`, against the real service and CA record, see `wb

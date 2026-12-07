@@ -293,14 +293,17 @@ func (k *Keeper) accessed(slot string, generation uint64, rule, itemName, access
 	k.cfg.Audit.Record(audit.StoreAccessed(slot, generation, rule, proxydProgram, itemName, access))
 }
 
-// accessFailed writes the 3004 record of an access of wb-proxyd to a CA
-// item that failed with rule: refused when the store's own checks
-// refused it, such as keychain-needs-team, and failed otherwise
-// (S15-03-access-rules, rule 6, which records a failed access too).
-func (k *Keeper) accessFailed(slot string, generation uint64, rule, itemName, access string) {
+// accessedUnlessRefused writes the 3004 record of an access of
+// wb-proxyd to a CA item in a reply that failed with rule. When the
+// store's own checks refused the access with rule, such as
+// keychain-needs-team, the record refuses (S15-03-access-rules, rules 1
+// and 6). Any other rule, such as ca-key-restore, doesn't say which step
+// failed: the access may have succeeded and a later step failed, so the
+// record accepts. #1075 makes the CA replies name each store access.
+func (k *Keeper) accessedUnlessRefused(slot string, generation uint64, rule, itemName, access string) {
 	if egressmsg.FetchRefused(rule) {
 		k.cfg.Audit.Record(audit.StoreAccessRefused(slot, generation, rule, proxydProgram, itemName, access))
 		return
 	}
-	k.cfg.Audit.Record(audit.StoreAccessFailed(slot, generation, rule, proxydProgram, itemName, access))
+	k.accessed(slot, generation, rule, itemName, access)
 }

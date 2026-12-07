@@ -2981,7 +2981,11 @@ func (x *PlaceholderUnavailable) GetRule() string {
 // sent. A StoreFetched with no such message, or a second one for one
 // message, is refused and ends wb-proxyd. A placeholder message isn't
 // complete before its StoreFetched is received and its records are
-// written (S04-08-records-and-bounds, "Placeholder records").
+// written (S04-08-records-and-bounds, "Placeholder records"). A
+// PlaceholderRecord of a VM may be part of another VM's answer
+// (CheckAll), so no check ties a record to a StoreFetched of its own
+// VM. Only PlaceholderUnavailable and the completion of a request are
+// tied to it.
 type StoreFetched struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The VM slot of the message the fetches were for, `work` or

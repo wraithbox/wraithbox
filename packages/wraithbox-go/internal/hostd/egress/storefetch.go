@@ -40,11 +40,15 @@ func StoreFetchRecords(m *egressv1.StoreFetched, slot string, generation uint64)
 			return nil, fmt.Errorf("egress: a StoreFetched names %q, of the item form %s, not a binding", f.GetBinding(), n.Form())
 		}
 		rule, decision := egressmsg.FetchOutcome(f.GetRule())
-		record := audit.StoreAccessed
+		// Only an accepted fetch is recorded as done: a decision this
+		// switch doesn't know records a failure (S15-03-access-rules, rule 6).
+		var record func(string, uint64, string, string, string, string) audit.Record
 		switch decision {
+		case egressmsg.FetchAccept:
+			record = audit.StoreAccessed
 		case egressmsg.FetchRefuse:
 			record = audit.StoreAccessRefused
-		case egressmsg.FetchFail:
+		default:
 			record = audit.StoreAccessFailed
 		}
 		out = append(out, record(slot, generation, rule, program, n.String(), audit.StoreFetch))
