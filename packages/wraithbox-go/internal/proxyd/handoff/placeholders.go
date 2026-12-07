@@ -49,7 +49,8 @@ type Placeholders interface {
 // PlaceholderAnswer is what the receiver does after a placeholder
 // message.
 type PlaceholderAnswer struct {
-	// Replies go to wb-hostd in order: PlaceholderRecord and
+	// Replies go to wb-hostd in order: first the StoreFetched of the
+	// binding fetches the message made, then PlaceholderRecord and
 	// PlaceholderUnavailable messages. One that can't be sent ends the
 	// control channel.
 	Replies []*egressv1.ProxydToHostd

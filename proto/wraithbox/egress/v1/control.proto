@@ -641,14 +641,22 @@ message PlaceholderUnavailable {
 
 // StoreFetched reports the fetches of `binding/<name>` items that
 // wb-proxyd made for one placeholder message of a VM, refused and
-// failed ones too. wb-proxyd sends it first in its answer to each
-// PlaceholderRequest and PlaceholderSet whose binding it knows, before
+// failed ones too. wb-hostd writes an Entity Management (3004) read
+// record of each fetch, with the process, the item name and the rule,
+// never a value (S15-03-access-rules, rule 6; S09-11-audit, "Classes";
+// SEC10-audit).
+//
+// wb-proxyd sends exactly one StoreFetched for each PlaceholderRequest
+// and PlaceholderSet whose binding it knows, first in its answer, before
 // any PlaceholderRecord or PlaceholderUnavailable, and also when the
-// answer holds nothing else. wb-hostd writes an Entity Management
-// (3004) read record of each fetch, with the process, the item name and
-// the rule, never a value (S15-03-access-rules, rule 6; S09-11-audit,
-// "Classes"; SEC10-audit). The VM is checked against the message
-// wb-hostd sent.
+// answer holds nothing else. They come in the order of that VM's
+// messages, and an answer of another VM may come in between. wb-hostd
+// checks the VM against a placeholder message of that VM it sent and
+// hasn't had the StoreFetched of, not against the last message it
+// sent. A StoreFetched with no such message, or a second one for one
+// message, is refused and ends wb-proxyd. A placeholder message isn't
+// complete before its StoreFetched is received and its records are
+// written (S04-08-records-and-bounds, "Placeholder records").
 message StoreFetched {
   // The VM slot of the message the fetches were for, `work` or
   // `isolated`.
@@ -665,7 +673,12 @@ message StoreFetch {
   string binding = 1;
   // "": the value was read. `store-item-not-found`: the store has no
   // such item. `store-locked`: the store is locked
-  // (S15-03-access-rules, rule 7). `store-read-failed`: the read failed
+  // (S15-03-access-rules, rule 7). `store-dialogs-on`,
+  // `keychain-needs-team`, `store-program-mismatch`,
+  // `store-group-mismatch`, `store-access-undeclared` or
+  // `store-shim-missing`: the store's own checks refused the fetch
+  // before the backend ran (S15-02-secret-store, S15-03-access-rules,
+  // rule 1), recorded as refused. `store-read-failed`: the read failed
   // for another reason. Another value is refused with the check
   // `message-form`.
   string rule = 2;
