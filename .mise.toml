@@ -63,7 +63,7 @@ osv-scanner = "2.7.1"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
 # Prose lint (`mise run prose:lint`). Its style packages are vendored
 # under .vale/styles/ (see .vale.ini), so the lint needs no network.
-vale = "3.28.1"
+vale = "3.29.0"
 # Used by `mise run proto:check` and `proto:generate`: lints the .proto
 # contracts, checks them for breaking changes against main, and runs the
 # code generators (B52-proto-contracts). Every plugin it runs is local:
