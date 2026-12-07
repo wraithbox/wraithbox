@@ -78,28 +78,43 @@ func TestUnknownBinding(t *testing.T) {
 func TestStoreFetched(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		setup func(e *env)
+		setup func(t *testing.T) *env
 		// want is the rule of each binding's fetch, oauth then apiKeyBn.
-		want     [2]string
-		failures int
+		want [2]string
+		// notRead is how many fetches of an answer were refused or failed.
+		notRead int
 	}{
-		{"read and not found", func(e *env) { e.set(oauth, token) }, [2]string{"", egressmsg.RuleStoreItemNotFound}, 0},
-		{"both read", func(e *env) { e.set(oauth, token); e.set(apiKeyBn, apiKey) }, [2]string{"", ""}, 0},
-		{"neither", func(*env) {}, [2]string{egressmsg.RuleStoreItemNotFound, egressmsg.RuleStoreItemNotFound}, 0},
+		{"read and not found", stored(oauth, token), [2]string{"", egressmsg.RuleStoreItemNotFound}, 0},
+		{"both read", stored(oauth, token, apiKeyBn, apiKey), [2]string{"", ""}, 0},
+		{"neither", stored(), [2]string{egressmsg.RuleStoreItemNotFound, egressmsg.RuleStoreItemNotFound}, 0},
 		{
-			"locked", func(e *env) { e.set(oauth, token); e.fetchStatus(oauth, -25308) },
+			"locked", func(t *testing.T) *env {
+				e := stored(oauth, token)(t)
+				e.fetchStatus(oauth, -25308)
+				return e
+			},
 			[2]string{egressmsg.RulePlaceholderStoreLocked, egressmsg.RuleStoreItemNotFound},
 			1,
 		},
 		{
-			"read failed", func(e *env) { e.set(apiKeyBn, apiKey); e.fetchStatus(apiKeyBn, statusReadFailed) },
+			"read failed", func(t *testing.T) *env {
+				e := stored(apiKeyBn, apiKey)(t)
+				e.fetchStatus(apiKeyBn, statusReadFailed)
+				return e
+			},
 			[2]string{egressmsg.RuleStoreItemNotFound, egressmsg.RulePlaceholderStoreReadFailed},
 			1,
 		},
+		{
+			// wb-proxyd doesn't hold the binding group, so the store's
+			// own check refuses each fetch before the backend runs.
+			"refused", newRefusingEnv,
+			[2]string{string(storeitem.RuleGroupMismatch), string(storeitem.RuleGroupMismatch)},
+			2,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e := newEnv(t)
-			tc.setup(e)
+			e := tc.setup(t)
 			good, err := placeholder.Draw(rand.Reader, []byte(token))
 			if err != nil {
 				t.Fatal(err)
@@ -111,7 +126,7 @@ func TestStoreFetched(t *testing.T) {
 				fs, _ := afterFetched(t, a, "isolated")
 				requireFetches(t, fs, tc.want)
 			}
-			requireFetchLogs(t, e.logs.String(), tc.want, tc.failures)
+			requireFetchLogs(t, e.logs.String(), tc.want, tc.notRead)
 		})
 	}
 }
@@ -127,26 +142,28 @@ func requireFetches(t *testing.T, fs []*egressv1.StoreFetch, want [2]string) {
 }
 
 // requireFetchLogs checks the log of a request and a hand-back: a log
-// record of each of their 4 fetches, failures of them per answer
-// logged with decision fail, each rule in want, and no secret.
-func requireFetchLogs(t *testing.T, logs string, want [2]string, failures int) {
+// record of each of their 4 fetches, notRead of them per answer logged
+// with decision refuse or fail, each rule in want with its decision,
+// and no secret.
+func requireFetchLogs(t *testing.T, logs string, want [2]string, notRead int) {
 	t.Helper()
 	if n := strings.Count(logs, `msg="binding fetched"`); n != 4 {
 		t.Fatalf("%d fetch log records, want 4:\n%s", n, logs)
 	}
-	if n := strings.Count(logs, `msg="binding fetched" decision=fail`); n != 2*failures {
-		t.Fatalf("%d failed fetch log records, want %d:\n%s", n, 2*failures, logs)
+	n := strings.Count(logs, `msg="binding fetched" decision=fail`) + strings.Count(logs, `msg="binding fetched" decision=refuse`)
+	if n != 2*notRead {
+		t.Fatalf("%d refused or failed fetch log records, want %d:\n%s", n, 2*notRead, logs)
 	}
 	for _, r := range want {
-		rule, _ := egressmsg.FetchOutcome(r)
-		if !strings.Contains(logs, "rule="+rule+" vm=isolated") {
-			t.Fatalf("log lacks a fetch with rule %s:\n%s", rule, logs)
+		rule, decision := egressmsg.FetchOutcome(r)
+		if !strings.Contains(logs, "decision="+decision+" rule="+rule+" vm=isolated") {
+			t.Fatalf("log lacks a fetch with decision %s and rule %s:\n%s", decision, rule, logs)
 		}
 	}
 	requireNoSecret(t, map[string]string{"the log": logs}, token, apiKey)
 }
 
-// TestUnavailableNamesAsked:a PlaceholderUnavailable names the binding
+// TestUnavailableNamesAsked: a PlaceholderUnavailable names the binding
 // the request asked for, and a record names the binding whose item
 // exists.
 func TestUnavailableNamesAsked(t *testing.T) {

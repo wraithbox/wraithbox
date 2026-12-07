@@ -97,8 +97,10 @@ type StoreItem struct {
 // StoreAccessed is the 3004 record of one access a program made to a
 // store item of slot's VM. access is StoreFetch, StoreWrite or
 // StoreDelete. wb-hostd writes it for the accesses wb-proxyd makes to
-// a CA item, from wb-proxyd's reply to the message that asked for them
-// (S15-03-access-rules, rule 6).
+// a CA item, from wb-proxyd's reply to the message that asked for them,
+// and for wb-proxyd's fetches of a binding item, from the StoreFetched
+// that starts its answer to a placeholder message (S15-03-access-rules,
+// rule 6).
 func StoreAccessed(slot string, generation uint64, rule, program, item, access string) Record {
 	a, ok := storeActivities[access]
 	if !ok {
@@ -121,11 +123,25 @@ func StoreAccessed(slot string, generation uint64, rule, program, item, access s
 // the failure (S15-03-access-rules, rule 6, which records a failed
 // access too).
 func StoreAccessFailed(slot string, generation uint64, rule, program, item, access string) Record {
-	r := StoreAccessed(slot, generation, rule, program, item, access)
+	return notDone(StoreAccessed(slot, generation, rule, program, item, access), "fail", " failed")
+}
+
+// StoreAccessRefused is the 3004 record of an access the store's own
+// checks refused before the backend ran, such as an access not declared
+// for the program: StoreAccessed's record with the decision refuse, the
+// status failure, and the rule of the refusal (S15-03-access-rules,
+// rules 1 and 6).
+func StoreAccessRefused(slot string, generation uint64, rule, program, item, access string) Record {
+	return notDone(StoreAccessed(slot, generation, rule, program, item, access), "refuse", " refused")
+}
+
+// notDone marks r, a StoreAccessed record, as an access that didn't
+// happen, with decision and the status failure.
+func notDone(r Record, decision, suffix string) Record {
 	h := r.Event.head()
-	h.Unmapped.Decision = "fail"
+	h.Unmapped.Decision = decision
 	h.SeverityID, h.StatusID = outcomeFailed.severity, outcomeFailed.status
-	h.Message += " failed"
+	h.Message += suffix
 	return r
 }
 

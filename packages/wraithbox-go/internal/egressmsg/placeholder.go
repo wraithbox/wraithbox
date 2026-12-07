@@ -185,6 +185,23 @@ func placeholderUnavailable(m *egressv1.PlaceholderUnavailable, hasFD bool) *Ref
 // have.
 const RuleStoreItemNotFound = string(storeitem.RuleNotFound)
 
+// refusedFetchRules are the rules of a fetch the secret store's own
+// checks refused before the backend ran (S15-02-secret-store,
+// S15-03-access-rules, rule 1). Each is a storeitem.Rule, a closed set
+// that never holds a value.
+var refusedFetchRules = map[string]bool{
+	string(storeitem.RuleDialogsOn):        true,
+	string(storeitem.RuleNeedsTeam):        true,
+	string(storeitem.RuleProgramMismatch):  true,
+	string(storeitem.RuleGroupMismatch):    true,
+	string(storeitem.RuleAccessUndeclared): true,
+	string(storeitem.RuleShimMissing):      true,
+}
+
+// FetchRefused reports whether rule is that of a fetch the secret
+// store's own checks refused.
+func FetchRefused(rule string) bool { return refusedFetchRules[rule] }
+
 // fetchRules are the rules a StoreFetch may name: "" for a value read,
 // or why none was.
 var fetchRules = map[string]bool{
@@ -198,18 +215,28 @@ var fetchRules = map[string]bool{
 // StoreFetch sends as "".
 const RuleStoreItemRead = "store-item-read"
 
+// The decisions FetchOutcome returns.
+const (
+	FetchAccept = "accept"
+	FetchRefuse = "refuse"
+	FetchFail   = "fail"
+)
+
 // FetchOutcome returns the rule a StoreFetch's rule is logged and
-// audited with, and whether the fetch failed: the store was locked or
-// the read failed. A fetch that found no item didn't fail: the store
-// answered.
-func FetchOutcome(rule string) (string, bool) {
-	switch rule {
-	case "":
-		return RuleStoreItemRead, false
-	case RulePlaceholderStoreLocked, RulePlaceholderStoreReadFailed:
-		return rule, true
+// audited with, and the decision. Only a value read and an item the
+// store doesn't have are FetchAccept: the store answered. A rule of
+// refusedFetchRules is FetchRefuse, and any other rule FetchFail, so a
+// rule this list doesn't know is never taken for a read.
+func FetchOutcome(rule string) (string, string) {
+	switch {
+	case rule == "":
+		return RuleStoreItemRead, FetchAccept
+	case rule == RuleStoreItemNotFound:
+		return rule, FetchAccept
+	case refusedFetchRules[rule]:
+		return rule, FetchRefuse
 	default:
-		return rule, false
+		return rule, FetchFail
 	}
 }
 
@@ -219,7 +246,7 @@ const MaxStoreFetches = 8
 
 // storeFetched checks a StoreFetched: its VM, and 1 to MaxStoreFetches
 // fetches, each of a binding name no other fetch names, with one of
-// fetchRules. Whether wb-hostd sent a placeholder message of that VM is
+// fetchRules or refusedFetchRules. Whether wb-hostd sent a placeholder message of that VM is
 // wb-hostd's check.
 func storeFetched(m *egressv1.StoreFetched, hasFD bool) *Refusal {
 	if r := descriptors("store_fetched", false, hasFD); r != nil {
@@ -241,7 +268,7 @@ func storeFetched(m *egressv1.StoreFetched, hasFD bool) *Refusal {
 			return refuse(CheckMessageForm, "store_fetched.fetches.binding", "names a binding twice")
 		}
 		seen[f.GetBinding()] = true
-		if !fetchRules[f.GetRule()] {
+		if !fetchRules[f.GetRule()] && !refusedFetchRules[f.GetRule()] {
 			return refuse(CheckMessageForm, "store_fetched.fetches.rule", "isn't a rule of a store fetch")
 		}
 	}

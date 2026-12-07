@@ -74,7 +74,7 @@ func (h *Handler) fetch(ctx context.Context) creds {
 			rule = egressmsg.RulePlaceholderStoreLocked
 		default:
 			failed = true
-			rule = egressmsg.RulePlaceholderStoreReadFailed
+			rule = fetchFailure(err)
 		}
 		c.fetches = append(c.fetches, &egressv1.StoreFetch{Binding: b.Name, Rule: rule})
 	}
@@ -91,16 +91,29 @@ func (h *Handler) fetch(ctx context.Context) creds {
 	return c
 }
 
+// fetchFailure returns the StoreFetch rule of a fetch that failed for
+// another reason than a missing item or a locked store: the store's
+// rule when its own checks refused the fetch, so the audit record says
+// refused and why, or store-read-failed (S15-03-access-rules, rules 1
+// and 6). The rule is a storeitem.Rule, never a value.
+func fetchFailure(err error) string {
+	var se *secretstore.Error
+	if errors.As(err, &se) && egressmsg.FetchRefused(string(se.StoreRule())) {
+		return string(se.StoreRule())
+	}
+	return egressmsg.RulePlaceholderStoreReadFailed
+}
+
 // fetched starts the answer of a message of vm with the StoreFetched of
 // c's fetches, from which wb-hostd writes a 3004 read record of each
 // (S15-03-access-rules, rule 6; SEC10-audit). It logs each fetch with
 // its rule, and never a value.
 func (h *Handler) fetched(ctx context.Context, a *handoff.PlaceholderAnswer, vm string, c creds) {
 	for _, f := range c.fetches {
-		rule, failed := egressmsg.FetchOutcome(f.GetRule())
-		decision, level := "accept", slog.LevelInfo
-		if failed {
-			decision, level = "fail", slog.LevelWarn
+		rule, decision := egressmsg.FetchOutcome(f.GetRule())
+		level := slog.LevelInfo
+		if decision != egressmsg.FetchAccept {
+			level = slog.LevelWarn
 		}
 		h.log.LogAttrs(ctx, level, "binding fetched",
 			slog.String("decision", decision), slog.String("rule", rule),
