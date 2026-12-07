@@ -529,8 +529,18 @@ process table. The agent program is installed as above:
 - Send a second start, an empty second start, or an ack before the
   report, and see each hang the session up and end the stream with
   `session-stream-order` and no report. After the report, send an ack
-  for another session and see the same end (`TestSessionOrder`,
-  `TestSessionAckOtherSession`).
+  for another session, or close the host's side, and see the same end
+  (`TestSessionOrder`, `TestSessionAckOtherSession`,
+  `TestSessionCloseBeforeAck`).
+- Leave out the ack, and see the stream end with `session-ack-timeout` past
+  the ack wait (`TestSessionAckTimeout`). Send frames after the report,
+  and see them dropped and their count logged with
+  `session-frame-dropped` (`TestSessionFramesAfterReport`).
+- Have the program kill the helper, and see the stream end with
+  `ABORTED` and `session-helper-gone`, no report, and the session
+  killed (`TestSessionHelperGone`).
+- End a session at the ack, and see none of its shell loop's
+  goroutines left (`TestSessionAckedLeavesNoGoroutines`).
 - Send a start with one argument too many, one argument too long, and
   one variable too many, and see each refused with
   `session-start-bounds` before the data mount check
@@ -540,7 +550,9 @@ process table. The agent program is installed as above:
   nothing started (`TestSessionRefusals`).
 - Check that the bounds equal `wb-hostd`'s, and see the server serve
   at most its cap of streams on one connection, and the next once one
-  ends (`TestSessionBounds`, `TestMaxConcurrentStreams`).
+  ends (`TestSessionBounds`, `TestMaxConcurrentStreams`). Hold the
+  codec's slot for a message over 64 KiB, and see a large start wait
+  for it while a small message doesn't (`TestRecvCodecLargeOneAtATime`).
 
 Claude Code's Command and Launch, unit tests in
 `internal/agent/claude` (`TestCommand`, `TestLaunch`).

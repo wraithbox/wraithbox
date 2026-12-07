@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -57,7 +58,7 @@ type sessionEnv struct {
 	mountChecks atomic.Int32
 }
 
-func newSessionEnv(t *testing.T, root string) *sessionEnv {
+func newSessionEnv(t *testing.T, root string, opts ...guestd.Option) *sessionEnv {
 	t.Helper()
 	if os.Getuid() == 0 {
 		t.Skip("the session refuses root, and the tests run as the user")
@@ -72,7 +73,7 @@ func newSessionEnv(t *testing.T, root string) *sessionEnv {
 	}
 	log := slog.New(slog.NewJSONHandler(e.log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	table := &procTable{}
-	srv := guestd.NewServer("1.2.3", log,
+	srv := guestd.NewServer("1.2.3", log, append([]guestd.Option{
 		guestd.WithProcesses(procs.New(table, table, newInstantClock(), log)),
 		guestd.WithShellConfig(func(c *shell.Config) {
 			c.Users = sessionUsers{u: u}
@@ -84,7 +85,8 @@ func newSessionEnv(t *testing.T, root string) *sessionEnv {
 			c.ProgramCheck = shell.ProgramCheck{Root: root, Owner: uint32(os.Getuid())}
 			c.Credential = func(users.User) *sessionproc.Cred { return nil }
 			c.KillDelay = 500 * time.Millisecond
-		}))
+		}),
+	}, opts...)...)
 	e.client = dial(t, srv)
 	t.Cleanup(func() { t.Logf("guestd log:\n%s", e.log) })
 	return e
@@ -305,6 +307,106 @@ func TestSessionAckOtherSession(t *testing.T) {
 	send(t, stream, ack("proj-20261030-1200-cd34"))
 	_, err := stream.Recv()
 	wantOrderEnd(t, e, &sessionRun{err: err})
+}
+
+// TestSessionCloseBeforeAck: the end of the host's side after the report
+// and before the ack ends the stream with session-stream-order.
+func TestSessionCloseBeforeAck(t *testing.T) {
+	e := newSessionEnv(t, agentRoot(t))
+	stream := e.open(t, agentStart("exit:0"))
+	wantReport(t, readToReport(stream), 0)
+	if err := stream.CloseSend(); err != nil {
+		t.Fatal(err)
+	}
+	_, err := stream.Recv()
+	wantOrderEnd(t, e, &sessionRun{err: err})
+}
+
+// TestSessionAckTimeout: without an ack within the ack wait, the stream
+// ends with session-ack-timeout.
+func TestSessionAckTimeout(t *testing.T) {
+	e := newSessionEnv(t, agentRoot(t), guestd.WithAckWait(200*time.Millisecond))
+	stream := e.open(t, agentStart("exit:0"))
+	wantReport(t, readToReport(stream), 0)
+	_, err := stream.Recv()
+	st := status.Convert(err)
+	if st.Code() != codes.DeadlineExceeded {
+		t.Fatalf("stream ended with %v, want %s", err, codes.DeadlineExceeded)
+	}
+	wantErrorInfo(t, st, guestd.RuleSessionAckTimeout)
+	if !strings.Contains(e.log.String(), `"rule":"`+guestd.RuleSessionAckTimeout+`"`) {
+		t.Error("the log doesn't name the rule")
+	}
+}
+
+// TestSessionFramesAfterReport: frames after the report are dropped, and
+// the first and the count are logged with session-frame-dropped.
+func TestSessionFramesAfterReport(t *testing.T) {
+	e := newSessionEnv(t, agentRoot(t))
+	stream := e.open(t, agentStart("exit:0"))
+	wantReport(t, readToReport(stream), 0)
+	for range 3 {
+		send(t, stream, frame(&terminalv1.ClientFrame{Frame: &terminalv1.ClientFrame_Input{Input: []byte("late")}}))
+	}
+	wantEndsAtAck(t, stream)
+	log := e.log.String()
+	if !strings.Contains(log, `"msg":"session frame dropped"`) {
+		t.Error("the first dropped frame isn't logged")
+	}
+	if !strings.Contains(log, `"count":3,"rule":"`+guestd.RuleSessionFrameDropped+`"`) {
+		t.Errorf("the log has no count of 3 dropped frames with %s", guestd.RuleSessionFrameDropped)
+	}
+}
+
+// TestSessionHelperGone: a helper that dies ends the stream with ABORTED
+// and session-helper-gone, sends no report, and kills what is left of
+// the session.
+func TestSessionHelperGone(t *testing.T) {
+	e := newSessionEnv(t, agentRoot(t))
+	r := readToReport(e.open(t, agentStart("kill-helper")))
+	if r.report != nil {
+		t.Fatalf("report %v after the helper died", r.report)
+	}
+	st := status.Convert(r.err)
+	if st.Code() != codes.Aborted {
+		t.Fatalf("stream ended with %v, want %s", r.err, codes.Aborted)
+	}
+	wantErrorInfo(t, st, shell.RuleHelperGone)
+	if r.outOfBounds != 0 {
+		t.Errorf("%d exit or failure frames on the session's stream", r.outOfBounds)
+	}
+	if !strings.Contains(e.log.String(), `"decision":"kill"`) {
+		t.Error("nothing killed")
+	}
+}
+
+// loopGoroutines are the frames of the shell loop's goroutines that read
+// the stream and write the program's input.
+var loopGoroutines = []string{"shell.(*loop).recv(", "shell.(*loop).writeInput("}
+
+// TestSessionAckedLeavesNoGoroutines: once a session ends at the ack,
+// none of its shell loop's goroutines is left.
+func TestSessionAckedLeavesNoGoroutines(t *testing.T) {
+	e := newSessionEnv(t, agentRoot(t))
+	stream := e.open(t, agentStart("exit:0"))
+	wantReport(t, readToReport(stream), 0)
+	wantEndsAtAck(t, stream)
+	buf := make([]byte, 1<<20)
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		stacks := string(buf[:runtime.Stack(buf, true)])
+		left := ""
+		for _, g := range loopGoroutines {
+			if strings.Contains(stacks, g) {
+				left = g
+			}
+		}
+		if left == "" {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("goroutine %s left after the ack:\n%s", left, stacks)
+		}
+	}
 }
 
 // TestSessionStartBounds: a start with too

@@ -13,7 +13,7 @@ A session runs from `wb claude` to its summary.
   in memory instead (S06-08-projects-and-sessions, "Debug shells in
   V1-M2").
 - `wb-guestd` holds the session's processes. In interactive use it
-  also holds its terminal device (PTY).
+  also holds its terminal device (PTY), and checks the session's stream (S06-08-projects-and-sessions, "The guest's side of a session").
 
 Closing the terminal ends the session. V1 has no detach and no `wb
 attach`. A session has one client, the `wb` process that started it.
