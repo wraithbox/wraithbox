@@ -26,10 +26,10 @@ func manifestRule(k string) (Rule, bool) {
 }
 
 // manifest is a changed file to compare as the manifest of a rule: the
-// `scripts` and `bin` of a package.json, or the `go` and `toolchain`
-// lines of a go.mod. A link may make the file visible at the manifest's
-// name, and how is then the end of the detail that names the link. It is
-// "" when the name is the file's own.
+// `scripts`, `bin` and `packageManager` of a package.json, or the `go`
+// and `toolchain` lines of a go.mod. A link may make the file visible at
+// the manifest's name, and how is then the end of the detail that names
+// the link. It is "" when the name is the file's own.
 type manifest struct {
 	ch   Change
 	rule Rule
