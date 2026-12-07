@@ -69,6 +69,9 @@ type fakeProxyd struct {
 	restoreFail string
 	// refuse refuses a removal batch that holds one of its entries.
 	refuse map[string]string
+	// failDelete leaves these entries of an accepted batch out of its
+	// answer, as a failed delete does.
+	failDelete map[string]bool
 	// reply, when set, replaces the answer to each Call.
 	reply func(m *egressv1.HostdToProxyd) []byte
 	// sets holds each VM's last CaSet. A removal entry of a CA in one
@@ -168,8 +171,12 @@ func (p *fakeProxyd) remove(items []string) *egressv1.ProxydToHostd {
 	if len(refused) > 0 {
 		out.Rule, out.Refused = egressmsg.RuleCARemovalRefused, refused
 	} else {
-		out.Deleted = items
-		p.removed = append(p.removed, items...)
+		for _, it := range items {
+			if !p.failDelete[it] {
+				out.Deleted = append(out.Deleted, it)
+			}
+		}
+		p.removed = append(p.removed, out.Deleted...)
 	}
 	return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_CaRemoved{CaRemoved: out}}
 }

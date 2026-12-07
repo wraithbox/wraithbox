@@ -126,9 +126,10 @@ func (k *Keeper) callRemove(ctx context.Context, list []state.Removal) ([]string
 // removed checks r as the answer to batch, and returns the entries that
 // leave the list: those deleted, or those refused for their form. An
 // entry refused because its CA is in a CA set stays, held back until
-// the next set. Each refused entry is logged with the rule, and each
-// deleted one gets the store access record of its delete
-// (S15-03-access-rules, rule 6, and "Removing CA keys").
+// the next set. Each refused entry is logged with the rule. Each
+// deleted one gets the store access record of its delete, and so does
+// each one whose delete failed, as a failure (S15-03-access-rules,
+// rule 6, and "Removing CA keys").
 func (k *Keeper) removed(batch []string, r *egressv1.CaRemoved) (gone []string, held int, err error) {
 	sent := setFrom(batch)
 	for _, it := range r.GetDeleted() {
@@ -146,6 +147,9 @@ func (k *Keeper) removed(batch []string, r *egressv1.CaRemoved) (gone []string, 
 		k.accessed(slot, 0, RuleRemoved, it, audit.StoreDelete)
 		gone = append(gone, it)
 	}
+	if r.GetRule() == "" {
+		k.deleteFailed(batch, r.GetDeleted())
+	}
 	for _, ref := range r.GetRefused() {
 		it := batch[ref.GetIndex()]
 		msg := "CA removal entry refused, dropped from the list"
@@ -161,6 +165,24 @@ func (k *Keeper) removed(batch []string, r *egressv1.CaRemoved) (gone []string, 
 			slog.String("decision", "refuse"), slog.String("rule", egressmsg.RuleCARemovalRefused))
 	}
 	return gone, held, nil
+}
+
+// deleteFailed records each entry of an accepted batch that wb-proxyd
+// didn't report deleted: its delete failed, and the entry stays on the
+// list for the next batch. wb-proxyd tried the delete, so it gets a
+// failed store access record with store-write-failed, the rule
+// wb-proxyd logs it with (S15-03-access-rules, rule 6).
+func (k *Keeper) deleteFailed(batch, deleted []string) {
+	done := setFrom(deleted)
+	for _, it := range batch {
+		if done[it] {
+			continue
+		}
+		rule := string(storeitem.RuleWriteFailed)
+		k.cfg.Audit.Record(audit.StoreAccessFailed(itemSlot(it), 0, rule, proxydProgram, it, audit.StoreDelete))
+		k.cfg.Log.LogAttrs(context.Background(), slog.LevelWarn, "CA item not deleted, it stays on the list",
+			slog.String("item", it), slog.String("decision", "fail"), slog.String("rule", rule))
+	}
 }
 
 // holdBack keeps item on the removal list out of the batches until

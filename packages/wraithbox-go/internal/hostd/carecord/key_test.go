@@ -220,6 +220,39 @@ func TestC02CARemovalHeldBack(t *testing.T) {
 	wantDeleteRecords(t, r, items[0], items[2], items[1])
 }
 
+// TestCARemovalDeleteFailed: an entry of an accepted batch that
+// wb-proxyd doesn't report deleted stays on the list, logged, with a
+// failed store access record of the delete with store-write-failed
+// (S15-03-access-rules, rule 6).
+func TestCARemovalDeleteFailed(t *testing.T) {
+	r := newRig(t)
+	items := addRemovals(t, r, 2)
+	r.px.failDelete = map[string]bool{items[1]: true}
+	r.k.ProxydStarted(t.Context())
+	r.wantOrder(t, "remove 2", "remove 1")
+	if got := r.removals(t); len(got) != 1 {
+		t.Errorf("removal list = %q, want the failed entry", got)
+	}
+	wantDeleteRecords(t, r, items[0], items[1], items[1])
+	var failed int
+	for _, rec := range r.audit.Records() {
+		f := rec.Fields()
+		if f.Store == nil || f.Store.Item != items[1] {
+			continue
+		}
+		if f.Decision != "fail" || f.Rule != "store-write-failed" || rec.StatusID() != 2 {
+			t.Errorf("record of the failed delete: decision %q rule %q status %d", f.Decision, f.Rule, rec.StatusID())
+		}
+		failed++
+	}
+	if failed != 2 {
+		t.Errorf("%d failed delete records, want one per try", failed)
+	}
+	if want := `"rule":"store-write-failed"`; !strings.Contains(r.logs.String(), want) {
+		t.Errorf("logs don't hold %q:\n%s", want, r.logs.String())
+	}
+}
+
 func wantDeleteRecords(t *testing.T, r *rig, want ...string) {
 	t.Helper()
 	var got []string

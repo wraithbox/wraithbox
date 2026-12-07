@@ -115,4 +115,18 @@ func StoreAccessed(slot string, generation uint64, rule, program, item, access s
 	}}
 }
 
+// StoreAccessFailed is the 3004 record of an access a program tried and
+// the store failed, such as a fetch from a locked store: StoreAccessed's
+// record with the decision fail, the status failure, and the rule of
+// the failure (S15-03-access-rules, rule 6, which records a failed
+// access too).
+func StoreAccessFailed(slot string, generation uint64, rule, program, item, access string) Record {
+	r := StoreAccessed(slot, generation, rule, program, item, access)
+	h := r.Event.head()
+	h.Unmapped.Decision = "fail"
+	h.SeverityID, h.StatusID = outcomeFailed.severity, outcomeFailed.status
+	h.Message += " failed"
+	return r
+}
+
 var _ Event = (*StoreAccess)(nil)

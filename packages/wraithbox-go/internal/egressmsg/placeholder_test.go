@@ -101,7 +101,55 @@ func TestDecodePlaceholderToHostd(t *testing.T) {
 	})
 }
 
-// TestPlaceholderRefusalHoldsNoPlaceholder: a refused record's error
+func fetch(binding, rule string) *egressv1.StoreFetch {
+	return &egressv1.StoreFetch{Binding: binding, Rule: rule}
+}
+
+func storeFetchedMsg(vm string, fs ...*egressv1.StoreFetch) proto.Message {
+	return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_StoreFetched{StoreFetched: &egressv1.StoreFetched{Vm: vm, Fetches: fs}}}
+}
+
+// TestDecodeStoreFetched: wb-hostd's decoder takes a StoreFetched of a
+// VM slot with 1 to 8 fetches, each of a binding name once with a rule
+// of a store fetch, and refuses every other form, so a record of a
+// fetch names a real item and outcome (S15-03-access-rules, rule 6).
+func TestDecodeStoreFetched(t *testing.T) {
+	const other = "anthropic-api-key"
+	nine := make([]*egressv1.StoreFetch, 9)
+	for i := range nine {
+		nine[i] = fetch(strings.Repeat("a", i+1), "")
+	}
+	runControl(t, func(b []byte, fd bool) *Refusal { _, r := DecodeProxydToHostd(b, fd); return r }, []controlCase{
+		{"read", storeFetchedMsg("work", fetch(testBinding, "")), false, ""},
+		{"read and missing", storeFetchedMsg("isolated", fetch(testBinding, ""), fetch(other, RuleStoreItemNotFound)), false, ""},
+		{"locked", storeFetchedMsg("work", fetch(testBinding, RulePlaceholderStoreLocked)), false, ""},
+		{"read failed", storeFetchedMsg("work", fetch(testBinding, RulePlaceholderStoreReadFailed)), false, ""},
+		{"eight", storeFetchedMsg("work", nine[:8]...), false, ""},
+		{"nine", storeFetchedMsg("work", nine...), false, CheckMessageForm},
+		{"none", storeFetchedMsg("work"), false, CheckMessageForm},
+		{"binding twice", storeFetchedMsg("work", fetch(testBinding, ""), fetch(testBinding, RuleStoreItemNotFound)), false, CheckMessageForm},
+		{"other rule", storeFetchedMsg("work", fetch(testBinding, RuleModelCredentialMissing)), false, CheckMessageForm},
+		{"item name for a binding", storeFetchedMsg("work", fetch("binding/"+testBinding, "")), false, CheckMessageForm},
+		{"no binding", storeFetchedMsg("work", fetch("", "")), false, CheckMessageForm},
+		{"build VM", storeFetchedMsg(BuildVM, fetch(testBinding, "")), false, CheckVMSlot},
+		{"no VM", storeFetchedMsg("", fetch(testBinding, "")), false, CheckVMSlot},
+		{"with descriptor", storeFetchedMsg("work", fetch(testBinding, "")), true, CheckMessageForm},
+	})
+}
+
+// TestStoreFetchedFits: a StoreFetched of the most fetches, each of the
+// longest binding name and rule, fits in one record.
+func TestStoreFetchedFits(t *testing.T) {
+	fs := make([]*egressv1.StoreFetch, MaxStoreFetches)
+	for i := range fs {
+		fs[i] = fetch(strings.Repeat(string(rune('a'+i)), 64), RulePlaceholderStoreReadFailed)
+	}
+	if _, err := Marshal(storeFetchedMsg("isolated", fs...)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPlaceholderRefusalHoldsNoPlaceholder:a refused record's error
 // names the field and the length, never the placeholder.
 func TestPlaceholderRefusalHoldsNoPlaceholder(t *testing.T) {
 	bad := phRandom + "_secret"
@@ -168,6 +216,8 @@ func seedPlaceholders(add func(dir byte, m proto.Message, fd bool)) {
 	add(dirProxydToHostd, placeholderRecordMsg(nil), false)
 	add(dirProxydToHostd, placeholderRecordMsg(func(m *egressv1.PlaceholderRecord) { m.Placeholder = phRandom + "-" }), false)
 	add(dirProxydToHostd, placeholderUnavailableMsg(RuleModelCredentialAmbiguous), false)
+	add(dirProxydToHostd, storeFetchedMsg("work", fetch(testBinding, ""), fetch("anthropic-api-key", RuleStoreItemNotFound)), false)
+	add(dirProxydToHostd, storeFetchedMsg("work", fetch(testBinding, ""), fetch(testBinding, "")), false)
 }
 
 // requirePlaceholder checks the bounds of an accepted placeholder
@@ -207,7 +257,33 @@ func requirePlaceholderReply(t *testing.T, m *egressv1.ProxydToHostd) (string, b
 		}
 		return u.GetVm(), true
 	}
+	if f := m.GetStoreFetched(); f != nil {
+		requireStoreFetches(t, f.GetFetches())
+		return f.GetVm(), true
+	}
 	return "", false
+}
+
+// requireStoreFetches checks the bounds of an accepted StoreFetched's
+// fetches again: 1 to 8, each binding once, each rule a known one.
+func requireStoreFetches(t *testing.T, fs []*egressv1.StoreFetch) {
+	t.Helper()
+	if len(fs) == 0 || len(fs) > 8 {
+		t.Fatalf("accepted a StoreFetched of %d fetches", len(fs))
+	}
+	seen := map[string]bool{}
+	for _, f := range fs {
+		requireBinding(t, f.GetBinding())
+		if seen[f.GetBinding()] {
+			t.Fatalf("accepted a StoreFetched that names %q twice", f.GetBinding())
+		}
+		seen[f.GetBinding()] = true
+		switch f.GetRule() {
+		case "", "store-item-not-found", "store-locked", "store-read-failed":
+		default:
+			t.Fatalf("accepted a StoreFetch with rule %q", f.GetRule())
+		}
+	}
 }
 
 func requireBinding(t *testing.T, b string) {
