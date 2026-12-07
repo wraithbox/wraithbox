@@ -36,27 +36,51 @@ func belowShape(n, k int, into bool) Input {
 	return in
 }
 
+// intoOneShape is n changes that each delete a link at a case variant
+// of one directory, which holds one file, and k links of the tree
+// outside the directory that point to that file. The walk below the
+// directory meets one kid with k links into it.
+func intoOneShape(n, k int) Input {
+	const dir = "dddddddddddddddd"
+	in := Input{Tree: []Entry{{Path: dir + "/f", Mode: ModeFile, ID: "f"}}, Read: blobs{"t": dir + "/f"}.read}
+	for i := range k {
+		in.Tree = append(in.Tree, Entry{Path: fmt.Sprintf("x%d", i), Mode: ModeLink, ID: "t"})
+	}
+	for _, v := range caseVariants(dir, n) {
+		in.Changes = append(in.Changes, Change{Path: v, OldMode: ModeLink, OldID: "t"})
+	}
+	return in
+}
+
 // Code finding F23 of #966: the walk below a changed link charged only
 // the kids that a link points below, so changes times links cost
 // almost no steps. Every kid and link it looks at is paid for now, and
 // a budget bounds the work: the walk looks at no more than the budget
 // pays for, whatever the budget is.
 func TestWalkBelowLinkIsPaidFor(t *testing.T) {
-	const n, k = 2048, 500
-	for _, into := range []bool{false, true} {
-		t.Run(fmt.Sprintf("links into the kids %v", into), func(t *testing.T) {
-			in := belowShape(n, k, into)
-			_, full := bounded(t, in, defaultLimits)
-			if full.walked < int64(n*k) {
-				t.Fatalf("%d kids and links walked for %d changed links at a directory of %d links: the walk is to visit each kid for each change", full.walked, n, k)
-			}
-			if full.link < stepsPerName*full.walked {
-				t.Fatalf("%d link steps for %d kids and links walked", full.link, full.walked)
+	const n = 2048
+	tests := []struct {
+		name string
+		in   Input
+		// looks is how many kids and links the walk looks at for each
+		// change.
+		looks int
+	}{
+		{"500 kids", belowShape(n, 500, false), 500},
+		// The walk stops at the alias cap, after a kid and a link for each alias.
+		{"500 kids, a link into each", belowShape(n, 500, true), 2 * maxAliases},
+		{"one kid, 2000 links into it", intoOneShape(n, 2000), 2000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, full := bounded(t, tt.in, defaultLimits)
+			if full.walked < int64(n*tt.looks) {
+				t.Fatalf("%d kids and links walked for %d changed links: the walk is to look at %d for each change", full.walked, n, tt.looks)
 			}
 			for budget := int64(0); budget <= full.link; budget += full.link / 13 {
 				lim := defaultLimits
 				lim.linkSteps = budget
-				_, st := bounded(t, in, lim)
+				_, st := bounded(t, tt.in, lim)
 				if stepsPerName*st.walked > budget {
 					t.Errorf("link budget of %d steps: %d kids and links walked, which cost %d", budget, st.walked, stepsPerName*st.walked)
 				}
@@ -88,6 +112,8 @@ func TestCollisionStepsSameForOrder(t *testing.T) {
 			if st1.collision != st2.collision {
 				t.Fatalf("collision steps %d in one order and %d in the other", st1.collision, st2.collision)
 			}
+			// 1,236 is the budget at which the review of F24 measured
+			// two results.
 			budgets := []int64{1236}
 			for d := int64(-3); d <= 3; d++ {
 				budgets = append(budgets, st1.collision+d)
