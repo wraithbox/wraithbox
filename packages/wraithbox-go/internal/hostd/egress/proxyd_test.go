@@ -761,8 +761,9 @@ func TestHandoffRefusedBeforeSend(t *testing.T) {
 }
 
 // TestControlMessageRefused: a message wb-hostd refuses, an ack or an
-// answer it didn't ask for, and a kind with no handler yet (a CA reply)
-// end wb-proxyd with control-message-refused, and Serve stops.
+// answer it didn't ask for, a StoreFetched that answers no placeholder
+// message, and a kind with no handler yet (a CA reply) end wb-proxyd
+// with control-message-refused, and Serve stops.
 func TestControlMessageRefused(t *testing.T) {
 	tests := []struct {
 		name string
@@ -780,6 +781,12 @@ func TestControlMessageRefused(t *testing.T) {
 		{"CA reply", func(t *testing.T, c *fakeConn) {
 			t.Helper()
 			c.pushMsg(t, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_CaRemoved{CaRemoved: &egressv1.CaRemoved{}}})
+		}},
+		{"unasked StoreFetched", func(t *testing.T, c *fakeConn) {
+			t.Helper()
+			c.pushMsg(t, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_StoreFetched{StoreFetched: &egressv1.StoreFetched{
+				Vm: "work", Fetches: []*egressv1.StoreFetch{{Binding: "claude-oauth-token"}},
+			}}})
 		}},
 	}
 	for _, tt := range tests {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -50,6 +51,24 @@ func TestNewRefuses(t *testing.T) {
 				t.Fatal("New took the config")
 			}
 		})
+	}
+}
+
+// TestNewRefusesMoreBindingsThanAStoreFetched: more bindings than one
+// StoreFetched can name are refused before any is checked, so no answer
+// can need a StoreFetched egressmsg refuses.
+func TestNewRefusesMoreBindingsThanAStoreFetched(t *testing.T) {
+	e := newEnv(t)
+	var bs []Binding
+	for i := range egressmsg.MaxStoreFetches + 1 {
+		bs = append(bs, Binding{Name: fmt.Sprintf("binding-%d", i), Kind: egressv1.CredentialKind_CREDENTIAL_KIND_OAUTH_TOKEN})
+	}
+	_, err := New(Config{Store: e.store, Book: e.book, Bindings: bs})
+	if err == nil || !strings.Contains(err.Error(), "a StoreFetched takes at most 8") {
+		t.Fatalf("New: %v, want the StoreFetched bound", err)
+	}
+	if _, err := New(Config{Store: e.store, Book: e.book, Bindings: testBindings}); err != nil {
+		t.Fatal(err)
 	}
 }
 

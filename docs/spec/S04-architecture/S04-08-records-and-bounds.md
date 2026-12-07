@@ -76,10 +76,8 @@ At a session start that needs a binding with a placeholder:
    channel (`PlaceholderRequest`).
 2. `wb-proxyd` fetches the binding, and generates a placeholder if the
    VM has none for it.
-3. `wb-proxyd` replies with a placeholder record (`PlaceholderRecord`)
-   on the same control channel, not on the one-way accounting socket.
-   The record has the size limit and fixed format of the records above.
-   Or it replies `PlaceholderUnavailable` with a rule (S09-05-credentials).
+3. On the same control channel, not on the one-way accounting socket, `wb-proxyd` replies first with exactly one `StoreFetched` of 1 to 8 fetches, which holds the refused and failed ones too. Its next reply is a placeholder record (`PlaceholderRecord`) in the size limit and fixed format of the records above. Or the next reply is `PlaceholderUnavailable` with a rule (S09-05-credentials).
+   The `StoreFetched` answers come in the order of the VM's messages, and another VM's may come between them. `wb-hostd` checks each against a message of its VM still waiting for one, and writes its audit records (S15-03-access-rules, rule 6) before the request is complete. One with no such message, or a second for one message, ends `wb-proxyd`.
 4. The session start waits for that reply before `wb-guestd` starts
    `claude` (S06-08-projects-and-sessions, "Claude Code in the guest").
    It waits as it does for a locked secret store (S15-least-privilege).
