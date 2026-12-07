@@ -3,6 +3,7 @@ package guestd
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"google.golang.org/grpc"
 
@@ -29,6 +30,23 @@ func WithTrustInstaller(f TrustInstallFunc) Option { return func(s *service) { s
 // own user, with fakes for the users and the mount.
 func WithShellConfig(f func(*shell.Config)) Option {
 	return func(s *service) { s.shellConfig = f }
+}
+
+// WithAckWait makes Session wait d for the ack instead of AckWait.
+func WithAckWait(d time.Duration) Option { return func(s *service) { s.ackWait = d } }
+
+// RecvCodec is wb-guestd's receive codec, for the test of its slot for
+// large messages.
+type RecvCodec = recvCodec
+
+// NewRecvCodec returns wb-guestd's receive codec.
+func NewRecvCodec(log *slog.Logger) *RecvCodec { return newRecvCodec(log) }
+
+// HoldLargeSlot takes the codec's slot for a message over
+// MaxRecvMsgSize, as a decode of one does, and returns its release.
+func (c *recvCodec) HoldLargeSlot() (release func()) {
+	c.large <- struct{}{}
+	return func() { <-c.large }
 }
 
 // NewServerFor returns a gRPC server with wb-guestd's receive caps and

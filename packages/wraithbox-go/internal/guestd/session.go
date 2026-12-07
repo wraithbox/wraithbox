@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"sync"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -28,20 +30,32 @@ const (
 	// of the start is read.
 	RuleSessionStartBounds = "session-start-bounds"
 	// RuleSessionOrder: a start after the first message, an ack before
-	// the report, or an ack for another session. It ends the stream, and
-	// hangs the session up.
+	// the report, an ack for another session, or the end of the host's
+	// side before the ack. It ends the stream, and hangs the session up.
 	RuleSessionOrder = "session-stream-order"
+	// RuleSessionAckTimeout: no ack came within AckWait of the report.
+	// It ends the stream.
+	RuleSessionAckTimeout = "session-ack-timeout"
+	// RuleSessionFrameDropped: a frame from the host after the report,
+	// or after the session's processes ended. It is dropped.
+	RuleSessionFrameDropped = "session-frame-dropped"
 )
 
 // The bounds of a session's start, the same as wb-hostd's
-// (S04-08-records-and-bounds; SEC13-bounded-resources). The codec takes
-// a start of up to SessionStartMaxRecvMsgSize, and a start of empty
-// entries that size decodes to tens of MiB, so the counts come first.
+// (S04-08-records-and-bounds; SEC13-bounded-resources). The handler
+// checks them before it acts on the start. The codec has already decoded
+// the start by then, so they bound the work after the decode, and the
+// decode itself is bounded by recvCodec.
 const (
 	MaxSessionArgs     = 4096
 	MaxSessionArgBytes = 1 << 20
 	MaxAgentEnv        = 8
 )
+
+// AckWait bounds the wait for the host's ack after the report, as
+// wb-hostd's own wait for the ack's send (S04-08-records-and-bounds;
+// SEC13-bounded-resources).
+const AckWait = 10 * time.Second
 
 // Session runs an agent session as a project user on the terminal
 // stream (S06-09-session-lifecycle; SEC08-proj-isolation;
@@ -56,7 +70,8 @@ const (
 // and starts nothing. A stream out of order ends with INVALID_ARGUMENT
 // and RuleSessionOrder once the session's processes ended. A helper
 // failure, which has no exit status to report, ends the stream with
-// ABORTED and the failure's rule.
+// ABORTED and the failure's rule. No ack within AckWait of the report
+// ends it with DEADLINE_EXCEEDED and RuleSessionAckTimeout.
 func (s *service) Session(stream grpc.BidiStreamingServer[guestv1.SessionRequest, guestv1.SessionResponse]) error {
 	ctx := stream.Context()
 	req, err := stream.Recv()
@@ -71,6 +86,10 @@ func (s *service) Session(stream grpc.BidiStreamingServer[guestv1.SessionRequest
 		return withRule(codes.InvalidArgument, RuleSessionStartBounds)
 	}
 	ss := newSessionStream(stream, start, s.log)
+	ss.ackWait = AckWait
+	if s.ackWait != 0 {
+		ss.ackWait = s.ackWait
+	}
 	err = s.shells.Agent(ss, shell.AgentStart{Name: start.GetAgent(), Args: start.GetArgs(), Env: start.GetAgentEnv()})
 	if err != nil {
 		return refusalStatus(err)
@@ -108,6 +127,8 @@ type sessionStream struct {
 	stream grpc.BidiStreamingServer[guestv1.SessionRequest, guestv1.SessionResponse]
 	log    *slog.Logger
 	id     string
+	// ackWait bounds the wait for the ack after the shell's loop ended.
+	ackWait time.Duration
 	// first is the start as the shell server reads it, nil once read.
 	// Only the shell server's first Recv uses it.
 	first *guestv1.ShellRequest
@@ -130,6 +151,9 @@ type sessionStream struct {
 	// failure is the rule of the helper's failure, "" for none.
 	failure  string
 	reported bool
+	// dropped counts the frames dropped after the report or after the
+	// shell's loop ended.
+	dropped int
 }
 
 func newSessionStream(stream grpc.BidiStreamingServer[guestv1.SessionRequest, guestv1.SessionResponse],
@@ -152,13 +176,16 @@ func (ss *sessionStream) Context() context.Context { return ss.stream.Context() 
 
 // Recv returns the start first, and then the frames the pump read. Once
 // the pump ended, it returns why: the shell's loop hangs the session up
-// unless the link dropped.
+// unless the link dropped. After the ack, or once the call ended, it
+// returns an error too, so the shell loop's reader never outlives the
+// call (SEC13-bounded-resources).
 func (ss *sessionStream) Recv() (*guestv1.ShellRequest, error) {
 	if first := ss.first; first != nil {
 		ss.first = nil
 		return first, nil
 	}
 	ss.startPump()
+	ctx := ss.stream.Context()
 	select {
 	case r := <-ss.frames:
 		return r, nil
@@ -166,6 +193,10 @@ func (ss *sessionStream) Recv() (*guestv1.ShellRequest, error) {
 		ss.mu.Lock()
 		defer ss.mu.Unlock()
 		return nil, ss.endErr
+	case <-ss.acked:
+		return nil, io.EOF
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 }
 
@@ -214,12 +245,17 @@ func (ss *sessionStream) startPump() {
 // pump reads the call until it fails, a message is out of order, or the
 // ack comes. A frame waits until the shell's loop takes it, so one frame
 // is in flight. Frames after the report, or after the loop ended, are
-// dropped.
+// dropped and counted. The end of the host's side before the ack is out
+// of order: the host closes its side only after the ack.
 func (ss *sessionStream) pump() {
 	ctx := ss.stream.Context()
 	for {
 		req, err := ss.stream.Recv()
-		if err != nil {
+		switch {
+		case errors.Is(err, io.EOF):
+			ss.end(nil, "the host's side ended before the ack")
+			return
+		case err != nil:
 			ss.end(err, "")
 			return
 		}
@@ -232,15 +268,43 @@ func (ss *sessionStream) pump() {
 			return
 		}
 		if ss.isReported() {
+			ss.drop(ctx)
 			continue
 		}
 		select {
 		case ss.frames <- &guestv1.ShellRequest{Msg: &guestv1.ShellRequest_Frame{Frame: req.GetFrame()}}:
 		case <-ss.ran:
+			ss.drop(ctx)
 		case <-ctx.Done():
 			ss.end(ctx.Err(), "")
 			return
 		}
+	}
+}
+
+// drop counts a dropped frame, and logs the first with
+// RuleSessionFrameDropped. finish logs the count.
+func (ss *sessionStream) drop(ctx context.Context) {
+	ss.mu.Lock()
+	ss.dropped++
+	first := ss.dropped == 1
+	ss.mu.Unlock()
+	if first {
+		ss.log.LogAttrs(ctx, slog.LevelInfo, "session frame dropped",
+			slog.String("session_id", procs.Label(ss.id)),
+			slog.String("rule", RuleSessionFrameDropped), slog.String("decision", "drop"))
+	}
+}
+
+// logDropped logs the count of dropped frames once, when there were any.
+func (ss *sessionStream) logDropped(ctx context.Context) {
+	ss.mu.Lock()
+	n := ss.dropped
+	ss.mu.Unlock()
+	if n > 0 {
+		ss.log.LogAttrs(ctx, slog.LevelInfo, "session frames dropped",
+			slog.String("session_id", procs.Label(ss.id)), slog.Int("count", n),
+			slog.String("rule", RuleSessionFrameDropped), slog.String("decision", "drop"))
 	}
 }
 
@@ -279,13 +343,17 @@ func (ss *sessionStream) end(err error, order string) {
 }
 
 // finish ends the call once the shell's loop ended: at the ack of the
-// report, or with the status of what ended it.
+// report, with the status of what ended it, or past ackWait with
+// RuleSessionAckTimeout.
 func (ss *sessionStream) finish(ctx context.Context) error {
 	close(ss.ran)
 	ss.startPump()
+	defer ss.logDropped(ctx)
 	if err := ss.endStatus(ctx); err != nil {
 		return err
 	}
+	timer := time.NewTimer(ss.ackWait)
+	defer timer.Stop()
 	select {
 	case <-ss.acked:
 		ss.log.LogAttrs(ctx, slog.LevelInfo, "session report acknowledged",
@@ -296,22 +364,32 @@ func (ss *sessionStream) finish(ctx context.Context) error {
 			return err
 		}
 		return status.Error(codes.Internal, "the session's stream ended without a status")
+	case <-timer.C:
+		ss.log.LogAttrs(ctx, slog.LevelWarn, "session report not acknowledged",
+			slog.String("session_id", procs.Label(ss.id)), slog.Duration("wait", ss.ackWait),
+			slog.String("rule", RuleSessionAckTimeout), slog.String("decision", "end-stream"))
+		return withRule(codes.DeadlineExceeded, RuleSessionAckTimeout)
 	}
 }
 
 // endStatus returns the status the call ends with when it doesn't wait
-// for the ack: a message out of order, a failure, or no report sent.
+// for the ack: a failure, a message out of order, the call's own end, or
+// no report sent. A failure comes first: it names what happened to the
+// session's processes, also after a message out of order hung them up.
 // It returns nil when the report was sent and the stream is in order.
 func (ss *sessionStream) endStatus(ctx context.Context) error {
 	ss.mu.Lock()
 	defer ss.mu.Unlock()
 	switch {
-	case ss.order != "":
-		return withRule(codes.InvalidArgument, RuleSessionOrder)
 	case ss.failure != "":
 		return withRule(codes.Aborted, ss.failure)
+	case ss.order != "":
+		return withRule(codes.InvalidArgument, RuleSessionOrder)
 	case ss.endErr != nil:
-		return ss.endErr
+		if _, ok := status.FromError(ss.endErr); ok {
+			return ss.endErr
+		}
+		return status.FromContextError(ss.endErr).Err()
 	case !ss.reported:
 		if err := ctx.Err(); err != nil {
 			return status.FromContextError(err).Err()

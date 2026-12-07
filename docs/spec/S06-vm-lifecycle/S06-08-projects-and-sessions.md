@@ -228,14 +228,17 @@ it logs the first of each kind, and the count once at the shell's end.
 ### The guest's side of a session
 
 `wb-guestd` serves an agent session (S06-09-session-lifecycle) on one
-`Session` stream from `wb-hostd`. It checks each message from the host
-as guest-side input (SEC11-root-gains-nothing):
+`Session` stream from `wb-hostd`. As for any call from the host, it
+checks every message on the stream against the stream's order and
+bounds, and refuses one that breaks them:
 
-- The start comes only as the first message. `wb-guestd` checks the
-  counts of its arguments, their bytes and its `agent_env` entries
-  against the bounds of S04-08-records-and-bounds before it reads
-  anything else. A start over them is refused with
-  `session-start-bounds`.
+- The start comes only as the first message. Once the start is decoded,
+  `wb-guestd` checks the counts of its arguments, their bytes and its
+  `agent_env` entries against the bounds of S04-08-records-and-bounds,
+  before it acts on any field. A start over them is refused with
+  `session-start-bounds`. `wb-guestd` decodes one message over 64 KiB
+  at a time, so the decode of oversized starts doesn't add up across
+  streams.
 - The rest of the start is checked as for a debug shell, and the agent
   is started through the helper's agent form (S06-09-session-lifecycle,
   "The helper's form"). A refused start ends the stream with the
@@ -243,13 +246,20 @@ as guest-side input (SEC11-root-gains-nothing):
 - Frames go both ways as they do for a debug shell. The agent's exit
   never comes as a frame: `wb-guestd` sends it in the report, and the
   stream ends at `wb-hostd`'s ack of it.
-- A start after the first message, an ack before the report, or an ack
-  for another session ends the stream with `session-stream-order`. The
-  session is hung up as in S06-09-session-lifecycle, "Closing the
-  terminal ends the session", and `wb-guestd` doesn't send a report.
-- A helper failure has no exit status. It ends the stream with the
-  helper's rule, and no report.
-- `wb-guestd` serves a capped number of streams at once on its
+- A start after the first message, an ack before the report, an ack
+  for another session, or the end of the host's side before the ack
+  ends the stream with `session-stream-order`. The session is hung up
+  as in S06-09-session-lifecycle, "Closing the terminal ends the
+  session", and `wb-guestd` doesn't send a report.
+- A failure of the helper or of the hangup's kill has no exit status.
+  It ends the stream with its rule, and no report. The stream ends with
+  that rule rather than `session-stream-order` when the hangup after a
+  message out of order leaves processes.
+- `wb-guestd` waits 10 seconds for the ack, as `wb-hostd` does for the
+  ack's send, and ends the stream with `session-ack-timeout` past that.
+  It drops frames that come after the report, and logs the first and
+  their count with `session-frame-dropped`.
+- `wb-guestd` serves a capped number of streams at once on each
   connection. The cap is above the 64 sessions and shells of one VM, so
   a unary call never waits behind them (SEC13-bounded-resources).
 

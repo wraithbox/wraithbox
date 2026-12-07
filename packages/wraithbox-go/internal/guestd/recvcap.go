@@ -51,13 +51,21 @@ const RuleRecvSize = "guestd-recv-size"
 // and so is an empty start with 1 MiB of unknown fields. The Session
 // handler ends the stream at a start anywhere but in the first message
 // (RuleSessionOrder).
+//
+// A start of SessionStartMaxRecvMsgSize made of empty entries decodes to
+// tens of MiB before the Session handler can count its entries. So
+// recvCodec decodes one message over MaxRecvMsgSize at a time, and the
+// others wait for the slot (SEC13-bounded-resources).
 type recvCodec struct {
 	encoding.CodecV2
 	log *slog.Logger
+	// large is the slot of the one message over MaxRecvMsgSize being
+	// decoded.
+	large chan struct{}
 }
 
 func newRecvCodec(log *slog.Logger) *recvCodec {
-	return &recvCodec{CodecV2: encoding.GetCodecV2(proto.Name), log: log}
+	return &recvCodec{CodecV2: encoding.GetCodecV2(proto.Name), log: log, large: make(chan struct{}, 1)}
 }
 
 // Unmarshal checks data's size against the cap of v's type, and decodes
@@ -71,6 +79,10 @@ func (c *recvCodec) Unmarshal(data mem.BufferSlice, v any) error {
 	}
 	if size > limit {
 		return c.refuse(v, size, limit)
+	}
+	if size > MaxRecvMsgSize {
+		c.large <- struct{}{}
+		defer func() { <-c.large }()
 	}
 	if err := c.CodecV2.Unmarshal(data, v); err != nil {
 		return err

@@ -14,6 +14,7 @@ package guestd
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/peer"
@@ -82,11 +83,13 @@ func NewServer(own string, log *slog.Logger, opts ...Option) *grpc.Server {
 // MaxConcurrentStreams is the most calls wb-guestd serves at once on
 // one connection: the 64 sessions and shells wb-hostd opens in one VM
 // (S06-11-reconnect-and-recovery, "Reconnect"), and 16 for the unary
-// calls next to them. Each stream can make wb-guestd buffer a message of
-// up to SessionStartMaxRecvMsgSize, so this bounds what wb-hostd can
-// make it hold (S04-08-records-and-bounds, row "RPCs from `wb-guestd`";
-// SEC13-bounded-resources). A call over it waits in wb-hostd's client
-// until a stream ends.
+// calls next to them. It is per connection: what wb-hostd can make
+// wb-guestd hold also depends on its connections per VM. On one
+// connection, it bounds the streams that can each hold a message of up
+// to SessionStartMaxRecvMsgSize and the decoded message (recvCodec
+// decodes one such message at a time) (S04-08-records-and-bounds, row
+// "RPCs from `wb-guestd`"; SEC13-bounded-resources). A call over it
+// waits in wb-hostd's client until a stream ends.
 const MaxConcurrentStreams = 64 + 16
 
 // serverOptions are the receive caps of wb-guestd's server: the
@@ -120,6 +123,9 @@ type service struct {
 	// shellConfig changes the shell server's Config before NewServer
 	// makes it. Only tests set it (export_test.go).
 	shellConfig func(*shell.Config)
+	// ackWait is how long Session waits for the ack, AckWait when 0. Only
+	// tests set it.
+	ackWait time.Duration
 }
 
 // Hello reports wb-guestd's build version and the packages it serves.

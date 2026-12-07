@@ -11,6 +11,9 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd/shell"
@@ -57,6 +60,14 @@ func sessionProgram(mode string) int {
 	case "info":
 		wd, _ := os.Getwd()
 		fmt.Printf("uid=%d\ncwd=%s\n", os.Getuid(), wd)
+		return 0
+	case "kill-helper":
+		// The helper leads the program's POSIX session. Kill it, and wait
+		// to be killed with what is left of the session.
+		if sid, err := unix.Getsid(0); err == nil {
+			_ = syscall.Kill(sid, syscall.SIGKILL)
+		}
+		time.Sleep(time.Minute)
 		return 0
 	}
 	return 2
