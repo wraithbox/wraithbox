@@ -110,8 +110,7 @@ placeholder, in a placeholder record.
 The messages are on `wb-proxyd`'s control channel (`control.proto`,
 S04-08-records-and-bounds, "Placeholder records"):
 
-- `PlaceholderRequest`: `wb-hostd` asks for a VM's placeholder of a
-  binding.
+- `PlaceholderRequest`: `wb-hostd` asks for a VM's placeholder of a binding.
 - `PlaceholderRecord`: `wb-proxyd` answers with the VM, the binding,
   the kind of credential, and the placeholder.
 - `PlaceholderUnavailable`: `wb-proxyd` answers that it has none, with
@@ -120,6 +119,8 @@ S04-08-records-and-bounds, "Placeholder records"):
   ("Credential kinds"), or `placeholder-draw-failed` (the draw failed).
 - `PlaceholderSet`: `wb-hostd` hands back a VM's kept placeholders of a
   binding, oldest first.
+- `StoreFetched`: what each answer starts with, the bindings fetched
+  and their rules, for the read records of S15-03-access-rules, rule 6.
 
 `internal/proxyd/placeholder` draws, keeps, and checks them. It keeps,
 in memory only, the HMAC-SHA-256 of the credential each VM's newest

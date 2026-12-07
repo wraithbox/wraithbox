@@ -118,6 +118,8 @@ message ProxydToHostd {
     PlaceholderRecord placeholder_record = 9;
     // No descriptor.
     PlaceholderUnavailable placeholder_unavailable = 10;
+    // No descriptor.
+    StoreFetched store_fetched = 11;
   }
 }
 
@@ -635,6 +637,38 @@ message PlaceholderUnavailable {
   // empty, every draw overlapped it, or the random source failed.
   // Another value is refused with the check `message-form`.
   string rule = 3;
+}
+
+// StoreFetched reports the fetches of `binding/<name>` items that
+// wb-proxyd made for one placeholder message of a VM, refused and
+// failed ones too. wb-proxyd sends it first in its answer to each
+// PlaceholderRequest and PlaceholderSet whose binding it knows, before
+// any PlaceholderRecord or PlaceholderUnavailable, and also when the
+// answer holds nothing else. wb-hostd writes an Entity Management
+// (3004) read record of each fetch, with the process, the item name and
+// the rule, never a value (S15-03-access-rules, rule 6; S09-11-audit,
+// "Classes"; SEC10-audit). The VM is checked against the message
+// wb-hostd sent.
+message StoreFetched {
+  // The VM slot of the message the fetches were for, `work` or
+  // `isolated`.
+  string vm = 1;
+  // The fetches, in the order wb-proxyd made them: at least 1 and at
+  // most 8, no binding twice.
+  repeated StoreFetch fetches = 2;
+}
+
+// StoreFetch is one fetch of a StoreFetched.
+message StoreFetch {
+  // The binding name of the item `binding/<name>`, in the form of the
+  // placeholder messages.
+  string binding = 1;
+  // "": the value was read. `store-item-not-found`: the store has no
+  // such item. `store-locked`: the store is locked
+  // (S15-03-access-rules, rule 7). `store-read-failed`: the read failed
+  // for another reason. Another value is refused with the check
+  // `message-form`.
+  string rule = 2;
 }
 
 // PlaceholderSet hands wb-proxyd a VM's kept placeholders of one

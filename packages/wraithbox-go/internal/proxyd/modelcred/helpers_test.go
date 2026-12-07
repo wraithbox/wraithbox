@@ -18,6 +18,7 @@ import (
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/secretstore"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/secretstore/storetest"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/placeholder"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/storeitem"
 )
@@ -180,6 +181,20 @@ func requireNoSecret(t *testing.T, haystacks map[string]string, creds ...string)
 			}
 		}
 	}
+}
+
+// afterFetched checks that the answer starts with a StoreFetched of
+// vm, and returns its fetches and the replies after it.
+func afterFetched(t *testing.T, a handoff.PlaceholderAnswer, vm string) ([]*egressv1.StoreFetch, []*egressv1.ProxydToHostd) {
+	t.Helper()
+	if len(a.Replies) == 0 {
+		t.Fatalf("answer %+v has no StoreFetched", a)
+	}
+	f := a.Replies[0].GetStoreFetched()
+	if f == nil || f.GetVm() != vm {
+		t.Fatalf("answer %+v doesn't start with a StoreFetched of %s", a, vm)
+	}
+	return f.GetFetches(), a.Replies[1:]
 }
 
 // eventsText is the events as text, for the no-secret search.

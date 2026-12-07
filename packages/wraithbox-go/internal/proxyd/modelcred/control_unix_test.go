@@ -5,6 +5,7 @@ package modelcred
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"os"
 	"slices"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/dnsname"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/egressmsg"
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostd/egress"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/hostversion"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/fdchan"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
@@ -202,6 +204,16 @@ func (l *loop) record(vm, name string, kind egressv1.CredentialKind) string {
 	return r.GetPlaceholder()
 }
 
+// fetched reads the StoreFetched that starts the answer to a message of
+// vm.
+func (l *loop) fetched(vm string) {
+	l.t.Helper()
+	m := l.recv()
+	if f := m.GetStoreFetched(); f == nil || f.GetVm() != vm || len(f.GetFetches()) != len(testBindings) {
+		l.t.Fatalf("got %v, want a StoreFetched of %s with each binding", m, vm)
+	}
+}
+
 // unavailable reads a PlaceholderUnavailable of the work VM's OAuth
 // binding and checks its rule.
 func (l *loop) unavailable(rule string) {
@@ -213,19 +225,54 @@ func (l *loop) unavailable(rule string) {
 	}
 }
 
-// requireNoSecret searches every message wb-proxyd sent, its logs and
-// its events for the credentials and their HMACs.
+// requireNoSecret searches every message wb-proxyd sent, its logs, its
+// events and the store access records wb-hostd writes from its
+// StoreFetched messages for the credentials and their HMACs.
 func (l *loop) requireNoSecret(creds ...string) {
 	l.t.Helper()
 	l.c.mu.Lock()
-	var sent strings.Builder
-	for _, b := range l.c.sent {
-		sent.Write(b)
-	}
+	sent := slices.Clone(l.c.sent)
 	l.c.mu.Unlock()
+	var msgs strings.Builder
+	for _, b := range sent {
+		msgs.Write(b)
+	}
 	requireNoSecret(l.t, map[string]string{
-		"a message to wb-hostd": sent.String(), "the log": l.logs.String(), "an event": eventsText(l.audit.all()),
+		"a message to wb-hostd": msgs.String(), "the log": l.logs.String(), "an event": eventsText(l.audit.all()),
+		"a store access record": l.storeRecords(sent),
 	}, creds...)
+}
+
+// storeRecords returns, as JSON lines, the 3004 records wb-hostd writes
+// from the StoreFetched messages among sent (S15-03-access-rules,
+// rule 6). It fails the test when there is none.
+func (l *loop) storeRecords(sent [][]byte) string {
+	l.t.Helper()
+	var out strings.Builder
+	n := 0
+	for _, b := range sent {
+		m, ref := egressmsg.DecodeProxydToHostd(b, false)
+		if ref != nil || m.GetStoreFetched() == nil {
+			continue
+		}
+		recs, err := egress.StoreFetchRecords(m.GetStoreFetched(), m.GetStoreFetched().GetVm(), 1)
+		if err != nil {
+			l.t.Fatal(err)
+		}
+		for _, r := range recs {
+			j, err := json.Marshal(r.Event)
+			if err != nil {
+				l.t.Fatal(err)
+			}
+			out.Write(j)
+			out.WriteByte('\n')
+			n++
+		}
+	}
+	if n == 0 {
+		l.t.Fatal("no store access record to search")
+	}
+	return out.String()
 }
 
 type nopStreams struct{}
@@ -250,11 +297,13 @@ func TestControlRecord(t *testing.T) {
 	e.set(oauth, token)
 	l := newLoop(t, e)
 	l.request("work", oauth)
+	l.fetched("work")
 	p := l.record("work", oauth, kindOAuth)
 	if !egressmsg.ValidPlaceholder(p) || len(p) != len(token) || !strings.HasPrefix(p, "sk-ant-oat01-") {
 		t.Fatalf("placeholder of %d bytes isn't of the credential's shape", len(p))
 	}
 	l.request("work", apiKeyBn)
+	l.fetched("work")
 	if again := l.record("work", oauth, kindOAuth); again != p {
 		t.Fatal("a second request drew again for the same credential")
 	}
@@ -262,6 +311,7 @@ func TestControlRecord(t *testing.T) {
 	e.remove(oauth)
 	e.set(apiKeyBn, apiKey)
 	l.request("isolated", oauth)
+	l.fetched("isolated")
 	if k := l.record("isolated", apiKeyBn, kindAPIKey); k == p {
 		t.Fatal("two VMs got one placeholder")
 	}
@@ -292,6 +342,7 @@ func TestControlUnavailable(t *testing.T) {
 			tc.setup(e)
 			l := newLoop(t, e)
 			l.request("work", oauth)
+			l.fetched("work")
 			l.unavailable(tc.rule)
 			if !strings.Contains(e.logs.String(), "rule="+tc.rule) {
 				t.Fatalf("log lacks the rule:\n%s", e.logs.String())
@@ -311,9 +362,11 @@ func TestControlChangedCredential(t *testing.T) {
 	e.set(oauth, token)
 	l := newLoop(t, e)
 	l.request("work", oauth)
+	l.fetched("work")
 	first := l.record("work", oauth, kindOAuth)
 	e.set(oauth, token[:len(token)-1]+"B")
 	l.request("work", oauth)
+	l.fetched("work")
 	second := l.record("work", oauth, kindOAuth)
 	if second == first {
 		t.Fatal("a changed credential kept the placeholder")
@@ -343,6 +396,7 @@ func TestControlHandBack(t *testing.T) {
 	outside := strings.Repeat("b", 40) + "_"
 	substring := token[13 : 13+40]
 	l.handBack(short, good, outside, substring)
+	l.fetched("work")
 	fresh := l.record("work", oauth, kindOAuth)
 	if fresh == good || !egressmsg.ValidPlaceholder(fresh) {
 		t.Fatal("no fresh placeholder")
@@ -359,6 +413,7 @@ func TestControlHandBack(t *testing.T) {
 	}
 	// The fresh one was drawn for this credential, so a request reuses it.
 	l.request("work", oauth)
+	l.fetched("work")
 	if p := l.record("work", oauth, kindOAuth); p != fresh {
 		t.Fatal("a request after the hand-back drew again")
 	}
@@ -383,7 +438,9 @@ func TestControlHandBackOtherCredential(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.handBack(good)
+	l.fetched("work")
 	l.handBack(apiKey[13:13+40], good)
+	l.fetched("work")
 	// The first set had nothing to send. The second's record is the
 	// next message.
 	l.record("work", oauth, kindOAuth)
@@ -408,7 +465,9 @@ func TestControlHandBackLocked(t *testing.T) {
 	}
 	substring := token[13 : 13+40]
 	l.handBack(substring, "short", good)
+	l.fetched("work")
 	l.request("work", oauth)
+	l.fetched("work")
 	l.unavailable(egressmsg.RulePlaceholderStoreLocked)
 	if got := e.audit.all(); len(got) != 1 || got[0].Form != 1 || got[0].Substring != 0 || got[0].Fresh {
 		t.Fatalf("events %+v, want the form check alone and no draw", got)
@@ -416,6 +475,7 @@ func TestControlHandBackLocked(t *testing.T) {
 
 	e.fetchStatus(oauth, 0)
 	l.request("work", oauth)
+	l.fetched("work")
 	fresh := l.record("work", oauth, kindOAuth)
 	if p := l.record("work", oauth, kindOAuth); p != fresh {
 		t.Fatal("the request's answer isn't the rechecked set's fresh placeholder")
@@ -440,9 +500,11 @@ func TestControlCheckedAtOtherVM(t *testing.T) {
 	l := newLoop(t, e)
 	substring := token[13 : 13+40]
 	l.handBack(substring)
+	l.fetched("work")
 	l.waitFor("work's hand-back", func() bool { return e.book.Unchecked("work", oauth) })
 	e.fetchStatus(oauth, 0)
 	l.request("isolated", oauth)
+	l.fetched("isolated")
 	fresh := l.record("work", oauth, kindOAuth)
 	l.record("isolated", oauth, kindOAuth)
 	if s := e.book.Set("work", oauth); !slices.Equal(s, []string{fresh}) {
@@ -465,9 +527,11 @@ func TestControlStoredAfterHandBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.handBack(kept)
+	l.fetched("work")
 	l.waitFor("work's hand-back", func() bool { return slices.Contains(e.book.Set("work", oauth), kept) })
 	e.set(oauth, kept)
 	l.request("work", oauth)
+	l.fetched("work")
 	fresh := l.record("work", oauth, kindOAuth)
 	if p := l.record("work", oauth, kindOAuth); p != fresh || fresh == kept {
 		t.Fatal("the request didn't answer with the fresh placeholder")
@@ -487,12 +551,14 @@ func TestControlForgetAtStop(t *testing.T) {
 	e.set(oauth, token)
 	l := newLoop(t, e)
 	l.request("work", oauth)
+	l.fetched("work")
 	first := l.record("work", oauth, kindOAuth)
 	l.stop("work")
 	if s := e.book.Set("work", oauth); s != nil {
 		t.Fatalf("set %q after the stop", s)
 	}
 	l.request("work", oauth)
+	l.fetched("work")
 	if p := l.record("work", oauth, kindOAuth); p == first {
 		t.Fatal("a request after the stop reused the placeholder")
 	}
@@ -528,18 +594,23 @@ func TestControlNoSecret(t *testing.T) {
 	e.set(oauth, token)
 	l := newLoop(t, e)
 	l.request("work", oauth)
+	l.fetched("work")
 	l.record("work", oauth, kindOAuth)
 	e.set(oauth, changed)
 	l.request("work", oauth)
+	l.fetched("work")
 	l.record("work", oauth, kindOAuth)
 	l.handBack(changed[13:13+40], "x")
+	l.fetched("work")
 	l.record("work", oauth, kindOAuth)
 	e.fetchStatus(oauth, -25308)
 	l.request("work", oauth)
+	l.fetched("work")
 	l.unavailable(egressmsg.RulePlaceholderStoreLocked)
 	e.fetchStatus(oauth, 0)
 	e.set(apiKeyBn, apiKey)
 	l.request("work", oauth)
+	l.fetched("work")
 	l.unavailable(egressmsg.RuleModelCredentialAmbiguous)
 	l.requireNoSecret(token, changed, apiKey)
 }

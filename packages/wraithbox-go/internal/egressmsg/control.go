@@ -213,6 +213,8 @@ func DecodeProxydToHostd(record []byte, hasFD bool) (*egressv1.ProxydToHostd, *R
 		r = placeholderRecord(k.PlaceholderRecord, hasFD)
 	case *egressv1.ProxydToHostd_PlaceholderUnavailable:
 		r = placeholderUnavailable(k.PlaceholderUnavailable, hasFD)
+	case *egressv1.ProxydToHostd_StoreFetched:
+		r = storeFetched(k.StoreFetched, hasFD)
 	default:
 		r = refuse(CheckMessageForm, "kind", "no kind set")
 	}

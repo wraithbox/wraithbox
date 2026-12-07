@@ -538,7 +538,9 @@ Spec: S09-07-ca-certificates, "Lifetimes".
   entries dropped, entries refused for their form dropped and logged,
   and the rest sent next (`TestC02CARemovalList`). An entry refused
   because its CA is in the record stays, logged, and goes out after the
-  VM's next CA set (`TestC02CARemovalHeldBack`).
+  VM's next CA set (`TestC02CARemovalHeldBack`). An entry whose delete
+  failed stays, with a failed store access record of each try
+  (`TestCARemovalDeleteFailed`).
 
 ### Guest trust
 

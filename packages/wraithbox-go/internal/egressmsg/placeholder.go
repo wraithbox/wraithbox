@@ -180,3 +180,70 @@ func placeholderUnavailable(m *egressv1.PlaceholderUnavailable, hasFD bool) *Ref
 	}
 	return nil
 }
+
+// RuleStoreItemNotFound: a StoreFetch of an item the store doesn't
+// have.
+const RuleStoreItemNotFound = string(storeitem.RuleNotFound)
+
+// fetchRules are the rules a StoreFetch may name: "" for a value read,
+// or why none was.
+var fetchRules = map[string]bool{
+	"":                             true,
+	RuleStoreItemNotFound:          true,
+	RulePlaceholderStoreLocked:     true,
+	RulePlaceholderStoreReadFailed: true,
+}
+
+// RuleStoreItemRead is the rule of a fetch that read the value, which a
+// StoreFetch sends as "".
+const RuleStoreItemRead = "store-item-read"
+
+// FetchOutcome returns the rule a StoreFetch's rule is logged and
+// audited with, and whether the fetch failed: the store was locked or
+// the read failed. A fetch that found no item didn't fail: the store
+// answered.
+func FetchOutcome(rule string) (string, bool) {
+	switch rule {
+	case "":
+		return RuleStoreItemRead, false
+	case RulePlaceholderStoreLocked, RulePlaceholderStoreReadFailed:
+		return rule, true
+	default:
+		return rule, false
+	}
+}
+
+// MaxStoreFetches is the most fetches one StoreFetched names
+// (control.proto).
+const MaxStoreFetches = 8
+
+// storeFetched checks a StoreFetched: its VM, and 1 to MaxStoreFetches
+// fetches, each of a binding name no other fetch names, with one of
+// fetchRules. Whether wb-hostd sent a placeholder message of that VM is
+// wb-hostd's check.
+func storeFetched(m *egressv1.StoreFetched, hasFD bool) *Refusal {
+	if r := descriptors("store_fetched", false, hasFD); r != nil {
+		return r
+	}
+	if _, r := VM("store_fetched.vm", m.GetVm()); r != nil {
+		return r
+	}
+	fs := m.GetFetches()
+	if len(fs) == 0 || len(fs) > MaxStoreFetches {
+		return refuse(CheckMessageForm, "store_fetched.fetches", fmt.Sprintf("holds %d, the message takes 1 to %d", len(fs), MaxStoreFetches))
+	}
+	seen := make(map[string]bool, len(fs))
+	for _, f := range fs {
+		if r := bindingName("store_fetched.fetches.binding", f.GetBinding()); r != nil {
+			return r
+		}
+		if seen[f.GetBinding()] {
+			return refuse(CheckMessageForm, "store_fetched.fetches.binding", "names a binding twice")
+		}
+		seen[f.GetBinding()] = true
+		if !fetchRules[f.GetRule()] {
+			return refuse(CheckMessageForm, "store_fetched.fetches.rule", "isn't a rule of a store fetch")
+		}
+	}
+	return nil
+}
