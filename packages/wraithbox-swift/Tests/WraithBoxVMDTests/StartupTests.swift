@@ -203,6 +203,46 @@ struct StartInterfaceTests {
         }
     }
 
+    @Test("the highest descriptor is 5 in the build slot and 4 in every other slot")
+    func highestDescriptor() {
+        #expect(StartInterface.highestDescriptor(of: .build) == 5)
+        for slot in [VMSlot.work, .isolated, .layer] {
+            #expect(StartInterface.highestDescriptor(of: slot) == 4)
+        }
+    }
+
+    @Test("an open descriptor above the highest is refused with vmd-descriptor-invalid")
+    func openAboveHighestRefused() throws {
+        let refusal = try #require(throws: StartupRefusal.self) {
+            try StartInterface.checkNoneAbove(4, open: [0, 2, 3, 4, 300, 7])
+        }
+        #expect(refusal.rule == .descriptor)
+        #expect(refusal.detail.hasPrefix("fd 7 is open"))
+        try StartInterface.checkNoneAbove(5, open: [0, 2, 3, 4, 5])
+        try StartInterface.checkNoneAbove(4, open: [])
+    }
+
+    @Test("the list of open descriptors holds a descriptor far above the others")
+    func openDescriptorsListed() throws {
+        let (fd, other) = try highDescriptor()
+        defer { closeAll([fd, other]) }
+        let open = try StartInterface.openDescriptors()
+        #expect(open.contains(fd))
+        #expect(open.contains(other))
+    }
+
+    @Test("a list of open descriptors cut short by its buffer is refused")
+    func openDescriptorsCutShort() throws {
+        let (fd, other) = try highDescriptor()
+        defer { closeAll([fd, other]) }
+        // The test process holds more than two descriptors.
+        let refusal = try #require(throws: StartupRefusal.self) {
+            try StartInterface.openDescriptors(capacity: 2)
+        }
+        #expect(refusal.rule == .descriptor)
+        #expect(refusal.detail.contains("cut short"))
+    }
+
     @Test("a lifeline made non-blocking waits for its writer instead of ending")
     func nonBlockingLifeline() async throws {
         let pipeEnds = try makePipe()
@@ -325,6 +365,19 @@ func expectRefusal<T>(
     } catch let refusal as StartupRefusal {
         #expect(refusal.rule == rule, sourceLocation: sourceLocation)
     }
+}
+
+/// A copy of a pipe end far above the descriptors the test process
+/// opens, and the pipe's other end. Each test closes both.
+func highDescriptor() throws -> (Int32, Int32) {
+    let ends = try makePipe()
+    var limit = rlimit()
+    try #require(getrlimit(RLIMIT_NOFILE, &limit) == 0)
+    let base = Int32(min(limit.rlim_cur, 4096)) - 64
+    let fd = fcntl(ends.0, F_DUPFD_CLOEXEC, base)
+    close(ends.0)
+    try #require(fd >= base, "fcntl F_DUPFD: \(errno)")
+    return (fd, ends.1)
 }
 
 func makePipe() throws -> (Int32, Int32) {

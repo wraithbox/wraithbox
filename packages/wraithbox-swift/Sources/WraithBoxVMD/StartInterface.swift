@@ -1,9 +1,10 @@
 // The start interface of wb-vmd (S04-11-vmd-start, "How `wb-vmd`
 // is started"): no arguments, and four inherited descriptors, five in the
 // build slot. wb-vmd checks them after it confines itself, and refuses to
-// run when one is missing or of another kind, so it never serves on a
-// descriptor its spawner didn't mean. Only the build slot may hold the
-// provisioning password pipe (SEC04-no-guest-secrets).
+// run when one is missing or of another kind, or when any descriptor
+// above them is open, so it never serves on a descriptor its spawner
+// didn't mean. Only the build slot may hold the provisioning password
+// pipe (SEC04-no-guest-secrets).
 import Darwin
 import Foundation
 import WraithBoxVM
@@ -61,12 +62,75 @@ public enum StartInterface {
 
     /// Checks every inherited descriptor of the slot. Descriptor 5 must be
     /// open in the build slot and closed in every other one, so no other
-    /// slot ever holds a password pipe (SEC04-no-guest-secrets).
+    /// slot ever holds a password pipe (SEC04-no-guest-secrets). Then no
+    /// descriptor above the slot's highest may be open.
     public static func checkDescriptors(slot: VMSlot) throws(StartupRefusal) {
         for descriptor in InheritedDescriptor.allCases where descriptor != .provisioning {
             try check(descriptor, fd: descriptor.rawValue)
         }
         try checkProvisioning(slot: slot, fd: InheritedDescriptor.provisioning.rawValue)
+        try checkNoneAbove(highestDescriptor(of: slot), open: openDescriptors())
+    }
+
+    /// The highest descriptor of the start interface in a slot: the
+    /// provisioning pipe in the build slot, the hand-off socket in every
+    /// other (S04-11-vmd-start, "How `wb-vmd` is started").
+    static func highestDescriptor(of slot: VMSlot) -> Int32 {
+        switch slot {
+        case .build: InheritedDescriptor.provisioning.rawValue
+        case .work, .isolated, .layer: InheritedDescriptor.handoff.rawValue
+        }
+    }
+
+    /// Every descriptor open in this process, as the kernel lists them
+    /// (`proc_pidinfo`, PROC_PIDLISTFDS), or the refusal when the list
+    /// can't be read whole. The list doesn't depend on the descriptor
+    /// limit: the Go runtime raises a spawner's soft limit and restores
+    /// the lower one in its child, so a walk up to wb-vmd's limit would
+    /// miss a descriptor above it. `capacity`, the number of entries the
+    /// list is read into, is set only by a test; by default it holds more
+    /// than the kernel's estimate.
+    static func openDescriptors(capacity: Int? = nil) throws(StartupRefusal) -> [Int32] {
+        let pid = getpid()
+        let estimate = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+        guard estimate > 0 else {
+            throw StartupRefusal(
+                .descriptor, "the open descriptors can't be listed: \(errnoText())")
+        }
+        let stride = MemoryLayout<proc_fdinfo>.stride
+        // Room for more than the estimate, so a full buffer means the list
+        // was cut short, its highest descriptors first.
+        var entries = [proc_fdinfo](
+            repeating: proc_fdinfo(), count: capacity ?? Int(estimate) / stride + 64)
+        let size = entries.withUnsafeMutableBytes { bytes in
+            proc_pidinfo(pid, PROC_PIDLISTFDS, 0, bytes.baseAddress, Int32(bytes.count))
+        }
+        guard size > 0 else {
+            throw StartupRefusal(
+                .descriptor, "the open descriptors can't be listed: \(errnoText())")
+        }
+        guard Int(size) < entries.count * stride else {
+            throw StartupRefusal(.descriptor, "the list of open descriptors is cut short")
+        }
+        return entries.prefix(Int(size) / stride).map(\.proc_fd)
+    }
+
+    /// Refuses any descriptor in `open` above `highest`. A spawner bug
+    /// that leaked another VM's packet transport would otherwise leave
+    /// this VM's process holding a packet path (SEC12-least-privilege,
+    /// SEC05-default-deny). wb-vmd refuses to start rather than close it,
+    /// so the bug shows.
+    static func checkNoneAbove(_ highest: Int32, open: [Int32]) throws(StartupRefusal) {
+        guard let fd = open.filter({ $0 > highest }).min() else {
+            return
+        }
+        throw StartupRefusal(
+            .descriptor,
+            "fd \(fd) is open, above fd \(highest), the highest of the start interface")
+    }
+
+    private static func errnoText() -> String {
+        String(cString: strerror(errno))
     }
 
     /// The provisioning descriptor's check for a slot.

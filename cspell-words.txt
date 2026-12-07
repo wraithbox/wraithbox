@@ -72,6 +72,7 @@ terminalv
 guesttext
 guestconn
 ratelog
+riskpath
 vmhandoff
 vmdlink
 vmdspawn

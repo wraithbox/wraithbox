@@ -98,6 +98,11 @@ func New(cfg Config) (*Handler, error) {
 	if len(cfg.Bindings) == 0 {
 		return nil, errors.New("modelcred: no binding")
 	}
+	// Each answer's StoreFetched names a fetch of every binding, and the
+	// message takes at most egressmsg.MaxStoreFetches (control.proto).
+	if len(cfg.Bindings) > egressmsg.MaxStoreFetches {
+		return nil, fmt.Errorf("modelcred: %d bindings, a StoreFetched takes at most %d", len(cfg.Bindings), egressmsg.MaxStoreFetches)
+	}
 	h := &Handler{store: cfg.Store, book: cfg.Book, audit: cfg.Audit, log: cfg.Log}
 	if h.log == nil {
 		h.log = slog.Default()

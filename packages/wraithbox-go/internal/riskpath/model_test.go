@@ -289,27 +289,6 @@ func modelNamed(k string) []Rule {
 	return out
 }
 
-// belowLink reports whether the rule r names what f resolves to at a
-// place below a link: the path it is really at, or a link followed
-// after the first one. The flagger doesn't look below the target of a
-// link for the names of rules (#989), which the pull request of round 4 of
-// #966 reports as not closed. The model leaves these paths out, so that
-// it holds the flagger to everything else.
-func belowLink(f modelFound, r Rule) bool {
-	if len(f.links) == 0 {
-		return false
-	}
-	if slices.Contains(modelNamed(f.real), r) {
-		return true
-	}
-	for _, l := range f.links[1:] {
-		if slices.Contains(modelNamed(l), r) {
-			return true
-		}
-	}
-	return false
-}
-
 // modelSaysNothing reports whether a result names a limit, or a link
 // target that leads to too many paths or to one over the path limits.
 // The flagger then didn't look at everything, and said so.
@@ -344,20 +323,33 @@ func modelGaps(in Input, got []Group) []string {
 	paths := map[string]bool{}
 	base.visible(paths)
 	tip.visible(paths)
-	flagged := map[Rule]bool{}
-	for _, g := range got {
-		flagged[g.Rule] = true
-	}
+	flagged, links := modelFlagged(got)
 	var gaps []string
 	for _, v := range slices.Sorted(maps.Keys(paths)) {
 		b, t := base.resolve(v), tip.resolve(v)
 		for _, r := range modelRules(in.Read, v, b, t) {
-			if !flagged[r] && !modelLeftOut(r, b, t) {
+			if !flagged[r] && !modelByLink(r, links, b, t) {
 				gaps = append(gaps, fmt.Sprintf("%s shows %q in the base and %q in the tip, and nothing is flagged with %s", v, b.what, t.what, r))
 			}
 		}
 	}
 	return gaps
+}
+
+// modelFlagged returns the rules that got has a flag of, and the keys
+// of the paths it flags RuleLink.
+func modelFlagged(got []Group) (rules map[Rule]bool, links map[string]bool) {
+	rules, links = map[Rule]bool{}, map[string]bool{}
+	for _, g := range got {
+		rules[g.Rule] = true
+		if g.Rule != RuleLink {
+			continue
+		}
+		for _, f := range g.Flags {
+			links[modelKey(f.Path)] = true
+		}
+	}
+	return rules, links
 }
 
 // modelRules returns the rules that a result has to have a flag of when
@@ -375,20 +367,47 @@ func modelRules(read Reader, v string, b, t modelFound) []Rule {
 	return rules
 }
 
-// modelLeftOut reports whether each side of a path that shows a file
-// has the rule's name below a link (belowLink).
-func modelLeftOut(r Rule, b, t modelFound) bool {
-	files := 0
+// modelByLink reports whether a RuleLink flag stands in for the rule r
+// at a path that shows b in the base and t in the tip. The flagger
+// flags every added, deleted or retargeted link and doesn't look below
+// its targets for the names of rules (S08-09-risky-changes, "Symbolic
+// links"). So the flag of a link on the way stands in for a rule that
+// names what a side resolves to below its first link: the path it is
+// really at, or a link after the first. A rule that names the first
+// link itself still needs its own flag.
+func modelByLink(r Rule, links map[string]bool, b, t modelFound) bool {
+	files, flaggedLink := 0, false
 	for _, f := range []modelFound{b, t} {
+		for _, l := range f.links {
+			flaggedLink = flaggedLink || links[l]
+		}
 		if f.what == "" || f.what == "dir" {
 			continue
 		}
-		if !belowLink(f, r) {
+		if !belowFirstLink(f, r) {
 			return false
 		}
 		files++
 	}
-	return files > 0
+	return files > 0 && flaggedLink
+}
+
+// belowFirstLink reports whether the rule r names what f resolves to at
+// a place below the first link on its way: the path it is really at, or
+// a link followed after the first one.
+func belowFirstLink(f modelFound, r Rule) bool {
+	if len(f.links) == 0 {
+		return false
+	}
+	if slices.Contains(modelNamed(f.real), r) {
+		return true
+	}
+	for _, l := range f.links[1:] {
+		if slices.Contains(modelNamed(l), r) {
+			return true
+		}
+	}
+	return false
 }
 
 // modelManifestChanged reports whether the rule's manifest diff sees a

@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/storeitem"
 )
 
 const (
@@ -101,6 +102,57 @@ func TestDecodePlaceholderToHostd(t *testing.T) {
 	})
 }
 
+func fetch(binding, rule string) *egressv1.StoreFetch {
+	return &egressv1.StoreFetch{Binding: binding, Rule: rule}
+}
+
+func storeFetchedMsg(vm string, fs ...*egressv1.StoreFetch) proto.Message {
+	return &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_StoreFetched{StoreFetched: &egressv1.StoreFetched{Vm: vm, Fetches: fs}}}
+}
+
+// TestDecodeStoreFetched: wb-hostd's decoder takes a StoreFetched of a
+// VM slot with 1 to 8 fetches, each of a binding name once with a rule
+// of a store fetch, and refuses every other form, so a record of a
+// fetch names a real item and outcome (S15-03-access-rules, rule 6).
+func TestDecodeStoreFetched(t *testing.T) {
+	const other = "anthropic-api-key"
+	nine := make([]*egressv1.StoreFetch, 9)
+	for i := range nine {
+		nine[i] = fetch(strings.Repeat("a", i+1), "")
+	}
+	runControl(t, func(b []byte, fd bool) *Refusal { _, r := DecodeProxydToHostd(b, fd); return r }, []controlCase{
+		{"read", storeFetchedMsg("work", fetch(testBinding, "")), false, ""},
+		{"read and missing", storeFetchedMsg("isolated", fetch(testBinding, ""), fetch(other, RuleStoreItemNotFound)), false, ""},
+		{"locked", storeFetchedMsg("work", fetch(testBinding, RulePlaceholderStoreLocked)), false, ""},
+		{"read failed", storeFetchedMsg("work", fetch(testBinding, RulePlaceholderStoreReadFailed)), false, ""},
+		{"refused", storeFetchedMsg("work", fetch(testBinding, string(storeitem.RuleAccessUndeclared))), false, ""},
+		{"refused, needs a team", storeFetchedMsg("work", fetch(testBinding, string(storeitem.RuleNeedsTeam))), false, ""},
+		{"store rule of a write", storeFetchedMsg("work", fetch(testBinding, string(storeitem.RuleWriteFailed))), false, CheckMessageForm},
+		{"eight", storeFetchedMsg("work", nine[:8]...), false, ""},
+		{"nine", storeFetchedMsg("work", nine...), false, CheckMessageForm},
+		{"none", storeFetchedMsg("work"), false, CheckMessageForm},
+		{"binding twice", storeFetchedMsg("work", fetch(testBinding, ""), fetch(testBinding, RuleStoreItemNotFound)), false, CheckMessageForm},
+		{"other rule", storeFetchedMsg("work", fetch(testBinding, RuleModelCredentialMissing)), false, CheckMessageForm},
+		{"item name for a binding", storeFetchedMsg("work", fetch("binding/"+testBinding, "")), false, CheckMessageForm},
+		{"no binding", storeFetchedMsg("work", fetch("", "")), false, CheckMessageForm},
+		{"build VM", storeFetchedMsg(BuildVM, fetch(testBinding, "")), false, CheckVMSlot},
+		{"no VM", storeFetchedMsg("", fetch(testBinding, "")), false, CheckVMSlot},
+		{"with descriptor", storeFetchedMsg("work", fetch(testBinding, "")), true, CheckMessageForm},
+	})
+}
+
+// TestStoreFetchedFits: a StoreFetched of the most fetches, each of the
+// longest binding name and the longest rule, fits in one record.
+func TestStoreFetchedFits(t *testing.T) {
+	fs := make([]*egressv1.StoreFetch, MaxStoreFetches)
+	for i := range fs {
+		fs[i] = fetch(strings.Repeat(string(rune('a'+i)), 64), longestFetchRule())
+	}
+	if _, err := Marshal(storeFetchedMsg("isolated", fs...)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestPlaceholderRefusalHoldsNoPlaceholder: a refused record's error
 // names the field and the length, never the placeholder.
 func TestPlaceholderRefusalHoldsNoPlaceholder(t *testing.T) {
@@ -168,6 +220,9 @@ func seedPlaceholders(add func(dir byte, m proto.Message, fd bool)) {
 	add(dirProxydToHostd, placeholderRecordMsg(nil), false)
 	add(dirProxydToHostd, placeholderRecordMsg(func(m *egressv1.PlaceholderRecord) { m.Placeholder = phRandom + "-" }), false)
 	add(dirProxydToHostd, placeholderUnavailableMsg(RuleModelCredentialAmbiguous), false)
+	add(dirProxydToHostd, storeFetchedMsg("work", fetch(testBinding, ""), fetch("anthropic-api-key", RuleStoreItemNotFound)), false)
+	add(dirProxydToHostd, storeFetchedMsg("work", fetch(testBinding, ""), fetch(testBinding, "")), false)
+	add(dirProxydToHostd, storeFetchedMsg("isolated", fetch(testBinding, string(storeitem.RuleGroupMismatch))), false)
 }
 
 // requirePlaceholder checks the bounds of an accepted placeholder
@@ -207,7 +262,35 @@ func requirePlaceholderReply(t *testing.T, m *egressv1.ProxydToHostd) (string, b
 		}
 		return u.GetVm(), true
 	}
+	if f := m.GetStoreFetched(); f != nil {
+		requireStoreFetches(t, f.GetFetches())
+		return f.GetVm(), true
+	}
 	return "", false
+}
+
+// requireStoreFetches checks the bounds of an accepted StoreFetched's
+// fetches again: 1 to 8, each binding once, each rule a known one.
+func requireStoreFetches(t *testing.T, fs []*egressv1.StoreFetch) {
+	t.Helper()
+	if len(fs) == 0 || len(fs) > 8 {
+		t.Fatalf("accepted a StoreFetched of %d fetches", len(fs))
+	}
+	seen := map[string]bool{}
+	for _, f := range fs {
+		requireBinding(t, f.GetBinding())
+		if seen[f.GetBinding()] {
+			t.Fatalf("accepted a StoreFetched that names %q twice", f.GetBinding())
+		}
+		seen[f.GetBinding()] = true
+		switch f.GetRule() {
+		case "", "store-item-not-found", "store-locked", "store-read-failed",
+			"store-dialogs-on", "keychain-needs-team", "store-program-mismatch", "store-group-mismatch",
+			"store-access-undeclared", "store-shim-missing":
+		default:
+			t.Fatalf("accepted a StoreFetch with rule %q", f.GetRule())
+		}
+	}
 }
 
 func requireBinding(t *testing.T, b string) {
@@ -229,4 +312,36 @@ func requirePlaceholderForm(t *testing.T, p string) {
 	if len(rest) < 32 || strings.ContainsFunc(rest, func(c rune) bool { return c > 0x7f || !IsAlnum(byte(c)) }) {
 		t.Fatalf("accepted placeholder %q", p)
 	}
+}
+
+// TestFetchOutcome: only a read and a missing item are accepted, a rule
+// of the store's own checks is refused, and any other rule, an unknown
+// one too, is a failure.
+func TestFetchOutcome(t *testing.T) {
+	for _, tc := range []struct{ rule, wantRule, decision string }{
+		{"", RuleStoreItemRead, FetchAccept},
+		{RuleStoreItemNotFound, RuleStoreItemNotFound, FetchAccept},
+		{RulePlaceholderStoreLocked, RulePlaceholderStoreLocked, FetchFail},
+		{RulePlaceholderStoreReadFailed, RulePlaceholderStoreReadFailed, FetchFail},
+		{string(storeitem.RuleGroupMismatch), string(storeitem.RuleGroupMismatch), FetchRefuse},
+		{string(storeitem.RuleShimMissing), string(storeitem.RuleShimMissing), FetchRefuse},
+		{"something-new", "something-new", FetchFail},
+	} {
+		if rule, decision := FetchOutcome(tc.rule); rule != tc.wantRule || decision != tc.decision {
+			t.Errorf("FetchOutcome(%q) = %q %q, want %q %q", tc.rule, rule, decision, tc.wantRule, tc.decision)
+		}
+	}
+}
+
+// longestFetchRule returns the longest rule a StoreFetch may name.
+func longestFetchRule() string {
+	out := ""
+	for _, m := range []map[string]bool{fetchRules, refusedFetchRules} {
+		for r := range m {
+			if len(r) > len(out) {
+				out = r
+			}
+		}
+	}
+	return out
 }

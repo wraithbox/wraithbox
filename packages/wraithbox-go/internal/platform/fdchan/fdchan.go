@@ -100,3 +100,19 @@ func (m *Message) Close() error {
 	}
 	return m.File.Close()
 }
+
+// Marked is a descriptor CloseOnExecFrom marked close-on-exec: its
+// number and its kind, one of the Kind constants, from its fstat mode.
+type Marked struct {
+	FD   int
+	Kind string
+}
+
+// The kinds of a Marked descriptor. A path is never read, so a log of
+// them names no file.
+const (
+	KindSocket = "socket"
+	KindPipe   = "pipe"
+	KindFile   = "file"
+	KindOther  = "other"
+)

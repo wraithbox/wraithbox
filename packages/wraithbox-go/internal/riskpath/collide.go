@@ -97,7 +97,10 @@ func (t *collidePart) spell(p string) {
 		k := t.f.comp(c)
 		kid := n.kids[k]
 		if kid == nil {
-			t.b.spend(len(k) + stepsPerNode)
+			// The first spelling costs what addSpelling charges for each
+			// other one, so the steps are the same whichever spelling
+			// comes first (S08-09-risky-changes, "Limits").
+			t.b.spend(len(k) + stepsPerNode + len(c) + stepsPerItem)
 			kid = &spellNode{first: c}
 			if n.kids == nil {
 				n.kids = map[string]*spellNode{}
@@ -200,6 +203,9 @@ func (t *collidePart) least(n *spellNode) []string {
 	if n.least != nil {
 		return n.least
 	}
+	// The first spelling costs the same as the others, so the steps
+	// don't depend on which one spell met first.
+	t.b.spend(len(n.first) + stepsPerName)
 	n.least = []string{n.first}
 	for s := range n.more {
 		t.b.spend(len(s) + stepsPerName)

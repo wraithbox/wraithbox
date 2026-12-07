@@ -147,28 +147,73 @@ func (w *Writer) setUnsynced() {
 	w.roomLocked()
 }
 
-// failWrite handles a failed write of it: the bytes it left are cut, and
-// the file is closed, to be opened again for the retry.
+// failWrite handles a failed write of it, which fails every record
+// since the last sync with it (S09-11-audit, "Failed writes"). It is
+// still at the head of the queue, and the records before it go back in
+// front of it.
 func (w *Writer) failWrite(it *item, err error) {
-	w.cutTo(w.file.off)
-	w.failed(err, []*item{it})
+	w.failSince(err, it)
 }
 
 // failSync handles a failed sync, which is a failed write of every
 // record since the last one (S09-11-audit, "Free space and failed
-// writes"). Their lines are cut, and they go back to the head of the
-// queue, to be written again in order. The file is closed and opened
-// again, because a sync that failed once can report success on the same
-// descriptor without the data reaching the disk.
+// writes").
 func (w *Writer) failSync(err error) {
+	w.failSince(err, nil)
+}
+
+// failSince is the one recovery of a failed write and a failed sync.
+// The lines of the unsynced records are cut, back to where the last
+// sync left the file, and the records go back to the head of the queue,
+// to be written again in order. The file is closed and opened again,
+// because a sync that failed once can report success on the same
+// descriptor without the data reaching the disk. A reopened file counts
+// its whole size as synced, so a record left in the file past that
+// point would be written twice. Only a failed truncation leaves one
+// there: the record is then written again, because twice is better than
+// lost. failedItem is the record whose write failed, still at the head
+// of the queue, or nil for a failed sync. Once Close began, failClosing
+// handles it instead.
+func (w *Writer) failSince(err error, failedItem *item) {
+	w.mu.Lock()
+	closing := w.closed
+	w.mu.Unlock()
+	if closing {
+		w.failClosing(err, failedItem)
+		return
+	}
 	items := slices.Clone(w.unsynced)
 	clear(w.unsynced)
 	w.unsynced = w.unsynced[:0]
 	w.cutTo(w.file.synced)
+	// Clip gives the queue an array of its own: dropWaiters compacts it
+	// in place, which must not change the list of failed records.
 	w.mu.Lock()
-	w.queue = append(items, w.queue...)
+	w.queue = append(slices.Clip(items), w.queue...)
 	w.unsyncedN = 0
 	w.mu.Unlock()
+	if failedItem != nil {
+		items = append(items, failedItem)
+	}
+	w.failed(err, items)
+}
+
+// failClosing handles a failed write or sync once Close began. No retry
+// follows, so a record cut from the file would be lost: the whole
+// records stay in the file, and none goes back to the queue
+// (S09-11-audit, "Failed writes"). A failed write cuts only the part of
+// a line it left, and a failed sync cuts nothing.
+func (w *Writer) failClosing(err error, failedItem *item) {
+	if failedItem != nil {
+		w.cutTo(w.file.off)
+		w.failed(err, []*item{failedItem})
+		return
+	}
+	items := slices.Clone(w.unsynced)
+	clear(w.unsynced)
+	w.unsynced = w.unsynced[:0]
+	w.setUnsynced()
+	w.file.close()
 	w.failed(err, items)
 }
 

@@ -57,6 +57,11 @@ type steps struct {
 	// for before it was folded, so stepsPerFoldByte times folded is at
 	// most the steps of the two parts that fold.
 	folded int64
+	// walked is the kids and links that the walk below a changed link
+	// looked at, counted at each look, and belowPaid the link steps
+	// that walk paid. Each look was paid for before it was made, so
+	// stepsPerName times walked is at most belowPaid.
+	walked, belowPaid int64
 }
 
 // budget is the steps a part may still take.

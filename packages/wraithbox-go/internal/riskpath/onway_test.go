@@ -3,6 +3,7 @@ package riskpath
 import (
 	"fmt"
 	"math/rand/v2"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -180,7 +181,8 @@ func TestLinkOnTheWay(t *testing.T) {
 	}
 }
 
-// A link that no target passes through gets no rule from the walk.
+// A link that no target passes through gets no rule from the walk, only
+// the flag of a changed link.
 func TestLinkNotOnTheWay(t *testing.T) {
 	in := Input{
 		Changes: []Change{relinked("x", "v1", "v2"), relinked("xy", "v1", "v2"), relinked("d/x", "v1", "v2")},
@@ -190,8 +192,13 @@ func TestLinkNotOnTheWay(t *testing.T) {
 		},
 		Read: selfRead,
 	}
-	if g, _ := bounded(t, in, defaultLimits); g != nil {
-		t.Errorf("flags %v, want none", g)
+	want := []Flag{
+		{Path: "d/x", Rule: RuleLink, Detail: "link retargeted"},
+		{Path: "x", Rule: RuleLink, Detail: "link retargeted"},
+		{Path: "xy", Rule: RuleLink, Detail: "link retargeted"},
+	}
+	if g, _ := bounded(t, in, defaultLimits); !reflect.DeepEqual(allFlags(g), want) {
+		t.Errorf("flags %v, want %v", allFlags(g), want)
 	}
 }
 

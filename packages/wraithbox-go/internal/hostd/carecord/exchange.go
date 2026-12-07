@@ -96,10 +96,15 @@ func (k *Keeper) failedIssue(ctx context.Context, slot string, generation uint64
 }
 
 // failedIssueAccesses writes the store access records of an issue
-// wb-proxyd failed with rule (S15-03-access-rules, rule 6). Its check
-// that the id is free fetched the item, and ca-issue-refused stops
-// there. Otherwise a step of the round trip failed after it wrote and
-// fetched the item, and the item was deleted (S09-06-ca-keys, "Issue").
+// wb-proxyd failed with rule (S15-03-access-rules, rule 6).
+// ca-issue-refused records one accepted fetch, of the check that the id
+// is free. wb-proxyd also answers ca-issue-refused before any store call
+// when it holds the id or the id is in a CA set, so there the record
+// names a fetch that didn't happen. Otherwise a step of the round trip
+// that writes, fetches and deletes the item failed (S09-06-ca-keys,
+// "Issue"). CaIssued doesn't name the step, and each access may have
+// succeeded, so the records refuse only for a store refusal and accept
+// otherwise. #1075 makes the CA replies name each store access.
 func (k *Keeper) failedIssueAccesses(slot string, generation uint64, id, rule string) {
 	it := item(slot, id)
 	if rule == egressmsg.RuleCAIssueRefused {
@@ -107,7 +112,7 @@ func (k *Keeper) failedIssueAccesses(slot string, generation uint64, id, rule st
 		return
 	}
 	for _, access := range []string{audit.StoreWrite, audit.StoreFetch, audit.StoreDelete} {
-		k.accessed(slot, generation, rule, it, access)
+		k.accessedUnlessRefused(slot, generation, rule, it, access)
 	}
 }
 
@@ -171,7 +176,15 @@ func (k *Keeper) loaded(m *egressv1.ProxydToHostd, slot string, generation uint6
 		k.held[slot] = map[string]bool{}
 		k.inSet[slot] = setFrom(setIDs)
 		k.mu.Unlock()
+		// The fetches before the CA that didn't restore succeeded. Its own
+		// fetch may have succeeded too, with a later step failing:
+		// CaRestoreFailed doesn't name the step, so only a store refusal
+		// refuses its record (S15-03-access-rules, rule 6, and #1075).
 		for _, id := range fetched {
+			if id == f.GetCaId() {
+				k.accessedUnlessRefused(slot, generation, f.GetRule(), item(slot, id), audit.StoreFetch)
+				continue
+			}
 			k.accessed(slot, generation, f.GetRule(), item(slot, id), audit.StoreFetch)
 		}
 		return k.restoreFailed(slot, generation, live, f)

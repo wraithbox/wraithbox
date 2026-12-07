@@ -153,8 +153,10 @@ type reached struct {
 }
 
 // add records the path at, which link e gave. ok is whether the path is
-// within the path limits.
-func (r *reached) add(t *linkPart, a alias, ok bool, e *edge) {
+// within the path limits. how gives the end of the detail from the
+// link's path. It is called only for an alias that add keeps, so a
+// dropped alias builds no string.
+func (r *reached) add(t *linkPart, a alias, how func(via string) string, ok bool, e *edge) {
 	switch {
 	case !ok && r.tooLong == "":
 		r.tooLong = e.path
@@ -163,6 +165,7 @@ func (r *reached) add(t *linkPart, a alias, ok bool, e *edge) {
 		r.tooMany = true
 	default:
 		t.b.spend(stepsPerItem)
+		a.how = how(e.path)
 		r.seen[a.at] = true
 		r.list = append(r.list, a)
 	}
@@ -193,7 +196,7 @@ func (t *linkPart) reach(start spot, link bool) reached {
 		for _, s := range stops {
 			for _, e := range s.n.into {
 				to, ok := t.through(e.key, e.keyParts, s)
-				r.add(t, alias{at: to, how: throughLink(e.path), onWay: onWay}, ok, e)
+				r.add(t, alias{at: to, onWay: onWay}, throughLink, ok, e)
 			}
 		}
 		if last := stops[len(stops)-1]; link && last.parts == 0 {
@@ -203,19 +206,44 @@ func (t *linkPart) reach(start spot, link bool) reached {
 	return r
 }
 
-// below adds the links whose target is below node n to r.
+// below adds the links whose target is below node n to r. It pays for
+// each kid it looks at, and for each link into a kid, before the loop
+// that looks at them, the kids that no link points below too, since
+// each changed link at n walks them again (SEC13-bounded-resources;
+// S08-09-risky-changes, "Limits").
 func (t *linkPart) below(n *linkNode, r *reached) {
-	for _, c := range t.sorted(n) {
+	if r.tooMany {
+		return
+	}
+	kids := t.sorted(n)
+	t.pay(stepsPerName * len(kids))
+	for _, c := range kids {
+		if r.tooMany {
+			return
+		}
+		t.c.steps.walked++
 		kid := n.kids[c]
-		if !kid.deep || r.tooMany {
+		if !kid.deep {
 			continue
 		}
-		t.b.spend(stepsPerName)
+		cost := 0
 		for _, e := range kid.into {
-			r.add(t, alias{at: spot{head: e.key}, how: onTheWay(e.path), onWay: true}, true, e)
+			cost += len(e.key) + stepsPerName
+		}
+		t.pay(cost)
+		for _, e := range kid.into {
+			t.c.steps.walked++
+			r.add(t, alias{at: spot{head: e.key}, onWay: true}, onTheWay, true, e)
 		}
 		t.below(kid, r)
 	}
+}
+
+// pay spends n steps for the walk below a changed link, and counts them
+// in steps.belowPaid once they are spent.
+func (t *linkPart) pay(n int) {
+	t.b.spend(n)
+	t.c.steps.belowPaid += int64(n)
 }
 
 // followed is where a path leads through the tree's links.

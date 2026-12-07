@@ -18,6 +18,7 @@ const (
 	RuleLockfile        Rule = "lockfile"
 	RuleExecutable      Rule = "executable"
 	RuleSubmodule       Rule = "submodule"
+	RuleLink            Rule = "link"
 	RuleLinkTarget      Rule = "link-target"
 	RuleCollision       Rule = "collision"
 	RuleMode            Rule = "mode"
@@ -30,7 +31,7 @@ var Rules = []Rule{
 	RuleHooks, RuleShellEnv, RuleBuildEntry, RuleToolchain,
 	RulePackageScripts, RuleAgentConfig, RuleWraithBox, RuleCI,
 	RuleGitBehavior, RuleLockfile, RuleExecutable, RuleSubmodule,
-	RuleLinkTarget, RuleCollision, RuleMode, RuleUnparseablePath, RuleUnchecked,
+	RuleLink, RuleLinkTarget, RuleCollision, RuleMode, RuleUnparseablePath, RuleUnchecked,
 }
 
 // nameRule is a rule that a path matches by its name. All names are in
@@ -77,7 +78,7 @@ var nameRules = []nameRule{
 			"build.bazel", "workspace", "module.bazel", ".bazelrc", "dockerfile",
 			"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml", "vagrantfile", "brewfile",
 			"go.work", ".npmrc", ".yarnrc", ".yarnrc.yml", ".pnpmfile.cjs",
-			"bunfig.toml", ".cargo/config", ".cargo/config.toml",
+			"bunfig.toml", ".cargo/config", ".cargo/config.toml", "binding.gyp",
 		},
 		globs: []string{"*.mk"},
 	},

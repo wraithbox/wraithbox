@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" role="img" aria-label="The components the train touches. On the host, wb-hostd changed in code three times: the spawner marks inherited descriptors close-on-exec and logs each, the audit writer cuts and requeues unsynced records after a failed write, and a new conversion turns the proxy's fetch reports into audit records, with no caller until I899. A defect was found in the audit writer, which loops under a lasting write failure (I1072). wb-vmd changed in code and refuses any descriptor above its start interface. wb-proxyd changed in code: it reports each binding fetch from the secret store, and a relay test now waits for a blocked upstream write. The risky-change flagger changed in code, with no caller until I697. wb's relay has the flaky test that ended the campaign (I1076). wb-hostd's sessions and the secret store are unchanged. In the guest VM, wb-guestd changed in code and serves the agent session, and Claude Code and git are unchanged. Changes to devEngines.packageManager and .gypi files reach the host unflagged, which the design leaves for after V1 (I1051).">
+<style>
+svg { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; }
+.box { fill: #ffffff; stroke: #77767b; stroke-width: 1.5; }
+.change-code { fill: #fde7c4; stroke: #c64600; stroke-width: 2.5; }
+.change-bug { fill: #fbe3e4; stroke: #c01c28; stroke-width: 2.5; }
+.region { fill: none; stroke: #9a9996; stroke-width: 1.5; }
+.boundary { fill: none; stroke: #c01c28; stroke-width: 2; stroke-dasharray: 6 4; }
+.edge { fill: none; stroke: #5e5c64; stroke-width: 1.5; }
+.arrow { fill: #5e5c64; }
+.edge-outside { fill: none; stroke: #c01c28; stroke-width: 2; }
+.arrow-outside { fill: #c01c28; }
+.outside-label { fill: #c01c28; font-size: 12px; font-weight: 600; }
+.label { fill: #242428; font-weight: 600; }
+.note { fill: #3d3846; font-size: 12.5px; }
+.region-label { fill: #5e5c64; font-size: 13px; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+.box { fill: #343437; stroke: #9a9996; }
+.change-code { fill: #4a3214; stroke: #ffa348; }
+.change-bug { fill: #4a1e22; stroke: #ff7b7b; }
+.region { stroke: #77767b; }
+.boundary { stroke: #ff7b7b; }
+.edge { stroke: #c0bfbc; }
+.arrow { fill: #c0bfbc; }
+.edge-outside { stroke: #ff7b7b; }
+.arrow-outside { fill: #ff7b7b; }
+.outside-label { fill: #ff7b7b; }
+.label { fill: #ffffff; }
+.note { fill: #deddda; }
+.region-label { fill: #c0bfbc; }
+}
+</style>
+<defs>
+<marker id="w1061-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z" /></marker>
+<marker id="w1061-arrow-outside" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-outside" d="M0,0 L10,5 L0,10 z" /></marker>
+</defs>
+<rect class="region" x="15" y="30" width="700" height="635" rx="10" />
+<text class="region-label" x="30" y="52">host, runs as the user</text>
+<rect class="boundary" x="735" y="30" width="250" height="490" rx="10" />
+<text class="region-label" x="750" y="52">macOS guest VM</text>
+<rect class="change-bug" x="30" y="66" width="210" height="128" rx="6" />
+<text class="label" x="45" y="90">wb relay</text>
+<text class="note" x="45" y="110">flaky on Linux:</text>
+<text class="note" x="45" y="126">TestHangupWait ended</text>
+<text class="note" x="45" y="142">the campaign (I1076),</text>
+<text class="note" x="45" y="158">TestDrain on Windows</text>
+<text class="note" x="45" y="174">(I1069), no code change</text>
+<rect class="change-code" x="260" y="66" width="210" height="128" rx="6" />
+<text class="label" x="275" y="90">wb-hostd vmdspawn</text>
+<text class="note" x="275" y="110">marks inherited</text>
+<text class="note" x="275" y="126">descriptors close-on-exec</text>
+<text class="note" x="275" y="142">and logs each one by</text>
+<text class="note" x="275" y="158">number and kind,</text>
+<text class="note" x="275" y="174">135 lines with tests</text>
+<rect class="box" x="490" y="66" width="210" height="128" rx="6" />
+<text class="label" x="505" y="90">wb-hostd sessions</text>
+<text class="note" x="505" y="110">unchanged: opens the</text>
+<text class="note" x="505" y="126">Session stream and</text>
+<text class="note" x="505" y="142">acknowledges the report</text>
+<rect class="change-code" x="750" y="66" width="220" height="128" rx="6" />
+<text class="label" x="765" y="90">wb-guestd Session</text>
+<text class="note" x="765" y="110">serves the agent session:</text>
+<text class="note" x="765" y="126">checks the start, relays</text>
+<text class="note" x="765" y="142">frames, sends the report,</text>
+<text class="note" x="765" y="158">waits 10 s for the ack,</text>
+<text class="note" x="765" y="174">1,321 lines with tests</text>
+<rect class="change-bug" x="30" y="216" width="210" height="128" rx="6" />
+<text class="label" x="45" y="240">audit writer defect</text>
+<text class="note" x="45" y="260">a lasting write failure</text>
+<text class="note" x="45" y="276">loops: each tick stops</text>
+<text class="note" x="45" y="292">every VM, and the queue</text>
+<text class="note" x="45" y="308">grows (I1072)</text>
+<rect class="change-code" x="260" y="216" width="210" height="128" rx="6" />
+<text class="label" x="275" y="240">wb-vmd</text>
+<text class="note" x="275" y="260">refuses any descriptor</text>
+<text class="note" x="275" y="276">above the slot's highest,</text>
+<text class="note" x="275" y="292">listed by the kernel,</text>
+<text class="note" x="275" y="308">402 lines with tests,</text>
+<text class="note" x="275" y="324">fd 1 unchecked (I1067)</text>
+<rect class="change-code" x="490" y="216" width="210" height="128" rx="6" />
+<text class="label" x="505" y="240">wb-proxyd relay test</text>
+<text class="note" x="505" y="260">WebSocket test sends</text>
+<text class="note" x="505" y="276">until the upstream write</text>
+<text class="note" x="505" y="292">blocks, relay unchanged,</text>
+<text class="note" x="505" y="308">143 lines of tests</text>
+<rect class="box" x="750" y="216" width="220" height="128" rx="6" />
+<text class="label" x="765" y="240">Claude Code</text>
+<text class="note" x="765" y="260">unchanged: started by the</text>
+<text class="note" x="765" y="276">session helper as the</text>
+<text class="note" x="765" y="292">project user in its home,</text>
+<text class="note" x="765" y="308">no model credential yet</text>
+<text class="note" x="765" y="324">(I899)</text>
+<rect class="change-code" x="30" y="366" width="210" height="128" rx="6" />
+<text class="label" x="45" y="390">audit writer</text>
+<text class="note" x="45" y="410">wb-hostd: a failed write</text>
+<text class="note" x="45" y="426">cuts and requeues the</text>
+<text class="note" x="45" y="442">unsynced records and</text>
+<text class="note" x="45" y="458">stops their VMs,</text>
+<text class="note" x="45" y="474">211 lines with tests</text>
+<rect class="change-code" x="260" y="366" width="210" height="128" rx="6" />
+<text class="label" x="275" y="390">fetch records</text>
+<text class="note" x="275" y="410">wb-hostd: a 3004 record</text>
+<text class="note" x="275" y="426">per binding fetch, CA</text>
+<text class="note" x="275" y="442">records corrected, no</text>
+<text class="note" x="275" y="458">caller until I899,</text>
+<text class="note" x="275" y="474">347 lines with tests</text>
+<rect class="change-code" x="490" y="366" width="210" height="128" rx="6" />
+<text class="label" x="505" y="390">risky-change flagger</text>
+<text class="note" x="505" y="410">flags every changed link,</text>
+<text class="note" x="505" y="426">pays for its link walk,</text>
+<text class="note" x="505" y="442">packageManager, binding.gyp,</text>
+<text class="note" x="505" y="458">no caller until I697,</text>
+<text class="note" x="505" y="474">629 lines with tests</text>
+<rect class="box" x="750" y="366" width="220" height="128" rx="6" />
+<text class="label" x="765" y="390">git in the guest</text>
+<text class="note" x="765" y="410">unchanged: pushes the</text>
+<text class="note" x="765" y="426">session's branch, which</text>
+<text class="note" x="765" y="442">the flagger reads</text>
+<rect class="box" x="30" y="516" width="210" height="128" rx="6" />
+<text class="label" x="45" y="540">secret store</text>
+<text class="note" x="45" y="560">unchanged: binding/*</text>
+<text class="note" x="45" y="576">and CA key items</text>
+<rect class="change-code" x="260" y="516" width="210" height="128" rx="6" />
+<text class="label" x="275" y="540">wb-proxyd modelcred</text>
+<text class="note" x="275" y="560">reports each binding</text>
+<text class="note" x="275" y="576">fetch and its rule in</text>
+<text class="note" x="275" y="592">StoreFetched, never</text>
+<text class="note" x="275" y="608">the value,</text>
+<text class="note" x="275" y="624">584 lines with tests</text>
+<path class="edge" d="M365,194 L365,214" marker-end="url(#w1061-arrow)" />
+<text class="note" x="373" y="209">start interface</text>
+<path class="edge" d="M702,130 L748,130" marker-start="url(#w1061-arrow)" marker-end="url(#w1061-arrow)" />
+<path class="edge" d="M860,194 L860,214" marker-end="url(#w1061-arrow)" />
+<text class="note" x="868" y="209">starts</text>
+<path class="edge" d="M750,415 L702,415" marker-end="url(#w1061-arrow)" />
+<path class="edge-outside" d="M750,465 L702,465" marker-end="url(#w1061-arrow-outside)" />
+<text class="outside-label" x="750" y="545">changes the flagger misses:</text>
+<text class="outside-label" x="750" y="561">devEngines.packageManager</text>
+<text class="outside-label" x="750" y="577">and .gypi files (I1051)</text>
+<path class="edge" d="M240,580 L258,580" marker-end="url(#w1061-arrow)" />
+<path class="edge" d="M365,516 L365,496" marker-end="url(#w1061-arrow)" />
+<text class="note" x="373" y="511">StoreFetched (I899)</text>
+<path class="edge" d="M260,430 L242,430" marker-end="url(#w1061-arrow)" />
+<rect class="change-code" x="20" y="684" width="22" height="16" rx="3" />
+<text class="note" x="50" y="697">code changed on the train</text>
+<rect class="change-bug" x="240" y="684" width="22" height="16" rx="3" />
+<text class="note" x="270" y="697">defect found</text>
+<rect class="box" x="400" y="684" width="22" height="16" rx="3" />
+<text class="note" x="430" y="697">unchanged, for context</text>
+<path class="edge" d="M20,722 L42,722" marker-end="url(#w1061-arrow)" />
+<text class="note" x="50" y="727">a flow the changes touch</text>
+<path class="edge-outside" d="M240,722 L262,722" marker-end="url(#w1061-arrow-outside)" />
+<text class="note" x="270" y="727">a flow the design leaves outside its controls</text>
+</svg>

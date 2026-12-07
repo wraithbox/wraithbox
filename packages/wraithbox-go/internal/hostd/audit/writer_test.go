@@ -187,6 +187,111 @@ func TestFailedWrite(t *testing.T) {
 	}
 }
 
+// TestFailedWriteThenSync: a failed write followed by a failed sync
+// writes each record once (S09-11-audit, "Failed writes"; #1015).
+// Record A is written but not synced when the write of B fails. The
+// retry writes A and B, then fails the sync before the stop record, so
+// the writer writes both once more.
+func TestFailedWriteThenSync(t *testing.T) {
+	h := newHarness(t, nil)
+	h.w.Record(VMStarting("work", 1, "vm-start", Resources{}))
+	h.flush()
+	h.fault(func(f *faults) { f.write = []error{syscall.EIO} })
+	h.w.Record(VMRunning("work", 1, "vm-start"))
+	h.flush()
+	h.checkStops("work:audit-write-failed")
+
+	h.fault(func(f *faults) { f.sync = []error{syscall.EIO} })
+	h.advance(time.Second)
+	h.advance(time.Second)
+	h.advance(time.Second)
+	if n := h.faults.syncCount(); n < 2 {
+		t.Fatalf("%d syncs, want the failed one and one after it", n)
+	}
+	want := []string{
+		"vm start", "vm running", "vm stopped", "audit write failed",
+		"vm stopped", "vm stopped", "audit write failed",
+	}
+	if got := h.messages(start); !slices.Equal(got, want) {
+		t.Errorf("records = %q, want %q", got, want)
+	}
+}
+
+// TestFailedWriteOfWaiter: a failed write of a record a caller waits for,
+// behind five unsynced records, refuses the caller, drops its record,
+// and stops the VM of each record that failed (S09-11-audit, "Failed
+// writes"). The requeued records and the list of failed ones must not
+// share an array: dropping the waiter's record from the queue would
+// change the list, and a nil in it would panic the writer.
+func TestFailedWriteOfWaiter(t *testing.T) {
+	h := newHarness(t, nil)
+	for range 5 {
+		h.w.Record(VMRunning("work", 1, "vm-start"))
+	}
+	h.flush()
+	h.fault(func(f *faults) { f.write = []error{syscall.EIO} })
+	err := h.w.Write(t.Context(), ShellOpened("isolated", 1, "shell-open", Session{ID: "s1"}, nil))
+	if rule(err) != RuleWriteFailed {
+		t.Fatalf("Write = %v, want rule %q", err, RuleWriteFailed)
+	}
+	h.flush()
+	h.checkStops("isolated:audit-write-failed", "work:audit-write-failed")
+	h.advance(time.Second)
+	want := []string{
+		"vm running", "vm running", "vm running", "vm running", "vm running",
+		"vm stopped", "vm stopped", "audit write failed",
+	}
+	if got := h.messages(start); !slices.Equal(got, want) {
+		t.Errorf("records = %q, want %q", got, want)
+	}
+}
+
+// TestFailedWriteOnClose: a failed write in the drain Close runs
+// leaves the records written before it in the file, because no retry
+// follows to write them again (S09-11-audit, "Failed writes").
+func TestFailedWriteOnClose(t *testing.T) {
+	h := newHarness(t, nil)
+	if err := h.w.Write(t.Context(), ShellOpened("work", 1, "shell-open", Session{ID: "s1"}, nil)); err != nil {
+		t.Fatal(err)
+	}
+	h.fault(func(f *faults) { f.write = []error{syscall.EIO} })
+	done := make(chan struct{})
+	h.w.calls <- func() {
+		h.w.Record(VMRunning("work", 1, "vm-start"))
+		<-h.w.wake
+		close(done)
+	}
+	<-done
+	if err := h.w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.messages(start); !slices.Equal(got, []string{"shell open"}) {
+		t.Errorf("records = %q, want the shell open written before the failed write", got)
+	}
+	if !strings.Contains(h.logs.String(), `message="vm running"`) {
+		t.Errorf("log has no dropped line for the failed record:\n%s", h.logs)
+	}
+}
+
+// TestFailedSyncOnClose: a failed final sync in Close leaves the
+// unsynced records in the file instead of cutting them, because no
+// retry follows (S09-11-audit, "Failed writes").
+func TestFailedSyncOnClose(t *testing.T) {
+	h := newHarness(t, nil)
+	h.w.Record(VMRunning("work", 1, "vm-start"))
+	h.flush()
+	h.fault(func(f *faults) { f.sync = []error{syscall.EIO} })
+	if err := h.w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if n := h.faults.syncCount(); n != 1 {
+		t.Fatalf("%d syncs, want the failed final one", n)
+	}
+	if got := h.messages(start); !slices.Equal(got, []string{"vm running"}) {
+		t.Errorf("records = %q, want the record whose sync failed", got)
+	}
+}
+
 // checkRefused checks the rule CanStart and CanOpenSession refuse with,
 // "" for none.
 func checkRefused(t *testing.T, h *harness, start, session string) {
@@ -499,6 +604,37 @@ func TestDirtyLine(t *testing.T) {
 	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 	if len(lines) != 4 || !strings.Contains(lines[1], `"vm running"`) {
 		t.Errorf("lines = %q, want the cut line, then three whole records", lines)
+	}
+}
+
+// TestDirtyLineUnsynced: when a failed write's truncation fails, a
+// record written before it and not yet synced stays in the file, and
+// the writer writes it again: twice is better than lost.
+func TestDirtyLineUnsynced(t *testing.T) {
+	h := newHarness(t, func(c *Config) {
+		open := c.Open
+		c.Open = func(path string) (File, int64, error) {
+			f, n, err := open(path)
+			if err != nil {
+				return nil, 0, err
+			}
+			return noTruncate{f}, n, nil
+		}
+	})
+	h.w.Record(VMStarting("work", 1, "vm-start", Resources{}))
+	h.flush()
+	h.faults.mu.Lock()
+	h.faults.short = 1
+	h.faults.mu.Unlock()
+	h.w.Record(VMRunning("work", 1, "vm-start"))
+	h.flush()
+	h.advance(time.Second)
+	data, err := os.ReadFile(filepath.Join(h.dir, dayName(start)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(data), `"vm start"`); n < 1 {
+		t.Errorf("the record written before the failed write is in the file %d times, want at least once:\n%s", n, data)
 	}
 }
 

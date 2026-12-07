@@ -25,6 +25,10 @@ type creds struct {
 	// when a fetch failed for anything but a missing item, and then
 	// values is empty.
 	rule string
+	// fetches is each fetch the batch made and its outcome, for the
+	// StoreFetched that goes first in the answer (S15-03-access-rules,
+	// rule 6).
+	fetches []*egressv1.StoreFetch
 }
 
 // zero clears every value, at the end of the message's work
@@ -51,22 +55,28 @@ func (c creds) others(name string) [][]byte {
 // store gives store-locked, which comes before any other failure, and
 // any other failure store-read-failed (S15-03-access-rules, rule 7). On
 // either, no value of the batch is kept. secretstore logs each failed
-// call with its item and status.
+// call with its item and status. Each fetch and its outcome goes in
+// c.fetches, refused and failed ones too.
 func (h *Handler) fetch(ctx context.Context) creds {
 	c := creds{values: map[string][]byte{}}
 	locked, failed := false, false
 	for _, b := range h.bindings {
 		v, err := h.store.Fetch(ctx, b.item, storeitem.RoleBinding)
+		rule := ""
 		switch {
 		case err == nil:
 			c.values[b.Name] = v
 		case errors.Is(err, secretstore.ErrNotFound):
 			c.missing = append(c.missing, b.Name)
+			rule = egressmsg.RuleStoreItemNotFound
 		case errors.Is(err, secretstore.ErrLocked):
 			locked = true
+			rule = egressmsg.RulePlaceholderStoreLocked
 		default:
 			failed = true
+			rule = fetchFailure(err)
 		}
+		c.fetches = append(c.fetches, &egressv1.StoreFetch{Binding: b.Name, Rule: rule})
 	}
 	switch {
 	case locked:
@@ -79,6 +89,39 @@ func (h *Handler) fetch(ctx context.Context) creds {
 		c.values = map[string][]byte{}
 	}
 	return c
+}
+
+// fetchFailure returns the StoreFetch rule of a fetch that failed for
+// another reason than a missing item or a locked store: the store's
+// rule when its own checks refused the fetch, so the audit record says
+// refused and why, or store-read-failed (S15-03-access-rules, rules 1
+// and 6). The rule is a storeitem.Rule, never a value.
+func fetchFailure(err error) string {
+	var se *secretstore.Error
+	if errors.As(err, &se) && egressmsg.FetchRefused(string(se.StoreRule())) {
+		return string(se.StoreRule())
+	}
+	return egressmsg.RulePlaceholderStoreReadFailed
+}
+
+// fetched starts the answer of a message of vm with the StoreFetched of
+// c's fetches, from which wb-hostd writes a 3004 read record of each
+// (S15-03-access-rules, rule 6; SEC10-audit). It logs each fetch with
+// its rule, and never a value.
+func (h *Handler) fetched(ctx context.Context, a *handoff.PlaceholderAnswer, vm string, c creds) {
+	for _, f := range c.fetches {
+		rule, decision := egressmsg.FetchOutcome(f.GetRule())
+		level := slog.LevelInfo
+		if decision != egressmsg.FetchAccept {
+			level = slog.LevelWarn
+		}
+		h.log.LogAttrs(ctx, level, "binding fetched",
+			slog.String("decision", decision), slog.String("rule", rule),
+			slog.String("vm", vm), slog.String("binding", f.GetBinding()))
+	}
+	a.Replies = append(a.Replies, &egressv1.ProxydToHostd{Kind: &egressv1.ProxydToHostd_StoreFetched{
+		StoreFetched: &egressv1.StoreFetched{Vm: vm, Fetches: c.fetches},
+	}})
 }
 
 // read returns the value of every binding read, with an empty value
@@ -123,7 +166,9 @@ const RuleRecord = "model-credential-found"
 // placeholder for the credential, drawn when the VM has none for it. A
 // failed draw answers placeholder-draw-failed and holds the VM's
 // streams. A placeholder answer releases the VM. Before it answers, a
-// fetch that read the store checks every set (CheckAll).
+// fetch that read the store checks every set (CheckAll). The answer
+// starts with a StoreFetched of both fetches (S15-03-access-rules,
+// rule 6).
 func (h *Handler) Request(ctx context.Context, m *egressv1.PlaceholderRequest) handoff.PlaceholderAnswer {
 	vm, asked := m.GetVm(), m.GetBinding()
 	if _, ok := h.known(asked); !ok {
@@ -132,6 +177,7 @@ func (h *Handler) Request(ctx context.Context, m *egressv1.PlaceholderRequest) h
 	c := h.fetch(ctx)
 	defer c.zero()
 	var a handoff.PlaceholderAnswer
+	h.fetched(ctx, &a, vm, c)
 	if c.rule != "" {
 		h.answerUnavailable(ctx, &a, vm, asked, c.rule)
 		return a
@@ -173,7 +219,8 @@ func (h *Handler) answerUnavailable(ctx context.Context, a *handoff.PlaceholderA
 // goes to the audit. When the store can't be read, it checks the form
 // alone, draws nothing, and the Book marks the set unchecked until the
 // next fetch that reads the store checks it (CheckAll). A discard with
-// no fresh draw holds the VM's streams.
+// no fresh draw holds the VM's streams. The answer starts with a
+// StoreFetched of both fetches (S15-03-access-rules, rule 6).
 func (h *Handler) HandBack(ctx context.Context, m *egressv1.PlaceholderSet) handoff.PlaceholderAnswer {
 	vm := m.GetVm()
 	b, ok := h.known(m.GetBinding())
@@ -183,6 +230,7 @@ func (h *Handler) HandBack(ctx context.Context, m *egressv1.PlaceholderSet) hand
 	c := h.fetch(ctx)
 	defer c.zero()
 	var a handoff.PlaceholderAnswer
+	h.fetched(ctx, &a, vm, c)
 	if c.rule != "" {
 		h.log.LogAttrs(ctx, slog.LevelWarn, "handed-back placeholders' substring check waits for the store",
 			slog.String("decision", "form-only"), slog.String("rule", c.rule),

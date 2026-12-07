@@ -64,6 +64,18 @@ func hasFlag(groups []Group, p string, r Rule, detail string) bool {
 	return false
 }
 
+// without returns groups without the group of rule r, or nil when no
+// other group is left.
+func without(groups []Group, r Rule) []Group {
+	var out []Group
+	for _, g := range groups {
+		if g.Rule != r {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
 // detailOf returns the detail of the first flag of rule r on path p.
 func detailOf(groups []Group, p string, r Rule) string {
 	for _, g := range groups {
@@ -132,6 +144,8 @@ func TestRuleGroups(t *testing.T) {
 		{"flake.nix", RuleShellEnv},
 		{"shell.nix", RuleShellEnv},
 		{"Gemfile", RuleBuildEntry},
+		{"binding.gyp", RuleBuildEntry},
+		{"native/Binding.GYP", RuleBuildEntry},
 		{".husky/pre-commit", RuleHooks},
 		{".envrc", RuleShellEnv},
 		{"Makefile", RuleBuildEntry},
@@ -357,10 +371,13 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+// An in-tree link to a plain directory gets the flag of a new link and
+// nothing else.
 func TestHarmlessLink(t *testing.T) {
 	g := Check(Input{Changes: []Change{addedLink("docs/latest", "t")}, Tree: []Entry{}, Read: blobs{"t": "v2"}.read})
-	if len(g) != 0 {
-		t.Errorf("in-tree link to a plain directory flagged: %v", g)
+	want := []Group{{Rule: RuleLink, Flags: []Flag{{Path: "docs/latest", Rule: RuleLink, Detail: "link added"}}}}
+	if !slices.Equal(allFlags(g), allFlags(want)) {
+		t.Errorf("in-tree link to a plain directory: %v, want %v", g, want)
 	}
 }
 
@@ -432,6 +449,11 @@ func TestPackageScripts(t *testing.T) {
 		{"script changed", `{"scripts":{"test":"t"}}`, `{"scripts":{"test":"u"}}`, "changed scripts.test"},
 		{"script removed", `{"scripts":{"test":"t"}}`, `{"scripts":{}}`, "changed scripts.test (removed)"},
 		{"bin changed", `{"bin":"a.js"}`, `{"bin":{"x":"a.js"}}`, "changed bin"},
+		{"packageManager added", `{}`, `{"packageManager":"pnpm@9.0.0"}`, "changed packageManager"},
+		{"packageManager changed", `{"packageManager":"yarn@4.1.0"}`, `{"packageManager":"yarn@4.1.1+sha512.abc"}`, "changed packageManager"},
+		{"packageManager removed", `{"packageManager":"npm@10.0.0"}`, `{}`, "changed packageManager"},
+		{"packageManager first", `{"scripts":{"a":"x"},"bin":"a"}`, `{"scripts":{"a":"y"},"bin":"b","packageManager":"bun@1.0.0"}`, "changed packageManager, bin, scripts.a"},
+		{"packageManager key case", `{}`, `{"PackageManager":"pnpm@9.0.0"}`, ""},
 		{"other key", `{"version":"1"}`, `{"version":"2"}`, ""},
 		{"whitespace only", `{"scripts":{"t":"x"}}`, "{ \"scripts\" : { \"t\" : \"x\" } }", ""},
 		{"key case", `{"scripts":{"t":"x"}}`, `{"scripts":{"t":"x"},"Scripts":{"t":"evil"}}`, ""},

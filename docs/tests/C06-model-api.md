@@ -85,14 +85,21 @@ and the handed-back set with the store fake: `TestTwoVMs`,
 `TestControlHandBackOtherCredential`, `TestControlHandBackLocked`,
 `TestControlCheckedAtOtherVM`, `TestControlStoredAfterHandBack`,
 `TestControlForgetAtStop` and `TestControlUnknownBinding`.
-`TestControlNoSecret` searches every message, log record, and event for
-the credentials and their HMACs, raw, in hex and in base64, and
+`TestControlNoSecret` searches every message, log record, and event, and
+the store access records `wb-hostd` writes from each `StoreFetched`,
+for the credentials and their HMACs, raw, in hex, and in base64.
+`TestStoreFetched` sees a `StoreFetched` of each fetch outcome lead
+each answer, and `internal/hostd/egress`'s `TestStoreFetchRecords` the
+3004 record of each outcome. `TestStoreFetchRecordsNotBinding` refuses
+a fetch of an item that isn't a binding's, `TestFetchOutcome` maps each
+rule to its decision, and `TestNewRefusesMoreBindingsThanAStoreFetched`
+refuses more bindings than one `StoreFetched` holds.
 `TestValuesZeroed` sees each fetched value zeroed. `TestDrawFailed`,
 `TestDiscardWithoutDraw`, `TestValidSetNoHold` and
 `internal/proxyd/handoff`'s `TestPlaceholderHold` cover a failed draw,
 or a discard with no draw, holding the VM, and
-`TestPlaceholderUnknownBinding` a binding refused at once. `internal/egressmsg` checks the four placeholder messages
-(`TestDecodePlaceholderToProxyd`, `TestDecodePlaceholderToHostd`, and
+`TestPlaceholderUnknownBinding` a binding refused at once. `internal/egressmsg` checks the placeholder messages and `StoreFetched`
+(`TestDecodePlaceholderToProxyd`, `TestDecodePlaceholderToHostd`, `TestDecodeStoreFetched`, and
 `FuzzControlMessage`), and `internal/agent/claude` the binding names and
 guest variables (`TestCredentialBindings`). The cases below run against
 a running `wb-proxyd` and `wb-hostd`.

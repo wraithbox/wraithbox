@@ -18,6 +18,7 @@ import (
 	egressv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/egress/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/secretstore"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/secretstore/storetest"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/handoff"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/proxyd/placeholder"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/storeitem"
 )
@@ -102,9 +103,36 @@ func newEnv(t *testing.T) *env {
 // newEnvWith is newEnv with the Book's random source.
 func newEnvWith(t *testing.T, random io.Reader) *env {
 	t.Helper()
+	return newEnvFake(t, random, storetest.New(storeitem.ProgramProxyd, team, storeitem.Group(team, storeitem.RoleBinding)))
+}
+
+// newRefusingEnv is newEnv over a store fake whose entitlements don't
+// hold the binding group, so the store's own check refuses each fetch
+// with store-group-mismatch.
+func newRefusingEnv(t *testing.T) *env {
+	t.Helper()
+	return newEnvFake(t, io.MultiReader(bytes.NewReader(hmacKey), rand.Reader), storetest.New(storeitem.ProgramProxyd, team))
+}
+
+// stored returns a setup that makes an env and stores each binding
+// name, value pair of kv in it.
+func stored(kv ...string) func(t *testing.T) *env {
+	return func(t *testing.T) *env {
+		t.Helper()
+		e := newEnv(t)
+		for i := 0; i+1 < len(kv); i += 2 {
+			e.set(kv[i], kv[i+1])
+		}
+		return e
+	}
+}
+
+// newEnvFake is newEnv over fake, with the Book's random source.
+func newEnvFake(t *testing.T, random io.Reader, fake *storetest.Fake) *env {
+	t.Helper()
 	e := &env{t: t, audit: &fakeAudit{}, logs: &syncBuffer{}}
 	e.log = slog.New(slog.NewTextHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	e.fake = storetest.New(storeitem.ProgramProxyd, team, storeitem.Group(team, storeitem.RoleBinding))
+	e.fake = fake
 	store, err := secretstore.New(storeitem.ProgramProxyd, e.fake, e.log)
 	if err != nil {
 		t.Fatal(err)
@@ -180,6 +208,20 @@ func requireNoSecret(t *testing.T, haystacks map[string]string, creds ...string)
 			}
 		}
 	}
+}
+
+// afterFetched checks that the answer starts with a StoreFetched of
+// vm, and returns its fetches and the replies after it.
+func afterFetched(t *testing.T, a handoff.PlaceholderAnswer, vm string) ([]*egressv1.StoreFetch, []*egressv1.ProxydToHostd) {
+	t.Helper()
+	if len(a.Replies) == 0 {
+		t.Fatalf("answer %+v has no StoreFetched", a)
+	}
+	f := a.Replies[0].GetStoreFetched()
+	if f == nil || f.GetVm() != vm {
+		t.Fatalf("answer %+v doesn't start with a StoreFetched of %s", a, vm)
+	}
+	return f.GetFetches(), a.Replies[1:]
 }
 
 // eventsText is the events as text, for the no-secret search.

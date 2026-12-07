@@ -9,7 +9,7 @@ S06-01-image-layers ("Toolchain prefix"),
 S06-03-image-updates ("Creation"),
 S06-05-disks ("Mounting the data volume"),
 S06-06-devices-and-warm-start ("Time and sleep"),
-S06-08-projects-and-sessions ("Removing a home"),
+S06-08-projects-and-sessions ("Removing a home", "The guest's side of a session"),
 S06-09-session-lifecycle,
 S06-10-leftover-processes,
 S06-12-guest-agent ("Update at start"),
@@ -513,6 +513,46 @@ and linux. They run unprivileged. A copy of the test program is
 - `FuzzHelperArgs`: an argument list the helper takes is exactly the
   form it parsed. Its agent name is valid, and no argument has a NUL
   byte.
+
+The guest's side of the Session stream (S06-08-projects-and-sessions,
+"The guest's side of a session"), unit tests in `internal/guestd` on darwin
+and linux. They run unprivileged with fakes of the users and the
+process table. The agent program is installed as above:
+
+- Start the agent and see it run in the home directory. See the report
+  hold the session ID, an exit code of 0 and "nothing to commit", and
+  the stream end at the ack (`TestSessionRuns`).
+- Exit with 7 and see the code in the report, after the output
+  (`TestSessionExitCode`).
+- Send input and a closed input, and see the program read them and
+  its output come back (`TestSessionRelay`).
+- Send a second start, an empty second start, or an ack before the
+  report, and see each hang the session up and end the stream with
+  `session-stream-order` and no report. After the report, send an ack
+  for another session, or close the host's side, and see the same end
+  (`TestSessionOrder`, `TestSessionAckOtherSession`,
+  `TestSessionCloseBeforeAck`).
+- Leave out the ack, and see the stream end with `session-ack-timeout` past
+  the ack wait (`TestSessionAckTimeout`). Send frames after the report,
+  and see them dropped and their count logged with
+  `session-frame-dropped` (`TestSessionFramesAfterReport`).
+- Have the program kill the helper, and see the stream end with
+  `ABORTED` and `session-helper-gone`, no report, and the session
+  killed (`TestSessionHelperGone`).
+- End a session at the ack, and see none of its shell loop's
+  goroutines left (`TestSessionAckedLeavesNoGoroutines`).
+- Send a start with one argument too many, one argument too long, and
+  one variable too many, and see each refused with
+  `session-start-bounds` before the data mount check
+  (`TestSessionStartBounds`).
+- Send a frame first, an unknown agent, an unknown user, or a program
+  its group can write, and see each refused with the shell's rule and
+  nothing started (`TestSessionRefusals`).
+- Check that the bounds equal `wb-hostd`'s, and see the server serve
+  at most its cap of streams on one connection, and the next once one
+  ends (`TestSessionBounds`, `TestMaxConcurrentStreams`). Hold the
+  codec's slot for a message over 64 KiB, and see a large start wait
+  for it while a small message doesn't (`TestRecvCodecLargeOneAtATime`).
 
 Claude Code's Command and Launch, unit tests in
 `internal/agent/claude` (`TestCommand`, `TestLaunch`).

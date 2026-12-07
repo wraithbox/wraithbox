@@ -64,6 +64,11 @@ func overBounds(in Input, lim limits, g []Group, st steps) string {
 		// overrun. The bytes folded can: each is counted where it is
 		// folded, and has to be paid for before.
 		return fmt.Sprintf("%d bytes folded for %d link steps and %d collision steps", st.folded, st.link, st.collision)
+	case stepsPerName*st.walked > st.belowPaid:
+		// The same for the kids and links that the walk below a changed
+		// link looked at, against the steps that walk paid (code finding
+		// F23 of #966).
+		return fmt.Sprintf("%d kids and links walked for %d steps paid below changed links", st.walked, st.belowPaid)
 	case st.manifest > lim.manifestSteps+2*(MaxManifest+stepsPerRead):
 		return fmt.Sprintf("%d manifest steps, over %d by more than two blobs", st.manifest, lim.manifestSteps)
 	}
@@ -107,7 +112,7 @@ func TestSameKeyProblemLinks(t *testing.T) {
 			}
 		}
 	}
-	want := []Flag{{Path: "c/0", Rule: RuleLinkTarget, Detail: "target is reached through link " + slices.Min(names) + ": link target is absolute"}}
+	want := []Flag{{Path: "c/0", Rule: RuleLink, Detail: "link added"}, {Path: "c/0", Rule: RuleLinkTarget, Detail: "target is reached through link " + slices.Min(names) + ": link target is absolute"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("flags of c/0: %v, want %v", got, want)
 	}
@@ -151,8 +156,12 @@ func TestLinkCountsOnce(t *testing.T) {
 		in.Changes = append(in.Changes, addedLink(p, "t"))
 		in.Tree = append(in.Tree, Entry{Path: p, Mode: ModeLink, ID: "t"})
 	}
-	if g, _ := bounded(t, in, lim); len(g) != 0 {
-		t.Errorf("%d links, each a change and a tree entry, with a limit of %d: %v", lim.links, lim.links, g)
+	var want []Flag
+	for i := range lim.links {
+		want = append(want, Flag{Path: fmt.Sprintf("l%d", i), Rule: RuleLink, Detail: "link added"})
+	}
+	if g, _ := bounded(t, in, lim); !reflect.DeepEqual(allFlags(g), want) {
+		t.Errorf("%d links, each a change and a tree entry, with a limit of %d: %v, want only %v", lim.links, lim.links, g, want)
 	}
 	in.Tree = append(in.Tree, Entry{Path: "one-more", Mode: ModeLink, ID: "t"})
 	g, _ := bounded(t, in, lim)
@@ -411,6 +420,7 @@ func TestProblemLinksOnTheWay(t *testing.T) {
 		}
 	}
 	want := []string{
+		"link added",
 		"target is reached through 3 more links with a problem",
 		"target is reached through link d: link target climbs after it descends",
 		"target is reached through link d: link target has a Windows drive or separator",

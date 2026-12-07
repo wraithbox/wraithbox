@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/mem"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/encoding/protowire"
@@ -315,5 +316,40 @@ func TestStreamRecvCapLogged(t *testing.T) {
 	}
 	if !refusalLogged(log) {
 		t.Fatalf("no refusal with rule %s in the log:\n%s", guestd.RuleRecvSize, log)
+	}
+}
+
+// TestRecvCodecLargeOneAtATime: the codec decodes one message over
+// MaxRecvMsgSize at a time, so a second large start waits for the slot,
+// and a small message doesn't.
+func TestRecvCodecLargeOneAtATime(t *testing.T) {
+	codec := guestd.NewRecvCodec(slog.New(slog.DiscardHandler))
+	wire := func(m proto.Message) mem.BufferSlice {
+		b, err := proto.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mem.BufferSlice{mem.SliceBuffer(b)}
+	}
+	large, small := wire(startOf(0)), wire(frameOf(1024))
+	release := codec.HoldLargeSlot()
+	decoded := make(chan error, 1)
+	go func() { decoded <- codec.Unmarshal(large, &guestv1.SessionRequest{}) }()
+	if err := codec.Unmarshal(small, &guestv1.SessionRequest{}); err != nil {
+		t.Fatalf("small message while the slot is held: %v", err)
+	}
+	select {
+	case err := <-decoded:
+		t.Fatalf("large start decoded while the slot is held: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	release()
+	select {
+	case err := <-decoded:
+		if err != nil {
+			t.Fatalf("large start: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("large start not decoded after the slot was released")
 	}
 }

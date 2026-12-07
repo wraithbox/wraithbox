@@ -43,10 +43,10 @@
 package riskpath
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 )
 
@@ -192,28 +192,37 @@ func pathLimit(p string) string {
 }
 
 // group sorts flags, drops the duplicates and groups them by rule. It
-// sorts the distinct paths once and then the flags by the rank of
-// their path, so the long paths of many flags aren't compared again
-// for each flag.
+// sorts the distinct paths once, looks up the rank of each flag's rule
+// and path once, and then sorts the flags by those ranks, so the long
+// paths of many flags aren't hashed or compared again at each
+// comparison.
 func group(flags []Flag) []Group {
 	rule := map[Rule]int{}
 	for i, r := range Rules {
 		rule[r] = i
 	}
 	rank := pathRanks(flags)
-	sort.Slice(flags, func(i, j int) bool {
-		a, b := flags[i], flags[j]
-		if a.Rule != b.Rule {
-			return rule[a.Rule] < rule[b.Rule]
+	type ranked struct {
+		rule, path int
+		f          Flag
+	}
+	keyed := make([]ranked, len(flags))
+	for i, f := range flags {
+		keyed[i] = ranked{rule: rule[f.Rule], path: rank[f.Path], f: f}
+	}
+	slices.SortFunc(keyed, func(a, b ranked) int {
+		if c := cmp.Compare(a.rule, b.rule); c != 0 {
+			return c
 		}
-		if ra, rb := rank[a.Path], rank[b.Path]; ra != rb {
-			return ra < rb
+		if c := cmp.Compare(a.path, b.path); c != 0 {
+			return c
 		}
-		return a.Detail < b.Detail
+		return strings.Compare(a.f.Detail, b.f.Detail)
 	})
 	var out []Group
-	for i, f := range flags {
-		if i > 0 && f == flags[i-1] {
+	for i, k := range keyed {
+		f := k.f
+		if i > 0 && f == keyed[i-1].f {
 			continue
 		}
 		if len(out) == 0 || out[len(out)-1].Rule != f.Rule {

@@ -6558,9 +6558,16 @@
 	},
 	"1080": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Research: why the backlog grows, and how the harness makes it converge",
 		"summary": "Why does the backlog keep growing while the requirements stay put, and what harness settings make it converge?",
+		"brief": "B1080-backlog-convergence"
+	},
+	"1081": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "docs(research): R13-backlog-convergence why the backlog grows and how it converges",
+		"summary": "The issue backlog grows because each closed work issue brings about 0.84 new follow-ups and failures that get worked, so the open V1 work takes about six times its size to finish, about 40 weeks at today's capacity.",
 		"brief": "B1080-backlog-convergence"
 	}
 }

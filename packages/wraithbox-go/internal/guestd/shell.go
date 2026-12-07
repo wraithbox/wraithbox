@@ -2,13 +2,13 @@ package guestd
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"os"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
 
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent"
+	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/agent/claude"
 	guestv1 "github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/gen/wraithbox/guest/v1"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/guestd/shell"
 	"github.com/wraithbox/wraithbox/packages/wraithbox-go/internal/platform/sessionproc"
@@ -35,7 +35,7 @@ func newShells(svc *service, watch *linkWatch, log *slog.Logger) *shell.Server {
 		}
 		svc.helper = []string{exe, shell.HelperArg}
 	}
-	return shell.New(shell.Config{
+	cfg := shell.Config{
 		Log:     log,
 		Users:   svc.users,
 		Table:   sessionproc.System{},
@@ -46,28 +46,31 @@ func newShells(svc *service, watch *linkWatch, log *slog.Logger) *shell.Server {
 			}
 			return ""
 		},
-		Dropped:    watch.dropped,
-		Helper:     svc.helper,
+		Dropped: watch.dropped,
+		Helper:  svc.helper,
+		// The agents Session starts, with production's ProgramCheck: the
+		// guest's root, owned by root (S14-00-claude-in-guest, "Starting
+		// the agent").
+		Agents:     Agents(),
 		Credential: shell.UserCredential,
 		KillDelay:  shell.KillDelay,
 		// S16-03-around-the-stream, "Terminfo".
 		TerminfoDirs: shell.TerminfoDirs,
-	})
+	}
+	if svc.shellConfig != nil {
+		svc.shellConfig(&cfg)
+	}
+	return shell.New(cfg)
 }
+
+// Agents are the agents wb-guestd starts, in a Session and in the
+// session helper's agent form (S05-01-agent-commands).
+func Agents() []agent.Agent { return []agent.Agent{claude.New()} }
 
 // Shell runs a program as a project user on the terminal stream
 // (S06-09-session-lifecycle, "Session helper"; SEC08-proj-isolation). A
 // refused start is INVALID_ARGUMENT for a request out of form, and
 // FAILED_PRECONDITION otherwise, with the rule as the ErrorInfo reason.
 func (s *service) Shell(stream grpc.BidiStreamingServer[guestv1.ShellRequest, guestv1.ShellResponse]) error {
-	err := s.shells.Shell(stream)
-	var r *shell.Refusal
-	if !errors.As(err, &r) {
-		return err
-	}
-	code := codes.FailedPrecondition
-	if r.Invalid {
-		code = codes.InvalidArgument
-	}
-	return withRule(code, r.Rule)
+	return refusalStatus(s.shells.Shell(stream))
 }

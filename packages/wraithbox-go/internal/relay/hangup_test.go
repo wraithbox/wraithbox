@@ -235,6 +235,56 @@ func TestHangupWaitExitWaiting(t *testing.T) {
 	}
 }
 
+// TestHangupWaitAbortFirst: Run returns only after the abort that the
+// hangup wait started has returned, so wb aborts the call, then exits
+// (S05-02-exit-status-and-signals, "Hangup"; #1076). Abort is held
+// here, and Run must still be waiting when the wait has run out.
+func TestHangupWaitAbortFirst(t *testing.T) {
+	h := newHarness(t, allTTYs)
+	h.cfg.HangupWait = shortHangupWait
+	started, release := make(chan struct{}), make(chan struct{})
+	aborts := h.abortOnce(func() {
+		close(started)
+		<-release
+		close(h.stream.frames)
+	})
+	h.start()
+	h.sigs <- tty.Hangup
+	if got := kind(h.stream.next(t)); got != "hangup" {
+		t.Fatalf("frame %q, want hangup", got)
+	}
+	select {
+	case <-started:
+	case <-time.After(waitLimit):
+		t.Fatal("the hangup wait never aborted")
+	}
+	select {
+	case code := <-h.done:
+		t.Fatalf("Run returned %d before the abort returned", code)
+	case <-time.After(shortHangupWait):
+	}
+	close(release)
+	if code := h.wait(t); code != ExitFailure || aborts.Load() != 1 {
+		t.Fatalf("exit status %d, %d aborts; want 255 and 1", code, aborts.Load())
+	}
+}
+
+// TestHangupWaitFiredLate: a timer that fires after the relay ended,
+// which Stop can't hold back, aborts nothing (#1076).
+func TestHangupWaitFiredLate(t *testing.T) {
+	h := newHarness(t, allTTYs)
+	h.cfg.defaults()
+	aborts := h.abortOnce(func() {})
+	r := newRelay(h.cfg)
+	if r.stopHangupWait() {
+		t.Fatal("a wait that never ran gave up")
+	}
+	r.giveUp()
+	if n := aborts.Load(); n != 0 || r.gaveUpWaiting() {
+		t.Errorf("%d aborts, gave up %t, after the relay ended", n, r.gaveUpWaiting())
+	}
+}
+
 // TestNoAbort: Run refuses a stream without an Abort, fail closed,
 // before it reads a frame.
 func TestNoAbort(t *testing.T) {

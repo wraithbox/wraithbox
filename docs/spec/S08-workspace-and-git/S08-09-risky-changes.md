@@ -20,9 +20,9 @@ depth, and `*` matches within one name.
 |---|---|
 | `hooks` | `.husky/`, `.githooks/`, `.git-hooks/`, `.hooks/`, `.lefthook/`, `lefthook.yml`, `lefthook.yaml`, `.lefthook.yml`, `.lefthook.yaml`, `lefthook-local.yml`, `.pre-commit-config.yaml`, `.pre-commit-hooks.yaml`, `.overcommit.yml` |
 | `shell-env` | `.envrc`, `.env`, `.env.*`, `.profile`, `.bashrc`, `.bash_profile`, `.zshrc`, `.zshenv`, `.zprofile`, `flake.nix`, `shell.nix` |
-| `build-entry` | `Makefile`, `GNUmakefile`, `*.mk`, `Justfile`, `.justfile`, `Taskfile.yml`, `Taskfile.yaml`, `Rakefile`, `Gemfile`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `CMakeLists.txt`, `meson.build`, `setup.py`, `setup.cfg`, `pyproject.toml`, `noxfile.py`, `tox.ini`, `conftest.py`, `build.rs`, `Package.swift`, `Cargo.toml`, `BUILD`, `BUILD.bazel`, `WORKSPACE`, `MODULE.bazel`, `.bazelrc`, `Dockerfile`, `docker-compose.yml`, `docker-compose.yaml`, `compose.yml`, `compose.yaml`, `Vagrantfile`, `Brewfile`, `go.work`, `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`, `.cargo/config`, `.cargo/config.toml` |
+| `build-entry` | `Makefile`, `GNUmakefile`, `*.mk`, `Justfile`, `.justfile`, `Taskfile.yml`, `Taskfile.yaml`, `Rakefile`, `Gemfile`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts`, `CMakeLists.txt`, `meson.build`, `setup.py`, `setup.cfg`, `pyproject.toml`, `noxfile.py`, `tox.ini`, `conftest.py`, `build.rs`, `Package.swift`, `Cargo.toml`, `BUILD`, `BUILD.bazel`, `WORKSPACE`, `MODULE.bazel`, `.bazelrc`, `Dockerfile`, `docker-compose.yml`, `docker-compose.yaml`, `compose.yml`, `compose.yaml`, `Vagrantfile`, `Brewfile`, `go.work`, `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`, `.cargo/config`, `.cargo/config.toml`, `binding.gyp` |
 | `toolchain` | `.tool-versions`, `mise.toml`, `.mise.toml`, `mise.local.toml`, `.mise.local.toml`, `mise.*.toml`, `.mise.*.toml`, `.mise/`, `.config/mise/`, `.config/mise.toml`, `.nvmrc`, `.node-version`, `.python-version`, `.ruby-version`, `.go-version`, `rust-toolchain`, `rust-toolchain.toml`, `.sdkmanrc`, `.bun-version`, `mise/config.toml`, and the `go` and `toolchain` lines of `go.mod` |
-| `package-scripts` | the `scripts` and `bin` of `package.json` |
+| `package-scripts` | the `scripts`, `bin` and `packageManager` of `package.json` |
 | `agent-config` | `.vscode/`, `.idea/`, `.claude/`, `.cursor/`, `.devcontainer/`, `.zed/`, `.gemini/`, `.codex/`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `.mcp.json`, `.cursorrules`, `copilot-instructions.md`, `.devcontainer.json`, `.dir-locals.el`, `.nvim.lua`, `.exrc` |
 | `wraithbox-config` | `.wraithbox/`, Wraith Box's own repository configuration (S09-policy-credentials-audit) |
 | `ci` | `.github/workflows/`, `.github/actions/`, `.circleci/`, `.buildkite/`, `.gitlab/`, `.azure-pipelines/`, `.woodpecker/`, `.forgejo/`, `.gitea/`, `.gitlab-ci.yml`, `Jenkinsfile`, `azure-pipelines.yml`, `.travis.yml`, `codefresh.yml`, `bitbucket-pipelines.yml`, `cloudbuild.yaml`, `action.yml`, `action.yaml`, `.github/dependabot.yml`, `CODEOWNERS` |
@@ -36,6 +36,7 @@ tree:
 |---|---|
 | `executable` | a new executable, and an executable bit set or cleared |
 | `submodule` | a new or changed gitlink. Its object ID is shown whole and escaped. Only the cap on a detail cuts one (below), and that cap is longer than any git object ID |
+| `link` | a symbolic link added, deleted or given another target, and a path that a link replaces or that replaces a link, whatever the target (below) |
 | `link-target` | a symbolic link whose target leaves the repository or can't be resolved, changed or not (below) |
 | `collision` | a path that is the same file as another path of the tree on the host (below) |
 | `mode` | a file mode git doesn't write |
@@ -112,10 +113,19 @@ to `cfg/`:
   it, or gives it another target. With `.claude` a link to `x/cfg`, a new target for the
   link `x` is flagged `agent-config`.
 
-The flagger doesn't look below the target of a changed link for the
-names of rules. When the link `tools` is retargeted from `v1` to `v2`,
-`tools/Makefile` shows `v2/Makefile`, and the flagger doesn't flag
-`tools` for it (I989).
+Every added, deleted or retargeted link gets a `link` flag, whatever
+its target, and so does a path that a link replaces or that replaces a
+link. The files below its old and its new target show at its name,
+and a change of the link changes what each of them shows. When the link `tools`
+is retargeted from `v1` to `v2`, `tools/Makefile` shows `v2/Makefile`,
+and `tools` is flagged `link`.
+
+The flag names the link, not the files
+below it: the flagger doesn't look below the target of a changed link
+for the names of rules. Links are rare in most repositories. The flag
+adds little noise there ("How the list changes", I989). The flags
+above stay as well, so `.claude` retargeted is flagged `link` and
+`agent-config`.
 
 A link's target is resolved by its text. A target that is absolute,
 names a Windows drive or separator, climbs out of the repository with
@@ -151,8 +161,10 @@ of blob content with a size cap. It reads the content where the path
 alone doesn't say enough:
 
 - link targets;
-- `package.json` `scripts` and `bin`, by their exact keys, naming the
-  changed keys only;
+- `package.json` `scripts`, `bin` and `packageManager`, by their exact
+  keys, naming the changed keys only. corepack fetches and runs the
+  package manager that `packageManager` names, as the go command does
+  a `toolchain` line;
 - the `go` and `toolchain` lines of `go.mod`.
 
 A blob over its cap, unreadable, or not in the expected form is flagged
@@ -175,8 +187,9 @@ used against it.
 #### What no limit takes away
 
 The flagger checks every change by its
-path and its modes alone: the problems of its path, the mode rules, the
-name rules, and the manifest rule at its own name. This has no budget
+path and its modes alone: the problems of its path, the mode rules
+(`link` among them), the name rules, and the manifest rule at its own
+name. This has no budget
 and needs none. It reads each byte of the changed paths a fixed number
 of times, so its cost is linear in the size of the changes. The caller
 caps the size of the changes it reads into a check, as part of I697.
@@ -242,7 +255,8 @@ unchanged files is checked in full.
 
 Each distinct pair of old and new `package.json` or
 `go.mod` blobs is read and compared once, even when many changes share
-it. A deleted manifest is compared with no content. The reads have the
+it. One read of a `package.json` gives its `scripts`, `bin` and
+`packageManager`. A deleted manifest is compared with no content. The reads have the
 budget `MaxManifestSteps`, which they overrun by less than two blobs of
 the size cap `MaxManifest` and two reads. Over it, no comparison is
 kept: every manifest is flagged by its rule as not compared, and one
@@ -255,9 +269,11 @@ point and ends it with the number of bytes left out, and it ends a list
 with the number of names left out.
 
 In the links and the collisions, each step is paid for before the work
-it counts, and both stop within their budget. One test counts the bytes
-that were folded against the steps paid for them. The result is the same for any order of the input, also
-when a budget runs out.
+it counts, and both stop within their budget. The tests count the bytes
+that were folded, and the nodes and links that the walk below a changed
+link looked at, against the steps paid for them. Every spelling of a
+name costs the same steps, the first one too. The result is the same
+for any order of the input, also when a budget runs out.
 
 A check without the tip's tree is flagged `unchecked` too, because it
 can't see the links and collisions of the unchanged paths.
@@ -269,7 +285,10 @@ with the limits of a check and with small ones.
 Another fuzz property compares the result with a slow model. The model
 resolves the links of the tree before and after the changes as a
 case-insensitive host does. A path that a rule names and that shows
-another file after the changes must have a flag of that rule.
+another file after the changes must have a flag of that rule. Where
+the rule names what the path resolves to below the first link that
+the path passes through, the `link` flag of a changed link that it
+passes through counts for that rule.
 
 The summary groups flags by rule. A project that often changes its CI
 or agent configuration gets many (X07-git-round-trip).

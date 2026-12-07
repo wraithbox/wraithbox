@@ -3,8 +3,10 @@
 // host-guest socket (S06-12-guest-agent, "`wb-guestd`").
 //
 // It serves Hello, SetTime, MountData, and the project users' calls:
-// EnsureUsers, UnlockUser, KillUser and RemoveUser, Shell
-// (internal/guestd/shell), and InstallTrust (internal/guestd/trust). Exec and the git transport join it later. When the last
+// EnsureUsers, UnlockUser, KillUser and RemoveUser, Shell and the
+// agent's Session (internal/guestd/shell), and InstallTrust
+// (internal/guestd/trust). Exec and the git transport join it later.
+// When the last
 // connection from the host ends, it runs the stop loop
 // (S13-01-process-hardening, "When the link drops").
 package guestd
@@ -12,6 +14,7 @@ package guestd
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/peer"
@@ -77,13 +80,26 @@ func NewServer(own string, log *slog.Logger, opts ...Option) *grpc.Server {
 	return srv
 }
 
+// MaxConcurrentStreams is the most calls wb-guestd serves at once on
+// one connection: the 64 sessions and shells wb-hostd opens in one VM
+// (S06-11-reconnect-and-recovery, "Reconnect"), and 16 for the unary
+// calls next to them. It is per connection: what wb-hostd can make
+// wb-guestd hold also depends on its connections per VM. On one
+// connection, it bounds the streams that can each hold a message of up
+// to SessionStartMaxRecvMsgSize and the decoded message (recvCodec
+// decodes one such message at a time) (S04-08-records-and-bounds, row
+// "RPCs from `wb-guestd`"; SEC13-bounded-resources). A call over it
+// waits in wb-hostd's client until a stream ends.
+const MaxConcurrentStreams = 64 + 16
+
 // serverOptions are the receive caps of wb-guestd's server: the
-// server's own cap and the log of its refusals, and recvCodec's cap per
-// message.
+// server's own cap and the log of its refusals, recvCodec's cap per
+// message, and the cap of concurrent streams.
 func serverOptions(log *slog.Logger) []grpc.ServerOption {
 	capLog := recvCapLog{log: log}
 	return []grpc.ServerOption{
 		grpc.MaxRecvMsgSize(SessionStartMaxRecvMsgSize),
+		grpc.MaxConcurrentStreams(MaxConcurrentStreams),
 		grpc.StatsHandler(capLog),
 		grpc.ChainStreamInterceptor(capLog.logStream),
 		grpc.ForceServerCodecV2(newRecvCodec(log)),
@@ -104,6 +120,12 @@ type service struct {
 	helper    []string
 	shells    *shell.Server
 	trust     trustInstaller
+	// shellConfig changes the shell server's Config before NewServer
+	// makes it. Only tests set it (export_test.go).
+	shellConfig func(*shell.Config)
+	// ackWait is how long Session waits for the ack, AckWait when 0. Only
+	// tests set it.
+	ackWait time.Duration
 }
 
 // Hello reports wb-guestd's build version and the packages it serves.
