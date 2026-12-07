@@ -5556,7 +5556,7 @@
 	},
 	"913": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-guestd: serve the guest.v1 Session RPC for the agent (M4.12a, part 2 of 3)",
 		"summary": "Package M4.12a of docs/implementation-plan.md, part 2 of 3."
 	},
@@ -6168,13 +6168,13 @@
 	},
 	"1015": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "wb-hostd audit writer: a failed write then a failed sync writes a record twice",
 		"summary": "From the security review of #1007 (F1, low, fold), found while testing #983's fail-closed path."
 	},
 	"1016": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Flaky on Windows: TestC02HTTP1WebSocketUpstreamNotReading/guest_closes_true ends with close, not reset",
 		"summary": "TestC02HTTP1WebSocketUpstreamNotReading/guest_closes_true in packages/wraithbox-go/internal/proxyd/http1 failed once on the Windows Go leg of #1014 (which doesn't change that package) and passed on a rerun of the…"
 	},
@@ -6324,7 +6324,7 @@
 	},
 	"1041": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "Risky-path flagger: charge every step of the link walk and the first spelling of a collision, and rank flags once",
 		"summary": "Split from #990, from the round 4 reviews of #966."
 	},
@@ -6462,13 +6462,13 @@
 	},
 	"1064": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "test(proxyd): send until the relay's WebSocket write upstream blocks",
 		"summary": "The proxy test that checks a WebSocket relay resets a stream whose upstream stops reading failed once on Windows."
 	},
 	"1065": {
 		"kind": "pr",
-		"state": "open",
+		"state": "merged",
 		"title": "fix(hostd): a failed write requeues the unsynced audit records as a failed sync does",
 		"summary": "When the host's audit writer failed to write a record while an earlier record was written but not yet synced to disk, the retry treated that earlier record as safely on disk."
 	},
@@ -6495,5 +6495,23 @@
 		"state": "open",
 		"title": "Flaky on Windows: TestDrain/ends_after_100_ms, the drain took 88 ms",
 		"summary": "TestDrain/ends_after_100_ms in packages/wraithbox-go/internal/relay failed once on the Go (windows-2025) leg of #1064, which doesn't change that package."
+	},
+	"1070": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(go): charge the riskpath link walk and every spelling, rank flags once",
+		"summary": "The risky-path flagger now pays for all of its work when it walks the directory below a changed symbolic link."
+	},
+	"1071": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(guestd): serve the guest.v1 Session RPC for the agent",
+		"summary": "The guest service now runs an agent session for the host."
+	},
+	"1072": {
+		"kind": "issue",
+		"state": "open",
+		"title": "Audit writer: leave the failed state only once the failed records are written and synced",
+		"summary": "Follow-up from the security review of #1065 (round 1, F2, rated fold, low)."
 	}
 }

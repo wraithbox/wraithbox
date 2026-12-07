@@ -7,25 +7,27 @@ description: "A campaign on V1-M4-claude-end-to-end, lane mac, running."
 
 ## Summary
 
-Wave 1 took four issues and merged PR1063 and PR1066 into the train: a generic `link` rule for every added, deleted or retargeted link, and the `wb-vmd` start interface's descriptor sweep, which now logs each marked descriptor. PR1064 and PR1065 are approved and green but wait for a security review before they may ride. The waves cost 32.70 dollars by the ledger, and the manager's own session isn't metered.
+Two waves took six issues and merged six pull requests into the train. PR1063 and PR1070 add a generic `link` rule to the riskpath walk and charge every spelling of a link, PR1066 makes the `wb-vmd` start interface log each descriptor it marks, PR1071 serves the `guest.v1` Session RPC for the agent in `wb-guestd`, PR1065 requeues unsynced audit records after a failed write, and PR1064 makes a `wb-proxyd` relay test send until the upstream write blocks. Nothing is open against the train. The waves cost 75.65 dollars by the ledger, and the manager's own session isn't metered.
 
 ## Budget
 
 | Limit | Spent | Of |
 |---|---|---|
-| Hours | 1.7 | 8 |
-| Dollars | $32.70 | $300.00 |
-| Issues | 4 | 40 |
-| Pull requests | 4 | 40 |
+| Hours | 3.3 | 8 |
+| Dollars | $75.65 | $300.00 |
+| Issues | 6 | 40 |
+| Pull requests | 6 | 40 |
 
 ## Pull requests
 
 | Pull request | Closes | Title | Where | Rounds | Specs and contracts | Files |
 |---|---|---|---|---|---|---|
 | PR1063 | I989 | fix(go): flag every added, deleted or retargeted symbolic link | on the train | 1 | S08-09 | 10 |
-| PR1064 | I1016 | test(proxyd): send until the relay's WebSocket write upstream blocks | open | 1 | none | 1 |
-| PR1065 | I1015 | fix(hostd): a failed write requeues the unsynced audit records as a failed sync does | open | 2 | S09-11 | 5 |
+| PR1064 | I1016 | test(proxyd): send until the relay's WebSocket write upstream blocks | on the train | 1 | none | 1 |
+| PR1065 | I1015 | fix(hostd): a failed write requeues the unsynced audit records as a failed sync does | on the train | 2 | S09-11 | 5 |
 | PR1066 | I998 | fix(vmd): refuse inherited descriptors above the slot's highest | on the train | 2 | S04-11 | 14 |
+| PR1070 | I1041 | fix(go): charge the riskpath link walk and every spelling, rank flags once | on the train | 1 | S08-09 | 7 |
+| PR1071 | I913 | feat(guestd): serve the guest.v1 Session RPC for the agent | on the train | 2 | S04-08, S06-08, S06-09 | 15 |
 
 ## Picks and harness changes
 
@@ -42,12 +44,14 @@ To veto a pull request on the train, comment `veto #<pr>` on PR1062.
 - PR1063: a generic `link` rule for every added, deleted or retargeted link, from the Decision comment on I989, replacing the issue's first Done-when bullet.
 - PR1066: `fdchan.CloseOnExecFrom` in `internal/platform` returns the marked descriptors instead of a count on all three OSes, so each one is logged. `netdproc` still logs a count.
 - PR1065: a failed audit write also stops the VMs of the records cut back, stricter than before, as S09-11-audit now says.
+- PR1071: the guest side of a session went into S06-08-projects-and-sessions rather than S06-09-session-lifecycle, which is at 299 of its 300 lines, and S06-09 points to it.
 
 ## Waiting for you
 
-- PR1064 (I1016) and PR1065 (I1015) are approved and green but fail the train merge check: their issues carry `comp:wb-proxyd` and `comp:wb-hostd`, and they had no security review. A later wave can add one, or you can merge them.
 - PR1064 was run once per head on Windows, not with `-count=50`.
 - PR1066 adds about 37 seconds to a cold `swift:test` (the SlotStartTests build).
+- PR1064 security F3: should the raw and pass relay tests in `hangup_unix_test.go` move off `fillUntilStalled`? A possible `wb-proxyd` follow-up.
+- PR1065 security F3: after a failed audit write, records are held only in memory until a retry succeeds, the trade chosen on I1015.
 
 ## Attended queue
 
@@ -55,12 +59,13 @@ Nothing.
 
 ## Health
 
-- First code review approved: 2 of 4 pull requests.
+- First code review approved: 3 of 6 pull requests.
 - Code review rounds per reviewed pull request: 1.5.
-- Follow-ups filed: 3.
+- Follow-ups filed: 4.
 - Flaky tests filed: I1068, I1069.
 - The campaign manager's own session isn't metered. The 5 percent reserve of the dollar limit pays for it.
 
 | Wave | Length | Cost | Issues | Pull requests | Session ended |
 |---|---|---|---|---|---|
 | 1 | 103 min | $32.70 | 4 | 4 | success |
+| 2 | 94 min | $42.95 | 4 | 2 | success |
