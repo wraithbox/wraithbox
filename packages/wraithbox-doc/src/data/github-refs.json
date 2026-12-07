@@ -6006,7 +6006,7 @@
 	},
 	"988": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "S08-09: flag packageManager in package.json and binding.gyp",
 		"summary": "Found by the code review (finding F5) and the security review (finding F9) of #966, round 1, and outside #696's scope: #696 decided the extent of the list of named files in S08-09-risky-changes."
 	},
@@ -6330,7 +6330,7 @@
 	},
 	"1042": {
 		"kind": "issue",
-		"state": "open",
+		"state": "closed",
 		"title": "S15-03-access-rules rule 6: audit each binding/* fetch of wb-proxyd as a 3004 record",
 		"summary": "From the security review of #1033 (finding F6)."
 	},
@@ -6513,5 +6513,23 @@
 		"state": "open",
 		"title": "Audit writer: leave the failed state only once the failed records are written and synced",
 		"summary": "Follow-up from the security review of #1065 (round 1, F2, rated fold, low)."
+	},
+	"1073": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "feat(go): flag packageManager in package.json and binding.gyp",
+		"summary": "wb diff and the session summary now flag two more ways a guest could make the host run code."
+	},
+	"1074": {
+		"kind": "pr",
+		"state": "merged",
+		"title": "fix(proxyd): audit each binding fetch as a 3004 record",
+		"summary": "When the proxy reads a model credential from the secret store to answer a placeholder request, it now tells the host which items it read and how each read went, never the value."
+	},
+	"1075": {
+		"kind": "issue",
+		"state": "open",
+		"title": "CA replies name each store access, so wb-hostd's 3004 records match S15-03-access-rules rule 6",
+		"summary": "From the round-2 security review of #1074 (#1042), finding F7."
 	}
 }
