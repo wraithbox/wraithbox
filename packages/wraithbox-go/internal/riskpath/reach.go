@@ -206,19 +206,22 @@ func (t *linkPart) reach(start spot, link bool) reached {
 	return r
 }
 
-// below adds the links whose target is below node n to r. Each kid it
-// looks at and each link into a kid is paid for before the loop that
-// visits them, the kids that no link points below too, since each
-// changed link at n walks them again (SEC13-bounded-resources;
+// below adds the links whose target is below node n to r. It pays for
+// each kid it looks at, and for each link into a kid, before the loop
+// that looks at them, the kids that no link points below too, since
+// each changed link at n walks them again (SEC13-bounded-resources;
 // S08-09-risky-changes, "Limits").
 func (t *linkPart) below(n *linkNode, r *reached) {
+	if r.tooMany {
+		return
+	}
 	kids := t.sorted(n)
-	t.b.spend(stepsPerName * len(kids))
-	t.c.steps.walked += int64(len(kids))
+	t.pay(stepsPerName * len(kids))
 	for _, c := range kids {
 		if r.tooMany {
 			return
 		}
+		t.c.steps.walked++
 		kid := n.kids[c]
 		if !kid.deep {
 			continue
@@ -227,13 +230,20 @@ func (t *linkPart) below(n *linkNode, r *reached) {
 		for _, e := range kid.into {
 			cost += len(e.key) + stepsPerName
 		}
-		t.b.spend(cost)
-		t.c.steps.walked += int64(len(kid.into))
+		t.pay(cost)
 		for _, e := range kid.into {
+			t.c.steps.walked++
 			r.add(t, alias{at: spot{head: e.key}, onWay: true}, onTheWay, true, e)
 		}
 		t.below(kid, r)
 	}
+}
+
+// pay spends n steps for the walk below a changed link, and counts them
+// in steps.belowPaid once they are spent.
+func (t *linkPart) pay(n int) {
+	t.b.spend(n)
+	t.c.steps.belowPaid += int64(n)
 }
 
 // followed is where a path leads through the tree's links.
