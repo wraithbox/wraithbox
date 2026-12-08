@@ -22,7 +22,7 @@ export default defineConfig({
 		specsIntegration(),
 		starlight({
 			title: 'Wraith Box',
-			description: 'Run coding agents inside isolated VMs: one command, fast, default-deny.',
+			description: 'Wraith Box, archived: a design for running Claude Code in isolated VMs, built with heavy AI assistance, and halted before V1.',
 			// BRAND ASSETS: the masters are the SVGs in design/. The favicons and
 			// apple-touch-icon in public/ are derived from them by
 			// scripts/gen-favicon.mjs (mise run doc:favicon). The header logo
@@ -80,6 +80,9 @@ export default defineConfig({
 				Hero: './src/components/Hero.astro',
 			},
 			sidebar: [
+				// Development stopped on 2026-12-08: the About page, first,
+				// says why and what the project leaves behind.
+				{ slug: 'about', label: 'About' },
 				{
 					label: 'Overview',
 					items: [

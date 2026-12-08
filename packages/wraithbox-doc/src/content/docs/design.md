@@ -5,7 +5,9 @@ description: How Wraith Box isolates Claude Code, in one page.
 
 The authoritative design is in the repository under
 [`docs/spec/`](https://github.com/wraithbox/wraithbox/tree/main/docs/spec).
-This page is a summary.
+This page is a summary of the design as it stood when development
+stopped on 2026-12-08. Much of it was never built: the [About](/about/)
+page says how far the code got.
 
 ## Threat model in one paragraph
 
@@ -78,4 +80,4 @@ to `wb-hostd`, and Ethernet frames to `wb-netd`.
 The requirements and the threat model are in FR00-index, NFR00-index,
 SEC00-index and T00-index. The test cases of each area are in
 C00-index. Open questions are spikes, in X00-index.
-What the first version delivers is in V1-initial.
+V1-initial lists what the first version was to deliver.

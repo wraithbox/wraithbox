@@ -1,12 +1,14 @@
-Thank you for investing your time in contributing to our project!
+# Contributing
 
-Any contributions you make are governed by our [License](LICENSE).
+**Development of Wraith Box stopped on 2026-12-08, and the repository
+is archived.** It doesn't accept issues or pull requests. The
+[About page](https://wraithbox.nl/about/) says why. To continue the
+work, fork the repository: the code is under the [Apache License,
+version 2.0](LICENSE). The maintainer is open to proposals to transfer
+the domain name and the GitHub organization.
 
-Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) to keep our community approachable and respectable.
-
-You could read the [GitHub Docs Contributing Guide](https://github.com/github/docs/blob/main/CONTRIBUTING.md) for general advice on how to contribute.
-
-Since this is a small hobby project, your contribution may not be noticed for a while if we are busy elsewhere. Sorry!
+The rest of this file is the old contribution process, kept as part
+of the record. It still describes how to build and check a fork.
 
 ## Getting set up
 
@@ -30,7 +32,8 @@ mise run vuln     # scan every lockfile for known vulnerabilities
 ```
 
 `ci` is deliberately offline; `audit` and `vuln` both need network, which
-is why they are separate. CI runs all three.
+is why they are separate. CI ran `ci` and `audit` on every pull
+request, and `vuln` once a day.
 
 `ci` includes the prose checks: Vale over Markdown (`mise run
 prose:lint`) and cspell over every file (`mise run prose:spell`).

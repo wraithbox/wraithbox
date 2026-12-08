@@ -1,11 +1,12 @@
 ---
 title: V1 limits
-description: What the first version of Wraith Box doesn't do, and what works instead.
+description: What the first version of Wraith Box was designed to leave out. It never shipped.
 ---
 
-The first version of Wraith Box (V1-initial) leaves some things out.
-This page lists the limits you meet while you use it, and what works
-instead.
+The first version of Wraith Box (V1-initial) was designed to leave some
+things out. Development stopped on 2026-12-08, before V1 shipped (see
+[About](/about/)), so this page records the limits as designed: the
+limits a user would have met, and what would have worked instead.
 
 The first limit shows up as an `xcodebuild` error that doesn't name
 it, so this page is where you learn about it.

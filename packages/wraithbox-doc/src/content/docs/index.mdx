@@ -1,40 +1,48 @@
 ---
 title: Wraith Box
-description: Run Claude Code inside an isolated VM. One command, fast, default-deny.
+description: Wraith Box, archived. A design for running Claude Code in an isolated VM, built with a lot of AI assistance, and halted before V1.
 template: splash
 hero:
   image:
     file: ../../../design/wraith-box-header-medium.jpg
     alt: 'A ghost shut in a glowing glass cage labeled "Network egress filter: active", next to a "Prompt injection prevented" sign, while an engineer with a tablet watches. A banner reads "Wraith Box, the AI sandbox. Secure. Constrained. Controlled."'
-  tagline: Run Claude Code inside an isolated virtual machine. Type wb claude instead of claude; the agent gets native tools, your machine keeps its files, secrets, and network to itself.
+  tagline: Archived on 2026-12-08. Wraith Box was to run Claude Code inside an isolated virtual machine. It stopped before it worked end to end, and stays as a public record of building a security-heavy product with a lot of AI assistance.
   actions:
+    - text: About, and why it stopped
+      link: /about/
+      icon: right-arrow
+      variant: primary
     - text: Design overview
       link: /design/
       icon: right-arrow
-      variant: primary
+      variant: secondary
     - text: View on GitHub
       link: https://github.com/wraithbox/wraithbox
       icon: external
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
 
-> **Status: vibe coded prototype.** AI-generated with relatively little human
-> oversight. Working towards a 0.1. Do not use.
+<Aside type="caution" title="Archived">
+	Development of Wraith Box stopped on 2026-12-08, and the repository is
+	archived. It never worked end to end, and it never had a release. Don't
+	use it. The [About page](/about/) says why it stopped and what it leaves
+	behind: the maintainer's reflections, and Claude's.
+</Aside>
 
-## What it does
+## What it was designed to do
 
 <CardGrid>
 	<Card title="One command" icon="seti:shell">
-		`wb claude` takes exactly the arguments `claude` takes. The first run in a
-		git repository sets the project up; later runs start in seconds from a warm
-		VM.
+		`wb claude` was to take exactly the arguments `claude` takes. The first run
+		in a git repository would set the project up, and later runs would start in
+		seconds from a warm VM.
 	</Card>
 	<Card title="Separate kernel, no host files" icon="seti:lock">
-		Claude Code and its tools run in a guest VM: macOS on Macs first, Linux and
-		Windows guests and hosts later. Nothing from your machine is mounted in;
-		work comes back as a git branch you review and land.
+		Claude Code and its tools run in a guest VM: macOS on Macs first, then Linux
+		and Windows. Nothing from your machine is mounted in, and work comes
+		back as a git branch you review and land.
 	</Card>
 	<Card title="No secrets in the guest" icon="approve-check">
 		Not even the model credential. A host-side proxy strips what the guest sends
@@ -46,6 +54,6 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 	</Card>
 </CardGrid>
 
-Read the [design overview](/design/), the [V1 limits](/limits/) of the
-first version, or the specifications in the repository's `docs/spec/`
-directory.
+Read the [About page](/about/), the [design overview](/design/), the
+[V1 limits](/limits/) the first version was designed with, or the
+specifications in the repository's `docs/spec/` directory.

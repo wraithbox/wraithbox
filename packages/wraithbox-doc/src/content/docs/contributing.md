@@ -1,12 +1,14 @@
 ---
 title: Contributing
-description: Build the docs site and contribute to Wraith Box.
+description: Building the docs site. Wraith Box is archived and doesn't take contributions.
 ---
 
+Development of Wraith Box stopped on 2026-12-08, and the repository is
+archived, so it takes no contributions. The [About page](/about/) says
+why. A fork can build the site as described here.
+
 This site is built with [Astro Starlight](https://starlight.astro.build/) and
-published to GitHub Pages at [wraithbox.nl](https://wraithbox.nl). Contributions are welcome: see
-[CONTRIBUTING.md](https://github.com/wraithbox/wraithbox/blob/main/CONTRIBUTING.md)
-in the repository root.
+published to GitHub Pages at [wraithbox.nl](https://wraithbox.nl).
 
 ## The site
 

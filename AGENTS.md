@@ -2,6 +2,15 @@
 
 > This file (`AGENTS.md`) is the canonical agent configuration. `CLAUDE.md` is a symlink to this file.
 
+> **Development stopped on 2026-12-08, and the repository is archived.**
+> Don't pick up issues, start waves or campaigns, or open pull requests
+> here: the repository is read-only. Why it stopped and what it leaves
+> behind is on the About page (`packages/wraithbox-doc/src/content/docs/about.md`,
+> https://wraithbox.nl/about/) and in R14-retrospective. The rest of
+> this file is kept as the record of how agents worked on Wraith Box.
+> To continue the work, fork the repository under the Apache License,
+> version 2.0.
+
 Wraith Box runs Claude Code inside an isolated VM: `wb claude [args]`.
 Every command goes through `wb`, `gh`-style. All security controls are
 enforced on the host: no host mounts, no secrets in the guest,

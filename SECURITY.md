@@ -2,23 +2,17 @@
 
 ## Project status
 
-Wraith Box is a personal project in its design phase. Nothing works
-yet, there are no releases, and there is no support available.
+Development of Wraith Box stopped on 2026-12-08, before a first
+release, and the repository is archived. It never worked end to end,
+and nobody publishes security updates for it. Do not depend on this
+project, least of all on its security. The [About page](https://wraithbox.nl/about/) says why it
+stopped.
 
-Do not depend on this project, and in particular do not depend on its
-security. There is no mechanism yet for security updates.
-
-The security requirements and threat model the design aims for are in
-[SEC00-index](docs/requirements/SEC00-index.md). A way to get around one of
-its controls (`SEC*`) is a vulnerability, even before the first release.
+The security requirements and threat model the design aimed for are in
+[SEC00-index](docs/requirements/SEC00-index.md).
 
 ## Reporting a vulnerability
 
-Do not open a public issue for a vulnerability.
-
-Please use the "Report a vulnerability" button under the Security tab of
-the GitHub project.
-
-If you cannot use GitHub's vulnerability reporting workflow, please
-contact @lsimons on GitHub and ask for a private channel, without
-including details of the vulnerability.
+Nobody fixes Wraith Box anymore, so there is nothing to report to this
+project. Report a vulnerability in one of its dependencies to that
+dependency's own project.
