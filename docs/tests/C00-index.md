@@ -9,6 +9,11 @@ verifies name it in their `**Tests:**` line. Each page is
 `docs/tests/C<NN>-<slug>.md`. Run `mise run doc:index` to list a new
 one here.
 
+Development stopped on 2026-12-08, before V1 shipped. The status column
+was not maintained. Every page still says Draft, although many of
+its cases exist as tests and fuzz targets. R14-retrospective records
+what was built.
+
 | ID | Description | Status |
 |----|-------------|--------|
 | C01-network-and-dns | Network and DNS | Draft |

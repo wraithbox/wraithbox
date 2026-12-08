@@ -12,4 +12,4 @@ differ from their numbers (`docs/agents/planning.md`).
 
 | ID | Description | Status |
 |----|-------------|--------|
-| V1-initial | Initial version | Draft |
+| V1-initial | Initial version | Halted 2026-12-08, not delivered |

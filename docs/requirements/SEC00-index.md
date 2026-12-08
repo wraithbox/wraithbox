@@ -4,6 +4,10 @@
 ever weakened to make something work (`AGENTS.md`), and each holds
 against the adversary of T00-index.
 
+Development stopped on 2026-12-08, before V1 shipped. The status
+column names the milestone planned to deliver each requirement, so it
+records the plan. R14-retrospective records what was built.
+
 | ID | Description | Status |
 |----|-------------|--------|
 | SEC01-separate-kernel | Separate kernel | V1-M2-walking-skeleton |

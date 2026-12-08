@@ -3,6 +3,10 @@
 **Purpose:** What Wraith Box must do for the user. The problem these
 answer is in S03-requirements.
 
+Development stopped on 2026-12-08, before V1 shipped. The status
+column names the milestone planned to deliver each requirement, so it
+records the plan. R14-retrospective records what was built.
+
 | ID | Description | Status |
 |----|-------------|--------|
 | FR01-drop-in | Drop-in for claude | V1-M4-claude-end-to-end |

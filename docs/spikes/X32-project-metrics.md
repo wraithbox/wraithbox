@@ -100,4 +100,4 @@ V1's exit criteria, and it leaves those to the maintainer. I544
 proposes the harness changes: an agent file, a `mise` task and a
 time-log format.
 
-**Status:** Answered 2026-11-02: yes, with conditions. Repeat it at each milestone close through I544, using `cost-state` for cost and a time log to calibrate the human model
+**Status:** Answered 2026-11-02: yes, with conditions. Repeat it at each milestone close through I544, using `cost-state` for cost and a time log to calibrate the human model. Never repeated: no milestone closed after V1-M2 on 2026-10-31, and I544 was still open when development stopped on 2026-12-08

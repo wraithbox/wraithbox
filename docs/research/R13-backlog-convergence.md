@@ -836,4 +836,4 @@ All in V1-M9-harness, under I1080, filed once the maintainer agrees.
 - `campaign: report r, the planned share, and the open planned items`
   (recommendation 7).
 
-**Status:** Measured 2026-12-07 over 643 issues, 437 pull requests, and campaigns I604 to I1018, at `191b826d`. Each closed work issue brings about 0.84 new ones, so V1's open work takes about 40 weeks at today's rates. Recommends one intake test for follow-ups, a written zero-defects rule, a severity floor for filing, converging reviews, a one-off prune, and a capped hardening harvest, for 7 to 13 weeks.
+**Status:** Measured 2026-12-07 over 643 issues, 437 pull requests, and campaigns I604 to I1018, at `191b826d`. Each closed work issue brings about 0.84 new ones, so V1's open work takes about 40 weeks at today's rates. Recommends one intake test for follow-ups, a written zero-defects rule, a severity floor for filing, converging reviews, a one-off prune, and a capped hardening harvest, for 7 to 13 weeks. Development stopped on 2026-12-08 before the recommendations were decided or applied (B1080-backlog-convergence, R14-retrospective).

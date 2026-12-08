@@ -302,4 +302,4 @@ allowlist, OAuth requests forwarded without a token when the token
 request fails (iron-proxy's default), request bodies in the audit
 log, a CA key in a file, and an LLM judge as a control.
 
-**Status:** Read 2026-10-23, re-review after V1 (no issue yet)
+**Status:** Read 2026-10-23. V1 never shipped, so no re-review

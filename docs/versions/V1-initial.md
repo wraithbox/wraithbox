@@ -63,25 +63,28 @@ package that ships it. V1-M6-release-gate keeps the profiles of
   decided, and specs updated. The specs meet the size limits of
   S01-spec-based-development ("Size and structure"), so the maintainer
   can review them. Covers no requirement by itself. It makes the rest
-  possible to plan. Closed on 2026-10-16.
+  possible to plan. Closed on 2026-10-16, with 67 of 67 issues.
 - **V1-M2-walking-skeleton: Walking skeleton.** `wb-vmd` boots a fixture VM bundle
   in its confined process, `wb-guestd` answers over vsock, a data disk
   made on the host holds the homes, and `wb shell` opens a PTY as a
   project user, with its output through the terminal filter. The
   guest has no network device yet. Covers SEC01-separate-kernel,
   SEC02-no-host-fs-share, SEC08-proj-isolation (users),
-  SEC15-no-guest-disk-mount (data disk), FR02-any-repo.
+  SEC15-no-guest-disk-mount (data disk), FR02-any-repo. Closed on
+  2026-10-31, with 64 of 64 issues.
 - **V1-M3-network-floor: The network floor.** `wb-netd` and `wb-proxyd` in inspect
   mode with a static policy, the audit log, and the conformance cases
   for egress. Covers SEC05-default-deny, SEC10-audit,
-  SEC11-root-gains-nothing, FR08-no-proxy-config.
+  SEC11-root-gains-nothing, FR08-no-proxy-config. Open at the halt,
+  with 94 of 106 issues closed.
 - **V1-M7-image-build: Image build.** `wb image build` downloads the restore image
   and the Command Line Tools, installs and provisions a VM over the
   build network, installs the minimal base layer, and installs Claude
   Code in its own top layer. It rotates `wbadmin`, then scans and seals the image.
   The build network is a minimal `wb-netd` for the build VM: DHCP, ARP
   and the one connection to the guest's port 22, with no egress.
-  Covers SEC04-no-guest-secrets (image seal).
+  Covers SEC04-no-guest-secrets (image seal). Open at the halt, with
+  44 of 90 issues closed.
 - **V1-M4-claude-end-to-end: `wb claude` end to end.** Git round trip with carry-in,
   landing and flagging, the model credential, the terminal records and
   the session summary, `wb diff` and `wb land`, on a sealed image. A
@@ -89,12 +92,14 @@ package that ships it. V1-M6-release-gate keeps the profiles of
   system disk with no image record, such as a fixture bundle, is
   refused sessions (maintainer, 2026-11-10). Covers FR01-drop-in to FR05-parallel-sessions,
   FR13-claude-state, SEC03-no-host-exec, SEC04-no-guest-secrets, SEC06-repo-writes.
+  Open at the halt, with 32 of 78 issues closed.
 - **V1-M10-named-images: Named images.** Named derived images build
   from their recipes on a clone of the base, through the build policy,
   with Homebrew from the built-in recipe. `wb image shell` works out a
   recipe, and the Xcode variant builds from the host's Xcode. Covers
   FR06-native-tools. Added on 2026-11-30, so that the image build
-  holds only what `wb claude` needs.
+  holds only what `wb claude` needs. Not started at the halt, with 0
+  of 11 issues closed.
 - **V1-M8-hardening: Hardening.** The hardening follow-ups named while
   the earlier milestones were built are closed, or moved to
   V1-M6-release-gate or `post-V1` with a reason. Mutation testing and
@@ -102,18 +107,21 @@ package that ships it. V1-M6-release-gate keeps the profiles of
   Defects never go here (`docs/agents/planning.md`, "Defect or
   hardening"). Covers no requirement by itself. It strengthens the
   controls the earlier milestones cover. Added on 2026-11-11, so that
-  hardening doesn't hold up the milestone that found it.
+  hardening doesn't hold up the milestone that found it. Not started
+  at the halt, with 0 of 10 issues closed.
 - **V1-M5-approvals: Approvals and policy.** Approvals with notifications and
   `wb approve`, learn mode, credential bindings, the dependency gate,
   `wb trust` with the boundary check, `wb policy explain`, and the
   toolchain reconcile. Covers FR07-toolchain-manifest,
   FR09-approve-unknown, FR10-learn-mode, FR15-inspect, SEC07-dep-gate,
   SEC09-host-policy, SEC14-no-fake-approvals, NFR06-explained-refusals.
+  Not started at the halt, with 0 of 7 issues closed.
 - **V1-M6-release-gate: Release gate.** The Seatbelt profiles of `wb-hostd` and
   the sessions, confinement self-checks, warm start and suspend, the
   full conformance suite and benchmarks, packaging and upgrades. Covers SEC12-least-privilege, SEC13-bounded-resources,
   NFR03-footprint. The benchmarks also measure NFR01-startup and
   NFR02-fs-speed, which are goals and don't pass or fail the gate.
+  Not started at the halt, with 0 of 25 issues closed.
 - **V1-M9-harness: Harness, CI, and build tooling.** This milestone
   holds changes to the agent harness (`AGENTS.md`, `.claude/`,
   `docs/agents/`), to the CI workflows and `mise` tasks, and to the
@@ -131,4 +139,4 @@ FR14-ephemeral, FR17-same-everywhere, the 1Password backend
 (S15-02-secret-store), and the other host and guest platforms. The
 issues for them are in the GitHub milestone `post-V1`.
 
-**Status:** Draft
+**Status:** Halted 2026-12-08, not delivered

@@ -329,4 +329,4 @@ whole forge, a shared kernel as the boundary, a raw terminal with
 clipboard writes, an `env` secret backend, and agent-to-agent
 messages.
 
-**Status:** Read 2026-10-25, re-review after V1 (I240)
+**Status:** Read 2026-10-25. V1 never shipped, so no re-review (I240 is still open in post-V1)

@@ -582,4 +582,4 @@ agents. X32-project-metrics reports whether to repeat them.
    proposes, with the maintainer's time log to calibrate the human
    model.
 
-**Status:** Measured 2026-11-02 over 2026-10-03 to 2026-11-01 at `6138336c`. V1 is about 28% implemented, the median forecast is January 2027 at the current attention, and quality is good to spec and unmeasured in use
+**Status:** Measured 2026-11-02 over 2026-10-03 to 2026-11-01 at `6138336c`. V1 is about 28% implemented, the median forecast is January 2027 at the current attention, and quality is good to spec and unmeasured in use. Superseded: R13-backlog-convergence forecast mid-September 2027 at the rates of 2026-12-07, and development stopped on 2026-12-08 (R14-retrospective)
