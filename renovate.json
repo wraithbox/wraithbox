@@ -1,6 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Renovate policy for wraithbox/wraithbox; see docs/spec/S02-toolchain/S02-03-dependency-updates.md. Run by .github/workflows/renovate.yml.",
+  "description": "Renovate policy for wraithbox/wraithbox; see docs/spec/S02-toolchain/S02-03-dependency-updates.md. Run by .github/workflows/renovate.yml. Disabled since development stopped on 2026-12-08 (R14-retrospective).",
+  "enabled": false,
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests",

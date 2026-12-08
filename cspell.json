@@ -42,7 +42,11 @@
     // gitleaks' rule file, vendored byte for byte at a pinned commit
     // (S10-01-libraries, "Secret scanner rules"). Its descriptions and
     // patterns are upstream's, and a test fails on any edit to it.
-    "packages/wraithbox-go/internal/secretscan/rules/gitleaks.toml"
+    "packages/wraithbox-go/internal/secretscan/rules/gitleaks.toml",
+    // The GitHub state when development stopped, written by
+    // `scripts/archive.sh snapshot`: issue and pull request text quoted
+    // as it was, not prose anyone reviews here (R14-retrospective).
+    "archive"
   ],
   // A percent-escape and the letters glued to it, as in the path tests'
   // `/%67raphql` and `wget%2Fcurl`, are no word.
