@@ -1,0 +1,223 @@
+number	kind	milestone	labels	title
+10	issue	post-V1	spike, area:swift, comp:wb-netd, comp:wb-guestd	X14-flow-attribution: Guest flow attribution
+11	issue	post-V1	spike, area:swift, comp:wb-guestd	X15-endpoint-security: Endpoint Security entitlement
+12	issue	post-V1	spike, area:go, comp:wb-vmd, comp:platform	X16-openshell-linux: OpenShell for Linux guests
+24	issue	post-V1	spike, area:go, comp:wb-vmd, comp:platform	X10-linux-hypervisor: Linux VMM and packet transport
+25	issue	post-V1	spike, area:go, comp:wb-vmd, comp:platform	X11-windows-host: Windows host through HCS
+26	issue	post-V1	spike, area:go, comp:wb, comp:platform	X12-wsl-channel: WSL client channel
+27	issue	post-V1	spike, area:swift, comp:wb-vmd	X13-windows-guests: Windows guests on a macOS host
+86	issue	post-V1	enhancement, area:swift, comp:wb-guestd	Cold boot to wb-guestd takes about 11 s, above the NFR01-startup ceiling
+90	issue	V1-M6-release-gate	chore, ready-for-agent, area:spec, area:ci, comp:wb-guestd	Manifest and review for the copied agent-safehouse Seatbelt modules
+91	issue	post-V1	enhancement, area:spec, comp:platform	Windows build of openshell-prover for the wb trust boundary check
+97	issue	post-V1	spike, area:swift, comp:wb-vmd	npm ci in a macOS guest runs at 71% of host speed with every disk setting
+118	issue	V1-M6-release-gate	ready-for-agent, area:swift, comp:wb-vmd, needs-host	wb-vmd sandbox profile under the hardened runtime and a Developer ID signature
+128	issue	V1-M4-claude-end-to-end	documentation, ready-for-agent, area:spec, comp:wb-hostd	S06-vm-lifecycle: Claude Code state of a work-placed project in an --isolated session
+131	issue	post-V1	enhancement, area:spec, comp:wb-proxyd	S07-egress-gateway: host-held client certificate bindings
+137	issue	V1-M4-claude-end-to-end	ready-for-agent, area:spec, comp:wb, comp:wb-hostd	wb land lands the tip wb diff showed, not whatever the session branch points at
+148	issue	V1-M6-release-gate	documentation, ready-for-agent, area:spec, comp:wb-hostd, comp:wb-proxyd, needs-vm	Measure or justify the unmeasured session and stream limits from #46 and #47
+151	issue	post-V1	enhancement, area:spec	S15-least-privilege: 1Password as a secret store backend
+158	issue	post-V1	area:spec, comp:wb-vmd, needs-vm	S15-least-privilege: developer break-glass through recoveryOS with a disabled wbadmin
+175	issue	V1-M6-release-gate	chore, ready-for-agent, area:spec, comp:wb-hostd, needs-vm	Measure the audit budget defaults (events per minute, bytes per day) against real sessions
+176	issue	post-V1	enhancement, area:go, comp:platform	End per-run programs with wb-hostd on hosts without wb-launcher (Linux, Windows)
+180	issue	V1-M10-named-images	chore, ready-for-agent, area:go, area:spec, comp:wb-guestd, needs-vm	X20-shared-homebrew: verify the untested toolchain prefix conditions in a guest
+189	issue	post-V1	documentation, area:spec, comp:wb-hostd	S09-policy-credentials-audit: warn on ASCII look-alike names in approvals
+190	issue	post-V1	enhancement, area:spec, comp:wb-hostd, comp:platform	wb-hostd write rule for landing.git without export.git on Linux and Windows
+193	issue	V1-M5-approvals	enhancement, ready-for-agent, area:spec, comp:wb-proxyd	Go branch and commit queries (go get foo@master, @<sha>) under the dependency gate's path forms
+195	issue	post-V1	enhancement, area:spec, comp:wb-guestd	macOS app tests need a console session: decide the isolated-VM fallback
+196	issue	V1-M6-release-gate	enhancement, ready-for-agent, area:spec, comp:wb-guestd, needs-vm	Simulators leave the session: per-user launchd domain and the Seatbelt profile
+213	issue	post-V1	area:spec, comp:wb-guestd	Attended guest setup: let the maintainer confirm CA trust in the guest UI
+232	issue	post-V1	documentation, area:spec, comp:wb-guestd	S06-vm-lifecycle: move a project's home between VM data disks on wb project place
+240	issue	post-V1	documentation, area:doc	Re-review the research notes on related projects after V1 and fold their recommendations into post-V1 plans
+253	issue	V1-M4-claude-end-to-end	ready-for-human, spike, area:go, comp:wb-proxyd	X01-model-credential: API key mode end to end via the proxy
+257	issue	post-V1	enhancement, area:spec, comp:wb-proxyd	Host-side browser login for the model credential (after V1)
+263	issue	post-V1	enhancement, area:spec	S17-install-and-upgrade: build an image from a local restore image file
+264	issue	post-V1	enhancement, area:spec, comp:wb	S17-install-and-upgrade: wb setup --remove --purge
+313	issue	V1-M9-harness	enhancement, priority: low, ready-for-agent, area:doc, area:ci	docs: regression test that a content error fails doc:check plus doc:build and doc:build alone
+318	issue	V1-M6-release-gate	enhancement, priority: medium, ready-for-agent, area:swift, comp:wb-vmd, needs-vm	M6.2: wb-vmd graphics and input device ablation on the release gate
+332	issue	V1-M6-release-gate	bug, priority: medium, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: a stale state.db backup is kept across a downgrade, so a restore can repeat VM generations
+333	issue	V1-M9-harness	chore, priority: low, ready-for-agent, area:go, area:ci	go:fuzz: the default fuzz minimize time can use up each target's 10 s budget
+349	issue	V1-M6-release-gate	bug, priority: low, ready-for-agent, area:swift, area:spec, comp:wb-vmd	wb-vmd: log an early hangup in the host version exchange as peer-version-timeout
+364	issue	V1-M6-release-gate	bug, priority: low, ready-for-agent, area:go, comp:wb, comp:wb-hostd	wb-hostd, wb: three refusal messages that misname what happened (#352 review folds)
+370	issue	V1-M6-release-gate	enhancement, priority: medium, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-launcher: own wb-diskfmt's process group kill once it starts the shim
+378	issue	post-V1	enhancement, area:go, area:spec, comp:wb, comp:platform	wb: revisit the UTF-8 charset refusal for pipes, files and unset locales
+414	issue	V1-M4-claude-end-to-end	bug, priority: medium, ready-for-human, area:swift, comp:wb-vmd, needs-vm	wb vm stop: the guest ignores the requested stop, so every stop waits out the 30 s timeout
+418	issue	V1-M6-release-gate	documentation, priority: low, ready-for-agent, area:spec	S04-08-records-and-bounds: point to the input-from-wb bounds in S04-00-architecture
+420	issue	V1-M6-release-gate	enhancement, priority: medium, ready-for-agent, area:go, comp:wb-guestd, needs-vm	wb-guestd: run the data mount's in-guest C09 checks in a real guest
+424	issue	V1-M7-image-build	bug, priority: medium, ready-for-agent, area:go, area:spec, comp:wb-guestd, needs-vm, needs-host	fix(conformance): datamount setuid probe and remount restore on a real guest
+425	issue	V1-M6-release-gate	chore, priority: low, ready-for-agent, area:spec, comp:wb-guestd, needs-vm, needs-host	X08-data-disk follow-up: check the host-made volume stays unencrypted on a macOS 27.2 guest
+427	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: refuse wb project rm while a session or returned work exists
+429	issue	V1-M8-hardening	enhancement, priority: low, ready-for-agent, area:go, area:spec, comp:wb-hostd, needs-vm, needs-host	wb-diskfmt: keep Spotlight off the data volume with .metadata_never_index
+436	issue	V1-M9-harness	chore, priority: low, ready-for-agent, area:go, area:ci, needs-vm, needs-host	chore: replace deprecated hdiutil attach with diskutil image attach in app-bundle.sh and the VM test helper
+437	issue	V1-M6-release-gate	enhancement, ready-for-human, area:spec, comp:wb-guestd	Guest diagnostics: read a guest's own logs from the host without mounting its disk
+438	issue	V1-M6-release-gate	bug, priority: medium, ready-for-agent, area:go, area:spec, area:ci, comp:wb-hostd, needs-host	wb-hostd keeps running from a replaced bundle: bundle-replaced isn't built, and a same-version replace goes unnoticed
+445	issue	V1-M5-approvals	documentation, priority: medium, ready-for-agent, area:spec, comp:wb-hostd	S07-17/S09-09: approvals can't add the GraphQL or OAuth token paths locked in S09-02
+475	issue	V1-M6-release-gate	documentation, priority: low, ready-for-agent, area:doc, area:spec, comp:wb-guestd	Guest sessions: nohup fails with "can't detach from console"
+478	issue	V1-M6-release-gate	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:platform	wb-launcher: the fixed program table, the request channel, exit reports and the wb-diskfmt kill
+479	issue	V1-M6-release-gate	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, needs-vm	wb-hostd starts wb-launcher, and wb-vmd through it
+480	issue	V1-M6-release-gate	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd daemon supervision: control channels, restarts with backoff, giving up, and process health
+487	issue	V1-M6-release-gate	enhancement, ready-for-agent, area:go, area:spec, comp:wb-netd	wb-netd: DNS over TCP on the gateway, with its connection cap and the close on a full hold table
+490	issue	V1-M5-approvals	enhancement, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: compute each VM's effective policy at session start and end, with modes, limits and conflicts over the union
+499	issue	V1-M6-release-gate	enhancement, ready-for-agent, area:go, area:spec, comp:wb-proxyd	wb-proxyd: HTTP/2 on inspected TLS streams, with the same request form, caps and steps as HTTP/1.1
+502	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-proxyd	wb-proxyd: filter GraphQL operations on built-in hosts, refusing every mutation while the allowlist is empty
+513	issue	V1-M3-network-floor	enhancement, ready-for-agent, area:go, area:spec, comp:wb-netd, comp:wb-proxyd, needs-vm, needs-host	Egress in a VM: the network floor's conformance cases with wb-netd and wb-proxyd, on a team-signed build
+514	issue	V1-M5-approvals	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	wb cred: record each store access through wb-hostd before and after the helper runs
+544	issue	V1-M9-harness	enhancement, priority: medium, ready-for-agent, area:agents	Repeatable project metrics: mise task, metrics-gatherer agent and a time log
+548	issue	V1-M8-hardening	enhancement, ready-for-agent, area:go, comp:wb-netd, comp:wb-proxyd	Mutation testing and deeper fuzz corpora for the wb-netd and wb-proxyd parsers
+557	issue	V1-M8-hardening	enhancement, ready-for-agent, area:go, comp:wb	gitremote: use the shared dnsname rule instead of its own host name check
+560	issue	V1-M5-approvals	enhancement, priority: medium, ready-for-agent, area:go, area:spec, comp:wb-proxyd	policy: cover raw.githubusercontent.com under the GitHub kind?
+567	issue	V1-M4-claude-end-to-end	documentation, ready-for-agent, area:spec, comp:wb-proxyd	Inject a remote host's git credential only on recognized transport paths (M4.10)
+568	issue	V1-M5-approvals	enhancement, priority: medium, ready-for-agent, area:go, area:spec, comp:wb-proxyd	Remote repositories with a one-segment path are refused by wb-proxyd
+615	issue	V1-M7-image-build	bug, priority: high, ready-for-agent, area:go, area:spec, comp:wb-guestd, needs-vm	Guest kernel panic found in X31-admin-channel: narrow it down and gate the conformance cases
+617	issue	post-V1	bug, area:go, comp:wb	Project resolution on Windows: junctions inside .git pass the link walk
+643	issue	V1-M9-harness	dependencies, chore	Dependency Dashboard
+652	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: the Claude Code release download: the channel and release runs, the files in downloads, and exit before check
+653	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-download and wb-hostd: the Command Line Tools entry
+658	issue	V1-M6-release-gate	enhancement, ready-for-agent, area:go, area:swift, area:spec, comp:wb-hostd, comp:wb-vmd, needs-vm, needs-host	wb-hostd: accept only restore images whose SHA-256 is on the release's pinned list (B618 option B)
+668	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd, needs-vm	Image build: install wb-guestroot and its LaunchDaemon from the guest tools disk
+669	issue	V1-M6-release-gate	enhancement, ready-for-agent, area:go, area:spec, area:ci, comp:wb-guestd, needs-vm	Image build: terminfo for Ghostty, kitty, WezTerm, Alacritty and foot from ncurses, and TERMINFO_DIRS for project users
+671	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd, needs-vm	Image build: the sealing scan's secret scan, with the secret scanner over the guest's files
+672	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd	Base layer: install the host-fetched Command Line Tools, create the toolchain user and its prefix, and write the guest's npm configuration
+673	issue	V1-M10-named-images	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd	wb-guestd: run Homebrew as the toolchain user, write the formula data snapshot, and install a formula closure from bottles
+674	issue	V1-M10-named-images	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	Named images from recipes: recipe loader, the derived build on a clone of the base, provenance, and wb image build <name>
+675	issue	V1-M10-named-images	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd, needs-vm, needs-host	Base layer and a named image in a VM: Command Line Tools, the toolchain prefix, and a recipe build through the build policy
+681	issue	V1-M10-named-images	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-diskfmt-xcode: check the host's Xcode and runtimes and build the read-only Xcode disk
+682	issue	V1-M10-named-images	enhancement, ready-for-agent, area:go, area:swift, area:spec, comp:wb-vmd	wb-vmd: the Xcode flag, attaching xcode.img read-only in the layer slot only
+683	issue	V1-M10-named-images	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd	The Xcode step: install-xcode in the guest, the step in the named image build, and its records in the layer-only decision
+684	issue	V1-M10-named-images	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd, needs-vm, needs-host	Xcode image on the maintainer's Mac: build a named image with the host's Xcode and a runtime, and check it in a session
+686	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:platform	wb-git: the shim, its launcher entries, its repository profiles and the GIT_ALLOC_LIMIT probe
+687	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the export lock and its contract, the landing repository, and the landing lock
+688	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	wb: the export.git writer, its layout check, the export update at session start, and the project settings file
+689	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	Git transport, host side: the guest request contract, the request checks and upload-pack from export.git
+690	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd, comp:platform	Git transport, guest side: git-remote-wb, wb-guestd's request socket with UID attribution, and the relay
+691	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd, needs-vm	Guest git: the project clone, the cleaned remotes and their withheld-URL records, git's fsync settings, and the transport in a VM
+692	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: the push command-list filter, with its caps and fuzz properties
+693	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the push path into landing.git, with receive-pack's settings, the size cap, bounds, standard error and the cleanup after a failed push
+694	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: the pack scanner, with its fuzz target and a differential test against index-pack
+695	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	The pre-receive check, the bundled hooks directory, and the scanner and check in the push path
+697	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	wb diff and wb land: the landing checks, the checked fetch, the scratch repository, and the returned-work record in wb-hostd
+698	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd, needs-vm	wb discard: end a lost session, delete its landing refs, remove its guest worktree, and clean landing.git
+700	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd sessions: link drops, the reconnect list and its answers, the pause limit, deadlines, lost sessions and recovery
+701	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	wb sessions and wb status: the session list, the host process health table, and the processes-left notice
+702	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd	wb-guestd sessions: reports kept on the data disk, the recorded POSIX session, the reconnect list, attach, finish and end
+703	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd	wb-guestd sessions: the worktree per session, the history link, the WIP commit and push, and a fresh home for --isolated
+704	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd, needs-vm, needs-host	Sessions in a VM: the C09 session lifecycle cases with wb-hostd and wb-guestd, and the launchd domain check
+705	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	Carry-in on the host: wb collects and scans the uncommitted changes, and wb-hostd carries them to the guest
+706	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd, needs-vm, needs-host	Carry-in in the guest: wb-guestd applies the changes to the new worktree as the project user, with the VM run
+707	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:platform	~/.claude carry-in on the host: wb reads the allowlist, follows the link rules, filters, caps and scans the user's Claude Code configuration
+708	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd, needs-vm, needs-host	~/.claude carry-in in the guest: wb-guestd writes the copy as the project user, replaces and removes entries, with the VM run
+711	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	Terminal filter records: wb reports links and drop counts, wb-hostd checks them, keeps them with the session and writes the findings and end records once
+712	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	The session summary: returned work, flags, skipped paths and daemon downtime at exit and in wb sessions
+714	issue	V1-M4-claude-end-to-end	enhancement, priority: high, ready-for-agent, area:go, area:spec, comp:wb-proxyd, comp:wb-guestd, needs-vm, needs-host	The first prompt: wb claude answers in a VM from a sealed image with a real long-lived token, the C06 cases that need one, and what Claude Code flushes
+715	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-guestd, needs-vm, needs-host	Claude Code across session worktrees and C06 end to end on a sealed image: --continue, --resume, the trust prompt, job control, and both passes of the event log check
+716	issue	V1-M4-claude-end-to-end	chore, ready-for-human, area:ci, needs-host	Host setup H4: the wbtest account with a model token
+717	issue	V1-M5-approvals	chore, ready-for-human, area:ci, needs-host	Host setup H5: allow notifications for Wraith Box.app on the maintainer's Mac
+737	issue	V1-M8-hardening	enhancement, priority: medium, ready-for-agent, area:go, area:spec, comp:wb-proxyd	httppolicy: repoKey trims request-derived repository paths like policy input
+760	issue	V1-M9-harness	chore, priority: medium, ready-for-agent, area:ci, area:agents	Prose checks: cspell in every worktree, report pages checked before the train, Vale on changed files, and a batch prose pass
+763	issue	V1-M9-harness	chore, priority: high, ready-for-agent, area:ci	ci: find a way to ignore single govulncheck advisories, and fail on findings again
+770	issue	V1-M8-hardening	chore, priority: medium, ready-for-human, area:go, area:spec	ON HOLD policyfile: move go.yaml.in/yaml from v3 to v4, and refuse the node kinds v4 adds
+772	pull request			ON HOLD fix(go): move the policy file parser to go.yaml.in/yaml/v4
+774	issue	V1-M9-harness	bug, priority: low, ready-for-agent, area:doc	Docs site: remark-refs reads the PKCE method S256 in X01 as a spec ID
+786	issue	V1-M9-harness	enhancement, priority: low, ready-for-agent, area:go, area:ci, comp:platform	fuzzsmoke: kill the whole process tree of a target at its deadline, so a hung fuzz worker doesn't outlive the run
+805	issue	V1-M3-network-floor	enhancement, priority: medium, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: write the hand-off decisions of S07-20 to the audit log
+811	issue	V1-M6-release-gate	enhancement, priority: medium, ready-for-agent, area:go, comp:wb-hostd, needs-vm	Build the admin path on the host: the admin service, the mark and wb vm admin
+830	issue	V1-M9-harness	enhancement, priority: high, ready-for-agent, area:agents	Harness: lessons from campaign 792 (train CI after report pushes, fewer maintainer holds, no reviews of unwritten code)
+836	issue	V1-M9-harness	chore, priority: low, ready-for-agent, area:go, area:ci	mise: measure whether go:cross can drop its wait_for on go:lint now that golangci-lint runs in parallel
+840	issue	V1-M9-harness	chore, priority: medium, ready-for-agent, area:ci	CI: a failed scheduled run (fuzz.yml, vuln.yml) opens or updates an issue
+843	issue	V1-M9-harness	chore, priority: medium, ready-for-agent, area:ci	CI: a schedule for the online zizmor audit, and verdict reading the vuln job's skip (#839 review F4, F7)
+861	issue	V1-M10-named-images	chore, priority: medium, ready-for-agent, area:spec, comp:wb-guestd, needs-vm	Measure the paths macOS writes on a recipe VM's boot, for the seal comparison
+862	issue	V1-M10-named-images	enhancement, priority: medium, ready-for-agent, area:go, comp:wb-netd, comp:wb-proxyd	Egress contract: the recipe VM's wb-netd and wb-proxyd path with the build policy
+863	issue	V1-M10-named-images	enhancement, priority: low, ready-for-agent, area:go, comp:wb	wb image shell: an unsealable shell in the recipe VM for working out a recipe
+866	issue	V1-M6-release-gate	enhancement, priority: medium, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-netd	wb-netd: send the build VM's events to the audit log
+880	issue	V1-M8-hardening	documentation, priority: medium, ready-for-agent, comp:wb-proxyd, area:research	Research: which hosts we use read a method override, a path override or a folded field name
+881	issue	V1-M9-harness	chore, priority: medium, ready-for-agent, area:agents	Harness: a request-form refusal in wb-proxyd needs evidence from a host we use
+883	issue	V1-M9-harness	chore, priority: medium, ready-for-agent, area:agents	Harness: split /land-campaign off /campaign, with a review of "What needs you" before the merge
+889	issue	V1-M3-network-floor	enhancement, ready-for-agent, area:go, area:spec, comp:wb-proxyd	wb-proxyd: assemble the per-stream pipeline with the request steps, Admit() and audit records (M3.12c, part 2 of 6)
+890	issue	V1-M3-network-floor	enhancement, ready-for-agent, area:go, area:spec, comp:wb-proxyd	wb-proxyd: a VM's end: close, wait for and cancel handlers, answer with the last event sequence (M3.12c, part 3 of 6)
+891	issue	V1-M3-network-floor	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: start wb-proxyd, give each VM start a hand-off socket, stop every VM when it exits (M3.12c, part 4 of 6)
+892	issue	V1-M3-network-floor	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: a VM stop ends its hand-off socket in wb-proxyd and reads its events up to the answer (M3.12c, part 5 of 6)
+893	issue	V1-M3-network-floor	enhancement, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: run the CA keeper: boot order at VM start, ProxydStarted, rotation tick and host wake (M3.12c, part 6 of 6)
+895	issue	V1-M4-claude-end-to-end	enhancement, ready-for-agent, area:go, area:spec, comp:wb-proxyd	wb-proxyd: refuse credential parameters in query strings and bodies on git hosting hosts (M3.6d, part 2 of 2)
+896	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the generic wb-download runner: record checks, audit and free space (IMG.1b, part 1 of 2)
+898	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: take the sealed image with identity checks, and the no-follow bundle deleter (IMG.2b, part 1 of 3)
+899	issue	V1-M4-claude-end-to-end	enhancement, priority: high, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: keep each VM's placeholder set and put the newest in the session's environment (M4.10a, part 2 of 3)
+900	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the receiver of the build VM's BuildSocket (IMG.3b, part 1 of 2)
+902	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-build-ssh: the build's one SSH session, its profile, deadlines and password-free log (IMG.3b, part 2 of 2)
+903	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:swift, area:spec, comp:wb-hostd, comp:wb-vmd	Build slot network device, build MAC address and build-mode wb-netd start (IMG.3c, part 1 of 3)
+904	issue	V1-M4-claude-end-to-end	enhancement, priority: high, ready-for-agent, area:go, area:spec, comp:wb-proxyd	wb-proxyd: the placeholder scanner (M4.10b, part 1 of 4)
+905	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the restore image download: partial file, resume, SHA-1, floor and rollback (IMG.1b, part 2 of 2)
+906	issue	V1-M4-claude-end-to-end	enhancement, priority: high, ready-for-agent, area:go, area:spec, comp:wb-proxyd	wb-proxyd: refuse placeholders outside their binding in request heads and bodies (M4.10b, part 2 of 4)
+907	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: build and image IDs and image records in state.db (IMG.2b, part 2 of 3)
+908	issue	V1-M4-claude-end-to-end	enhancement, priority: high, ready-for-agent, area:go, area:spec, comp:wb-proxyd	wb-proxyd: inject the model credential on the model API's paths (M4.10b, part 3 of 4)
+909	issue	V1-M4-claude-end-to-end	enhancement, priority: high, ready-for-agent, area:go, area:spec, comp:wb-proxyd	wb-proxyd: inject git credentials only on transport paths of project remotes (M4.10b, part 4 of 4)
+910	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the image build step runner and the wb-vmd-install start (IMG.2b, part 3 of 3)
+912	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	wb image build: the command, the ImageService contract and its wb-hostd service (IMG.2d, part 1 of 2)
+915	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd, needs-vm, needs-host	wb image build: the build on a VM through the install (IMG.2d, part 2 of 2)
+916	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the provisioning boot step of the image build (IMG.3c, part 2 of 3)
+917	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, needs-vm, needs-host	Image build: the provisioning boot and SSH session on a VM (IMG.3c, part 3 of 3)
+918	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-guestadmin: the rotation frame and the create-only Keychain write (IMG.4a, part 1 of 3)
+919	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-guestadmin: the build, rotate and cleanup runs, their checks, profile and passwords (IMG.4a, part 2 of 3)
+920	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the wb-guestadmin launch entries and the runner that reads a run's result (IMG.4a, part 3 of 3)
+921	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd	Image build: ProvisionService, its gates in wb-hostd and wb-guestd, and the host's reply check (IMG.5a, part 1 of 2)
+923	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd, needs-vm	Image build: DisableRemoteAccess, RetireAdmin and RemoveHostKeys in wb-guestd, with the VM run (IMG.5a, part 2 of 2)
+924	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd	wb-guestd: the rotation port, wbadmin's reset and the AdminRotation result (IMG.4b, part 2 of 2)
+925	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd	Image build: the Seal RPC, its findings form and bounds, and the build's refusal on any finding (IMG.5d, part 1 of 3)
+926	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the system disk record, its rotation states and the session refusals (IMG.4c, part 1 of 3)
+927	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd	Image build: the sealing scan's account, login, SSH, cron and launchd checks (IMG.5d, part 2 of 3)
+928	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the first-contact gate and the wbadmin rotation run (IMG.4c, part 2 of 3)
+929	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-guestd, needs-vm	Image build: the sealing scan's bounded file walk, unreadable paths and TCC skip list, with the VM run (IMG.5d, part 3 of 3)
+930	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, needs-vm, needs-host	wb-hostd: the wbadmin rotation on a team-signed build, attended, and the peer path (IMG.4c, part 3 of 3)
+931	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	Claude Code install: wb-hostd runs wb-release-check with a checked start and a deadline on its result (IMG.7b, part 1 of 2)
+932	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: the wbadmin removal list and wb-guestadmin-cleanup runs (IMG.4d, part 1 of 3)
+933	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd	Claude Code install: the checked-file stream, InstallClaude, and claude and CLAUDE.md in the guest (IMG.7b, part 2 of 2)
+934	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	Image build: the build password pipes and the build and layer rotation steps (IMG.4d, part 2 of 3)
+935	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	Claude Code layer: the channel file reader, the release floor and --claude-version (IMG.7d, part 1 of 4)
+936	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, needs-vm, needs-host	Image build: no password in the build bundle, and the attended build's wbadmin items (IMG.4d, part 3 of 3)
+937	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	Claude Code layer: the layer build's steps in wb-hostd and the parent records (IMG.7d, part 2 of 4)
+938	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: a VM's first system disk as a checked clone of its image (IMG.4e, part 1 of 4)
+939	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	Claude Code layer: the layer-only decision, image-is-parent and old parents' removal (IMG.7d, part 3 of 4)
+940	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd	wb-hostd: replace a stopped VM's system disk, resumable, with cleanup and audit (IMG.4e, part 2 of 4)
+941	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	Claude Code layer: ListImages and wb image list (IMG.7d, part 4 of 4)
+942	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	wb vm reset-system and wb image use (IMG.4e, part 3 of 4)
+943	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd, needs-vm, needs-host	Claude Code layer in a VM: the full build and the installed binary and guest instructions (IMG.7e, part 1 of 2)
+944	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, needs-vm, needs-host	wb-hostd: project users and homes after a system disk swap, on a VM (IMG.4e, part 4 of 4)
+945	issue	V1-M7-image-build	enhancement, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-guestd, needs-vm, needs-host	Claude Code layer in a VM: the layer-only rebuild, wb image list and image-is-parent (IMG.7e, part 2 of 2)
+947	issue	V1-M9-harness	enhancement, ready-for-agent, area:ci	Secret scanner: the rule pin check, refresh task, Renovate manager and CI wiring (SCAN, part 2 of 2)
+952	issue	V1-M3-network-floor	bug, priority: high, ready-for-agent, area:swift, area:ci	app:bundle: the tools disk was built without wb-guestd, wb-guestroot and its version stamp
+987	issue	V1-M4-claude-end-to-end	enhancement, priority: medium, ready-for-agent, area:go, area:spec, comp:wb, comp:wb-hostd	S08-04: refuse a pushed tree that holds an embedded bare repository
+990	issue	V1-M4-claude-end-to-end	bug, priority: high, ready-for-human, area:go, area:spec, comp:wb	Risky-path flagger: design the link and limit rules from the open review findings of #966
+997	issue	V1-M4-claude-end-to-end	bug, priority: low, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: Stop admits a session in the window before it moves the slot to stopping
+999	issue	post-V1	enhancement, area:spec, comp:wb-guestd	Bind the CLT product's packages by identifier, not only by Apple's signature
+1001	issue	post-V1	bug, area:go, comp:wb-hostd	wb-hostd: late accounting writes over-count its wildcard set past the one name the budget cap leaves
+1005	issue	V1-M3-network-floor	bug, priority: high, ready-for-agent, area:go, comp:wb-proxyd	wb-proxyd: bound the TLS writes an inspected upstream causes during a response read
+1011	issue	V1-M4-claude-end-to-end	enhancement, priority: medium, ready-for-agent, area:go, area:spec, comp:wb-proxyd	S07-08: decide whether a guest Cookie sent back to an unbound host is a credential finding
+1013	issue	V1-M3-network-floor	bug, priority: medium, ready-for-agent, area:go, comp:wb-netd	wb-netd: a missing start descriptor passes on another channel's duplicate
+1017	issue	V1-M3-network-floor	bug, priority: high, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: TestC11LendStopsIdleIsolatedCold fails on Windows, the isolated run didn't end once
+1021	issue	V1-M4-claude-end-to-end	enhancement, priority: medium, ready-for-agent, area:go, area:spec, comp:wb-proxyd	SEC06-repo-writes: decide whether more repository settings calls join git-admin-denied
+1023	issue	V1-M3-network-floor	bug, priority: high, ready-for-agent, area:go, comp:wb-proxyd	SEC06-repo-writes: GitLab project package registry writes pass the publishing deny
+1026	issue	V1-M8-hardening	enhancement, priority: low, ready-for-agent, area:go, area:spec, comp:wb	wb shell: the hangup wait after SIGHUP is the session bound (about 8 min), not the shell bound
+1027	issue		needs-triage, area:go, comp:wb-proxyd	wb-proxyd: a placeholder redraw at each restart or resume evicts the oldest placeholder from the scan set
+1031	issue	V1-M4-claude-end-to-end	enhancement, priority: high, ready-for-agent, area:go, comp:wb-proxyd, needs-host	wb-proxyd: open the secret store at start and wire the placeholder handler
+1032	issue	V1-M4-claude-end-to-end	enhancement, priority: high, ready-for-agent, area:go, area:spec, comp:wb-hostd, comp:wb-proxyd	wb-proxyd: carry the placeholder-invalid 5019 event on the event channel
+1034	issue		enhancement, needs-triage, area:go, area:spec, comp:wb	wb: host git runs use the empty hooks directory instead of the null device
+1035	issue		enhancement, needs-triage, area:spec, comp:wb-hostd	wb-launcher: kill a wb-git instance and its process group on request
+1040	issue		bug, needs-triage, area:agents	agents: CPU stress loops in ad-hoc repro scripts outlive the script; require a cleanup guard
+1043	issue	V1-M8-hardening	bug, priority: low, ready-for-agent, area:go, comp:wb-proxyd	wb-proxyd: refuse the /api/v3 forms of CI secrets and archives on a self-hosted GitHub, and fuzz the admin deny with rest on
+1044	issue		bug, needs-triage, area:go, area:spec, comp:wb-proxyd	S07-08: decide whether to refuse a header name that folds to a framing field
+1045	issue	V1-M8-hardening	enhancement, priority: low, ready-for-agent, area:go, comp:wb-hostd	wb-hostd: test the lock order of the VM manager and the audit writer with the real writer
+1046	issue	V1-M8-hardening	enhancement, priority: low, ready-for-agent, area:go, comp:wb-netd	wb-netd: check that a refused build connect makes no try, after Serve returns
+1047	issue		enhancement, needs-triage, area:go, area:spec, comp:wb-hostd	S08-08: decide whether wb-hostd probes that the host's git knows each object check ID
+1048	issue	V1-M9-harness	chore, priority: low, ready-for-agent, area:agents	campaign-report: keep pull request titles in the report table from failing Vale
+1049	issue		chore, needs-triage, area:spec, area:agents	Spec pages at the 300-line limit: split them, warn earlier, or leave them
+1051	issue	post-V1	enhancement, ready-for-human, area:go, area:spec, comp:wb	Risky-path flagger: weigh more files and fields for the list after V1
+1054	pull request			DO NOT MERGE: demo branch for the 2026-12-07 talk
+1056	issue		enhancement, needs-triage, area:go, comp:wb-netd, comp:wb-proxyd, needs-vm	Soak test: a 30-minute Claude Code session through wb-netd, wb-proxyd and the model API
+1057	issue		documentation, needs-triage, area:agents	docs(agents): no scripted probing of third-party production APIs when debugging
+1058	issue		enhancement, needs-triage, area:go, comp:wb-netd	wb-netd: record the ordinary end of a handed-off stream, per direction, with byte counts
+1059	issue		enhancement, needs-triage, area:spec, comp:wb-guestd	S14: the folder trust dialog in every guest session, since ~/.claude.json never reaches the guest
+1060	issue		bug, needs-triage, area:go, comp:wb	wb: INFO log lines on stderr, a doubled refusal from wb claude, and the guest's time zone
+1067	issue		bug, priority: low, needs-triage, area:swift, comp:wb-vmd	wb-vmd: refuse a socket or pipe on descriptor 1 of the start interface
+1068	issue		bug, priority: medium, needs-triage, area:go, comp:wb-hostd	Flaky on Linux: TestMarginRestartsWithTheWindow, the receiver didn't stop
+1069	issue		bug, priority: medium, needs-triage, area:go, comp:wb	Flaky on Windows: TestDrain/ends_after_100_ms, the drain took 88 ms
+1072	issue		bug, needs-triage, area:go, comp:wb-hostd	Audit writer: leave the failed state only once the failed records are written and synced
+1075	issue		needs-triage, comp:wb-hostd, comp:wb-proxyd	CA replies name each store access, so wb-hostd's 3004 records match S15-03-access-rules rule 6
+1085	pull request		dependencies	build(deps): lock file maintenance

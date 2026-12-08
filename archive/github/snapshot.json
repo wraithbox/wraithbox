@@ -1,0 +1,6 @@
+{
+  "repository": "wraithbox/wraithbox",
+  "taken": "2026-12-08T07:50:26Z",
+  "by": "scripts/archive.sh snapshot",
+  "files": "JSON Lines from the GitHub REST API; open-at-halt.tsv lists what was open"
+}
