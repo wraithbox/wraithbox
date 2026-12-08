@@ -5,7 +5,7 @@ description: Yes, with conditions. Apple's signing server declines changed boot 
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Answered 2026-11-08.** Source: I262, X30-installer-trust. Affects S17-04-restore-and-release and S04-04-vm-processes. Follow-up: I618.
+**Answered 2026-11-08: yes, with conditions.** Source: I262, X30-installer-trust. Affects S17-04-restore-and-release and S04-04-vm-processes. Follow-up: I618.
 
 <Aside type="tip" title="What we learned">
 **Yes, with conditions.** A changed kernel cache (three ways) and a changed system volume image failed to install, and Apple's unchanged image installed under the same profile. The refusal comes from Apple's signing server, which `wb-vmd-install` can't reach but Apple's installation service does, on every install. Approving records that in S17-04-restore-and-release and S04-04-vm-processes. An older build that Apple still signs is the gap left, and I618 follows it up.

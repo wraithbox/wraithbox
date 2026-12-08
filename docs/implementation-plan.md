@@ -1,6 +1,8 @@
 # Implementation plan for V1
 
-**Status:** Draft, updated 2026-11-30. The specs in `docs/spec/` are
+**Status:** Halted on 2026-12-08, last updated 2026-11-30. Development
+stopped on 2026-12-08 and the plan was not continued. V1 was not
+delivered, and R14-retrospective records why. The specs in `docs/spec/` are
 authoritative. This page cuts the milestones of V1-initial into work
 packages, in the order V1-initial lists them. Each package is one
 capability that ends in tests, mostly in one component. A package is
@@ -29,14 +31,16 @@ Agents closed about 3 package issues a day.
   fixture bundle in its confined process, `wb-guestd` answers over
   vsock, a data disk made on the host holds the homes, and `wb shell`
   opens a PTY as a project user through the terminal filter.
-- **V1-M3-network-floor** is in progress. M3.1 to M3.10 are merged
-  except the HTTP/1.1 request path (#498), the Keychain and Secure
-  Enclave calls on the maintainer's Mac (#505, #509) and `wb-proxyd`'s
-  program (#512, split into #888 to #893). Egress in a VM (#513) closes the milestone, with the
-  fixes found in review and triage.
+- **V1-M3-network-floor** never closed: 94 of its 106 issues were
+  closed when development stopped. The HTTP/1.1 request path (I498),
+  the Keychain calls on the maintainer's Mac (I505, I509) and I888 were
+  done. The rest of `wb-proxyd`'s program (I889 to I893) and egress in
+  a VM (I513) were still open.
 - **V1-M7-image-build and V1-M4-claude-end-to-end** were cut into
-  issues on 2026-11-10. V1-M5-approvals and V1-M6-release-gate are
-  still rows, and are cut when each is next.
+  issues on 2026-11-10. When development stopped, V1-M7 had 44 of 90
+  issues closed and V1-M4 32 of 78. V1-M5-approvals and
+  V1-M6-release-gate were never cut into packages, and V1-M5, V1-M6,
+  V1-M8-hardening and V1-M10-named-images had no issue closed.
 - **On 2026-11-30** the maintainer cut V1-M7 down to what `wb claude`
   needs. Homebrew, named images and the Xcode variant (the rest of
   IMG.6, and IMG.8) moved to V1-M10-named-images, after V1-M4. Work
@@ -47,14 +51,16 @@ Agents closed about 3 package issues a day.
   The tables name each part after the issue it came from. These had no
   open blocker that day: #306, #656, #678, #859, #888, #894, #896 to
   #898, #900, #902, #903, #918, #922, #926 and #931.
-- **Code:** about 75,000 lines of Go source, 78,000 lines of Go tests
-  and 16,000 lines generated from `.proto` files. Swift has about
-  7,200 lines of source and 3,900 of tests. `wb-hostd`, `wb-netd`,
-  `wb-guestd`, `wb-diskfmt` and `wb-vmd` run. `wb-proxyd`'s logic is
-  in `internal/proxyd`, and its program is #888 to #893. `wb-credset` and
-  `wb-guestadmin` are still stubs. `wb` runs `setup`, `vm`, `project`,
-  `shell` and `version`. Its other commands print "not implemented
-  yet".
+- **Code at the halt:** about 103,000 lines of production Go, 116,000
+  lines of Go tests and 20,600 lines generated from `.proto` files.
+  Swift has about 9,400 production lines and 5,900 test lines.
+  `wb-hostd`, `wb-netd`, `wb-guestd`, `wb-diskfmt`, `wb-credset` and
+  `wb-vmd` run. `wb-proxyd`'s logic is in `internal/proxyd`, but its
+  program (I889 to I893) was never finished. `wb-guestadmin` is still
+  a stub. `wb` runs 8 of its 22 commands: `claude`, `project`,
+  `shell`, `cred`, `vm`, `setup`, `version` and `help`. `wb claude`
+  can't complete without `wb-proxyd` (I714). The other commands print
+  "not implemented yet".
 
 ## Lanes
 

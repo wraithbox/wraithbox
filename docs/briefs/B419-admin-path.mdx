@@ -5,7 +5,7 @@ description: Recommended, a root daemon of its own in the guest, wb-guestroot, o
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Awaiting decision.** Source: I419. Changes S15-04-guest-admin, S06-02-image-build ("Sealing"), S04-architecture (the `wb-guestroot` process and its port), S05-03-management-commands, S06-12-guest-agent ("Update at start"), S16-01-filter ("Where"), C09-guest-and-sessions, and adds S15-05-admin-path. Spike filed: X31-admin-channel (I448). Related: I156, I158, I420.
+**Decided by merging S15-05-admin-path, and I419 closed on 2026-10-31. B448-admin-channel then decided A on 2026-11-10.** Source: I419. Changes S15-04-guest-admin, S06-02-image-build ("Sealing"), S04-architecture (the `wb-guestroot` process and its port), S05-03-management-commands, S06-12-guest-agent ("Update at start"), S16-01-filter ("Where"), C09-guest-and-sessions, and adds S15-05-admin-path. Spike filed: X31-admin-channel (I448). Related: I156, I158, I420.
 
 <Aside type="tip" title="You are deciding">
 How a person at the host's terminal gets a root shell in their own VM, and what that VM may do afterwards. **Recommended:** `wb vm admin <vm>`, confirmed by typing the VM's name, opens a root shell from `wb-guestroot`, a guest daemon apart from `wb-guestd` on a port of its own. The VM then doesn't start project sessions until its next start gives it a fresh system disk. If you accept, X31-admin-channel (I448) checks the daemon in a real guest, the builder issues follow, and I420 can run its root checks.

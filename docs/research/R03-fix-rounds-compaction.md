@@ -362,4 +362,4 @@ section. A main session that passes 500k compacts. Whoever runs the
 next wave checks this and comments the result on I392. I392 is closed only
 after that comment.
 
-**Status:** Measured 2026-10-22 over 42 fix rounds of V1-M2. PR389 applies the recommendations in commit 28ab7e2, and merging it accepts them. Follow-up 2026-10-22: I392 turns compaction on, with builders at 200k, and is closed after the check that follows the merge
+**Status:** Measured 2026-10-22 over 42 fix rounds of V1-M2. PR389 applies the recommendations in commit 28ab7e2, and merging it accepts them. Follow-up 2026-10-22: I392 turned compaction on, with builders at 200k, and was closed on 2026-10-26 after the check that followed the merge

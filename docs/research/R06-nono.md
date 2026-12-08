@@ -354,4 +354,4 @@ Not to adopt:
   it, and guest root controls the guest's `PATH`.
 - Audit integrity that exists only once the session ends.
 
-**Status:** Read 2026-10-25, re-review after V1 (I240)
+**Status:** Read 2026-10-25. V1 never shipped, so no re-review (I240 is still open in post-V1)

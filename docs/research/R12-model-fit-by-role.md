@@ -517,4 +517,4 @@ Each changes a harness file, so it goes to `main` between campaigns.
   a cheaper setting finds every `must-fix` it found. `SEC*` controls
   depend on that review, and nothing here weakens one.
 
-**Status:** Measured 2026-11-29 over campaigns I604, I622, I720 and I792 (178 agents, 34 pull requests). Recommends tests and doesn't decide
+**Status:** Measured 2026-11-29 over campaigns I604, I622, I720 and I792 (178 agents, 34 pull requests), and recommends tests without deciding. The tests ran as X34-review-replay to X37-sonnet-builder, and the decisions of 2026-11-29 (I824 to I826) left every model unchanged

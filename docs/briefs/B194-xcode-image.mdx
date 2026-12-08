@@ -5,7 +5,7 @@ description: From the host. Wraith Box copies the host's own Xcode, and runtimes
 
 import { Aside, Badge } from '@astrojs/starlight/components';
 
-**Awaiting decision.** Source: I194, S06-14-xcode-image. Changes S06-01-image-layers, S06-04-vms-and-placement, S06-06-devices-and-warm-start, S06-12-guest-agent, S04-architecture (`wb-diskfmt-xcode`), T00-index ("Trusted"). Follows B20-guest-xcode. Follow-up: I624 (measurements).
+**Decided 2026-10-16 (I194): full Xcode from a read-only disk image built on the host. S06-14-xcode-image merged with this change, and I194 closed on 2026-11-09. The Xcode variant later moved to V1-M10-named-images.** Source: I194, S06-14-xcode-image. Changes S06-01-image-layers, S06-04-vms-and-placement, S06-06-devices-and-warm-start, S06-12-guest-agent, S04-architecture (`wb-diskfmt-xcode`), T00-index ("Trusted"). Follows B20-guest-xcode. Follow-up: I624 (measurements).
 
 <Aside type="tip" title="You are deciding">
 The maintainer already decided that Xcode comes from a read-only disk image the host builds (I194, 2026-10-16). This change says how. Still open: whether the build **requires that you accepted Xcode's license on the host** (recommended: yes, A), and whether the **simulator runtimes also come from the host** (recommended: yes, the user exports them with one `xcodebuild` command, C). Accepting both puts S06-14-xcode-image in the specs as written and unblocks IMG.8, once I624 has measured the signature checks.

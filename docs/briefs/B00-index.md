@@ -62,17 +62,17 @@ issue, the spike result, or the spec). A brief explains it.
 | B102-git-alloc-limit | Can git itself refuse a push that asks for too much memory, so the pack scanner gets simpler? | Answered 2026-10-06. Decided 2026-10-16: as recommended, with the wire-byte and per-push caps and `receive.maxInputSize` lowered from 1 GiB to 256 MiB |
 | B145-least-privilege | Where are credentials held on the host, and who may reach them? | Decided 2026-10-07: A, the store, with declared access per process |
 | B150-named-images | Which VM runs a recipe, and how does a recipe build get through the proxy? | Decided 2026-11-30: A. A recipe VM of its own, and yes to each of the other questions |
-| B194-xcode-image | How does an image get full Xcode and the simulator runtimes? | Awaiting decision |
+| B194-xcode-image | How does an image get full Xcode and the simulator runtimes? | Decided 2026-10-16 (I194): full Xcode from a read-only disk image built on the host. S06-14-xcode-image merged with this change, and I194 closed on 2026-11-09. The Xcode variant later moved to V1-M10-named-images |
 | B228-data-disk-followup | Does the host-made data volume stay unencrypted and give freed space back? | Answered 2026-10-26: yes, and yes with conditions. Decided 2026-10-26: A, keep `nobrowse` |
 | B248-dev-signing | Can development builds signed by the developer's own team share Keychain items across an update? | Answered 2026-10-15: yes, with conditions. Decided 2026-10-15: A |
-| B262-installer-trust | Does the macOS installer refuse a changed restore image? | Answered 2026-11-08 |
-| B419-admin-path | How does the person at the host's terminal get root in their own guest, apart from every agent path? | Awaiting decision |
+| B262-installer-trust | Does the macOS installer refuse a changed restore image? | Answered 2026-11-08: yes, with conditions |
+| B419-admin-path | How does the person at the host's terminal get root in their own guest, apart from every agent path? | Decided by merging S15-05-admin-path, and I419 closed on 2026-10-31. B448-admin-channel then decided A on 2026-11-10 |
 | B448-admin-channel | Does a second guest daemon give the admin path a root shell while wb-guestd is down? | Answered 2026-11-08: yes, with conditions. Decided 2026-11-10 (I614): A |
-| B543-project-metrics | Should Wraith Box continue to V1, and at what pace? | Awaiting decision |
+| B543-project-metrics | Should Wraith Box continue to V1, and at what pace? | Decided 2026-12-08: development stopped, see R14-retrospective |
 | B618-restore-downgrade | Can a compromised wb-download install an older macOS build? | Answered 2026-11-29: no. Decided 2026-11-29: B, pin the known builds (I658) |
 | B754-handoff-contract | What happens to one VM's hand-off socket, from its creation to its end? | Decided 2026-11-11: A |
 | B823-review-replay | Can a replay of past reviews tell two reviewer setups apart? | Answered 2026-11-29: yes. The replay works and was useful, within the noise of measuring a harness and a model together |
 | B824-security-review-model | Can the security reviewer run on a cheaper model and find the same defects? | Answered 2026-11-29: no. Decided 2026-11-29: A, not an improvement, the security reviewer stays on Fable 5.2 at high |
 | B825-review-lanes | Can a review recipe of our own, or a set of review lanes, find what today's two reviewers find? | Answered 2026-11-29: no. Decided 2026-11-29: not an improvement. B, today's two reviewers and the built-in skill stay, and no setup of the spike is adopted |
 | B826-sonnet-builder | Can builders run on Sonnet and hand back the same work for less? | Answered 2026-11-29: no. Decided 2026-11-29: not an improvement, builders stay on Opus 5.5 |
-| B1080-backlog-convergence | How should the harness file follow-ups, so that the backlog converges? | Awaiting decision |
+| B1080-backlog-convergence | How should the harness file follow-ups, so that the backlog converges? | Moot: development stopped on 2026-12-08 before a decision (R14-retrospective) |

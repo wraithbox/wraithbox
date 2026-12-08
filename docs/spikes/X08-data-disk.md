@@ -317,11 +317,10 @@ Brief: B228-data-disk-followup
 - **Assumed:** that a later point release keeps the volume
   unencrypted. All three guests ran macOS 27.0.1, and 27.2 wasn't
   tried (I425).
-- **Decision 3 (open):** keep `nobrowse` (the spec as it is, space
+- **Decision 3 (decided 2026-10-26, I228):** keep `nobrowse` (the spec as it is, space
   returns per clean shutdown or cold boot) or drop it from the mount and the check
-  (space returns within about 20 s). Recommended: keep it. The brief
-  holds the options, and the spec keeps `nobrowse` until the maintainer
-  decides.
+  (space returns within about 20 s). The maintainer chose A, keep it,
+  as recommended. B228-data-disk-followup holds the options.
 
 ### Question
 
@@ -490,4 +489,4 @@ Branch `spike/x8-data-disk-followup`, at
 the space scripts, the probes of the two failing conformance checks,
 and the raw results in `results/`.
 
-**Status:** Answered 2026-10-12: yes, with conditions. Decided 2026-10-12 (I22): 1A, the host formats the data disk APFS, and 2A, in the `wb-diskfmt` shim. Follow-up answered 2026-10-26 (I228): the host-made volume is not encrypted, gives freed space back at each clean shutdown or cold boot while mounted `nobrowse`, and formats under the confined shim. Decision 3 (`nobrowse`) awaits the maintainer
+**Status:** Answered 2026-10-12: yes, with conditions. Decided 2026-10-12 (I22): 1A, the host formats the data disk APFS, and 2A, in the `wb-diskfmt` shim. Follow-up answered 2026-10-26 (I228): the host-made volume is not encrypted, gives freed space back at each clean shutdown or cold boot while mounted `nobrowse`, and formats under the confined shim. Decided 2026-10-26 (I228): A, keep `nobrowse`

@@ -226,4 +226,4 @@ Candidates for that re-review, roughly in order of value:
 Not to adopt: an `observe` default, hooks that fail open, an LLM judge
 as a control, and fleet management.
 
-**Status:** Read 2026-10-14, re-review after V1 (I240)
+**Status:** Read 2026-10-14. V1 never shipped, so no re-review (I240 is still open in post-V1)

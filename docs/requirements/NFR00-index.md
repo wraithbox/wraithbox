@@ -3,6 +3,10 @@
 **Purpose:** How fast, how small, on which platforms, and how
 maintainable Wraith Box must be.
 
+Development stopped on 2026-12-08, before V1 shipped. The status
+column names the milestone planned to deliver each requirement, so it
+records the plan. R14-retrospective records what was built.
+
 | ID | Description | Status |
 |----|-------------|--------|
 | NFR01-startup | Startup | No milestone |

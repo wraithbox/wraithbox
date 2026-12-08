@@ -3,6 +3,13 @@
 **Purpose:** Every spec, in order. A spec decides how one part of
 Wraith Box works and why.
 
+Development stopped on 2026-12-08, before V1 shipped. The status column
+was not maintained: merged specs kept the status they were drafted with.
+No product spec reached Approved or Implemented in its status field.
+Only S01-spec-based-development (Implemented) and the S02-toolchain
+pages (Active) describe the process and tooling. R14-retrospective
+records what was built.
+
 | ID | Description | Status |
 |----|-------------|--------|
 | S01-spec-based-development | Spec-Based Development | Implemented |

@@ -720,4 +720,4 @@ PR626 code `F1`).
   rating differences in both directions and doesn't count the lower
   rating as wrong.
 
-**Status:** Measured 2026-11-29 over 34 pull requests and 93 reviews of I604, I622, I720 and I792 (2026-11-08 to 2026-11-29). 54 duplicate pairs, 13 of 25 `must-fix` defects found by both reviewers, 7 by code only and 5 by security only. Recommends review lanes and a synthesis step, to be measured on a replay set and seeded defects first. The seed recipes haven't been run yet
+**Status:** Measured 2026-11-29 over 34 pull requests and 93 reviews of I604, I622, I720 and I792 (2026-11-08 to 2026-11-29). 54 duplicate pairs, 13 of 25 `must-fix` defects found by both reviewers, 7 by code only and 5 by security only. Recommends review lanes and a synthesis step, to be measured on a replay set and seeded defects first. X34-review-replay built the twelve seeded trees, but no review ever ran on them before development stopped on 2026-12-08
