@@ -1,10 +1,12 @@
 ---
 title: Getting started
-description: Set up a development environment for Wraith Box.
+description: Set up a development environment for a fork of Wraith Box.
 ---
 
-Wraith Box is in its design phase, so for now "getting started" means
-getting set up to work on it.
+Development of Wraith Box stopped on 2026-12-08 (see [About](/about/)).
+This page is how a fork gets set up to build and check the code. The
+tools are pinned to their versions of December 2026, and `mise install`
+may fail later as those releases age.
 
 ## Prerequisites
 
@@ -38,11 +40,12 @@ mise run doc:build   # static build into packages/wraithbox-doc/dist
 mise run doc:check   # Astro type/content check
 ```
 
-Pages are in `packages/wraithbox-doc/src/content/docs/`. Pushing to
-`main` deploys the site to GitHub Pages, which serves it at
-[wraithbox.nl](https://wraithbox.nl), through `.github/workflows/deploy.yml`.
+Pages are in `packages/wraithbox-doc/src/content/docs/`. Until the
+repository was archived, a push to `main` deployed the site to GitHub
+Pages at [wraithbox.nl](https://wraithbox.nl), through
+`.github/workflows/deploy.yml`.
 
-## Next steps
+## Where to read on
 
 - Read the [design overview](/design/), then the specifications in
   `docs/spec/`, starting with `S03-requirements.md`, and the
